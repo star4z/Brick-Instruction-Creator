@@ -1,55 +1,37 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
+
+function readStudioRuntimeSource(): string {
+  const parts = [fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8')];
+  const runtimeDir = path.resolve(process.cwd(), 'src/runtime');
+  if (fs.existsSync(runtimeDir)) {
+    const files = fs.readdirSync(runtimeDir).filter((f) => f.endsWith('.ts')).sort();
+    for (const f of files) {
+      parts.push(fs.readFileSync(path.join(runtimeDir, f), 'utf8'));
+    }
+  }
+  return parts.join('\n');
+}
+
 describe('studioRuntime safety checks', () => {
-  it('has no undeclared identifiers (prevents ReferenceErrors hidden by @ts-nocheck)', () => {
-    const runtimePath = path.resolve(process.cwd(), 'src/studioRuntime.ts');
-    const sourceText = fs.readFileSync(runtimePath, 'utf8').replace(/^\/\/ @ts-nocheck/, '');
-
-    const compilerOptions: ts.CompilerOptions = {
-      target: ts.ScriptTarget.ESNext,
-      module: ts.ModuleKind.ESNext,
-      moduleResolution: ts.ModuleResolutionKind.Bundler,
-      lib: ['lib.esnext.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'],
-      types: [],
-      skipLibCheck: true,
-      noEmit: true,
-    };
-
-    const host = ts.createCompilerHost(compilerOptions);
-    const origGetSourceFile = host.getSourceFile.bind(host);
-    host.getSourceFile = (fileName, languageVersion, onError, shouldCreateNewSourceFile) => {
-      if (path.resolve(fileName) === runtimePath) {
-        return ts.createSourceFile(fileName, sourceText, languageVersion);
+  it('has no @ts-nocheck directives in studioRuntime.ts or src/runtime modules (enforced by tsc --noEmit)', () => {
+    const files = [path.resolve(process.cwd(), 'src/studioRuntime.ts')];
+    const runtimeDir = path.resolve(process.cwd(), 'src/runtime');
+    if (fs.existsSync(runtimeDir)) {
+      for (const f of fs.readdirSync(runtimeDir).filter((n) => n.endsWith('.ts')).sort()) {
+        files.push(path.join(runtimeDir, f));
       }
-      return origGetSourceFile(fileName, languageVersion, onError, shouldCreateNewSourceFile);
-    };
-
-    const program = ts.createProgram([runtimePath], compilerOptions, host);
-    const sf = program.getSourceFile(runtimePath);
-    expect(sf).toBeDefined();
-
-    // TS2304: Cannot find name 'X'.
-    // TS2552: Cannot find name 'X'. Did you mean 'Y'?
-    const undeclared = program
-      .getSemanticDiagnostics(sf!)
-      .filter((d) => d.code === 2304 || d.code === 2552)
-      .map((d) => {
-        const pos = d.file!.getLineAndCharacterOfPosition(d.start!);
-        const msg = ts.flattenDiagnosticMessageText(d.messageText, ' ');
-        return `L${pos.line + 1}:${pos.character + 1} TS${d.code}: ${msg}`;
-      });
-
-    expect(undeclared).toEqual([]);
-  }, 30_000);
+    }
+    const offenders = files.filter((f) => /@ts-nocheck/.test(fs.readFileSync(f, 'utf8')));
+    expect(offenders).toEqual([]);
+  });
 
   it('implements procedural geometry for every shape declared in PARTS_CATALOG', () => {
-    const runtimePath = path.resolve(process.cwd(), 'src/studioRuntime.ts');
-    const sourceText = fs.readFileSync(runtimePath, 'utf8');
+    const sourceText = readStudioRuntimeSource();
 
-    const catalogMatch = sourceText.match(/const PARTS_CATALOG = \{([\s\S]*?)\n\};/);
+    const catalogMatch = sourceText.match(/const PARTS_CATALOG(?:[^=]*)?= \{([\s\S]*?)\n\};/);
     expect(catalogMatch).not.toBeNull();
     const declaredShapes = new Set<string>();
     for (const m of catalogMatch![1].matchAll(/shape:\s*'([^']+)'/g)) {
@@ -70,8 +52,7 @@ describe('studioRuntime safety checks', () => {
   });
 
   it('applies Style Rendering Style (lighting, outlines, outline weight) to Bricks Library thumbnails and 3D inspector', () => {
-    const runtimePath = path.resolve(process.cwd(), 'src/studioRuntime.ts');
-    const sourceText = fs.readFileSync(runtimePath, 'utf8');
+    const sourceText = readStudioRuntimeSource();
 
     const fnStart = sourceText.indexOf('function getLibRenderStyleState(');
     const fnEnd = sourceText.indexOf('function stopLibThumbQueue(', fnStart);
@@ -98,14 +79,7 @@ describe('studioRuntime safety checks', () => {
   });
 
   it('uses camera-relative primary and secondary light sources in WebGLBrickEngine', () => {
-    const runtimePath = path.resolve(process.cwd(), 'src/studioRuntime.ts');
-    const sourceText = fs.readFileSync(runtimePath, 'utf8');
-
-    const engStart = sourceText.indexOf('class WebGLBrickEngine {');
-    const engEnd = sourceText.indexOf('const snapshotCanvas =', engStart);
-    expect(engStart).toBeGreaterThan(-1);
-    expect(engEnd).toBeGreaterThan(engStart);
-    const engBody = sourceText.slice(engStart, engEnd);
+    const engBody = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/webglEngine.ts'), 'utf8');
 
     expect(engBody).toContain('uniform vec3 uEyePos;');
     expect(engBody).toContain('uniform vec3 uKeyDir;');
@@ -122,8 +96,7 @@ describe('studioRuntime safety checks', () => {
   });
 
   it('renders step, library, and import previews at HiDPI resolution', () => {
-    const runtimePath = path.resolve(process.cwd(), 'src/studioRuntime.ts');
-    const sourceText = fs.readFileSync(runtimePath, 'utf8');
+    const sourceText = readStudioRuntimeSource();
 
     const thumbMatch = sourceText.match(/const LIB_THUMB_SIZE = (\d+);/);
     const inspectorMatch = sourceText.match(/const LIB_INSPECTOR_SIZE = (\d+);/);
@@ -139,14 +112,11 @@ describe('studioRuntime safety checks', () => {
   });
 
   it('renders Pages & Steps list with cached HiDPI lazy step & page previews', () => {
-    const runtimePath = path.resolve(process.cwd(), 'src/studioRuntime.ts');
-    const sourceText = fs.readFileSync(runtimePath, 'utf8');
+    const sourceText = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/menuAndOverview.ts'), 'utf8');
 
     const fnStart = sourceText.indexOf('function renderOverviewModal(');
-    const fnEnd = sourceText.indexOf('// 10. STAGE GESTURES', fnStart);
     expect(fnStart).toBeGreaterThan(-1);
-    expect(fnEnd).toBeGreaterThan(fnStart);
-    const fnBody = sourceText.slice(fnStart, fnEnd);
+    const fnBody = sourceText.slice(fnStart);
 
     expect(fnBody).toContain('computeOverviewThumbDimensions(resScale)');
     expect(fnBody).toContain('buildStepPreviewCacheKey(');
@@ -157,7 +127,7 @@ describe('studioRuntime safety checks', () => {
 
   it('wires jump-to-top and jump-to-bottom arrows in the Pages & Steps overview list', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     expect(html).toContain('id="btnOverviewJumpTop"');
     expect(html).toContain('id="btnOverviewJumpBottom"');
@@ -168,7 +138,7 @@ describe('studioRuntime safety checks', () => {
 
   it('wires jump-to-first and jump-to-last buttons in the page navigation pill', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     expect(html).toContain('id="firstPage"');
     expect(html).toContain('id="lastPage"');
@@ -179,8 +149,7 @@ describe('studioRuntime safety checks', () => {
   });
 
   it('tints the entire model one color for Single Continuous Build in Section Colors mode', () => {
-    const runtimePath = path.resolve(process.cwd(), 'src/studioRuntime.ts');
-    const sourceText = fs.readFileSync(runtimePath, 'utf8');
+    const sourceText = readStudioRuntimeSource();
 
     const fnStart = sourceText.indexOf('function getPreviewPartMaps()');
     const fnEnd = sourceText.indexOf('function rebuildAndDrawImportPreview()', fnStart);
@@ -188,12 +157,12 @@ describe('studioRuntime safety checks', () => {
     expect(fnEnd).toBeGreaterThan(fnStart);
     const fnBody = sourceText.slice(fnStart, fnEnd);
 
-    expect(fnBody).toContain("const partColorOverrides = impState.colorMode === 'sections' ? {} : null;");
+    expect(fnBody).toMatch(/const partColorOverrides[^=]*= impState\.colorMode === 'sections' \? \{\} : null;/);
     expect(fnBody).toContain('SECTION_PREVIEW_PALETTE[0]');
   });
 
   it('keeps front and back cover Brick Instruction Works attribution non-editable with Made with and QR hint copy', () => {
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     // No QR code toggle or back-cover credit editor input in overlay controls
     expect(runtime).not.toContain('id="covQrToggle"');
@@ -212,7 +181,7 @@ describe('studioRuntime safety checks', () => {
 
   it('replaces inline page break instructions with `?` help tooltip triggers on Page Break buttons', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     // Always-visible instructions copy removed from overview modal & step/page controls
     expect(html).not.toContain('locks a step to the start of a new page so editing earlier steps');
@@ -236,8 +205,7 @@ describe('studioRuntime safety checks', () => {
   });
 
   it('wires scope-based editor cards, 3-tier scope badges, and full Cover/Complete + Step drag-to-orbit camera controls', () => {
-    const runtimePath = path.resolve(process.cwd(), 'src/studioRuntime.ts');
-    const sourceText = fs.readFileSync(runtimePath, 'utf8');
+    const sourceText = readStudioRuntimeSource();
 
     expect(sourceText).toContain('function renderScopeBadge(');
     expect(sourceText).toContain('resolveModeForPage(');
@@ -267,7 +235,7 @@ describe('studioRuntime safety checks', () => {
 
   it('wires Rendering Style lighting (None/Standard/Studio), outlines, and fades inside Style popover', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     const popStart = html.indexOf('id="stylePopover"');
     const popEnd = html.indexOf('id="overviewModal"');
@@ -306,7 +274,7 @@ describe('studioRuntime safety checks', () => {
 
   it('keeps the Parts List live layout preview pinned above the scroll pane with valid paper preview dimensions', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     const modalStart = html.indexOf('id="bomSetupModal"');
     const previewHeaderIdx = html.indexOf('id="bomSetupPreviewHeader"', modalStart);
@@ -344,7 +312,7 @@ describe('studioRuntime safety checks', () => {
   });
 
   it('updates rotation indicators live during free-orbit dragging and commits renderAll on endOrbit', () => {
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     expect(runtime).toContain('resolveStudioStepCamera(');
     expect(runtime).toContain('resolveEffectiveStudioStepCue(');
@@ -352,11 +320,12 @@ describe('studioRuntime safety checks', () => {
     expect(runtime).toContain('data-step-badges=');
     expect(runtime).toContain('function syncVisibleStepRotationBadges()');
 
-    const orbitStart = runtime.indexOf("const liveCanvas = document.getElementById('liveRotateCanvas');");
-    const orbitEnd = runtime.indexOf('liveCanvas.onpointercancel = endOrbit;', orbitStart);
+    const canvasIntSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/canvasInteractions.ts'), 'utf8');
+    const orbitStart = canvasIntSrc.indexOf("document.getElementById('liveRotateCanvas');");
+    const orbitEnd = canvasIntSrc.indexOf('liveCanvas.onpointercancel = endOrbit;', orbitStart);
     expect(orbitStart).toBeGreaterThan(-1);
     expect(orbitEnd).toBeGreaterThan(orbitStart);
-    const orbitBody = runtime.slice(orbitStart, orbitEnd);
+    const orbitBody = canvasIntSrc.slice(orbitStart, orbitEnd);
 
     expect(orbitBody).toContain('syncVisibleStepRotationBadges();');
     expect(orbitBody).toContain('renderAll();');
@@ -365,7 +334,7 @@ describe('studioRuntime safety checks', () => {
 
   it('uses inline notices only for undoable off-screen override impacts and #confirmActionModal for permanent actions', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
     const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
 
     expect(css).toContain('.destructive-notice');
@@ -455,7 +424,7 @@ describe('studioRuntime safety checks', () => {
 
   it('does not include a Print / Save PDF button in the Page Setup dialog', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     const modalStart = html.indexOf('id="pageSetupModal"');
     const modalEnd = html.indexOf('id="bomSetupModal"', modalStart);
@@ -472,7 +441,7 @@ describe('studioRuntime safety checks', () => {
   it('keeps the 3-arc half-barbed brand logo synchronized across public/logo.svg, index.html, and studioRuntime.ts', () => {
     const logoSvg = fs.readFileSync(path.resolve(process.cwd(), 'public/logo.svg'), 'utf8');
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     const svgPaths = Array.from(logoSvg.matchAll(/<path d="([^"]+)" fill="([^"]+)"\/>/g)).map(
       ([, d, fill]) => [d, fill] as const,
@@ -491,7 +460,7 @@ describe('studioRuntime safety checks', () => {
 
   it('uses physical Smart Auto Grid packing (no 1–2 step cap) and surfaces page-size warnings as regular diagnostics', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     // Old 1–2 step auto copy and "Up to N Steps/Page" max-number framing are gone
     expect(html).not.toContain('fits 1–2 steps per page');
@@ -537,7 +506,7 @@ describe('studioRuntime safety checks', () => {
 
   it('wires customizable keyboard shortcuts in the main menu and handles every registered action', async () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
     const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
     const { SHORTCUT_ACTIONS } = await import('../engine/keyboardShortcuts');
 
@@ -575,7 +544,7 @@ describe('studioRuntime safety checks', () => {
     expect(css).toContain('.shortcut-kbd-btn[data-customized="true"]');
 
     // Every registered shortcut action must have a case inside executeShortcutAction()
-    const execStart = runtime.indexOf('function executeShortcutAction(actionId)');
+    const execStart = runtime.indexOf('function executeShortcutAction(actionId');
     const execEnd = runtime.indexOf("document.addEventListener('keydown'", execStart);
     expect(execStart).toBeGreaterThan(-1);
     expect(execEnd).toBeGreaterThan(execStart);
@@ -595,7 +564,7 @@ describe('studioRuntime safety checks', () => {
 
   it('keeps the Parts List section in the Style popover to a direct link to the Parts List Setup dialog', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     const styleStart = html.indexOf('id="stylePopover"');
     const styleEnd = html.indexOf('id="overviewModal"', styleStart);
@@ -629,7 +598,7 @@ describe('studioRuntime safety checks', () => {
 
   it('moves Insert Blank / Divider Page After Current from the menu drawer into Step -> Layout', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     expect(html).not.toContain('id="menuPageInsertsSection"');
     expect(html).not.toContain('id="menuAddDivider"');
@@ -654,7 +623,7 @@ describe('studioRuntime safety checks', () => {
 
   it('combines the menu button and site title into the side menu without Instruction Studio copy and expands by default on desktop', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     // "Instruction Studio" subtitle must not appear in the UI
     expect(html.toLowerCase()).not.toContain('instruction studio');
@@ -698,27 +667,22 @@ describe('studioRuntime safety checks', () => {
   });
 
   it('switches the bottom mode pill back to Pan when clicking blank stage space outside #pageFrame', () => {
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
+    const gesturesBody = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/stageGestures.ts'), 'utf8');
 
-    const start = runtime.indexOf('(function setupStageGestures()');
-    const end = runtime.indexOf('// 11. INDEXEDDB PERSISTENCE', start);
-    expect(start).toBeGreaterThan(-1);
-    expect(end).toBeGreaterThan(start);
-    const gesturesBody = runtime.slice(start, end);
-
-    expect(gesturesBody).toContain("const pageFrame = document.getElementById('pageFrame');");
+    expect(gesturesBody).toContain("document.getElementById('pageFrame');");
     expect(gesturesBody).toContain('isBlankStageClickTarget(');
     expect(gesturesBody).toContain('shouldResetModeOnBlankStageClick({');
     expect(gesturesBody).toContain("switchStudioMode('pan');");
-    expect(gesturesBody).toContain('suppressedBlankResetEvent');
+    expect(gesturesBody).toContain('SuppressedBlankResetEvent');
 
-    expect(runtime).toContain('function switchStudioMode(nextMode)');
-    expect(runtime).toContain('suppressedBlankResetEvent = e;');
+    expect(runtime).toContain('function switchStudioMode(');
+    expect(runtime).toContain('setSuppressedBlankResetEvent(e);');
   });
 
   it('removes duplicate Extra Pages text toggles from Page Setup and exposes separate toggles with per-page Settings links', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     const modalStart = html.indexOf('id="pageSetupModal"');
     const modalEnd = html.indexOf('id="bomSetupModal"', modalStart);
@@ -779,7 +743,7 @@ describe('studioRuntime safety checks', () => {
   it('includes a desktop Shift+Scroll hint and left-margin alignment on the Style dialog theme strip', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
     const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     const settingsStart = html.indexOf('id="settingsModal"');
     const settingsEnd = html.indexOf('id="confirmActionModal"', settingsStart);
@@ -802,7 +766,7 @@ describe('studioRuntime safety checks', () => {
 
   it('does not include a redundant View Parts List button in the Parts List Setup dialog', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     const modalStart = html.indexOf('id="bomSetupModal"');
     const modalEnd = html.indexOf('id="applyAngleModal"', modalStart);
@@ -818,7 +782,7 @@ describe('studioRuntime safety checks', () => {
 
   it('links the Parts List Setup Saved with theme banner to the shared Theme Editor', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     const modalStart = html.indexOf('id="bomSetupModal"');
     const modalEnd = html.indexOf('id="applyAngleModal"', modalStart);
@@ -836,7 +800,7 @@ describe('studioRuntime safety checks', () => {
     expect(bannerHtml).toContain('id="bomThemeName"');
     expect(bannerHtml).toContain('Edit Theme');
 
-    const wireStart = runtime.indexOf("const btnBomOpenStyle = document.getElementById('btnBomOpenStyle');");
+    const wireStart = runtime.indexOf("document.getElementById('btnBomOpenStyle');");
     const wireEnd = runtime.indexOf('document.querySelectorAll(\'.bom-gridmode-btn\')', wireStart);
     expect(wireStart).toBeGreaterThan(-1);
     expect(wireEnd).toBeGreaterThan(wireStart);
@@ -848,7 +812,7 @@ describe('studioRuntime safety checks', () => {
 
   it('warns iOS users with a dialog when selecting Export HTML before generating the file', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     expect(html).toContain('id="confirmActionIcon"');
     expect(runtime).toContain("const isWarning = spec.tone === 'warning';");
@@ -865,7 +829,7 @@ describe('studioRuntime safety checks', () => {
 
   it('supports in-app Interactive 3D HTML preview with blob iframe CSP and clean teardown without iOS export warning', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     expect(html).toContain("frame-src 'self' blob:;");
     expect(html).toContain('id="menuPreviewHtmlBtn"');
@@ -893,7 +857,7 @@ describe('studioRuntime safety checks', () => {
 
   it('prevents opening settings for disabled extra pages from Menu, Style popover, Page Setup, and shortcuts', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     expect(html).toContain('id="styleBomSection"');
     expect(runtime).toContain('showPartsList: Boolean(state.showPartsList)');
@@ -919,7 +883,7 @@ describe('studioRuntime safety checks', () => {
 
   it('keeps Step Generation focused on slicing and wires a read-only Import Wizard linking to project-level pages', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     // Step Generation modal (#importModal) focuses on slicing — no Wordless controls
     const stepGenStart = html.indexOf('id="importModal"');
@@ -987,7 +951,7 @@ describe('studioRuntime safety checks', () => {
 
   it('opens Bricks Library Part Preview as a dedicated mobile page without browse filters and hoists color popover to sheet level', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     const modalStart = html.indexOf('id="bricksLibraryModal"');
     const modalEnd = html.indexOf('id="shortcutsModal"', modalStart);
@@ -1025,7 +989,7 @@ describe('studioRuntime safety checks', () => {
 
   it('wires the App Settings page with New Manual Defaults, Creator/Cover Defaults, Workspace, Missing Parts, and Reset', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     expect(html).toContain('id="menuSettingsBtn"');
     expect(html).not.toContain('id="menuSettingsSummary"');
@@ -1073,7 +1037,7 @@ describe('studioRuntime safety checks', () => {
 
   it('omits inline summaries and item descriptions from the side menu items', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     const menuBodyStart = html.indexOf('id="menuScrollBody"');
     const menuFooterStart = html.indexOf('id="menuDrawerFooter"', menuBodyStart);
@@ -1102,7 +1066,7 @@ describe('studioRuntime safety checks', () => {
   });
 
   it('places minifigures directly without standalone pose steps and uses standing front-facing PLI thumbnails', () => {
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     // Neither step-generation pipeline emits standalone isMinifigPoseStep / _mfpose_ steps
     expect(runtime).not.toContain('_mfpose_');
@@ -1123,7 +1087,7 @@ describe('studioRuntime safety checks', () => {
   });
 
   it('renders only the completed 3D hero on Build Complete without a duplicate overlapping minifigure ensemble strip', () => {
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
     const completeStart = runtime.indexOf("} else if (page.kind === 'complete') {");
     const backStart = runtime.indexOf("} else if (page.kind === 'back') {", completeStart);
     expect(completeStart).toBeGreaterThan(-1);
@@ -1139,20 +1103,21 @@ describe('studioRuntime safety checks', () => {
   });
 
   it('reuses shared snapshotEngine with rAF throttling and iOS GPU memory guards during live step and hero orbit', () => {
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     // Never allocate duplicate WebGL contexts / VBOs for live orbit canvases
     expect(runtime).not.toContain('new WebGLBrickEngine(liveCanvas)');
     expect(runtime).toContain('resolveDeviceGpuBudget()');
     expect(runtime).toContain('computeLiveOrbitRenderSize(');
-    expect(runtime).toContain('studioPhotoEngine.releaseTransientBuffers()');
+    expect(runtime).toContain('.releaseTransientBuffers()');
 
     // Live step orbit must throttle all drags via requestAnimationFrame and use single-tap interactive LOD
-    const orbitStart = runtime.indexOf("const liveCanvas = document.getElementById('liveRotateCanvas');");
-    const orbitEnd = runtime.indexOf('liveCanvas.onpointercancel = endOrbit;', orbitStart);
+    const canvasIntSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/canvasInteractions.ts'), 'utf8');
+    const orbitStart = canvasIntSrc.indexOf("document.getElementById('liveRotateCanvas');");
+    const orbitEnd = canvasIntSrc.indexOf('liveCanvas.onpointercancel = endOrbit;', orbitStart);
     expect(orbitStart).toBeGreaterThan(-1);
     expect(orbitEnd).toBeGreaterThan(orbitStart);
-    const orbitBody = runtime.slice(orbitStart, orbitEnd);
+    const orbitBody = canvasIntSrc.slice(orbitStart, orbitEnd);
     expect(orbitBody).toContain('requestAnimationFrame(');
     expect(orbitBody).toContain("outlineLineWeight: 'light'");
     expect(orbitBody).toContain('activePointerId');
@@ -1161,7 +1126,7 @@ describe('studioRuntime safety checks', () => {
 
   it('mounts #startupLoadingScreen inside #workspaceArea and wires synchronous session hint restoration', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     const wsStart = html.indexOf('id="workspaceArea"');
     const loadingIdx = html.indexOf('id="startupLoadingScreen"', wsStart);
@@ -1192,7 +1157,7 @@ describe('studioRuntime safety checks', () => {
 
   it('gives the Styles popover a Styles header with Expand/Collapse All, collapsible sections, and widgets moved off section headers', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     const popStart = html.indexOf('id="stylePopover"');
     const popEnd = html.indexOf('id="overviewModal"', popStart);
@@ -1272,7 +1237,7 @@ describe('studioRuntime safety checks', () => {
   });
 
   it('omits the submodel intro multiplier pill when repeatCount <= 1 instead of falling back to part count', () => {
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     // Live DOM submodelIntro block
     const domStart = runtime.indexOf('${page.submodelIntro ? (() => {');
@@ -1303,7 +1268,7 @@ describe('studioRuntime safety checks', () => {
 
   it('guards Step Generation against WebGL lost-context reuse, uncapped mobile DPR, and stuck loading overlays', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/studioRuntime.ts'), 'utf8');
+    const runtime = readStudioRuntimeSource();
 
     // Progress overlay exists in #importModal
     expect(html).toContain('id="impLoadingOverlay"');
@@ -1335,7 +1300,7 @@ describe('studioRuntime safety checks', () => {
     const drawBody = runtime.slice(drawStart, drawEnd);
     expect(drawBody).toContain('isCompactMemoryViewport');
     expect(drawBody).toContain('1.5');
-    expect(drawBody).toContain('catch (err)');
+    expect(drawBody).toMatch(/catch \(err\b/);
 
     // openImportAssistant wraps async analysis & preview in try/catch/finally so loading overlay never hangs
     const openStart = runtime.indexOf('async function openImportAssistant(');
@@ -1344,7 +1309,7 @@ describe('studioRuntime safety checks', () => {
     expect(openEnd).toBeGreaterThan(openStart);
     const openBody = runtime.slice(openStart, openEnd);
     expect(openBody).toContain('try {');
-    expect(openBody).toContain('catch (err)');
+    expect(openBody).toMatch(/catch \(err\b/);
     expect(openBody).toContain('finally {');
     expect(openBody).toContain('setImportAssistantLoading(false)');
   });

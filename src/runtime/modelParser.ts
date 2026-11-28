@@ -1,0 +1,4497 @@
+/* eslint-disable */
+// Brick Instruction Works — Interactive WebGL Manual Studio Runtime
+// Compiled & bundled locally by Vite for GitHub Pages and Neocities deployment.
+
+import { classifySubdivisionPartFlags, planFreestandingScenePlacements } from '../engine/subdivisionAnalyzer';
+import {
+  detectInlineSubassemblies,
+} from '../engine/inlineSubassemblies';
+import { textureStore } from '../engine/textureStore';
+import {
+  convertStudioDatLinesToLDraw,
+  mapBrickLinkColorToLDraw,
+} from '../data/bricklinkColors';
+import { extractCleanDatTitle, extractMovedToTarget, hasMpdGeometryOrPartLines, isLDrawPartSubfile, normalizeMpdSubfileKey, parseLDrawColorToken } from '../engine/ldrLibrary';
+import {
+  classifyDetachedPart,
+  computeGroundPlaneY,
+} from '../engine/floatingCheck';
+import { MINIFIG_BUILD_CAMERA, classifyMinifigGroupKind, classifyMinifigLeafRole, extractMinifigureGroups, normalizeMinifigureForBuild } from '../engine/minifigPose';
+import {
+  DEFAULT_STUDIO_CAMERA,
+  chooseMinifigPlacementCamera,
+  computeStudioRotationCue,
+} from '../engine/minifigCamera';
+import {
+  chooseStickyStepCamera,
+  compareFrontierCandidates,
+  computeBoundsFromBoxes,
+  computeEvenRunTarget,
+  createGroundedPrereqChecker,
+  expandBoundsWithBox,
+  findCoPlanarFloorFoundation,
+  hasAvoidableOverhang,
+  isCandidateConnectedForStep,
+  selectDynamicStepIndices,
+} from '../engine/dynamicStepSizer';
+import { computeCameraProximityStepOrder, computeLayoutAlignedCanonicalAzimuth, optimizeStudioStepCameraSequence } from '../engine/stepCamera';
+import { computeAutoPlacementOffsetsForSequence, computeSubassemblyAttachmentOffsets } from '../engine/placementArrows';
+import {
+  buildPhysicalVerticalPrereqMap,
+  classifySidewaysCapability,
+  createHorizontalFastenerGuards,
+  minSubBoxGap,
+  partsPhysicallyTouch,
+  transformLocalBox6ToWorld,
+} from '../engine/partContact';
+import {
+  analyzeUndersideAssembly,
+  buildInvertedVerticalPrereqMap,
+  collectCapInnerAttachments,
+  isLooseHoleBearing,
+  isStrictDeckUndersidePart,
+} from '../engine/undersideAssembly';
+import {
+  analyzeTiltedHingedAssemblies,
+} from '../engine/hingedAssembly';
+import { buildSmartAutoPageContext } from '../engine/pageLayout';
+import { COLORS, isBrickLinkTorsoAssemblyId, normId, resolveColorInfo } from './catalog';
+import { R_ID, hexToRgb255, m3v, mat3Mul, xformNorm, xformPt } from './math3d';
+
+
+export interface ModelParserDeps {
+  clearMinifigDiagramCaches: () => void;
+  compileEmbeddedDat: (partId: string) => any;
+  compositePartDefs: Map<string, any>;
+  computePageFrameDimensions: () => any;
+  embeddedDatCompiled: Map<string, any>;
+  embeddedDatRaw: Map<string, any>;
+  embeddedDatTitles: Map<string, string>;
+  movedToAliases: Map<string, string>;
+  overviewThumbCache: any;
+  pliThumbCache: Map<string, any>;
+  resolvePart: (partId: string) => any;
+  state: any;
+  submodelThumbCache: Map<string, any>;
+  userLibRaw: Map<string, any>;
+}
+
+export function createModelParser(deps: ModelParserDeps) {
+  const {
+    clearMinifigDiagramCaches,
+    compileEmbeddedDat,
+    compositePartDefs,
+    computePageFrameDimensions,
+    embeddedDatCompiled,
+    embeddedDatRaw,
+    embeddedDatTitles,
+    movedToAliases,
+    overviewThumbCache,
+    pliThumbCache,
+    resolvePart,
+    userLibRaw,
+  } = deps;
+
+// 3. STUDIO .io PARSER WITH PRE-ASSEMBLED MINIFIGURE FUSION + ZERO-FLOATING STEP GENERATOR
+// =========================================================================
+function splitMpd(src: any, fallbackName: any) {
+  const map = new Map<any, any>();
+  const lines = src.replace(/^\uFEFF/, '').split(/\r?\n/);
+  let name = fallbackName, buf: any[] = [], sawFile = false;
+  let dataName: any = null, dataChunks: any[] = [];
+  const flushFile = () => { if (buf.length > 0 && name) map.set(normalizeMpdSubfileKey(name), { name, lines: buf }); };
+  const flushData = () => {
+    if (dataName && dataChunks.length > 0) {
+      textureStore.registerBase64Texture(dataChunks.join(''), { name: dataName, source: 'embedded' });
+    }
+    dataName = null;
+    dataChunks = [];
+  };
+  for (const raw of lines) {
+    const l = raw.trim(); if (!l) continue;
+    const mFile = l.match(/^0\s+FILE\s+(.+)$/i);
+    if (mFile) {
+      flushData();
+      // Ignore comment-only preambles before the first `0 FILE` so the first real subfile becomes root
+      if (sawFile || (buf.length > 0 && hasMpdGeometryOrPartLines(buf))) flushFile();
+      sawFile = true;
+      name = mFile[1].trim();
+      buf = [];
+      continue;
+    }
+    const mData = l.match(/^0\s+!DATA\s+(.+)$/i);
+    if (mData) {
+      flushData();
+      if (sawFile || (buf.length > 0 && hasMpdGeometryOrPartLines(buf))) flushFile();
+      sawFile = true;
+      name = null;
+      buf = [];
+      dataName = mData[1].trim();
+      dataChunks = [];
+      continue;
+    }
+    if (/^0\s+NOFILE\b/i.test(l)) { flushData(); flushFile(); name = null; buf = []; continue; }
+    if (dataName) {
+      const mChunk = l.match(/^0\s+!:\s*(.+)$/);
+      if (mChunk) dataChunks.push(mChunk[1].trim());
+      continue;
+    }
+    if (!name) name = fallbackName;
+    buf.push(l);
+  }
+  flushData();
+  flushFile();
+  return map;
+}
+
+function registerEmbeddedDatEntry(sf: any, source: 'embedded' | 'library' = 'embedded') {
+  const nk = normId(sf.name);
+  const movedTarget = extractMovedToTarget(sf.lines);
+  if (movedTarget && movedTarget !== nk) movedToAliases.set(nk, movedTarget);
+  const cleanTitle = extractCleanDatTitle(sf.lines);
+  const title = cleanTitle || cleanSubName(sf.name);
+  embeddedDatRaw.set(nk, sf.lines);
+  if (cleanTitle || !movedTarget) embeddedDatTitles.set(nk, title);
+  textureStore.scanDatLinesForTextures(sf.lines, source);
+  // Also alias BrickLink Studio `0 BL_Item_No <id>` so model.ldr refs like `3626pb3988` resolve directly to `bl_3626pb3988`
+  for (let i = 0; i < Math.min(sf.lines.length, 16); i++) {
+    const mBl = sf.lines[i].match(/^0\s+BL_Item_No\s+(\S+)/i);
+    if (mBl && mBl[1] && mBl[1] !== '-1') {
+      const alias = normId(mBl[1]);
+      if (alias && alias !== nk && !embeddedDatRaw.has(alias)) {
+        embeddedDatRaw.set(alias, sf.lines);
+        if (cleanTitle || !movedTarget) embeddedDatTitles.set(alias, title);
+      }
+      break;
+    }
+  }
+}
+
+function cleanSubName(raw: any) {
+  return String(raw || 'Main Build').replace(/\.(ldr|mpd|io)$/i,'').replace(/\s+copy(\s*\d+)?$/i,'').trim() || 'Main Build';
+}
+
+function isAssemblySubfile(sf: any) {
+  if (!sf) return false;
+  if (sf.lines.some((l: any) => /^0\s+IsAssembly\s+True/i.test(l))) return true;
+  if (sf.lines.some((l: any) => /^0\s+FlexibleBrick:/i.test(l))) return true;
+  const nk = normId(sf.name);
+  if (/^(bl_)?(973|76382|3815|970|970c|3815c)[a-z0-9_]*c\d+/i.test(nk)) return true;
+  return false;
+}
+
+function getSubfileTitle(sf: any) {
+  return extractCleanDatTitle(sf.lines) || cleanSubName(sf.name);
+}
+
+async function readZipEntryBytes(bytes: any, view: any, entry: any) {
+  if (entry.flags & 1) throw new Error('This .io file uses legacy Studio encryption. Re-save in Studio 2.x or export as .ldr.');
+  const lOff = entry.localOffset;
+  const dataStart = lOff + 30 + view.getUint16(lOff + 26, true) + view.getUint16(lOff + 28, true);
+  const compBytes = bytes.subarray(dataStart, dataStart + entry.compSize);
+  if (entry.method === 0) return compBytes;
+  if (entry.method === 8) {
+    const stream = new Blob([compBytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  throw new Error(`Unsupported ZIP method (${entry.method}).`);
+}
+
+async function readZipEntryText(bytes: any, view: any, entry: any) {
+  const u8 = await readZipEntryBytes(bytes, view, entry);
+  return new TextDecoder().decode(u8);
+}
+
+function bytesToBase64(u8: any) {
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < u8.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, u8.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+async function extractIoArchive(arrayBuffer: any) {
+  const bytes = new Uint8Array(arrayBuffer);
+  const view = new DataView(arrayBuffer);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('Not a valid BrickLink Studio (.io) archive.');
+  const cdCount = view.getUint16(eocd + 10, true);
+  let ptr = view.getUint32(eocd + 16, true);
+  const entries: any[] = [];
+  for (let i = 0; i < cdCount; i++) {
+    if (view.getUint32(ptr, true) !== 0x02014b50) break;
+    const flags = view.getUint16(ptr + 8, true);
+    const method = view.getUint16(ptr + 10, true);
+    const compSize = view.getUint32(ptr + 20, true);
+    const nameLen = view.getUint16(ptr + 28, true);
+    const extraLen = view.getUint16(ptr + 30, true);
+    const commentLen = view.getUint16(ptr + 32, true);
+    const localOffset = view.getUint32(ptr + 42, true);
+    const name = new TextDecoder().decode(bytes.subarray(ptr + 46, ptr + 46 + nameLen));
+    entries.push({ name, flags, method, compSize, localOffset });
+    ptr += 46 + nameLen + extraLen + commentLen;
+  }
+
+  const pick = (target: any) => entries.find((e: any) => e.name.toLowerCase().split('/').pop() === target);
+  const m1Entry = pick('model.ldr') || pick('modelv2.ldr') || entries.find((e: any) => /\.(ldr|mpd)$/i.test(e.name));
+  const m2Entry = pick('model2.ldr');
+  if (!m1Entry && !m2Entry) throw new Error('Could not find model.ldr inside this .io file.');
+
+  const texEntries = entries.filter((ent: any) => {
+    const baseName = ent.name.toLowerCase().split('/').pop() || '';
+    return /\.(png|jpg|jpeg|webp)$/i.test(baseName) && baseName !== 'thumbnail.png' && !(ent.flags & 1);
+  });
+
+  const [m1Text, m2Text, decodedTexList] = await Promise.all([
+    m1Entry ? readZipEntryText(bytes, view, m1Entry) : Promise.resolve(''),
+    m2Entry ? readZipEntryText(bytes, view, m2Entry) : Promise.resolve(''),
+    Promise.all(
+      texEntries.map(async (ent: any) => {
+        try {
+          const u8 = await readZipEntryBytes(bytes, view, ent);
+          return u8.length > 24 ? { name: ent.name, b64: bytesToBase64(u8) } : null;
+        } catch (_) {
+          return null;
+        }
+      }),
+    ),
+  ]);
+
+  embeddedDatRaw.clear(); embeddedDatTitles.clear(); embeddedDatCompiled.clear(); compositePartDefs.clear(); pliThumbCache.clear(); deps.submodelThumbCache.clear(); clearMinifigDiagramCaches(); overviewThumbCache.bumpEpoch();
+  textureStore.clearEmbedded();
+
+  const embeddedTexKeys: any[] = [];
+  for (const item of decodedTexList) {
+    if (!item) continue;
+    const key = textureStore.registerBase64Texture(item.b64, { name: item.name, source: 'embedded' });
+    if (key) embeddedTexKeys.push(key);
+  }
+
+  if (m2Text) {
+    const m2Map = splitMpd(m2Text, 'model2.ldr');
+    for (const sf of m2Map.values()) {
+      const isPart = sf.name.toLowerCase().endsWith('.dat') || sf.lines.some((l: any) => /^0\s+IsSubModel\s+False/i.test(l));
+      if (isPart) {
+        registerEmbeddedDatEntry({ ...sf, lines: convertStudioDatLinesToLDraw(sf.lines) }, 'embedded');
+      }
+    }
+  }
+  const allEmbeddedKeys = new Set<any>(embeddedTexKeys);
+  for (const t of textureStore.exportEmbeddedTextures()) {
+    const rec = textureStore.lookupByName(t.names[0] || '');
+    if (rec?.texKey) allEmbeddedKeys.add(rec.texKey);
+  }
+  await textureStore.predecodeKeys(allEmbeddedKeys);
+  return { m1Text, m2Text };
+}
+
+function flattenMpd(source: any, fileName: any, useIsSubModelFlag = false) {
+  const subfiles = splitMpd(source, fileName);
+  const root = subfiles.values().next().value;
+  if (!root) return { parts: [], hasSteps: false, submodelCount: 0 };
+  const parts: any[] = [];
+  let hasSteps = false, submodelCount = 0, seq = 0, asmSeq = 0, subInstSeq = 0;
+
+  const visit = (sf: any, px: any, py: any, pz: any, pm: any, parentCol: any, topSub: any, depth: any, assemblyTag: any, subChain: any) => {
+    if (!sf || depth > 18) return;
+    let stepIdx = 0;
+    for (const line of sf.lines) {
+      if (/^0\s+STEP\b/i.test(line)) { stepIdx++; hasSteps = true; continue; }
+      if (!line.startsWith('1 ') && !line.startsWith('11 ')) continue;
+      const t = line.split(/\s+/);
+      if (t.length < 15) continue;
+      const c = parseLDrawColorToken(t[1], parentCol);
+      const lx=+t[2], ly=+t[3], lz=+t[4];
+      const lm=[+t[5],+t[6],+t[7], +t[8],+t[9],+t[10], +t[11],+t[12],+t[13]];
+      if ([lx,ly,lz,...lm].some((n: any) => !isFinite(n))) continue;
+      const r = m3v(pm, lx, ly, lz);
+      const wx = px+r[0], wy = py+r[1], wz = pz+r[2];
+      const wm = mat3Mul(pm, lm);
+      const ref = t.slice(14).join(' ').trim();
+      const child = subfiles.get(normalizeMpdSubfileKey(ref));
+
+      // Detect pre-assembled LEGO assemblies (Minifig Torso+Arms+Hands, Hips+Legs) -> tag all children with same assemblyTag!
+      const childIsAsm = !assemblyTag && child && isAssemblySubfile(child);
+      const childLooksLikePart = child && isLDrawPartSubfile(child.name, child.lines);
+      const isChildSub = useIsSubModelFlag
+        ? (child && child.lines.some((l: any) => /^0\s+IsSubModel\s+True/i.test(l)))
+        : (child && (childIsAsm || !childLooksLikePart));
+
+      if (isChildSub && child !== sf) {
+        if (depth === 0 && !childIsAsm) submodelCount++;
+        const nextAsm = childIsAsm
+          ? { id: 'asm_' + (++asmSeq), key: normId(child.name.replace(/\s+copy(\s*\d+)?$/i,'')), name: getSubfileTitle(child), rootPos: [wx, -wy, -wz] }
+          : assemblyTag;
+        const cleanName = cleanSubName(child.name);
+        const nextChain = childIsAsm ? subChain : [...subChain, { name: cleanName, instId: ++subInstSeq }];
+        visit(child, wx, wy, wz, wm, c, topSub || (childIsAsm ? null : cleanName), depth + 1, nextAsm, nextChain);
+      } else {
+        parts.push({
+          id: 'imp_' + (++seq),
+          p: normId(ref),
+          c,
+          x: wx, y: -wy, z: -wz,
+          m: [wm[0],-wm[1],-wm[2], -wm[3],wm[4],wm[5], -wm[6],wm[7],wm[8]],
+          sub: topSub || 'Main Build',
+          subChain,
+          origStep: stepIdx,
+          asm: assemblyTag || null,
+        });
+      }
+    }
+  };
+  visit(root, 0, 0, 0, R_ID, 71, null, 0, null, []);
+  return { parts, hasSteps, submodelCount };
+}
+
+// Fuse tagged pre-assembled minifigure parts (Torso+Arms+Hands -> 1 piece, Hips+Legs -> 1 piece)!
+function fuseAssemblies(rawParts: any) {
+  const out: any[] = [];
+  const asmMap = new Map<any, any>();
+  for (const p of rawParts) {
+    if (p.asm) {
+      let group = asmMap.get(p.asm.id);
+      if (!group) {
+        const compKey = 'asm_' + p.asm.key + '_' + p.c;
+        compositePartDefs.set(compKey, { name: p.asm.name });
+        group = {
+          id: p.asm.id,
+          p: compKey,
+          c: p.c,
+          x: p.asm.rootPos[0], y: p.asm.rootPos[1], z: p.asm.rootPos[2],
+          m: R_ID,
+          sub: p.sub,
+          subChain: p.subChain || [],
+          origStep: p.origStep,
+          children: [],
+        };
+        asmMap.set(p.asm.id, group);
+        out.push(group);
+      }
+      group.children.push(p);
+    } else {
+      out.push(p);
+    }
+  }
+  // Center composite root coordinates on average of children for clean thumbnails & arrows
+  for (const g of asmMap.values()) {
+    let sx=0, sy=0, sz=0;
+    for (const c of g.children) { sx += c.x; sy += c.y; sz += c.z; }
+    g.x = sx / g.children.length; g.y = sy / g.children.length; g.z = sz / g.children.length;
+  }
+  return out;
+}
+
+function parseImportedModel(m1Text: any, m2Text: any, fileName: any) {
+  if (m1Text) {
+    const m1Map = splitMpd(m1Text, fileName);
+    for (const sf of m1Map.values()) {
+      const isEmbeddedPart = isLDrawPartSubfile(sf.name, sf.lines);
+      if (isEmbeddedPart) {
+        const nk = normId(sf.name);
+        if (!embeddedDatRaw.has(nk)) {
+          registerEmbeddedDatEntry(sf, 'embedded');
+        } else {
+          textureStore.scanDatLinesForTextures(sf.lines, 'embedded');
+        }
+      }
+    }
+  }
+  const f1 = m1Text ? flattenMpd(m1Text, fileName, false) : { parts:[], hasSteps:false, submodelCount:0 };
+  const f2 = m2Text ? flattenMpd(m2Text, fileName, true) : { parts:[], hasSteps:false, submodelCount:0 };
+  let rawParts: any;
+  if (f2.parts.length > 0 && f2.parts.length === f1.parts.length) {
+    // 1-to-1 pair: exact .dat meshes & IsAssembly tags from model2.ldr + exact standard LDraw colors from model.ldr!
+    rawParts = f2.parts.map((p2: any, idx: any) => ({ ...p2, c: f1.parts[idx].c, origStep: f1.parts[idx].origStep }));
+  } else if (f1.parts.length > 0) {
+    rawParts = f1.parts;
+  } else {
+    rawParts = f2.parts.map((p2: any) => ({ ...p2, c: mapBrickLinkColorToLDraw(p2.c) }));
+  }
+  if (rawParts.length === 0) throw new Error('No LEGO part placements found inside this file.');
+  const parts = fuseAssemblies(rawParts);
+  return {
+    title: cleanSubName(fileName),
+    parts,
+    hasSteps: f1.hasSteps || f2.hasSteps,
+    submodelCount: Math.max(f1.submodelCount, f2.submodelCount),
+  };
+}
+
+function computeLeafWorldBox(part: any) {
+  const compiled = compileEmbeddedDat(part.p);
+  let lMin: any, lMax: any;
+  if (compiled) { lMin = compiled.min; lMax = compiled.max; }
+  else {
+    const def = resolvePart(part.p);
+    const hx = (def.sx*20)/2, hz = (def.sz*20)/2;
+    if (def.shape === 'mf_torso_body') {
+      lMin = [-19, -32, -10];
+      lMax = [19, 11.2, 10];
+    } else if (def.shape === 'mf_torso') {
+      const sh = isBrickLinkTorsoAssemblyId(normId(part.p)) ? [-20, 32, -10] : [0, 0, 0];
+      lMin = [sh[0] - 27, sh[1] - 32, sh[2] - 10];
+      lMax = [sh[0] + 27, sh[1] + 11.2, sh[2] + 19];
+    } else if (def.shape === 'mf_head') {
+      lMin = [-12.6, -24, -12.6];
+      lMax = [12.6, 4.2, 12.6];
+    } else {
+      lMin = [-hx, -def.h, -hz]; lMax = [hx, def.studs ? 4 : 0, hz];
+    }
+  }
+  let mn=[Infinity,Infinity,Infinity], mx=[-Infinity,-Infinity,-Infinity];
+  for (const x of [lMin[0],lMax[0]]) for (const y of [lMin[1],lMax[1]]) for (const z of [lMin[2],lMax[2]]) {
+    const w = xformPt([x,y,z], part.m || R_ID, part.x, part.y, part.z, 0);
+    if(w[0]<mn[0])mn[0]=w[0]; if(w[1]<mn[1])mn[1]=w[1]; if(w[2]<mn[2])mn[2]=w[2];
+    if(w[0]>mx[0])mx[0]=w[0]; if(w[1]>mx[1])mx[1]=w[1]; if(w[2]>mx[2])mx[2]=w[2];
+  }
+  return { min: mn, max: mx, center: [(mn[0]+mx[0])/2, (mn[1]+mx[1])/2, (mn[2]+mx[2])/2] };
+}
+
+function computeWorldBox(part: any) {
+  if (part.children && part.children.length > 0) {
+    let mn=[Infinity,Infinity,Infinity], mx=[-Infinity,-Infinity,-Infinity];
+    for (const ch of part.children) {
+      const b = computeLeafWorldBox(ch);
+      for (let k=0;k<3;k++) { if(b.min[k]<mn[k])mn[k]=b.min[k]; if(b.max[k]>mx[k])mx[k]=b.max[k]; }
+    }
+    return { min: mn, max: mx, center: [(mn[0]+mx[0])/2, (mn[1]+mx[1])/2, (mn[2]+mx[2])/2] };
+  }
+  return computeLeafWorldBox(part);
+}
+
+function computeLeafWorldSubBoxes(leaf: any) {
+  const compiled = compileEmbeddedDat(leaf.p);
+  if (!compiled || !compiled.subBoxes || compiled.subBoxes.length <= 1) return null;
+  const m = leaf.m || R_ID;
+  return compiled.subBoxes.map((sb: any) => transformLocalBox6ToWorld(sb, m, leaf.x, leaf.y, leaf.z));
+}
+
+function computeWorldSubBoxes(part: any) {
+  if (part.children && part.children.length > 0) {
+    const nonWheelChildren = part.children.filter((ch: any) => classifyPartRole(ch) !== 'wheel');
+    const activeChildren = nonWheelChildren.length > 0 ? nonWheelChildren : part.children;
+    const out: any[] = [];
+    for (const ch of activeChildren) {
+      const subs = computeLeafWorldSubBoxes(ch);
+      if (subs) out.push(...subs);
+      else out.push(computeLeafWorldBox(ch));
+    }
+    return out.length > 1 ? out : null;
+  }
+  return computeLeafWorldSubBoxes(part);
+}
+
+// Identify wheels, wheel holders, axles, and loose accessories so Step 1 NEVER starts on a floating wheel!
+function classifyPartRole(part: any) {
+  const k = normId(part.p);
+  const name = (resolvePart(part.p).name || '').toLowerCase();
+  if (/^(?:bl_)?(?:38339|2878|4025|4092|65632|28740|bb892|88011|88002)(?:c\d+)?[a-z]?$/.test(k) ||
+      /wheel\s*holder|bogie\s*(?:plate|holder)|train\s*motor/i.test(name)) {
+    return 'wheel_holder';
+  }
+  if (/^(?:bl_)?(?:38340|55423|57878|50254|2928|4180|7049|73983|85489|65734|65735|64711)(?:c\d+)?[a-z]?$/.test(k) ||
+      (/\b(wheel|tire|tyre|rim)\b/.test(name) && !/holder|bogie|motor|plate|brick|arch|fender|mudguard|steering|ship|cog|gear|pulley|knob\s+wheel|belt\s+wheel/.test(name))) {
+    return 'wheel';
+  }
+  if (/^(?:bl_)?(?:32062|4519|3705|32073|3706|44294|3707|60485|3737|23948|3708|50451|50450|6587|24316|87083|15462|32209|55013)[a-z]?$/.test(k) ||
+      (/\baxle\b/.test(name) && !/hole|brick|plate|wheel|connector|hub|frame|beam|liftarm|bush|gear|cam|holder|steering/.test(name))) {
+    return 'axle';
+  }
+  if (/^(?:bl_)?(?:2780|3673|4274|89678|3749|6558|32054|43093|15100|11214|61332|32556|6628|18651|22961|6562|4459|32138|65098|80477)[a-z]?$/.test(k) ||
+      (/\bpin\b/.test(name) && !/hole|slot|brick|plate|tile|beam|liftarm|bogie|wheel|holder|connector|hub|frame|turntable|hinge|panel|slope|bracket|arch|wedge|motor|gear|pulley|steering|bar\s+holder|minifig/.test(name))) {
+    return 'pin';
+  }
+  if (classifyMinifigGroupKind(part, (pid: any) => resolvePart(pid).name) !== null) return 'figure';
+  if (/plate|brick|tile|frame|base|beam|liftarm|chassis|slope|panel|bracket|hinge|turntable/.test(name)) return 'structural';
+  return 'detail';
+}
+
+// Detect smooth finish tiles & sideways (SNOT) decorative cladding that should NOT
+// stick out/hang in mid-air before the structural walls & supports behind their full height are built.
+function isSidewaysCladdingPart(part: any, box: any) {
+  if (!part || part.children) return false;
+  const m = part.m || R_ID;
+  const isSideways = Math.abs(m[4]) < 0.5; // local +Y stud axis rotated sideways (SNOT)
+  const def = resolvePart(part.p);
+  const name = (def.name || '').toLowerCase();
+  const isSmoothTile = /\btile\b/.test(name) && !/clip|hinge|bar|holder|handle|modified|turntable/.test(name);
+  const isFinishCladding = isSmoothTile || (def.studs === false && !/wheel|tire|tyre|rim|axle|pin|bar|rod|technic|bracket|hinge|clip|holder|window|door|seat|chair|steering/.test(name));
+  const dy = box ? (box.max[1] - box.min[1]) : 0;
+  return (isSideways && isFinishCladding) || (isSmoothTile && dy > 20);
+}
+
+// Effective build-layer height for bottom-up ordering:
+// Upright bricks build from their bottom (min.y); sideways/vertical cladding tiles wait for their TOP (max.y)
+// so walls and upper SNOT anchors behind them are solidly in place first.
+function computeBuildLayerY(part: any, box: any) {
+  if (isSidewaysCladdingPart(part, box)) return box.max[1] + 8;
+  const def = resolvePart(part.p);
+  const name = (def.name || '').toLowerCase();
+  const isSmoothTile = /\btile\b/.test(name) && !/clip|hinge|bar|holder|handle|modified|turntable/.test(name);
+  return isSmoothTile ? box.min[1] + 6 : box.min[1];
+}
+
+// Returns true when a tall vertical/sideways cladding tile still has unplaced non-cladding wall/SNOT
+// supports along its upper half (prevents sticking a tall tile straight up into empty air).
+function isCladdingWaitingForUpperSupport(idx: any, claddingFlags: any, boxes: any, adj: any, placed: any) {
+  if (!claddingFlags[idx]) return false;
+  const b = boxes[idx];
+  if (b.max[1] - b.min[1] <= 24) return false;
+  const upperNbs = adj[idx].filter((nb: any) => boxes[nb].max[1] >= b.center[1] && !claddingFlags[nb]);
+  if (upperNbs.length === 0) return false;
+  return !upperNbs.some((nb: any) => placed.has(nb));
+}
+
+// Classify sideways flush-contact capability for non-interlocking grazing checks:
+// - Wheel holders (e.g. 38339/2878) NEVER connect via flush side walls (wheels use wheel<->holder).
+// - Compiled .dat upright SNOT bricks & brackets connect via real 4 LDU side-stud 3-axis interlocking,
+//   NEVER by flush side-by-side grazing next to another bracket or wheel holder.
+// - Two sideways plates/tiles sitting edge-to-edge NEVER connect via flush grazing.
+function canConnectSideways(part: any, role: any) {
+  if (!part) return 'none';
+  const m = part.m || R_ID;
+  const def = resolvePart(part.p);
+  return classifySidewaysCapability({
+    partId: normId(part.p),
+    partName: def.name || '',
+    shape: def.shape || '',
+    role,
+    isSideways: Math.abs(m[4]) < 0.5,
+    hasCompiledMesh: Boolean(compileEmbeddedDat(part.p)),
+  });
+}
+
+// Returns true for flat upright studless tiles (e.g. Tile 1x2, Tile 2x2, Round Tile 2x2 w/ Hole)
+// whose smooth top face has zero studs and therefore cannot structurally clutch bricks placed on top.
+function isSmoothStudlessTopPart(part: any, box: any, role: any, sideCap = 'none') {
+  if (!part || !box) return false;
+  if (part.children && part.children.length > 0) return false;
+  if (role === 'figure' || role === 'wheel' || role === 'axle' || role === 'pin' || role === 'wheel_holder') {
+    return false;
+  }
+  if (sideCap && sideCap !== 'none') return false;
+  const m = part.m || R_ID;
+  if (m[4] < 0.7) return false;
+  const h = box.max[1] - box.min[1];
+  if (h > 10.5) return false;
+  const def = resolvePart(part.p);
+  const name = (def?.name || '').toLowerCase();
+  if (/\b(?:jumper|turntable|clip|hinge|bar|bracket|handle|hook|lever|stud)\b/.test(name)) {
+    return false;
+  }
+  const compiled = compileEmbeddedDat(part.p);
+  if (compiled) {
+    if (compiled.studs && compiled.studs.length > 0) {
+      for (let i = 0; i < compiled.studs.length; i++) {
+        const st = compiled.studs[i];
+        const wn = xformNorm([st[3], st[4], st[5]], m, 0);
+        if (wn[1] >= 0.5) return false;
+      }
+      return true;
+    }
+    return def?.studs === false || /\btile\b/.test(name);
+  }
+  return def?.studs === false;
+}
+
+// Compute world-space upward top stud positions for upright bricks/plates/slopes so
+// vertical stacking verifies real stud engagement rather than outer AABB grazing over a sloped ramp.
+function computePartUpwardStuds(part: any, box: any, role: any) {
+  if (!part || !box) return null;
+  if (part.children && part.children.length > 0) return null;
+  if (role === 'figure' || role === 'wheel' || role === 'axle' || role === 'pin' || role === 'wheel_holder') {
+    return null;
+  }
+  const m = part.m || R_ID;
+  if (m[4] < 0.7) return null;
+  const def = resolvePart(part.p);
+  const name = (def?.name || '').toLowerCase();
+  if (/\b(?:turntable|clip|hinge|bar|bracket|handle|hook|lever|coupler|socket|ball|magnet|window|door|glass|panel|frame)\b/.test(name)) {
+    return null;
+  }
+  const compiled = compileEmbeddedDat(part.p);
+  if (compiled) {
+    if (!compiled.studs || compiled.studs.length === 0 || compiled.studs.length > 256) return null;
+    const out: any[] = [];
+    const ox = part.x || 0, oy = part.y || 0, oz = part.z || 0;
+    for (let i = 0; i < compiled.studs.length; i++) {
+      const st = compiled.studs[i];
+      const wn = xformNorm([st[3], st[4], st[5]], m, 0);
+      if (wn[1] >= 0.7) {
+        const wp = xformPt([st[0], st[1], st[2]], m, ox, oy, oz, 0);
+        out.push(wp);
+      }
+    }
+    return out.length > 0 ? out : null;
+  }
+  if (def && def.studs && def.shape === 'slope' && def.topStudsX && def.topStudsX < def.sx) {
+    const sx = Math.round(def.sx), sz = Math.round(def.sz);
+    const startX = -((sx - 1) * 20) / 2, startZ = -((sz - 1) * 20) / 2;
+    const out: any[] = [];
+    const ox = part.x || 0, oy = part.y || 0, oz = part.z || 0;
+    for (let ix = 0; ix < def.topStudsX; ix++) {
+      for (let iz = 0; iz < sz; iz++) {
+        out.push(xformPt([startX + ix * 20, 0, startZ + iz * 20], m, ox, oy, oz, 0));
+      }
+    }
+    return out.length > 0 ? out : null;
+  }
+  return null;
+}
+
+// Compute tight world-space bottom footprint for upright parts whose underside is narrower
+// than their outer AABB (e.g. inverted 45-degree slopes 3665/3660).
+function computePartBottomFootprint(part: any, box: any, role: any) {
+  if (!part || !box) return null;
+  if (part.children && part.children.length > 0) return null;
+  if (role === 'figure' || role === 'wheel' || role === 'axle' || role === 'pin' || role === 'wheel_holder') {
+    return null;
+  }
+  const m = part.m || R_ID;
+  if (m[4] < 0.7) return null;
+  const compiled = compileEmbeddedDat(part.p);
+  if (compiled) {
+    if (!compiled.bottomBox) return null;
+    return transformLocalBox6ToWorld(compiled.bottomBox, m, part.x || 0, part.y || 0, part.z || 0);
+  }
+  const def = resolvePart(part.p);
+  if (def && def.shape === 'slope_inv' && def.sx > 1.3) {
+    const w = def.sx * 20, d = def.sz * 20, h = def.h;
+    return transformLocalBox6ToWorld(
+      [-w / 2, -h, -d / 2, -w / 2 + 20, -h + 4, d / 2],
+      m,
+      part.x || 0,
+      part.y || 0,
+      part.z || 0,
+    );
+  }
+  return null;
+}
+
+// Strict LEGO clutch contact check:
+// - Train wheels attach ONLY to wheel holders or Technic axles.
+// - Smooth studless tiles cannot structurally clutch bricks resting on their top face.
+// - Upright bricks/plates/slopes/tiles connect via vertical stud footprint overlap (ovX >= 3 && ovZ >= 3),
+//   NOT by grazing smooth vertical side walls or hovering over studless sloped ramps.
+// - Sideways contacts require either 3-axis interlocking (SNOT studs/pins/clips engaged >= 1.5 LDU)
+//   or BOTH parts having sideways/SNOT/clip/hinge/window connection capability.
+function boxesPhysicallyTouch(a: any, b: any, roleA: any, roleB: any, sideCapA = true, sideCapB = true, subA: any = null, subB: any = null, smoothTopA = false, smoothTopB = false, topStudsA: any = null, topStudsB: any = null, bottomFootA: any = null, bottomFootB: any = null) {
+  return partsPhysicallyTouch(a, b, subA, subB, roleA, roleB, sideCapA, sideCapB, smoothTopA, smoothTopB, topStudsA, topStudsB, bottomFootA, bottomFootB);
+}
+
+function mat3Transpose(m: any) {
+  return [m[0],m[3],m[6], m[1],m[4],m[7], m[2],m[5],m[8]];
+}
+function mat3Det(m: any) {
+  return m[0]*(m[4]*m[8]-m[5]*m[7]) - m[1]*(m[3]*m[8]-m[5]*m[6]) + m[2]*(m[3]*m[7]-m[4]*m[6]);
+}
+
+// Normalize a single canonical copy of a submodel to centered local coordinates (bottom at y=0)
+function normalizeCanonicalSubParts(rawList: any, prefix: any) {
+  let mnX = Infinity, mnY = Infinity, mnZ = Infinity, mxX = -Infinity, mxZ = -Infinity;
+  for (const p of rawList) {
+    const b = computeWorldBox(p);
+    if (b.min[0] < mnX) mnX = b.min[0]; if (b.max[0] > mxX) mxX = b.max[0];
+    if (b.min[1] < mnY) mnY = b.min[1];
+    if (b.min[2] < mnZ) mnZ = b.min[2]; if (b.max[2] > mxZ) mxZ = b.max[2];
+  }
+  const cx = isFinite(mnX) ? (mnX + mxX) / 2 : 0;
+  const cy = isFinite(mnY) ? mnY : 0;
+  const cz = isFinite(mnZ) ? (mnZ + mxZ) / 2 : 0;
+  return rawList.map((p: any, idx: any) => ({
+    ...p,
+    id: `${prefix}_c${idx}`,
+    x: p.x - cx,
+    y: p.y - cy,
+    z: p.z - cz,
+    children: p.children ? p.children.map((ch: any, ci: any) => ({
+      ...ch,
+      id: `${prefix}_c${idx}_${ci}`,
+      x: ch.x - cx,
+      y: ch.y - cy,
+      z: ch.z - cz,
+    })) : undefined,
+  }));
+}
+
+function getPartWorldHeadedShaftDir(part: any) {
+  if (!part || (part.children && part.children.length > 0)) return null;
+  const compiled = compileEmbeddedDat(part.p);
+  if (!compiled || !compiled.headedShaftDir) return null;
+  const wd = xformNorm(compiled.headedShaftDir, part.m || R_ID, 0);
+  const len = Math.hypot(wd[0], wd[1], wd[2]);
+  if (len < 1e-5) return null;
+  return [wd[0] / len, wd[1] / len, wd[2] / len];
+}
+
+function rotatePart180X(p: any) {
+  const m = p.m || R_ID;
+  const rotM = [
+    m[0], m[1], m[2],
+    -m[3], -m[4], -m[5],
+    -m[6], -m[7], -m[8],
+  ];
+  return {
+    ...p,
+    y: -p.y,
+    z: -p.z,
+    m: rotM,
+    children: p.children ? p.children.map(rotatePart180X) : undefined,
+  };
+}
+
+function rotateCanonicalParts180X(rawList: any, prefix: any) {
+  return normalizeCanonicalSubParts(rawList.map(rotatePart180X), prefix);
+}
+
+function autoNameDuplicateSubmodel(indices: any, parts: any, fallbackNum: any) {
+  const names = indices.map((i: any) => (resolvePart(parts[i].p).name || '').toLowerCase());
+  if (names.some((n: any) => /wheel|bogie/.test(n))) return 'Wheel Assembly';
+  if (names.some((n: any) => /window|glass|windscreen/.test(n))) return 'Window Module';
+  if (names.some((n: any) => /door/.test(n))) return 'Door Assembly';
+  if (names.some((n: any) => /seat|chair/.test(n))) return 'Seat Assembly';
+  if (names.some((n: any) => /bracket|hinge|clip/.test(n))) return 'Side Assembly';
+  if (names.some((n: any) => /slope|wedge|arch/.test(n))) return 'Body Module';
+  return `Submodel ${fallbackNum}`;
+}
+
+// Detect duplicate submodels AUTOMATICALLY:
+// Stage 1: Explicit file submodels (.io / .mpd) appearing >= 2 times
+// Stage 2: Submodel-agnostic geometric rigid-body duplicate detection on remaining bricks!
+function detectDuplicateSubassemblies(parts: any, boxes: any, adj: any, roles: any) {
+  if (!deps.state.detectDuplicates || parts.length < 6) return [];
+  const maxSubSize = Math.min(36, Math.max(8, Math.floor(parts.length * (parts.length <= 48 ? 0.35 : 0.28))));
+  const candidates: any[] = [];
+
+  // Stage 1: Explicit submodel instances from .io / .mpd files
+  const byInst = new Map<any, any>();
+  for (let i = 0; i < parts.length; i++) {
+    const chain = parts[i].subChain || [];
+    for (const entry of chain) {
+      if (!byInst.has(entry.instId)) byInst.set(entry.instId, { name: entry.name, indices: [] });
+      byInst.get(entry.instId).indices.push(i);
+    }
+  }
+  const byExplicitSig = new Map<any, any>();
+  for (const rec of byInst.values()) {
+    if (rec.indices.length < 2 || rec.indices.length > maxSubSize) continue;
+    if (rec.indices.every((i: any) => roles[i] === 'figure')) continue;
+    const sig = rec.indices.map((i: any) => `${parts[i].p}:${parts[i].c}`).sort().join('|');
+    if (!byExplicitSig.has(sig)) byExplicitSig.set(sig, []);
+    byExplicitSig.get(sig).push(rec);
+  }
+  for (const instList of byExplicitSig.values()) {
+    const disjoint: any[] = [];
+    const seen = new Set<any>();
+    for (const rec of instList) {
+      if (rec.indices.some((i: any) => seen.has(i))) continue;
+      rec.indices.forEach((i: any) => seen.add(i));
+      disjoint.push(rec.indices);
+    }
+    if (disjoint.length >= 2) {
+      const sz = disjoint[0].length;
+      const cleanName = (instList[0].name || 'Submodel').replace(/\s+copy(\s*\d+)?$/i, '').trim() || 'Submodel';
+      candidates.push({
+        name: cleanName,
+        explicit: true,
+        size: sz,
+        count: disjoint.length,
+        savings: (disjoint.length - 1) * sz + 20,
+        instances: disjoint,
+      });
+    }
+  }
+
+  // Stage 2: Automatic geometric rigid-body duplicate detection (works even on flat .ldr files with ZERO submodels!)
+  const byPC = new Map<any, any>();
+  for (let i = 0; i < parts.length; i++) {
+    if (parts[i].children || roles[i] === 'figure') continue;
+    const k = `${parts[i].p}:${parts[i].c}`;
+    if (!byPC.has(k)) byPC.set(k, []);
+    byPC.get(k).push(i);
+  }
+
+  const triedGeoSigs = new Set<any>();
+  for (const idxs of byPC.values()) {
+    if (idxs.length < 2 || idxs.length > 18) continue;
+    const seedA = idxs[0];
+    const mAT = mat3Transpose(parts[seedA].m || R_ID);
+    const maxPairs = Math.min(idxs.length, 8);
+    for (let bi = 1; bi < maxPairs; bi++) {
+      const seedB = idxs[bi];
+      const T = mat3Mul(parts[seedB].m || R_ID, mAT);
+      if (Math.abs(mat3Det(T) - 1) > 0.08) continue;
+      const rA = m3v(T, parts[seedA].x, parts[seedA].y, parts[seedA].z);
+      const tx = parts[seedB].x - rA[0], ty = parts[seedB].y - rA[1], tz = parts[seedB].z - rA[2];
+      if (Math.hypot(tx, ty, tz) < 5) continue;
+
+      const setA = new Set<any>([seedA]), setB = new Set<any>([seedB]);
+      const q = [seedA];
+      while (q.length && setA.size < maxSubSize) {
+        const u = q.shift();
+        for (const nb of adj[u]) {
+          if (setA.has(nb) || setB.has(nb) || parts[nb].children || roles[nb] === 'figure') continue;
+          const pNb = parts[nb];
+          const ru = m3v(T, pNb.x, pNb.y, pNb.z);
+          const ex = ru[0] + tx, ey = ru[1] + ty, ez = ru[2] + tz;
+          const pool = byPC.get(`${pNb.p}:${pNb.c}`);
+          if (!pool) continue;
+          let match = -1, bestD = 3.2;
+          for (const cand of pool) {
+            if (setA.has(cand) || setB.has(cand)) continue;
+            const d = Math.hypot(parts[cand].x - ex, parts[cand].y - ey, parts[cand].z - ez);
+            if (d < bestD) { bestD = d; match = cand; }
+          }
+          if (match >= 0) { setA.add(nb); setB.add(match); q.push(nb); }
+        }
+      }
+
+      if (setA.size >= 3) {
+        const arrA = Array.from<any>(setA).sort((a: any, b: any) => a - b);
+        const geoSig = arrA.join(',');
+        if (triedGeoSigs.has(geoSig)) continue;
+        triedGeoSigs.add(geoSig);
+
+        const instances = [arrA];
+        const used = new Set<any>(arrA);
+        for (const candSeed of idxs) {
+          if (used.has(candSeed)) continue;
+          const Tc = mat3Mul(parts[candSeed].m || R_ID, mAT);
+          if (Math.abs(mat3Det(Tc) - 1) > 0.08) continue;
+          const rc = m3v(Tc, parts[seedA].x, parts[seedA].y, parts[seedA].z);
+          const tcx = parts[candSeed].x - rc[0], tcy = parts[candSeed].y - rc[1], tcz = parts[candSeed].z - rc[2];
+          const matched: any[] = [], localUsed = new Set<any>();
+          let ok = true;
+          for (const u of arrA) {
+            const pu = parts[u];
+            const ru = m3v(Tc, pu.x, pu.y, pu.z);
+            const ex = ru[0] + tcx, ey = ru[1] + tcy, ez = ru[2] + tcz;
+            const pool = byPC.get(`${pu.p}:${pu.c}`);
+            let best = -1, bestD = 3.2;
+            for (const v of pool) {
+              if (used.has(v) || localUsed.has(v)) continue;
+              const d = Math.hypot(parts[v].x - ex, parts[v].y - ey, parts[v].z - ez);
+              if (d < bestD) { bestD = d; best = v; }
+            }
+            if (best < 0) { ok = false; break; }
+            matched.push(best); localUsed.add(best);
+          }
+          if (ok) {
+            instances.push(matched);
+            matched.forEach((v: any) => used.add(v));
+          }
+        }
+        if (instances.length >= 2) {
+          // Reject hollow/carved-out Stage 2 geometric submodels that sandwich external parts
+          // vertically between lower and upper bricks of the submodel (physically impossible to assemble!).
+          let sandwichesExternal = false;
+          for (const inst of instances) {
+            const instSet = new Set<any>(inst);
+            for (let u = 0; u < parts.length; u++) {
+              if (instSet.has(u) || roles[u] === 'wheel' || roles[u] === 'figure') continue;
+              const bu = boxes[u];
+              let hasAbove = false, hasBelow = false;
+              for (const pi of inst) {
+                const bi = boxes[pi];
+                const ovX = Math.min(bu.max[0], bi.max[0]) - Math.max(bu.min[0], bi.min[0]);
+                const ovZ = Math.min(bu.max[2], bi.max[2]) - Math.max(bu.min[2], bi.min[2]);
+                if (ovX < 3.0 || ovZ < 3.0) continue;
+                if (!hasAbove && bi.min[1] >= bu.max[1] - 4.5 && bi.center[1] > bu.center[1] + 2.0 && (bi.min[1] - bu.max[1]) <= 36) hasAbove = true;
+                if (!hasBelow && bu.min[1] >= bi.max[1] - 4.5 && bu.center[1] > bi.center[1] + 2.0 && (bu.min[1] - bi.max[1]) <= 36) hasBelow = true;
+                if (hasAbove && hasBelow) break;
+              }
+              if (hasAbove && hasBelow) { sandwichesExternal = true; break; }
+            }
+            if (sandwichesExternal) break;
+          }
+          if (!sandwichesExternal) {
+            candidates.push({
+              name: null,
+              explicit: false,
+              size: arrA.length,
+              count: instances.length,
+              savings: (instances.length - 1) * arrA.length,
+              instances,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  candidates.sort((a: any, b: any) => (b.explicit ? 1 : 0) - (a.explicit ? 1 : 0) || b.savings - a.savings || b.count - a.count || b.size - a.size);
+  const claimed = new Uint8Array(parts.length);
+  const groups: any[] = [];
+  let gSeq = 0;
+  for (const c of candidates) {
+    if (c.instances.some((inst: any) => inst.some((i: any) => claimed[i]))) continue;
+    c.instances.forEach((inst: any) => inst.forEach((i: any) => { claimed[i] = 1; }));
+    gSeq++;
+    const name = c.name || autoNameDuplicateSubmodel(c.instances[0], parts, gSeq);
+    const gid = `dupsub_${gSeq}`;
+    groups.push({
+      id: gid,
+      name,
+      repeatCount: c.instances.length,
+      instances: c.instances,
+      canonicalParts: normalizeCanonicalSubParts(c.instances[0].map((i: any) => parts[i]), gid),
+    });
+  }
+  return groups;
+}
+
+// Build strict bottom-up vertical prerequisite DAG:
+// belowMap[i] = parts sitting directly underneath `i` that have lower/side support and MUST be
+// placed before `i` (pure top-hung/underside-attached pieces are excluded so they snap cleanly
+// onto the spanning upper plate after it is placed, instead of floating in mid-air before it!).
+function buildVerticalPrereqMap(boxes: any, adj: any, roles: any, claddingFlags: any, activeIndices: any, subBoxes: any = null, smoothTopFlags: any = null) {
+  return buildPhysicalVerticalPrereqMap(boxes, adj, roles, claddingFlags, activeIndices, subBoxes, smoothTopFlags);
+}
+
+// Build bottom-up zero-floating steps for 1 canonical copy of a duplicate submodel or modular section.
+// When a large section has a broad Primary Structural Deck sitting above isolated suspended underside
+// pockets (e.g. hanging underside housings, wheel assemblies, or captured Technic axle mechanisms), it automatically:
+//   0. Pre-builds any multi-part Technic axle/bar mechanisms and cohesive multi-part underside modules as standalone sub-chapters
+//   1. Builds the visible Primary Structural Deck right-side up (deferring hidden underside-only deck plates)
+//   2. Flips the model upside down (side: 'bottom', cue: 'flip_vertical') to place deferred deck-underside plates,
+//      insert pre-built Technic mechanisms into deck holes, and snap completed underside sub-modules into place
+//   3. Flips right-side up (side: 'top', cue: 'flip_vertical') and builds the upper structure bottom-up
+function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCount: any, outPrebuiltSubChapters: any = null) {
+  const n = rawCanonicalParts.length;
+  const roles = rawCanonicalParts.map((p: any) => classifyPartRole(p));
+  const origBoxes = rawCanonicalParts.map((p: any) => computeWorldBox(p));
+  const origSubBoxes = rawCanonicalParts.map((p: any) => computeWorldSubBoxes(p));
+  const origSideCaps = rawCanonicalParts.map((p: any, i: any) => canConnectSideways(p, roles[i]));
+  const origSmoothTopFlags = rawCanonicalParts.map((p: any, i: any) => isSmoothStudlessTopPart(p, origBoxes[i], roles[i], origSideCaps[i]));
+  const origAdj = buildSpatialAdjacency(rawCanonicalParts, origBoxes, roles, origSideCaps, origSubBoxes, origSmoothTopFlags);
+
+  // Detect oblique-tilted hinged assemblies (e.g. angled windshields / hoods / canopies)
+  // so hinge tops snap straight down upright (0°), build straight up-and-down, and tilt into
+  // their final angled pose only AFTER any adjacent roof/frame rest-stop pieces are attached!
+  const hingeInputs = rawCanonicalParts.map((p: any, i: any) => ({
+    index: i,
+    partId: normId(p.p),
+    partName: resolvePart(p.p)?.name || '',
+    role: roles[i],
+    x: p.x || 0,
+    y: p.y || 0,
+    z: p.z || 0,
+    m: p.m || R_ID,
+    box: origBoxes[i],
+  }));
+  const hingePlan = analyzeTiltedHingedAssemblies(hingeInputs, origAdj);
+  const hasHingeTilt = hingePlan.assemblies.length > 0;
+  let canonicalParts = rawCanonicalParts;
+  let boxes = origBoxes;
+  let subBoxes = origSubBoxes;
+  let sideCaps = origSideCaps;
+  let smoothTopFlags = origSmoothTopFlags;
+  let adj = origAdj;
+
+  if (hasHingeTilt) {
+    const uprightByIdx = new Map<any, any>();
+    for (const asm of hingePlan.assemblies) {
+      for (const [idx, xf] of asm.uprightTransforms.entries()) {
+        uprightByIdx.set(idx, xf);
+      }
+    }
+    canonicalParts = rawCanonicalParts.map((p: any, i: any) => {
+      const xf = uprightByIdx.get(i);
+      return xf ? { ...p, x: xf.x, y: xf.y, z: xf.z, m: xf.m } : p;
+    });
+    boxes = canonicalParts.map((p: any) => computeWorldBox(p));
+    subBoxes = canonicalParts.map((p: any) => computeWorldSubBoxes(p));
+    sideCaps = canonicalParts.map((p: any, i: any) => canConnectSideways(p, roles[i]));
+    smoothTopFlags = canonicalParts.map((p: any, i: any) => isSmoothStudlessTopPart(p, boxes[i], roles[i], sideCaps[i]));
+    adj = buildSpatialAdjacency(canonicalParts, boxes, roles, sideCaps, subBoxes, smoothTopFlags);
+  }
+
+  const claddingFlags = canonicalParts.map((p: any, i: any) => isSidewaysCladdingPart(p, boxes[i]));
+  const layerY = canonicalParts.map((p: any, i: any) => computeBuildLayerY(p, boxes[i]));
+  const { belowMap } = buildVerticalPrereqMap(boxes, adj, roles, claddingFlags, undefined, subBoxes, smoothTopFlags);
+
+  // Enforce physical hinge base -> hinge top prerequisites (e.g. 3937 base before 3938/6134 top)
+  for (const [topIdx, baseIdx] of hingePlan.allBasePrereqPairs) {
+    if (!adj[topIdx].includes(baseIdx)) adj[topIdx].push(baseIdx);
+    if (!adj[baseIdx].includes(topIdx)) adj[baseIdx].push(topIdx);
+    if (!belowMap[topIdx].includes(baseIdx)) belowMap[topIdx].push(baseIdx);
+  }
+
+  const fastenerGuards = createHorizontalFastenerGuards(boxes, adj, roles, belowMap);
+  const subDescriptors = canonicalParts.map((p: any, i: any) => ({
+    index: i,
+    partId: normId(p.p),
+    colorId: p.c,
+    sku: `${normId(p.p)}|${p.c}`,
+    role: roles[i],
+    box: boxes[i],
+    layerY: layerY[i],
+    isCladding: claddingFlags[i],
+  }));
+  const subModelBounds = computeBoundsFromBoxes(boxes);
+  let builtBounds: any = null;
+  const builtBoxes: any[] = [];
+  let activeCam = { ...DEFAULT_STUDIO_CAMERA };
+  const placed = new Set<any>();
+  const remaining = new Set<any>(Array.from({ length: n }, (_: any, i: any) => i));
+  const steps: any[] = [];
+  let sNum = 0;
+
+  const emittedHingePoses = new Set<any>();
+  const flushReadyHingePoses = (forceAll = false) => {
+    if (!hasHingeTilt) return;
+    for (const asm of hingePlan.assemblies) {
+      if (emittedHingePoses.has(asm.id)) continue;
+      if (!forceAll) {
+        if (asm.partIndices.some((i: any) => !placed.has(i))) continue;
+        if (asm.restStopIndices.some((i: any) => !placed.has(i))) continue;
+      } else {
+        if (asm.partIndices.some((i: any) => !placed.has(i))) continue;
+      }
+      emittedHingePoses.add(asm.id);
+      const posedParts = asm.partIndices.map((i: any) => rawCanonicalParts[i]);
+      const ghostParts = asm.partIndices.map((i: any) => canonicalParts[i]);
+      for (const i of asm.partIndices) {
+        builtBounds = expandBoundsWithBox(builtBounds, origBoxes[i]);
+        builtBoxes.push(origBoxes[i]);
+      }
+      sNum++;
+      steps.push({
+        id: `${groupId}_hinge_${asm.id}`,
+        num: sNum,
+        side: 'top',
+        corner: activeCam.corner,
+        az: activeCam.az,
+        el: 28,
+        cue: 'none',
+        isHingePoseStep: true,
+        parts: [],
+        hingePose: {
+          id: asm.id,
+          angleDeg: asm.angleDeg,
+          tangent: asm.tangent,
+          partIds: asm.partIndices.map((i: any) => rawCanonicalParts[i].id),
+          posedParts,
+          ghostParts,
+          indicators: asm.indicators,
+        },
+        isSubmodelStep: true,
+      });
+    }
+  };
+
+  const undersideInputs = canonicalParts.map((p: any, i: any) => {
+    const def = resolvePart(p.p);
+    return {
+      index: i,
+      partId: normId(p.p),
+      partName: def?.name || '',
+      shape: def?.shape,
+      hasStuds: def?.studs,
+      role: roles[i],
+      box: boxes[i],
+      isCladding: claddingFlags[i],
+    };
+  });
+  const undersidePlan = analyzeUndersideAssembly(undersideInputs, adj);
+
+  if (undersidePlan.hasSuspendedUnderside) {
+    // Phase 0: Pre-build any multi-part Technic axle/bar mechanisms AND cohesive multi-part
+    // underside structural modules as standalone right-side-up sub-chapters
+    const mechSubMap = new Map<any, any>();
+    const undersideSubMap = new Map<any, any>();
+    if (Array.isArray(outPrebuiltSubChapters)) {
+      for (const mech of undersidePlan.mechanisms) {
+        const mechSubId = `${groupId}_${mech.id}`;
+        let mechCanonical = normalizeCanonicalSubParts(
+          mech.partIndices.map((i: any) => canonicalParts[i]),
+          mechSubId,
+        );
+        // Gravity stability: if net vertical headed shafts (e.g. towball-axles, stop-axles)
+        // have their wide head hanging downward, flip the standalone mechanism 180 deg around X
+        // so the wide head drops in from above and rests stably on the beam by gravity (matching
+        // the flipped underside orientation used when attaching it in Phase 2).
+        let downHeaded = 0;
+        let upHeaded = 0;
+        for (const mp of mechCanonical) {
+          const hd = getPartWorldHeadedShaftDir(mp);
+          if (!hd) continue;
+          if (hd[1] < -0.85) downHeaded++;
+          else if (hd[1] > 0.85) upHeaded++;
+        }
+        if (downHeaded > upHeaded) {
+          mechCanonical = rotateCanonicalParts180X(mechCanonical, mechSubId);
+        }
+        const mechSteps = buildLocalSubmodelSteps(mechCanonical, mechSubId, 1);
+        outPrebuiltSubChapters.push({
+          id: mechSubId,
+          name: mech.name,
+          pieceCount: mech.partIndices.length,
+          canonicalParts: mechCanonical,
+          steps: mechSteps,
+        });
+        mechSubMap.set(mech.id, {
+          id: `${mechSubId}_c0`,
+          subChapterId: mechSubId,
+          name: mech.name,
+          repeatCount: 1,
+          totalRepeatCount: 1,
+          canonicalParts: mechCanonical,
+        });
+      }
+
+      for (const subSpec of undersidePlan.subassemblies || []) {
+        const modSubId = `${groupId}_${subSpec.id}`;
+        const modCanonical = normalizeCanonicalSubParts(
+          subSpec.partIndices.map((i: any) => canonicalParts[i]),
+          modSubId,
+        );
+        const modNestedChapters: any[] = [];
+        const modSteps = buildLocalSubmodelSteps(modCanonical, modSubId, 1, modNestedChapters);
+        outPrebuiltSubChapters.push({
+          id: modSubId,
+          name: subSpec.name,
+          repeatCount: 1,
+          pieceCount: subSpec.partIndices.length,
+          canonicalParts: modCanonical,
+          steps: modSteps,
+          ...(modNestedChapters.length > 0 ? { nestedSubChapters: modNestedChapters } : {}),
+        });
+        undersideSubMap.set(subSpec.id, {
+          id: `${modSubId}_c0`,
+          subChapterId: modSubId,
+          name: subSpec.name,
+          repeatCount: 1,
+          totalRepeatCount: 1,
+          attachVerb: 'Attach',
+          canonicalParts: modCanonical,
+        });
+      }
+    }
+
+    // Phase 1: Build the visible Primary Structural Deck right-side up before flipping.
+    // Respect bottom-up vertical prerequisites within the deck AND defer ONLY genuine
+    // underside-only deck plates (clutched strictly underneath already-placed spanning
+    // deck plates) into Phase 2 — never routing top-of-deck plates into upside-down steps!
+    const deckRem = new Set<any>(undersidePlan.deckPartIndices);
+    const deferredDeckUnderside: any[] = [];
+    while (deckRem.size > 0) {
+      const placedBeforeStep = new Set<any>(placed);
+      const strictUnderInDeck = new Set<any>();
+      if (placedBeforeStep.size > 0) {
+        for (const di of deckRem) {
+          if (isStrictDeckUndersidePart(di, boxes, adj, placedBeforeStep)) {
+            strictUnderInDeck.add(di);
+          }
+        }
+      }
+      const isDeckPrereqGrounded = placedBeforeStep.size > 0
+        ? createGroundedPrereqChecker(adj, belowMap, placedBeforeStep, deckRem)
+        : null;
+      let frontier: any;
+      if (placed.size === 0) {
+        const unblockedFirst = Array.from<any>(deckRem).filter((i: any) => !belowMap[i].some((u: any) => deckRem.has(u)));
+        const pool = unblockedFirst.length > 0 ? unblockedFirst : Array.from<any>(deckRem);
+        pool.sort((a: any, b: any) => layerY[a] - layerY[b]);
+        const minY = layerY[pool[0]];
+        const lowBand = pool.filter((i: any) => layerY[i] <= minY + 16);
+        lowBand.sort((a: any, b: any) => {
+          const sa = (roles[a] === 'structural' ? 50 : 0) + adj[a].length * 6 - (layerY[a] - minY) * 0.8;
+          const sb = (roles[b] === 'structural' ? 50 : 0) + adj[b].length * 6 - (layerY[b] - minY) * 0.8;
+          return sb - sa;
+        });
+        frontier = lowBand;
+      } else {
+        const rawFrontier = Array.from<any>(deckRem).filter((i: any) => adj[i].some((nb: any) => placedBeforeStep.has(nb)));
+        // Deferred underside-only plates sitting below the already-placed deck never block
+        // placing top-of-deck plates on the exposed upper face of the deck!
+        const baseUnblocked = rawFrontier.filter((i: any) =>
+          !belowMap[i].some((u: any) => deckRem.has(u) && !strictUnderInDeck.has(u) && isDeckPrereqGrounded!(u)),
+        );
+        const candFrontier = baseUnblocked.length > 0 ? baseUnblocked : rawFrontier;
+        const uprightFrontier = candFrontier.filter((i: any) => !strictUnderInDeck.has(i));
+        if (uprightFrontier.length > 0) {
+          frontier = uprightFrontier;
+        } else if (rawFrontier.length > 0) {
+          // Only defer genuinely underside-only deck parts to Phase 2 (after flipping over).
+          // Any remaining upper/non-underside deck parts stay in `remaining` for upright Phase 3!
+          for (const remIdx of deckRem) {
+            if (strictUnderInDeck.has(remIdx)) {
+              deferredDeckUnderside.push(remIdx);
+            }
+          }
+          deckRem.clear();
+          break;
+        } else {
+          const nonUnderRem = Array.from<any>(deckRem).filter((i: any) => !strictUnderInDeck.has(i));
+          frontier = (nonUnderRem.length > 0 ? nonUnderRem : Array.from<any>(deckRem)).sort((a: any, b: any) => layerY[a] - layerY[b]);
+        }
+        const skuCountsInBand = new Map<any, any>();
+        const avoidableOverhangSet = new Set<any>();
+        for (const idx of frontier) {
+          const sku = subDescriptors[idx].sku;
+          skuCountsInBand.set(sku, (skuCountsInBand.get(sku) || 0) + 1);
+          if (hasAvoidableOverhang(idx, boxes, adj, placedBeforeStep, deckRem, roles, claddingFlags)) {
+            avoidableOverhangSet.add(idx);
+          }
+        }
+        const refBounds = builtBounds || subModelBounds;
+        frontier.sort((a: any, b: any) => compareFrontierCandidates(subDescriptors[a], subDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet));
+      }
+      const anchor = frontier[0];
+      const anchorY = layerY[anchor];
+      const anchorConnectedToPrev = placedBeforeStep.size > 0 && adj[anchor].some((nb: any) => placedBeforeStep.has(nb));
+      const anchorHasAvoidableOverhang = placedBeforeStep.size > 0 && hasAvoidableOverhang(anchor, boxes, adj, placedBeforeStep, deckRem, roles, claddingFlags);
+      const coPlanarFloorPartners = placedBeforeStep.size === 0
+        ? findCoPlanarFloorFoundation(anchor, deckRem, boxes, adj, roles, claddingFlags, belowMap)
+        : undefined;
+      const stepIdx = selectDynamicStepIndices({
+        anchor,
+        parts: subDescriptors,
+        getEligibleCandidates: (placedInStep: any) =>
+          Array.from<any>(deckRem).filter((i: any) => {
+            if (placedInStep.has(i)) return false;
+            if (Math.abs(layerY[i] - anchorY) > 12) return false;
+            if (placedBeforeStep.size > 0) {
+              if (strictUnderInDeck.has(i)) return false;
+              if (!anchorHasAvoidableOverhang && hasAvoidableOverhang(i, boxes, adj, placedBeforeStep, deckRem, roles, claddingFlags)) return false;
+              if (belowMap[i].some((u: any) => deckRem.has(u) && !strictUnderInDeck.has(u) && !placedBeforeStep.has(u) && isDeckPrereqGrounded!(u))) return false;
+            } else {
+              if (belowMap[i].some((u: any) => deckRem.has(u))) return false;
+              if (coPlanarFloorPartners?.has(i)) return true;
+            }
+            return isCandidateConnectedForStep(i, anchorConnectedToPrev, adj, placedBeforeStep, placedInStep);
+          }),
+        modelBounds: subModelBounds,
+        builtBounds,
+        activeCam,
+        isFirstStep: sNum === 0,
+        totalPartsInScope: n,
+        isSubmodel: true,
+        coPlanarFloorPartners,
+      });
+      for (const i of stepIdx) { deckRem.delete(i); remaining.delete(i); placed.add(i); }
+      const stepBoxes = stepIdx.map((i: any) => boxes[i]);
+      const camChoice = chooseStickyStepCamera(stepBoxes, builtBoxes, builtBounds, activeCam);
+      activeCam = { side: camChoice.side, corner: camChoice.corner, az: camChoice.az, el: camChoice.el };
+      for (const b of stepBoxes) {
+        builtBounds = expandBoundsWithBox(builtBounds, b);
+        builtBoxes.push(b);
+      }
+      sNum++;
+      steps.push({
+        id: `${groupId}_s${sNum}`,
+        num: sNum,
+        side: camChoice.side,
+        corner: camChoice.corner,
+        az: camChoice.az,
+        el: camChoice.el,
+        cue: sNum === 1 ? 'none' : camChoice.cue,
+        parts: stepIdx.map((i: any) => canonicalParts[i]),
+        isSubmodelStep: true,
+      });
+    }
+
+    // Phase 2: Flip model upside down (side: 'bottom') and build all underside work in one clean batch:
+    //   2.0 Deferred deck-underside plates (clutched directly to the now-exposed underside of the deck)
+    //   2a  Pre-built Technic axle/bar mechanisms inserted into deck holes
+    //   2b  Pre-built cohesive multi-part underside modules snapped straight onto the inverted deck/axle
+    //   2c  Any remaining small/flat non-module pocket parts in inverted-gravity order
+    activeCam = { side: 'bottom', corner: activeCam.corner, az: activeCam.az, el: -30 };
+    let isFirstUpsideDownStep = true;
+
+    const emitInvertedStepBatch = (indexList: any) => {
+      const batchRem = new Set<any>(indexList.filter((i: any) => remaining.has(i)));
+      if (batchRem.size === 0) return;
+      const aboveMap = buildInvertedVerticalPrereqMap(boxes, adj, roles, claddingFlags, Array.from<any>(batchRem), placed);
+      while (batchRem.size > 0) {
+        const placedBeforeStep = new Set<any>(placed);
+        const rawFrontier = Array.from<any>(batchRem).filter((i: any) => adj[i].some((nb: any) => placedBeforeStep.has(nb)));
+        const unblocked = rawFrontier.filter((i: any) => !aboveMap[i].some((u: any) => batchRem.has(u)));
+        let frontier = unblocked.length > 0 ? unblocked : (rawFrontier.length > 0 ? rawFrontier : Array.from<any>(batchRem));
+        // Defer loose round-hole bearings until their retaining cap/host is placed so they never float alone
+        const nonLoose = frontier.filter((i: any) => !isLooseHoleBearing(undersideInputs[i]));
+        if (nonLoose.length > 0) frontier = nonLoose;
+        // Inverted gravity: highest world Y (closest to the inverted deck) comes FIRST, wheels last
+        frontier.sort((a: any, b: any) => {
+          const wa = roles[a] === 'wheel' ? 1 : 0;
+          const wb = roles[b] === 'wheel' ? 1 : 0;
+          if (wa !== wb) return wa - wb;
+          const dy = boxes[b].max[1] - boxes[a].max[1];
+          if (Math.abs(dy) > 4) return dy;
+          return boxes[b].center[1] - boxes[a].center[1];
+        });
+        const anchor = frontier[0];
+        const anchorTopY = boxes[anchor].max[1];
+        const anchorConnectedToPrev = adj[anchor].some((nb: any) => placedBeforeStep.has(nb));
+        let stepIdx = selectDynamicStepIndices({
+          anchor,
+          parts: subDescriptors,
+          getEligibleCandidates: (placedInStep: any) =>
+            Array.from<any>(batchRem).filter((i: any) => {
+              if (placedInStep.has(i)) return false;
+              if (isLooseHoleBearing(undersideInputs[i]) && !isLooseHoleBearing(undersideInputs[anchor])) return false;
+              if (Math.abs(boxes[i].max[1] - anchorTopY) > 12) return false;
+              if (aboveMap[i].some((u: any) => batchRem.has(u))) return false;
+              return isCandidateConnectedForStep(i, anchorConnectedToPrev, adj, placedBeforeStep, placedInStep);
+            }),
+          modelBounds: subModelBounds,
+          builtBounds,
+          activeCam,
+          isFirstStep: false,
+          totalPartsInScope: n,
+          isSubmodel: true,
+        });
+        // Pull in any inner-face cap attachments (e.g. tiles/round-hole retainers clutched to the cap plate)
+        const capExtras = collectCapInnerAttachments(stepIdx, batchRem, boxes, adj, roles);
+        if (capExtras.length > 0) {
+          stepIdx = [...stepIdx, ...capExtras];
+        }
+        for (const i of stepIdx) { batchRem.delete(i); remaining.delete(i); placed.add(i); }
+        const stepBoxes = stepIdx.map((i: any) => boxes[i]);
+        for (const b of stepBoxes) {
+          builtBounds = expandBoundsWithBox(builtBounds, b);
+          builtBoxes.push(b);
+        }
+        sNum++;
+        steps.push({
+          id: `${groupId}_s${sNum}`,
+          num: sNum,
+          side: 'bottom',
+          corner: activeCam.corner,
+          az: activeCam.az,
+          el: -30,
+          cue: isFirstUpsideDownStep ? 'flip_vertical' : 'none',
+          isUpsideDownUndersideStep: true,
+          parts: stepIdx.map((i: any) => canonicalParts[i]),
+          isSubmodelStep: true,
+        });
+        isFirstUpsideDownStep = false;
+      }
+    };
+
+    // 2.0 Place deferred deck-underside plates & standalone underside pieces (e.g. inverted slopes
+    // clutching directly to the deck floor) onto the now-exposed inverted deck first, before any
+    // adjacent underside sub-modules are attached.
+    const floorUnderside: any[] = [];
+    const seenFloorUnderside = new Set<any>();
+    for (const idx of [...deferredDeckUnderside, ...(undersidePlan.deckUndersideIndices || [])]) {
+      if (remaining.has(idx) && !seenFloorUnderside.has(idx)) {
+        seenFloorUnderside.add(idx);
+        floorUnderside.push(idx);
+      }
+    }
+    if (floorUnderside.length > 0) {
+      emitInvertedStepBatch(floorUnderside);
+    }
+
+    for (const pocket of undersidePlan.pockets) {
+      // 2a. Insert pre-built Technic axle/bar mechanisms into the upside-down deck FIRST
+      for (const mech of pocket.mechanisms) {
+        const mechIndices = mech.partIndices.filter((i: any) => remaining.has(i));
+        if (mechIndices.length === 0) continue;
+        for (const i of mechIndices) { remaining.delete(i); placed.add(i); }
+        const stepBoxes = mechIndices.map((i: any) => boxes[i]);
+        for (const b of stepBoxes) {
+          builtBounds = expandBoundsWithBox(builtBounds, b);
+          builtBoxes.push(b);
+        }
+        sNum++;
+        const attachedSub = mechSubMap.get(mech.id) || null;
+        steps.push({
+          id: `${groupId}_s${sNum}`,
+          num: sNum,
+          side: 'bottom',
+          corner: activeCam.corner,
+          az: activeCam.az,
+          el: -30,
+          cue: isFirstUpsideDownStep ? 'flip_vertical' : 'none',
+          isUpsideDownUndersideStep: true,
+          attachedSubmodel: attachedSub || undefined,
+          parts: mechIndices.map((i: any) => canonicalParts[i]),
+          isSubmodelStep: true,
+        });
+        isFirstUpsideDownStep = false;
+      }
+
+      // 2b. Snap each pre-built cohesive underside sub-module onto the inverted deck/axle in one step
+      for (const subSpec of pocket.subassemblies || []) {
+        const subIndices = subSpec.partIndices.filter((i: any) => remaining.has(i));
+        if (subIndices.length === 0) continue;
+        let subCx = 0, subCz = 0;
+        for (const i of subIndices) {
+          subCx += boxes[i].center[0];
+          subCz += boxes[i].center[2];
+        }
+        subCx /= subIndices.length;
+        subCz /= subIndices.length;
+        let leadArrowId = canonicalParts[subIndices[0]]?.id || null;
+        let bestLeadScore = Infinity;
+        for (const i of subIndices) {
+          const dXZ = Math.hypot(boxes[i].center[0] - subCx, boxes[i].center[2] - subCz);
+          const score = dXZ - boxes[i].max[1] * 0.25;
+          if (score < bestLeadScore) { bestLeadScore = score; leadArrowId = canonicalParts[i].id; }
+        }
+        const subOffsets: any = {};
+        for (const i of subIndices) {
+          remaining.delete(i);
+          placed.add(i);
+          // Offset in -Y world space (UP on screen on the flipped model) with arrow pointing DOWN onto the deck
+          subOffsets[canonicalParts[i].id] = {
+            x: 0,
+            y: -44,
+            z: 0,
+            tilt: 0,
+            arrow: canonicalParts[i].id === leadArrowId,
+          };
+        }
+        const stepBoxes = subIndices.map((i: any) => boxes[i]);
+        for (const b of stepBoxes) {
+          builtBounds = expandBoundsWithBox(builtBounds, b);
+          builtBoxes.push(b);
+        }
+        sNum++;
+        const attachedMod = undersideSubMap.get(subSpec.id) || null;
+        steps.push({
+          id: `${groupId}_s${sNum}`,
+          num: sNum,
+          side: 'bottom',
+          corner: activeCam.corner,
+          az: activeCam.az,
+          el: -30,
+          cue: isFirstUpsideDownStep ? 'flip_vertical' : 'none',
+          isUpsideDownUndersideStep: true,
+          defaultPartOffsets: subOffsets,
+          attachedSubmodel: attachedMod || undefined,
+          parts: subIndices.map((i: any) => canonicalParts[i]),
+          isSubmodelStep: true,
+        });
+        isFirstUpsideDownStep = false;
+      }
+
+      // 2c. Stack any remaining small/flat non-module pocket parts in inverted-gravity order
+      const looseIndices = pocket.looseStructuralIndices ?? pocket.structuralIndices;
+      if (looseIndices.length > 0) {
+        emitInvertedStepBatch(looseIndices);
+      }
+    }
+    // Phase 3 resumes upright ('top') in the main bottom-up loop below;
+    // optimizeManualStepCameras will emit the matching flip_vertical cue automatically.
+    activeCam = { side: 'top', corner: activeCam.corner, az: activeCam.az, el: 30 };
+  }
+
+  // Gravity-stable two-sided headed-shaft mechanism builder:
+  // When a compact standalone Technic sub-assembly (`3..16` parts) contains an upward-headed
+  // vertical shaft (e.g. towball-axle or stop-axle whose wide head rests on top of a host
+  // beam by gravity) AND underside retaining collars/bushes below that host beam, assemble
+  // the host beam + top-inserted shafts upright first, then flip over (`forceSide: 'bottom'`)
+  // so the headed shaft rests on the table while the retaining bushes drop cleanly onto the shafts.
+  if (!undersidePlan.hasSuspendedUnderside && placed.size === 0 && n >= 3 && n <= 16) {
+    const upHeadedShafts: any[] = [];
+    for (let i = 0; i < n; i++) {
+      const hd = getPartWorldHeadedShaftDir(canonicalParts[i]);
+      if (hd && hd[1] > 0.85) upHeadedShafts.push(i);
+    }
+    if (upHeadedShafts.length > 0) {
+      let hostIdx = -1;
+      let bestHostScore = -Infinity;
+      for (const sh of upHeadedShafts) {
+        const bs = boxes[sh];
+        for (const nb of adj[sh] || []) {
+          if (roles[nb] === 'axle' || roles[nb] === 'pin') continue;
+          const bh = boxes[nb];
+          const hx = bh.max[0] - bh.min[0];
+          const hy = bh.max[1] - bh.min[1];
+          const hz = bh.max[2] - bh.min[2];
+          // Must be a horizontal beam/plate that the headed shaft passes through
+          if (Math.max(hx, hz) < 28 || hy > 28) continue;
+          if (bs.max[1] <= bh.max[1] + 2.0) continue;
+          const sc = (adj[nb]?.length || 0) * 10 + Math.max(hx, hz);
+          if (sc > bestHostScore) { bestHostScore = sc; hostIdx = nb; }
+        }
+      }
+      if (hostIdx >= 0) {
+        const hostMinY = boxes[hostIdx].min[1];
+        const topParts: any[] = [];
+        const underParts: any[] = [];
+        for (let i = 0; i < n; i++) {
+          if (i !== hostIdx && boxes[i].max[1] <= hostMinY + 4.5 && boxes[i].center[1] < boxes[hostIdx].center[1] - 2.0) {
+            underParts.push(i);
+          } else {
+            topParts.push(i);
+          }
+        }
+        const topSet = new Set<any>(topParts);
+        const allUnderConnected =
+          underParts.length > 0 &&
+          underParts.every((u: any) => (adj[u] || []).some((nb: any) => topSet.has(nb)));
+        if (allUnderConnected && topParts.length >= 2) {
+          const emitMechStep = (idxs: any, keepUpright = false) => {
+            if (idxs.length === 0) return;
+            for (const i of idxs) { remaining.delete(i); placed.add(i); }
+            const stepBoxes = idxs.map((i: any) => boxes[i]);
+            for (const b of stepBoxes) {
+              builtBounds = expandBoundsWithBox(builtBounds, b);
+              builtBoxes.push(b);
+            }
+            sNum++;
+            steps.push({
+              id: `${groupId}_s${sNum}`,
+              num: sNum,
+              side: 'top',
+              corner: activeCam.corner,
+              az: activeCam.az,
+              el: 30,
+              cue: 'none',
+              ...(keepUpright ? { keepUpright: true } : {}),
+              parts: idxs.map((i: any) => canonicalParts[i]),
+              isSubmodelStep: true,
+            });
+          };
+          if (topParts.length <= 5) {
+            emitMechStep(topParts, true);
+          } else {
+            // Step 1: primary host beam + shafts/axles directly piercing it; Step 2: remaining top beams/axles
+            const hostAdj = new Set<any>(adj[hostIdx] || []);
+            const step1Top = [hostIdx, ...topParts.filter((i: any) => i !== hostIdx && hostAdj.has(i) && (roles[i] === 'axle' || roles[i] === 'pin' || upHeadedShafts.includes(i)))];
+            const step1Set = new Set<any>(step1Top);
+            const step2Top = topParts.filter((i: any) => !step1Set.has(i));
+            emitMechStep(step1Top, true);
+            emitMechStep(step2Top, true);
+          }
+          emitMechStep(underParts, true);
+        }
+      }
+    }
+  }
+
+  // Detect repeated sub-assemblies inside compact standalone submodels (e.g. symmetric
+  // left/right bracket side assemblies or dual wheel hubs inside a wheel assembly) so each
+  // repeated unit is built once with clear stud-facing steps and attached atomically.
+  const localPartToDup = new Map<any, any>();
+  const localDupSubId = new Map<any, any>();
+  if (Array.isArray(outPrebuiltSubChapters) && !undersidePlan.hasSuspendedUnderside && placed.size === 0 && n >= 12) {
+    const rawLocalDups = detectDuplicateSubassemblies(canonicalParts, boxes, adj, roles);
+    let claimedByDups = 0;
+    for (const g of rawLocalDups) {
+      const gTotal = g.instances.reduce((s: any, inst: any) => s + inst.length, 0);
+      if (g.instances.length < 2 || g.canonicalParts.length < 3) continue;
+      if (claimedByDups + gTotal > n - 2) continue;
+      claimedByDups += gTotal;
+      const nestedSubId = `${groupId}_${g.id}`;
+      const nestedCanonical = normalizeCanonicalSubParts(g.canonicalParts, nestedSubId);
+      const nestedSteps = buildLocalSubmodelSteps(nestedCanonical, nestedSubId, g.repeatCount);
+      outPrebuiltSubChapters.push({
+        id: nestedSubId,
+        name: g.name,
+        repeatCount: g.repeatCount,
+        pieceCount: nestedCanonical.length,
+        canonicalParts: nestedCanonical,
+        steps: nestedSteps,
+      });
+      localDupSubId.set(g.id, { subId: nestedSubId, canonicalParts: nestedCanonical });
+      g.instances.forEach((inst: any, instIdx: any) => {
+        for (const pi of inst) localPartToDup.set(pi, { group: g, instIdx });
+      });
+    }
+  }
+
+  // Detect compact self-contained inline micro-subassemblies (books, hinged containers/chests,
+  // suitcases, laptops) so each is built in ONE step with an inline submodel callout box.
+  const localInlineClusters = detectInlineSubassemblies(
+    undersideInputs,
+    adj,
+    belowMap,
+    { excludedIndices: new Set<any>(localPartToDup.keys()) },
+  );
+  const localPartToInlineSub = new Map<any, any>();
+  const localInlineMemberSets = new Map<any, any>();
+  for (const cl of localInlineClusters) {
+    localInlineMemberSets.set(cl.id, new Set<any>(cl.partIndices));
+    for (const pi of cl.partIndices) {
+      localPartToInlineSub.set(pi, cl);
+    }
+  }
+
+  while (remaining.size > 0) {
+    const placedBeforeStep = new Set<any>(placed);
+    const isPrereqGrounded = placedBeforeStep.size > 0
+      ? createGroundedPrereqChecker(adj, belowMap, placedBeforeStep, remaining)
+      : null;
+    let frontier: any;
+    if (placed.size === 0) {
+      const coreNonDup = Array.from<any>(remaining).filter((i: any) => !localPartToDup.has(i) && !localPartToInlineSub.has(i));
+      const basePool = coreNonDup.length > 0 ? coreNonDup : Array.from<any>(remaining);
+      const nonWheels = basePool.filter((i: any) => roles[i] !== 'wheel' && roles[i] !== 'pin' && !claddingFlags[i] && !belowMap[i].some((u: any) => remaining.has(u)));
+      const pool = nonWheels.length > 0 ? nonWheels : basePool;
+      pool.sort((a: any, b: any) => layerY[a] - layerY[b]);
+      const minY = layerY[pool[0]];
+      const lowBand = pool.filter((i: any) => layerY[i] <= minY + 32);
+      lowBand.sort((a: any, b: any) => {
+        const sa = (roles[a] === 'structural' || roles[a] === 'wheel_holder' ? 50 : 0) + adj[a].length * 6 - (layerY[a] - minY) * 0.8;
+        const sb = (roles[b] === 'structural' || roles[b] === 'wheel_holder' ? 50 : 0) + adj[b].length * 6 - (layerY[b] - minY) * 0.8;
+        return sb - sa;
+      });
+      frontier = lowBand;
+    } else {
+      const rawFrontier = Array.from<any>(remaining).filter((i: any) => adj[i].some((nb: any) => placedBeforeStep.has(nb)));
+      const emptyStepSet = new Set<any>();
+      const baseUnblocked = rawFrontier.filter((i: any) => {
+        if (isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, placedBeforeStep)) return false;
+        const inl = localPartToInlineSub.get(i);
+        if (inl) {
+          const mSet = localInlineMemberSets.get(inl.id);
+          return !inl.partIndices.some((m: any) =>
+            remaining.has(m) && (belowMap[m] || []).some((u: any) => !mSet.has(u) && remaining.has(u) && (isPrereqGrounded as any)(u))
+          );
+        }
+        return !belowMap[i].some((u: any) => remaining.has(u) && (isPrereqGrounded as any)(u));
+      });
+      const fastenerUnblocked = baseUnblocked.filter((i: any) =>
+        !fastenerGuards.isBlocked(i, placedBeforeStep, emptyStepSet, remaining)
+      );
+      if (fastenerUnblocked.length > 0) {
+        frontier = fastenerUnblocked;
+      } else if (baseUnblocked.length > 0) {
+        frontier = baseUnblocked;
+      } else {
+        const claddingReady = rawFrontier.filter((i: any) => !isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, placedBeforeStep));
+        frontier = claddingReady.length > 0 ? claddingReady : rawFrontier;
+      }
+      if (frontier.length === 0) frontier = Array.from<any>(remaining).sort((a: any, b: any) => layerY[a] - layerY[b]);
+      // Avoid interleaving hidden strict-underside overhang parts with visible upright parts:
+      // finish upright parts in the active layer band first so underside parts batch together cleanly.
+      const uprightInFrontier = frontier.filter((i: any) => !isStrictDeckUndersidePart(i, boxes, adj, placedBeforeStep));
+      if (uprightInFrontier.length > 0 && uprightInFrontier.length < frontier.length) {
+        let minUnderY = Infinity;
+        for (const i of frontier) {
+          if (isStrictDeckUndersidePart(i, boxes, adj, placedBeforeStep) && layerY[i] < minUnderY) {
+            minUnderY = layerY[i];
+          }
+        }
+        const uprightNearBand = uprightInFrontier.filter((i: any) => layerY[i] <= minUnderY + 32);
+        if (uprightNearBand.length > 0) {
+          frontier = uprightNearBand;
+        }
+      }
+      const skuCountsInBand = new Map<any, any>();
+      const avoidableOverhangSet = new Set<any>();
+      for (const idx of frontier) {
+        const sku = subDescriptors[idx].sku;
+        skuCountsInBand.set(sku, (skuCountsInBand.get(sku) || 0) + 1);
+        if (hasAvoidableOverhang(idx, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags)) {
+          avoidableOverhangSet.add(idx);
+        }
+      }
+      const refBounds = builtBounds || subModelBounds;
+      frontier.sort((a: any, b: any) => compareFrontierCandidates(subDescriptors[a], subDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet));
+    }
+    const anchor = frontier[0];
+    const dupInfo = localPartToDup.get(anchor);
+    if (dupInfo) {
+      const g = dupInfo.group;
+      const meta = localDupSubId.get(g.id);
+      const readyInsts: any[] = [];
+      g.instances.forEach((instIndices: any, instIdx: any) => {
+        const unplacedInInst = instIndices.filter((pi: any) => remaining.has(pi));
+        if (unplacedInInst.length === 0) return;
+        const instSet = new Set<any>(instIndices);
+        const isAnchorInst = instIdx === dupInfo.instIdx;
+        const touchesPlaced = placedBeforeStep.size > 0 && unplacedInInst.some((pi: any) => (adj[pi] || []).some((nb: any) => placedBeforeStep.has(nb)));
+        const blockedBelow = unplacedInInst.some((pi: any) =>
+          (belowMap[pi] || []).some((u: any) => !instSet.has(u) && remaining.has(u) && isPrereqGrounded && (isPrereqGrounded as any)(u))
+        );
+        if (isAnchorInst || (touchesPlaced && !blockedBelow)) {
+          readyInsts.push(unplacedInInst);
+        }
+      });
+      const attachIndices = readyInsts.flat();
+      for (const pi of attachIndices) { remaining.delete(pi); placed.add(pi); }
+      const attachBoxes = attachIndices.map((i: any) => boxes[i]);
+      const camChoice = chooseStickyStepCamera(attachBoxes, builtBoxes, builtBounds, activeCam);
+      activeCam = { side: camChoice.side, corner: camChoice.corner, az: camChoice.az, el: camChoice.el };
+      for (const b of attachBoxes) {
+        builtBounds = expandBoundsWithBox(builtBounds, b);
+        builtBoxes.push(b);
+      }
+      sNum++;
+      steps.push({
+        id: `${groupId}_s${sNum}`,
+        num: sNum,
+        side: camChoice.side,
+        corner: camChoice.corner,
+        az: camChoice.az,
+        el: camChoice.el,
+        cue: sNum === 1 ? 'none' : camChoice.cue,
+        parts: attachIndices.map((i: any) => canonicalParts[i]),
+        attachedSubmodel: {
+          id: `${meta.subId}_c0`,
+          subChapterId: meta.subId,
+          name: g.name,
+          repeatCount: readyInsts.length,
+          totalRepeatCount: g.repeatCount,
+          attachVerb: 'Attach',
+          canonicalParts: meta.canonicalParts,
+        },
+        isSubmodelStep: true,
+      });
+      flushReadyHingePoses();
+      continue;
+    }
+
+    const inlineCluster = localPartToInlineSub.get(anchor);
+    if (inlineCluster) {
+      const inlineIndices = inlineCluster.partIndices.filter((pi: any) => remaining.has(pi));
+      for (const pi of inlineIndices) { remaining.delete(pi); placed.add(pi); }
+      const inlineParts = inlineIndices.map((i: any) => canonicalParts[i]);
+      const inlineBoxes = inlineIndices.map((i: any) => boxes[i]);
+      const camChoice = chooseStickyStepCamera(inlineBoxes, builtBoxes, builtBounds, activeCam);
+      activeCam = { side: camChoice.side, corner: camChoice.corner, az: camChoice.az, el: camChoice.el };
+      for (const b of inlineBoxes) {
+        builtBounds = expandBoundsWithBox(builtBounds, b);
+        builtBoxes.push(b);
+      }
+      sNum++;
+      const buildParts = normalizeCanonicalSubParts(inlineParts, `${groupId}_${inlineCluster.id}`);
+      steps.push({
+        id: `${groupId}_s${sNum}`,
+        num: sNum,
+        side: camChoice.side,
+        corner: camChoice.corner,
+        az: camChoice.az,
+        el: camChoice.el,
+        cue: sNum === 1 ? 'none' : camChoice.cue,
+        parts: inlineParts,
+        subassembly: {
+          name: inlineCluster.name,
+          repeatCount: 1,
+          direction: 'horizontal',
+          asPages: false,
+          buildParts,
+        },
+        isSubmodelStep: true,
+      });
+      flushReadyHingePoses();
+      continue;
+    }
+
+    const anchorY = layerY[anchor];
+    const anchorConnectedToPrev = placedBeforeStep.size > 0 && adj[anchor].some((nb: any) => placedBeforeStep.has(nb));
+    const anchorIsStrictUnderside = placedBeforeStep.size > 0 && isStrictDeckUndersidePart(anchor, boxes, adj, placedBeforeStep);
+    const anchorHasAvoidableOverhang = placedBeforeStep.size > 0 && hasAvoidableOverhang(anchor, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags);
+    const coPlanarFloorPartners = placedBeforeStep.size === 0
+      ? findCoPlanarFloorFoundation(anchor, remaining, boxes, adj, roles, claddingFlags, belowMap)
+      : undefined;
+    const stepIdx = selectDynamicStepIndices({
+      anchor,
+      parts: subDescriptors,
+      getEligibleCandidates: (placedInStep: any) => {
+        const supportSet = placedBeforeStep.size > 0 ? placedBeforeStep : placedInStep;
+        return Array.from<any>(remaining).filter((i: any) => {
+          if (placedInStep.has(i)) return false;
+          if (localPartToDup.has(i)) return false;
+          if (localPartToInlineSub.has(i)) return false;
+          if (Math.abs(layerY[i] - anchorY) > 12) return false;
+          if (isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, supportSet)) return false;
+          if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
+          if (placedBeforeStep.size > 0) {
+            if (isStrictDeckUndersidePart(i, boxes, adj, placedBeforeStep) !== anchorIsStrictUnderside) return false;
+            if (!anchorHasAvoidableOverhang && hasAvoidableOverhang(i, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags)) return false;
+            if (belowMap[i].some((u: any) => !placedBeforeStep.has(u) && (isPrereqGrounded as any)(u))) return false;
+          } else {
+            if (belowMap[i].length > 0) return false;
+            if (coPlanarFloorPartners?.has(i)) return true;
+          }
+          return isCandidateConnectedForStep(i, anchorConnectedToPrev, adj, placedBeforeStep, placedInStep);
+        });
+      },
+      modelBounds: subModelBounds,
+      builtBounds,
+      activeCam,
+      isFirstStep: sNum === 0,
+      totalPartsInScope: n,
+      isSubmodel: true,
+      coPlanarFloorPartners,
+    });
+    for (const i of stepIdx) { remaining.delete(i); placed.add(i); }
+    const stepBoxes = stepIdx.map((i: any) => boxes[i]);
+    const camChoice = chooseStickyStepCamera(stepBoxes, builtBoxes, builtBounds, activeCam);
+    activeCam = { side: camChoice.side, corner: camChoice.corner, az: camChoice.az, el: camChoice.el };
+    for (const b of stepBoxes) {
+      builtBounds = expandBoundsWithBox(builtBounds, b);
+      builtBoxes.push(b);
+    }
+    sNum++;
+    steps.push({
+      id: `${groupId}_s${sNum}`,
+      num: sNum,
+      side: camChoice.side,
+      corner: camChoice.corner,
+      az: camChoice.az,
+      el: camChoice.el,
+      cue: sNum === 1 ? 'none' : camChoice.cue,
+      parts: stepIdx.map((i: any) => canonicalParts[i]),
+      isSubmodelStep: true,
+    });
+    flushReadyHingePoses();
+  }
+  flushReadyHingePoses(true);
+  // Indicate ×N on ONLY the last step of repeated submodels (repeatCount > 1)
+  if (steps.length > 0 && repeatCount > 1) {
+    steps[steps.length - 1].isSubmodelFinal = true;
+    steps[steps.length - 1].submodelRepeat = repeatCount;
+  }
+  return steps;
+}
+
+// Fast 3D spatial hash broad-phase adjacency builder (wheel-aware & rejects smooth side-wall grazing + concave AABB cutouts!)
+function buildSpatialAdjacency(parts: any, boxes: any, roles: any, sideCaps: any = null, subBoxes: any = null, smoothTopFlags: any = null) {
+  const n = parts.length;
+  const caps = sideCaps || parts.map((p: any, i: any) => canConnectSideways(p, roles[i]));
+  const subs = subBoxes || parts.map((p: any) => computeWorldSubBoxes(p));
+  const smoothTops = smoothTopFlags || parts.map((p: any, i: any) => isSmoothStudlessTopPart(p, boxes[i], roles[i], caps[i]));
+  const topStuds = parts.map((p: any, i: any) => computePartUpwardStuds(p, boxes[i], roles[i]));
+  const bottomFoots = parts.map((p: any, i: any) => computePartBottomFootprint(p, boxes[i], roles[i]));
+  const adj = Array.from({ length: n }, (): any[] => []);
+  const cellSize = 80;
+  const pad = 12;
+  const cells = new Map<any, any>();
+  const oversized: any[] = [];
+
+  for (let i = 0; i < n; i++) {
+    const b = boxes[i];
+    const minCx = Math.floor((b.min[0] - pad) / cellSize);
+    const maxCx = Math.floor((b.max[0] + pad) / cellSize);
+    const minCy = Math.floor((b.min[1] - pad) / cellSize);
+    const maxCy = Math.floor((b.max[1] + pad) / cellSize);
+    const minCz = Math.floor((b.min[2] - pad) / cellSize);
+    const maxCz = Math.floor((b.max[2] + pad) / cellSize);
+    const cellCount = (maxCx - minCx + 1) * (maxCy - minCy + 1) * (maxCz - minCz + 1);
+    if (cellCount > 256) {
+      oversized.push(i);
+      continue;
+    }
+    for (let cx = minCx; cx <= maxCx; cx++) {
+      for (let cy = minCy; cy <= maxCy; cy++) {
+        for (let cz = minCz; cz <= maxCz; cz++) {
+          const key = `${cx},${cy},${cz}`;
+          let bucket = cells.get(key);
+          if (!bucket) { bucket = []; cells.set(key, bucket); }
+          bucket.push(i);
+        }
+      }
+    }
+  }
+
+  const tested = new Set<any>();
+  const testPair = (i: any, j: any) => {
+    const lo = i < j ? i : j;
+    const hi = i < j ? j : i;
+    const pk = lo * n + hi;
+    if (tested.has(pk)) return;
+    tested.add(pk);
+    if (boxesPhysicallyTouch(
+      boxes[lo], boxes[hi],
+      roles[lo], roles[hi],
+      caps[lo], caps[hi],
+      subs[lo], subs[hi],
+      smoothTops[lo], smoothTops[hi],
+      topStuds[lo], topStuds[hi],
+      bottomFoots[lo], bottomFoots[hi],
+    )) {
+      adj[lo].push(hi);
+      adj[hi].push(lo);
+    }
+  };
+
+  for (const bucket of cells.values()) {
+    for (let a = 0; a < bucket.length; a++) {
+      for (let b = a + 1; b < bucket.length; b++) {
+        testPair(bucket[a], bucket[b]);
+      }
+    }
+  }
+  for (const oi of oversized) {
+    for (let j = 0; j < n; j++) {
+      if (oi !== j) testPair(oi, j);
+    }
+  }
+
+  // Pass 1: Fallback for any isolated wheel/detail whose axle wasn't tagged wheel_holder: connect to nearest structural/axle neighbor
+  const fallbackDist = new Float64Array(n);
+  fallbackDist.fill(-1);
+  for (let i = 0; i < n; i++) {
+    parts[i]._detachedGap = 0;
+    parts[i]._floatHeight = 0;
+    if (adj[i].length > 0) continue;
+    let bestJ = -1, bestD = 12, bestVert = false;
+    for (let j = 0; j < n; j++) {
+      if (i === j || roles[j] === 'wheel') continue;
+      const gx = Math.max(0, boxes[i].min[0]-boxes[j].max[0], boxes[j].min[0]-boxes[i].max[0]);
+      const gy = Math.max(0, boxes[i].min[1]-boxes[j].max[1], boxes[j].min[1]-boxes[i].max[1]);
+      const gz = Math.max(0, boxes[i].min[2]-boxes[j].max[2], boxes[j].min[2]-boxes[i].max[2]);
+      if (Math.hypot(gx, gy, gz) >= bestD + 0.01) continue;
+      const { gap: d, hasVerticalOverlap: vert } = minSubBoxGap(boxes[i], boxes[j], subs[i], subs[j]);
+      if (d < bestD - 1e-4 || (Math.abs(d - bestD) <= 1e-4 && vert && !bestVert)) {
+        bestD = d; bestJ = j; bestVert = vert;
+      }
+    }
+    if (bestJ >= 0) {
+      adj[i].push(bestJ); adj[bestJ].push(i);
+      fallbackDist[i] = bestD;
+    } else {
+      fallbackDist[i] = Infinity;
+    }
+  }
+
+  // Pass 2: Ground-aware floating/weak-connection classification.
+  // Standalone pieces resting on the model's ground plane (e.g., loose props/accessories)
+  // are NOT flagged as floating; only pieces actually elevated above ground are flagged.
+  if (n > 1) {
+    const groundY = computeGroundPlaneY(boxes, (idx: any) => adj[idx].length > 0);
+    for (let i = 0; i < n; i++) {
+      if (fallbackDist[i] < 0) continue;
+      const res = classifyDetachedPart({
+        box: boxes[i],
+        groundY,
+        nearestGapLdu: fallbackDist[i],
+        isWheel: roles[i] === 'wheel',
+      });
+      parts[i]._detachedGap = res.detachedGap;
+      parts[i]._floatHeight = res.floatHeight;
+    }
+  }
+
+  // Pass 3: Bridge small non-figure sub-assemblies (e.g., 2–16 part bogies, pantographs, headlights, mirrors)
+  // that have a tiny CAD clearance gap (<= 12 LDU) to the main structure so they never detach during subdivision.
+  const compVisited = new Uint8Array(n);
+  const subComps: any[] = [];
+  for (let i = 0; i < n; i++) {
+    if (compVisited[i] || roles[i] === 'figure') continue;
+    const comp: any[] = [];
+    const q = [i];
+    compVisited[i] = 1;
+    let head = 0;
+    while (head < q.length) {
+      const u = q[head++];
+      comp.push(u);
+      for (const v of adj[u]) {
+        if (!compVisited[v] && roles[v] !== 'figure') {
+          compVisited[v] = 1;
+          q.push(v);
+        }
+      }
+    }
+    subComps.push(comp);
+  }
+  if (subComps.length > 1) {
+    subComps.sort((a: any, b: any) => b.length - a.length);
+    const compIdOf = new Int32Array(n).fill(-1);
+    subComps.forEach((comp: any, cid: any) => {
+      for (const u of comp) compIdOf[u] = cid;
+    });
+    for (let cid = 1; cid < subComps.length; cid++) {
+      const comp = subComps[cid];
+      if (comp.length > 16) continue;
+      let bestU = -1, bestV = -1, bestD = 12, bestVert = false;
+      for (const u of comp) {
+        const bu = boxes[u];
+        for (let v = 0; v < n; v++) {
+          if (compIdOf[v] < 0 || compIdOf[v] === cid || roles[v] === 'wheel' || roles[v] === 'figure') continue;
+          const bv = boxes[v];
+          const gx = Math.max(0, bu.min[0] - bv.max[0], bv.min[0] - bu.max[0]);
+          const gy = Math.max(0, bu.min[1] - bv.max[1], bv.min[1] - bu.max[1]);
+          const gz = Math.max(0, bu.min[2] - bv.max[2], bv.min[2] - bu.max[2]);
+          if (Math.hypot(gx, gy, gz) >= bestD + 0.01) continue;
+          const { gap: d, hasVerticalOverlap: vert } = minSubBoxGap(bu, bv, subs[u], subs[v]);
+          if (d < bestD - 1e-4 || (Math.abs(d - bestD) <= 1e-4 && vert && !bestVert)) {
+            bestD = d; bestU = u; bestV = v; bestVert = vert;
+          }
+        }
+      }
+      if (bestU >= 0 && bestV >= 0) {
+        adj[bestU].push(bestV);
+        adj[bestV].push(bestU);
+        const targetCid = compIdOf[bestV];
+        for (const u of comp) compIdOf[u] = targetCid;
+      }
+    }
+  }
+  return adj;
+}
+
+function hasEmbeddedAxleHole(pid: any) {
+  const k = normId(pid);
+  const lines = embeddedDatRaw.get(k) || userLibRaw.get(k);
+  if (!lines) return false;
+  return lines.some((l: any) => /axlehol/i.test(l));
+}
+
+function prepareSubdivisionData(parsed: any) {
+  const parts = parsed.parts;
+  const boxes = parts.map((p: any) => computeWorldBox(p));
+  const subBoxes = parts.map((p: any) => computeWorldSubBoxes(p));
+  const roles = parts.map((p: any) => classifyPartRole(p));
+  const sideCaps = parts.map((p: any, i: any) => canConnectSideways(p, roles[i]));
+  const adjacency = buildSpatialAdjacency(parts, boxes, roles, sideCaps, subBoxes);
+  const {
+    groups: minifigGroups,
+    claimed: mfClaimed,
+  } = extractMinifigureGroups(parts, boxes, (pid: any) => resolvePart(pid).name, adjacency);
+  const inputs = parts.map((p: any, index: any) => {
+    const def = resolvePart(p.p);
+    const m = p.m || R_ID;
+    const isUpright = Math.abs(m[4]) >= 0.7;
+    const isInverted = m[4] <= -0.7;
+    const lastSub = p.subChain && p.subChain.length > 0 ? p.subChain[p.subChain.length - 1] : null;
+    const flags = classifySubdivisionPartFlags(normId(p.p), def.name, boxes[index], {
+      isTile: def.studs === false && def.h <= 10,
+      hasTopStuds: def.studs !== false,
+      hasEmbeddedAxleHole: hasEmbeddedAxleHole(p.p),
+      isSidewaysCapable: sideCaps[index] !== 'none',
+      isUpright,
+      isInverted,
+    });
+    return {
+      index,
+      id: p.id,
+      partId: normId(p.p),
+      partName: def.name,
+      colorId: p.c,
+      box: boxes[index],
+      ...flags,
+      isMinifig: Boolean(mfClaimed[index]),
+      submodelKey: p.sub || undefined,
+      submodelInstanceId: lastSub ? String(lastSub.instId) : undefined,
+    };
+  });
+  return { boxes, roles, adjacency, inputs, mfClaimed, minifigGroups };
+}
+
+function extractTargetBoxesForMinifig(partsList: any) {
+  const out: any[] = [];
+  for (const p of partsList || []) {
+    if (p.children && p.children.length > 0) {
+      for (const ch of p.children) {
+        out.push({
+          box: computeLeafWorldBox(ch),
+          role: classifyMinifigLeafRole(ch.p, resolvePart(ch.p).name),
+        });
+      }
+    } else {
+      out.push({
+        box: computeLeafWorldBox(p),
+        role: classifyMinifigLeafRole(p.p, resolvePart(p.p).name),
+      });
+    }
+  }
+  return out;
+}
+
+function appendOccluderBoxes(partsList: any, out: any) {
+  for (const p of partsList || []) {
+    if (p.children && p.children.length > 0) {
+      for (const ch of p.children) {
+        const col = resolveColorInfo(ch.c);
+        out.push({
+          box: computeLeafWorldBox(ch),
+          transparent: Boolean(col && typeof col.alpha === 'number' && col.alpha < 0.99),
+        });
+      }
+    } else {
+      const col = resolveColorInfo(p.c);
+      out.push({
+        box: computeLeafWorldBox(p),
+        transparent: Boolean(col && typeof col.alpha === 'number' && col.alpha < 0.99),
+      });
+    }
+  }
+}
+
+function getActivePageLayoutAspect() {
+  try {
+    const dims = computePageFrameDimensions();
+    if (dims && dims.widthIn > 0 && dims.heightIn > 0) {
+      const ctx = buildSmartAutoPageContext({
+        pageWidthIn: dims.widthIn,
+        pageHeightIn: dims.heightIn,
+        density: deps.state.density,
+        hasSubmodelIntro: false,
+      });
+      if (ctx.gridWidthIn > 0 && ctx.gridHeightIn > 0) {
+        return ctx.gridWidthIn / ctx.gridHeightIn;
+      }
+      return dims.widthIn / dims.heightIn;
+    }
+  } catch {
+    // Fallback before state is initialized
+  }
+  return 1.38;
+}
+
+// Globally optimizes step-to-step cameras across every build section, bag chain, join sequence,
+// and submodel using orthographic ray-AABB occlusion + Viterbi DP smoothing (preventing needless
+// spinning and 1-step ping-pongs), aligns elongated models with the active page layout aspect
+// ratio, keeps minifigure placement steps unobstructed, and synchronizes all rotation cue badges.
+function optimizeManualStepCameras(chapters: any, targetAspect = getActivePageLayoutAspect()) {
+  const safeTargetAspect =
+    typeof targetAspect === 'number' && Number.isFinite(targetAspect) && targetAspect > 0.1
+      ? targetAspect
+      : null;
+
+  const optimizeStepList = (steps: any) => {
+    // Compute the optimal layout-aligned canonical 3/4 base azimuth once for the whole sequence
+    // so both normal build steps and minifigure placements share one steady, page-aligned frame.
+    let seqBaseAzimuth = 38;
+    if (safeTargetAspect) {
+      const seqBoxes: any[] = [];
+      for (let i = 0; i < steps.length; i++) {
+        const s = steps[i];
+        if (s.isStandaloneFigure || s.isMinifigPoseStep) continue;
+        for (const p of s.parts || []) {
+          seqBoxes.push(computeWorldBox(p));
+        }
+      }
+      if (seqBoxes.length > 0) {
+        seqBaseAzimuth = computeLayoutAlignedCanonicalAzimuth(seqBoxes, safeTargetAspect, 30);
+      }
+    }
+
+    const allOccluders: any[] = [];
+    let builtBounds: any = null;
+    let lastModelCam: any = null;
+
+    let pendingSteps: any[] = [];
+    let pendingInputs: any[] = [];
+
+    const flushPendingRun = () => {
+      if (pendingSteps.length === 0) return;
+      const chosenList = optimizeStudioStepCameraSequence(pendingInputs, {
+        initialCamera: lastModelCam,
+        targetAspect: safeTargetAspect,
+        baseAzimuthDeg: seqBaseAzimuth,
+      });
+      for (let k = 0; k < pendingSteps.length; k++) {
+        const s = pendingSteps[k];
+        const ch = chosenList[k];
+        s.side = ch.side;
+        s.corner = ch.corner;
+        s.az = ch.az;
+        s.el = ch.el;
+        s.cue = lastModelCam ? computeStudioRotationCue(lastModelCam, ch) : 'none';
+        lastModelCam = { side: ch.side, corner: ch.corner, az: ch.az, el: ch.el };
+      }
+      if (pendingSteps.length >= 2) {
+        const proximityOrder = computeCameraProximityStepOrder(
+          pendingSteps.map((s: any, k: any) => ({
+            stepBoxes: pendingInputs[k].stepBoxes,
+            occludersBefore: pendingInputs[k].occludersBefore,
+            occluderCountBefore: pendingInputs[k].occluderCountBefore,
+            camera: { side: s.side, corner: s.corner, az: s.az, el: s.el },
+            cue: s.cue || 'none',
+            reorderable: Boolean(
+              !s.attachedSubmodel &&
+              !s.attachedMinifig &&
+              !s.isStandaloneFigure &&
+              !s.isMinifigPoseStep &&
+              !(s.defaultPartOffsets && Object.keys(s.defaultPartOffsets).length > 0) &&
+              !(s.callouts && s.callouts.length > 0) &&
+              !(s.substeps && s.substeps.length > 0) &&
+              Array.isArray(s.parts) &&
+              s.parts.length > 0,
+            ),
+          })),
+        );
+        if (proximityOrder.some((idx: any, k: any) => idx !== k)) {
+          const origParts = pendingSteps.map((s: any) => s.parts);
+          for (let k = 0; k < pendingSteps.length; k++) {
+            if (proximityOrder[k] !== k) {
+              pendingSteps[k].parts = origParts[proximityOrder[k]];
+            }
+          }
+        }
+      }
+      pendingSteps = [];
+      pendingInputs = [];
+    };
+
+    for (let i = 0; i < steps.length; i++) {
+      const step = steps[i];
+      if (step.isStandaloneFigure || step.isMinifigPoseStep) continue;
+
+      if (step.attachedMinifig) {
+        flushPendingRun();
+        const prevCam = lastModelCam || {
+          ...DEFAULT_STUDIO_CAMERA,
+          az: seqBaseAzimuth,
+        };
+        const targets = extractTargetBoxesForMinifig(step.parts);
+        const chosen = chooseMinifigPlacementCamera(
+          targets,
+          allOccluders,
+          step.attachedMinifig.worldForward,
+          prevCam,
+          {
+            targetAspect: safeTargetAspect,
+            baseAzimuthDeg: seqBaseAzimuth,
+          },
+        );
+        step.side = chosen.side;
+        step.corner = chosen.corner;
+        step.az = chosen.az;
+        step.el = chosen.el;
+        step.cue = lastModelCam ? chosen.cue : 'none';
+        lastModelCam = {
+          side: chosen.side,
+          corner: chosen.corner,
+          az: chosen.az,
+          el: chosen.el,
+        };
+        const beforeLen = allOccluders.length;
+        appendOccluderBoxes(step.parts, allOccluders);
+        for (let k = beforeLen; k < allOccluders.length; k++) {
+          builtBounds = expandBoundsWithBox(builtBounds, allOccluders[k].box);
+        }
+      } else {
+        const occluderCountBefore = allOccluders.length;
+        const builtBoundsBefore = builtBounds;
+        const activeParts = (step.isHingePoseStep && step.hingePose?.posedParts)
+          ? step.hingePose.posedParts
+          : step.parts;
+        const stepOccs: any[] = [];
+        appendOccluderBoxes(activeParts, stepOccs);
+        const stepBoxes = stepOccs.map((o: any) => o.box);
+
+        const isSubmodelAttach = Boolean(step.attachedSubmodel);
+        let shiftedStepBoxes: any;
+        if (isSubmodelAttach && step.defaultPartOffsets) {
+          shiftedStepBoxes = [];
+          for (const p of step.parts || []) {
+            const off = step.defaultPartOffsets[p.id];
+            const ox = off ? (off.x || 0) : 0;
+            const oy = off ? (off.y || 0) : 0;
+            const oz = off ? (off.z || 0) : 0;
+            if (p.children && p.children.length > 0) {
+              for (const ch of p.children) {
+                const b = computeLeafWorldBox(ch);
+                shiftedStepBoxes.push({
+                  min: [b.min[0] + ox, b.min[1] + oy, b.min[2] + oz],
+                  max: [b.max[0] + ox, b.max[1] + oy, b.max[2] + oz],
+                  center: [b.center[0] + ox, b.center[1] + oy, b.center[2] + oz],
+                });
+              }
+            } else {
+              const b = computeLeafWorldBox(p);
+              shiftedStepBoxes.push({
+                min: [b.min[0] + ox, b.min[1] + oy, b.min[2] + oz],
+                max: [b.max[0] + ox, b.max[1] + oy, b.max[2] + oz],
+                center: [b.center[0] + ox, b.center[1] + oy, b.center[2] + oz],
+              });
+            }
+          }
+        }
+
+        const engagedSideNormals: any[] = [];
+        const exposedSideStudNormals: any[] = [];
+        if (step.isHingePoseStep && Array.isArray(step.hingePose?.tangent)) {
+          const [tx, , tz] = step.hingePose.tangent;
+          if (Math.hypot(tx, tz) > 0.1) {
+            engagedSideNormals.push([-tx, 0, -tz]);
+          }
+        } else if (!isSubmodelAttach && !step.isHingePoseStep) {
+          const collectLeafSideNormals = (leaf: any) => {
+            const role = classifyPartRole(leaf);
+            const m = leaf.m || R_ID;
+            if (role !== 'wheel' && role !== 'axle' && role !== 'pin' && role !== 'figure') {
+              const localUp = xformNorm([0, 1, 0], m, 0);
+              if (Math.abs(localUp[1]) < 0.7) {
+                engagedSideNormals.push([localUp[0], localUp[1], localUp[2]]);
+              }
+            }
+            const compiled = compileEmbeddedDat(leaf.p);
+            if (compiled && compiled.studs && compiled.studs.length > 0 && compiled.studs.length <= 512) {
+              for (let si = 0; si < compiled.studs.length; si++) {
+                const st = compiled.studs[si];
+                const wn = xformNorm([st[3], st[4], st[5]], m, 0);
+                if (Math.abs(wn[1]) < 0.7) {
+                  exposedSideStudNormals.push([wn[0], wn[1], wn[2]]);
+                }
+              }
+            }
+          };
+          for (const p of step.parts || []) {
+            if (p.children && p.children.length > 0) {
+              for (const ch of p.children) collectLeafSideNormals(ch);
+            } else {
+              collectLeafSideNormals(p);
+            }
+          }
+        }
+
+        pendingSteps.push(step);
+        pendingInputs.push({
+          stepBoxes,
+          occludersBefore: allOccluders,
+          occluderCountBefore,
+          builtBoundsBefore,
+          isSectionAttach: Boolean(step.attachedSubmodel?.isSectionAttach),
+          isSubmodelAttach,
+          shiftedStepBoxes,
+          ...(engagedSideNormals.length > 0 ? { engagedSideNormals } : {}),
+          ...(exposedSideStudNormals.length > 0 ? { exposedSideStudNormals } : {}),
+          forceSide: step.isUpsideDownUndersideStep ? 'bottom' : (step.keepUpright ? 'top' : undefined),
+        });
+
+        for (let k = 0; k < stepOccs.length; k++) {
+          allOccluders.push(stepOccs[k]);
+          builtBounds = expandBoundsWithBox(builtBounds, stepOccs[k].box);
+        }
+      }
+    }
+
+    flushPendingRun();
+  };
+
+  // 1. Group each continuous submodel or main/bag/join sequence by kind + sectionId
+  //    so split submodel continuation chunks optimize together as one unified step sequence.
+  const sectionSteps = new Map<any, any>();
+  for (const ch of chapters) {
+    if (ch.kind === 'minifigure') continue;
+    const secKey = ch.kind === 'submodel'
+      ? `submodel:${ch.sectionId || ch.id}`
+      : `main:${ch.sectionId || ch.id}`;
+    if (!sectionSteps.has(secKey)) sectionSteps.set(secKey, []);
+    const list = sectionSteps.get(secKey);
+    for (const s of ch.steps || []) list.push(s);
+  }
+
+  // 2. Optimize each continuous sequence as one unified step sequence
+  for (const list of sectionSteps.values()) {
+    optimizeStepList(list);
+  }
+
+  // 3. Assign LEGO-style automatic placement offsets & arrows (first steps + hard-to-notice pieces)
+  assignAutoPlacementOffsets(chapters);
+}
+
+function assignAutoPlacementOffsets(chapters: any) {
+  if (!Array.isArray(chapters)) return;
+  const computeLeafWorldStuds = (leaf: any, out: any) => {
+    const compiled = compileEmbeddedDat(leaf.p);
+    if (!compiled || !compiled.studs || compiled.studs.length === 0 || compiled.studs.length > 512) return;
+    const m = leaf.m || R_ID;
+    const ox = leaf.x || 0, oy = leaf.y || 0, oz = leaf.z || 0;
+    for (let i = 0; i < compiled.studs.length; i++) {
+      const st = compiled.studs[i];
+      const wb = xformPt([st[0], st[1], st[2]], m, ox, oy, oz, 0);
+      const wn = xformNorm([st[3], st[4], st[5]], m, 0);
+      out.push([wb[0], wb[1], wb[2], wn[0], wn[1], wn[2]]);
+    }
+  };
+  const partToInput = (part: any) => {
+    const cInfo = resolveColorInfo(part.c) || COLORS[71];
+    const rgb = hexToRgb255(cInfo.hex || '#9ca3af', 0);
+    const studs: any[] = [];
+    if (part.children && part.children.length > 0) {
+      for (const ch of part.children) computeLeafWorldStuds(ch, studs);
+    } else {
+      computeLeafWorldStuds(part, studs);
+    }
+    const localUp = (!part.children || part.children.length === 0)
+      ? xformNorm([0, 1, 0], part.m || R_ID, 0)
+      : undefined;
+    const headedShaftDir = getPartWorldHeadedShaftDir(part);
+    const subBoxes = computeWorldSubBoxes(part);
+    const box = computeWorldBox(part);
+    const role = classifyPartRole(part);
+    const smoothTop = isSmoothStudlessTopPart(part, box, role, canConnectSideways(part, role));
+    return {
+      id: part.id,
+      box,
+      rgb: [rgb[0], rgb[1], rgb[2]],
+      sku: `${part.p}:${part.c}`,
+      ...(localUp ? { localUp } : {}),
+      ...(studs.length > 0 ? { studs } : {}),
+      ...(headedShaftDir ? { headedShaftDir } : {}),
+      ...(subBoxes && subBoxes.length > 1 ? { subBoxes } : {}),
+      ...(smoothTop ? { smoothTop: true } : {}),
+    };
+  };
+
+  const applyToSequence = (steps: any) => {
+    if (!Array.isArray(steps) || steps.length === 0) return;
+    const inputs = steps.map((step: any) => {
+      const hasStructuralOffsets = Boolean(
+        step.defaultPartOffsets && Object.keys(step.defaultPartOffsets).length > 0,
+      );
+      const skip = Boolean(
+        step.isStandaloneFigure ||
+        step.isMinifigPoseStep ||
+        step.isHingePoseStep ||
+        step.attachedMinifig ||
+        step.attachedSubmodel ||
+        step.subassembly ||
+        hasStructuralOffsets,
+      );
+      return {
+        id: step.id,
+        parts: (step.parts || []).map(partToInput),
+        camera: {
+          az: typeof step.az === 'number' ? step.az : DEFAULT_STUDIO_CAMERA.az,
+          el: typeof step.el === 'number' ? step.el : DEFAULT_STUDIO_CAMERA.el,
+          side: (step.side === 'bottom' ? 'bottom' : 'top') as 'top' | 'bottom',
+        },
+        skip,
+      };
+    });
+
+    const offsetMap = computeAutoPlacementOffsetsForSequence(inputs);
+    const prevPartInputs: any[] = [];
+    for (let si = 0; si < steps.length; si++) {
+      const step = steps[si];
+      const stepInp = inputs[si];
+      if (
+        step.attachedSubmodel &&
+        !step.attachedSubmodel.isSectionAttach &&
+        step.defaultPartOffsets &&
+        stepInp.parts.length > 0 &&
+        prevPartInputs.length > 0
+      ) {
+        const firstOff = step.defaultPartOffsets[stepInp.parts[0].id];
+        if (firstOff) {
+          const ox = Number(firstOff.x) || 0;
+          const oy = Number(firstOff.y) || 0;
+          const oz = Number(firstOff.z) || 0;
+          const mag = Math.hypot(ox, oy, oz);
+          if (mag >= 6) {
+            const refined = computeSubassemblyAttachmentOffsets(
+              stepInp.parts,
+              prevPartInputs,
+              [ox / mag, oy / mag, oz / mag],
+              Math.round(mag),
+              stepInp.camera,
+            );
+            if (Object.keys(refined.offsets).length > 0) {
+              step.defaultPartOffsets = refined.offsets;
+            }
+          }
+        }
+      }
+      const autoOffs = offsetMap.get(step.id);
+      if (autoOffs && Object.keys(autoOffs).length > 0) {
+        step.autoPartOffsets = autoOffs;
+      } else {
+        delete step.autoPartOffsets;
+      }
+      if (step.isHingePoseStep && step.hingePose?.posedParts) {
+        const posedMap = new Map<any, any>(step.hingePose.posedParts.map((p: any) => [p.id, partToInput(p)]));
+        for (let k = 0; k < prevPartInputs.length; k++) {
+          const repl = posedMap.get(prevPartInputs[k].id);
+          if (repl) prevPartInputs[k] = repl;
+        }
+      } else {
+        for (const pi of stepInp.parts) prevPartInputs.push(pi);
+      }
+    }
+  };
+
+  const sectionSteps = new Map<any, any>();
+  for (const ch of chapters) {
+    if (ch.kind === 'minifigure') continue;
+    const secKey = ch.kind === 'submodel'
+      ? `submodel:${ch.sectionId || ch.id}`
+      : `main:${ch.sectionId || ch.id}`;
+    if (!sectionSteps.has(secKey)) sectionSteps.set(secKey, []);
+    const list = sectionSteps.get(secKey);
+    for (const s of ch.steps || []) list.push(s);
+  }
+  for (const list of sectionSteps.values()) {
+    applyToSequence(list);
+  }
+}
+
+// ZERO-FLOATING CHASSIS-FIRST STEP GENERATOR (with dynamic cognitive-budget step sizing, sticky camera-corner selection, duplicate submodels & subdivision chapters!)
+function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = null) {
+  const parts = parsed.parts;
+  const boxes = parts.map((p: any) => computeWorldBox(p));
+  const roles = parts.map((p: any) => classifyPartRole(p));
+  const claddingFlags = parts.map((p: any, i: any) => isSidewaysCladdingPart(p, boxes[i]));
+  const layerY = parts.map((p: any, i: any) => computeBuildLayerY(p, boxes[i]));
+  const allPartDescriptors = parts.map((p: any, i: any) => ({
+    index: i,
+    partId: normId(p.p),
+    colorId: p.c,
+    sku: `${normId(p.p)}|${p.c}`,
+    role: roles[i],
+    box: boxes[i],
+    layerY: layerY[i],
+    isCladding: claddingFlags[i],
+  }));
+
+  if (mode === 'keep' && parsed.hasSteps) {
+    for (const p of parts) { p._detachedGap = 0; p._floatHeight = 0; }
+    const bySub = new Map<any, any>();
+    for (const p of parts) {
+      const k = cleanSubName(p.sub);
+      if (!bySub.has(k)) bySub.set(k, []);
+      bySub.get(k).push(p);
+    }
+    const chapters: any[] = [];
+    let globalStep = 0, chIdx = 0;
+    for (const [subName, list] of Array.from<any>(bySub.entries()).sort((a: any,b: any) => a[1].length - b[1].length)) {
+      chIdx++;
+      const byOrig = new Map<any, any>();
+      for (const p of list) {
+        const k = p.origStep || 0;
+        if (!byOrig.has(k)) byOrig.set(k, []);
+        byOrig.get(k).push(p);
+      }
+      const steps = Array.from<any>(byOrig.keys()).sort((a: any,b: any)=>a-b).map((k: any) => ({
+        id: `kc${chIdx}_s${++globalStep}`, num: globalStep,
+        side: 'top', corner: 'front_right', cue: 'none', parts: byOrig.get(k),
+      }));
+      chapters.push({ id: `kch_${chIdx}`, name: subName, kind: 'main', sectionId: `ksec_${chIdx}`, steps });
+    }
+    return { title: parsed.title, subtitle: `${parts.length} pieces · ${globalStep} steps`, chapters, _parsed: parsed, _mode: mode, _subdivisionPlan: null };
+  }
+
+  // 1. Build strict physical adjacency graph via 3D spatial hash broad-phase (wheel-aware & rejects smooth side-wall grazing + concave AABB cutouts!)
+  const subBoxes = parts.map((p: any) => computeWorldSubBoxes(p));
+  const sideCaps = parts.map((p: any, i: any) => canConnectSideways(p, roles[i]));
+  const smoothTopFlags = parts.map((p: any, i: any) => isSmoothStudlessTopPart(p, boxes[i], roles[i], sideCaps[i]));
+  const adj = buildSpatialAdjacency(parts, boxes, roles, sideCaps, subBoxes, smoothTopFlags);
+
+  // 1a. Whole-Minifigure Assembly Grouping (NEVER build just a head — and NEVER sweep chairs/seats or furniture into figures!)
+  const {
+    groups: minifigGroups,
+    kinds: mfKinds,
+    claimed: mfClaimed,
+  } = extractMinifigureGroups(parts, boxes, (pid: any) => resolvePart(pid).name, adj);
+  for (let i = 0; i < parts.length; i++) {
+    if (mfClaimed[i]) parts[i]._floatHeight = 0;
+  }
+
+  // 1b. Automatic Duplicate Submodel Detection (explicit submodels + geometric-only duplicates!)
+  const dupGroups = detectDuplicateSubassemblies(parts, boxes, adj, roles).filter((g: any) =>
+    !g.instances.some((inst: any) => inst.some((pi: any) => mfClaimed[pi]))
+  );
+  const partToDup = new Map<any, any>();
+  for (const g of dupGroups) {
+    g.instances.forEach((inst: any, instIdx: any) => {
+      for (const pi of inst) partToDup.set(pi, { group: g, instIdx });
+    });
+  }
+
+  // 2. Connected components for non-minifigure model parts
+  const visited = new Uint8Array(parts.length);
+  for (let i = 0; i < parts.length; i++) if (mfClaimed[i]) visited[i] = 1;
+  const rawComps: any[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    if (visited[i]) continue;
+    const q = [i], comp: any[] = []; visited[i] = 1;
+    while (q.length) {
+      const u = q.shift()!; comp.push(u);
+      for (const v of adj[u]) if (!visited[v]) { visited[v] = 1; q.push(v); }
+    }
+    rawComps.push(comp);
+  }
+  rawComps.sort((a: any, b: any) => b.length - a.length);
+  const largeComps = rawComps.filter((c: any) => c.length > 20 || rawComps.length === 1);
+  const straySmall = rawComps.filter((c: any) => c.length <= 20 && rawComps.length > 1);
+  // Fold tiny stray non-figure clips/bars into the primary model component so they build with the model, not as fake figures!
+  if (largeComps.length > 0 && straySmall.length > 0) {
+    for (const sc of straySmall) largeComps[0].push(...sc);
+  } else if (largeComps.length === 0 && straySmall.length > 0) {
+    largeComps.push(straySmall.flat());
+  }
+  const groupedComps = largeComps.map((c: any, idx: any) => ({
+    name: largeComps.length === 1 ? parsed.title : `${parsed.title} · Section ${idx + 1}`,
+    indices: c,
+  }));
+
+  // 3. Normalize all detected minifigures into canonical standing-up front-facing construction pose,
+  //    and prepare their placement transforms to run right before they are placed on the model!
+  const hasMainModel = groupedComps.length > 0;
+  const normalizedMinifigs = minifigGroups.map((mg: any, mfIdx: any) => {
+    const order: Record<string, number> = { legs: 0, torso: 1, head: 2, headgear: 3 };
+    const sortedIdx = [...mg.indices].sort((a: any, b: any) =>
+      (order[mfKinds[a] || ''] ?? 4) - (order[mfKinds[b] || ''] ?? 4) || boxes[a].min[1] - boxes[b].min[1]
+    );
+    const worldParts = sortedIdx.map((i: any) => parts[i]);
+    const mfId = `mf_${mfIdx + 1}`;
+    const norm = normalizeMinifigureForBuild(
+      worldParts,
+      (pid: any) => resolvePart(pid).name,
+      computeWorldBox as any,
+      mfId,
+    );
+    const wMin = [Infinity, Infinity, Infinity], wMax = [-Infinity, -Infinity, -Infinity];
+    for (const idx of sortedIdx) {
+      for (let k = 0; k < 3; k++) {
+        if (boxes[idx].min[k] < wMin[k]) wMin[k] = boxes[idx].min[k];
+        if (boxes[idx].max[k] > wMax[k]) wMax[k] = boxes[idx].max[k];
+      }
+    }
+    const worldBox = {
+      min: wMin, max: wMax,
+      center: [(wMin[0] + wMax[0]) / 2, (wMin[1] + wMax[1]) / 2, (wMin[2] + wMax[2]) / 2],
+    };
+    return {
+      id: mfId,
+      name: mg.name || `Minifigure ${mfIdx + 1}`,
+      indices: sortedIdx,
+      worldParts,
+      worldBox,
+      ...norm,
+    };
+  });
+
+  // Assign each minifigure to its closest main-model section so it is posed & placed right onto the model
+  const sectionMinifigs = groupedComps.map((): any[] => []);
+  if (hasMainModel) {
+    for (const nm of normalizedMinifigs) {
+      let bestSec = 0, bestD = Infinity;
+      groupedComps.forEach((g: any, secIdx: any) => {
+        for (const pi of g.indices) {
+          const b = boxes[pi];
+          const gx = Math.max(0, nm.worldBox.min[0] - b.max[0], b.min[0] - nm.worldBox.max[0]);
+          const gy = Math.max(0, nm.worldBox.min[1] - b.max[1], b.min[1] - nm.worldBox.max[1]);
+          const gz = Math.max(0, nm.worldBox.min[2] - b.max[2], b.min[2] - nm.worldBox.max[2]);
+          const d = Math.hypot(gx, gy, gz);
+          if (d < bestD) { bestD = d; bestSec = secIdx; }
+        }
+      });
+      sectionMinifigs[bestSec].push(nm);
+    }
+  }
+
+  // 4. Emit complete Minifigures chapter FIRST (standing upright, facing camera in front 3/4 view),
+  //    then Chassis-First Main Build with pre-placement pose/rotation + placement steps!
+  const chapters: any[] = [];
+  const emittedSubChapters = new Set<any>();
+  let globalStep = 0, chSeq = 0;
+
+  const emitSubmodelWithNested = (subCh: any, extraProps: any = {}) => {
+    const subSecId = `subsec_${++chSeq}_${subCh.id}`;
+    const nested = Array.isArray(subCh.nestedSubChapters) ? subCh.nestedSubChapters : [];
+    const subSteps = Array.isArray(subCh.steps) ? subCh.steps : [];
+    if (nested.length === 0) {
+      chapters.push({
+        id: `subch_${++chSeq}_${subCh.id}`,
+        name: subCh.name,
+        kind: 'submodel',
+        sectionId: subSecId,
+        repeatCount: subCh.repeatCount || 1,
+        ...(typeof subCh.pieceCount === 'number' ? { pieceCount: subCh.pieceCount } : {}),
+        canonicalParts: subCh.canonicalParts,
+        steps: subSteps,
+        ...extraProps,
+      });
+      return;
+    }
+
+    // Authentic official LEGO manual flow: emit every nested submodel inline RIGHT BEFORE
+    // the parent step that attaches it, so a finished submodel is always attached on the very
+    // next step rather than held aside for several unrelated steps.
+    const nestedById = new Map<any, any>();
+    for (const nch of nested) {
+      nestedById.set(nch.id, nch);
+      nestedById.set(`${nch.id}_c0`, nch);
+    }
+    const emittedNested = new Set<any>();
+    let curChunk: any[] = [];
+    let chunkSeq = 0;
+    const flushSubChunk = () => {
+      if (curChunk.length === 0) return;
+      chapters.push({
+        id: `subch_${++chSeq}_${subCh.id}${chunkSeq > 0 ? `_p${chunkSeq + 1}` : ''}`,
+        name: subCh.name,
+        kind: 'submodel',
+        isSectionContinuation: chunkSeq > 0,
+        sectionId: subSecId,
+        repeatCount: subCh.repeatCount || 1,
+        ...(typeof subCh.pieceCount === 'number' ? { pieceCount: subCh.pieceCount } : {}),
+        canonicalParts: subCh.canonicalParts,
+        steps: curChunk,
+        ...extraProps,
+      });
+      curChunk = [];
+      chunkSeq++;
+    };
+    for (const st of subSteps) {
+      const key = st.attachedSubmodel?.subChapterId || st.attachedSubmodel?.id;
+      const nch = key ? nestedById.get(key) : null;
+      if (nch && !emittedNested.has(nch.id)) {
+        flushSubChunk();
+        emitSubmodelWithNested(nch);
+        emittedNested.add(nch.id);
+      }
+      curChunk.push(st);
+    }
+    flushSubChunk();
+    for (const nch of nested) {
+      if (!emittedNested.has(nch.id)) {
+        emitSubmodelWithNested(nch);
+        emittedNested.add(nch.id);
+      }
+    }
+  };
+
+  if (normalizedMinifigs.length > 0) {
+    const mfSteps = normalizedMinifigs.map((nm: any) => {
+      globalStep++;
+      return {
+        id: `mf_s${globalStep}`,
+        num: globalStep,
+        side: MINIFIG_BUILD_CAMERA.side,
+        corner: MINIFIG_BUILD_CAMERA.corner,
+        az: MINIFIG_BUILD_CAMERA.az,
+        el: MINIFIG_BUILD_CAMERA.el,
+        cue: 'none',
+        isStandaloneFigure: true,
+        isMinifigBuildStep: true,
+        placedInMain: hasMainModel,
+        minifigId: nm.id,
+        minifigName: nm.name,
+        minifigMetrics: nm.metrics,
+        parts: nm.canonicalParts,
+      };
+    });
+    chapters.push({
+      id: `ach_${++chSeq}`,
+      name: normalizedMinifigs.length === 1 ? 'Minifigure' : 'Minifigures',
+      kind: 'minifigure',
+      sectionId: 'sec_minifigs',
+      steps: mfSteps,
+    });
+  }
+
+  // Compute horizontal span for adaptive spatial spread guard (stops far-end pieces from grouping on long builds)
+  let mMinX = Infinity, mMaxX = -Infinity, mMinZ = Infinity, mMaxZ = -Infinity;
+  for (let i = 0; i < parts.length; i++) {
+    if (mfClaimed[i]) continue;
+    if (boxes[i].min[0] < mMinX) mMinX = boxes[i].min[0];
+    if (boxes[i].max[0] > mMaxX) mMaxX = boxes[i].max[0];
+    if (boxes[i].min[2] < mMinZ) mMinZ = boxes[i].min[2];
+    if (boxes[i].max[2] > mMaxZ) mMaxZ = boxes[i].max[2];
+  }
+  const modelHorizSpan = isFinite(mMinX) ? Math.max(mMaxX - mMinX, mMaxZ - mMinZ) : 0;
+  const adaptiveMaxSpread = modelHorizSpan >= 400 ? 120 : 160;
+
+  // Helper: zero-floating chassis-first step generation for any subset of world part indices
+  const buildStepsForIndexList = (idxList: any, idPrefix: any, prePlacedSet = new Set<any>(), _maxSpread = adaptiveMaxSpread, initialCam = DEFAULT_STUDIO_CAMERA) => {
+    const placed = new Set<any>(prePlacedSet);
+    const remaining = new Set<any>(idxList);
+    const outSteps: any[] = [];
+    const scopeIndices = Array.from<any>(new Set<any>([...Array.from<any>(prePlacedSet), ...idxList]));
+    const { belowMap } = buildVerticalPrereqMap(boxes, adj, roles, claddingFlags, scopeIndices, subBoxes, smoothTopFlags);
+    const fastenerGuards = createHorizontalFastenerGuards(boxes, adj, roles, belowMap, scopeIndices);
+    const scopeBounds = computeBoundsFromBoxes(scopeIndices.map((i: any) => boxes[i]));
+    let builtBounds = prePlacedSet.size > 0
+      ? computeBoundsFromBoxes(Array.from<any>(prePlacedSet).map((i: any) => boxes[i]))
+      : null;
+    const builtBoxes = Array.from<any>(prePlacedSet).map((i: any) => boxes[i]);
+    let activeCam = { ...(initialCam || DEFAULT_STUDIO_CAMERA) };
+    let localStepCount = 0;
+
+    // Detect compact self-contained inline micro-subassemblies (books, hinged containers/chests,
+    // suitcases, laptops) within this step scope so each is built in ONE step with an inline submodel.
+    const idxToLocal = new Map<any, any>();
+    idxList.forEach((gi: any, li: any) => idxToLocal.set(gi, li));
+    const localInlineInputs = idxList.map((gi: any, li: any) => ({
+      index: li,
+      partId: normId(parts[gi].p),
+      partName: resolvePart(parts[gi].p).name || '',
+      role: roles[gi],
+      box: boxes[gi],
+    }));
+    const localInlineAdj = idxList.map((gi: any) =>
+      (adj[gi] || []).map((nb: any) => idxToLocal.get(nb)).filter((v: any) => v !== undefined)
+    );
+    const localInlineBelow = idxList.map((gi: any) =>
+      (belowMap[gi] || []).map((u: any) => idxToLocal.get(u)).filter((v: any) => v !== undefined)
+    );
+    const localExcluded = new Set<any>();
+    idxList.forEach((gi: any, li: any) => {
+      if (partToDup.has(gi) || mfClaimed[gi]) localExcluded.add(li);
+    });
+    const scopeInlineClusters = detectInlineSubassemblies(
+      localInlineInputs,
+      localInlineAdj,
+      localInlineBelow,
+      { excludedIndices: localExcluded },
+    );
+    const scopePartToInlineSub = new Map<any, any>();
+    const scopeInlineMemberSets = new Map<any, any>();
+    for (const cl of scopeInlineClusters) {
+      const globalMembers = cl.partIndices.map((li: any) => idxList[li]);
+      const globalCluster = { ...cl, baseIndex: idxList[cl.baseIndex], partIndices: globalMembers };
+      scopeInlineMemberSets.set(cl.id, new Set<any>(globalMembers));
+      for (const gi of globalMembers) scopePartToInlineSub.set(gi, globalCluster);
+    }
+
+    while (remaining.size > 0) {
+      const placedBeforeStep = new Set<any>(placed);
+      const isPrereqGrounded = placedBeforeStep.size > 0
+        ? createGroundedPrereqChecker(adj, belowMap, placedBeforeStep, remaining)
+        : null;
+      let frontier: any;
+      if (placed.size === 0) {
+        const coreNonInline = Array.from<any>(remaining).filter((i: any) => !scopePartToInlineSub.has(i));
+        const basePool = coreNonInline.length > 0 ? coreNonInline : Array.from<any>(remaining);
+        const nonWheels = basePool.filter((i: any) => roles[i] !== 'wheel' && roles[i] !== 'pin' && !claddingFlags[i] && !belowMap[i].some((u: any) => remaining.has(u)));
+        const pool = nonWheels.length > 0 ? nonWheels : basePool;
+        pool.sort((a: any, b: any) => layerY[a] - layerY[b]);
+        const minY = layerY[pool[0]];
+        const lowBand = pool.filter((i: any) => layerY[i] <= minY + 32);
+        lowBand.sort((a: any, b: any) => {
+          const sa = (roles[a] === 'structural' || roles[a] === 'wheel_holder' ? 50 : 0) + adj[a].length * 6 - (layerY[a] - minY) * 0.8;
+          const sb = (roles[b] === 'structural' || roles[b] === 'wheel_holder' ? 50 : 0) + adj[b].length * 6 - (layerY[b] - minY) * 0.8;
+          return sb - sa;
+        });
+        frontier = lowBand;
+      } else {
+        const rawFrontier = Array.from<any>(remaining).filter((i: any) => adj[i].some((nb: any) => placedBeforeStep.has(nb)));
+        const emptyStepSet = new Set<any>();
+        const baseUnblocked = rawFrontier.filter((i: any) => {
+          if (isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, placedBeforeStep)) return false;
+          const inl = scopePartToInlineSub.get(i);
+          if (inl) {
+            const mSet = scopeInlineMemberSets.get(inl.id);
+            return !inl.partIndices.some((m: any) =>
+              remaining.has(m) && (belowMap[m] || []).some((u: any) => !mSet.has(u) && remaining.has(u) && (isPrereqGrounded as any)(u))
+            );
+          }
+          return !belowMap[i].some((u: any) => remaining.has(u) && (isPrereqGrounded as any)(u));
+        });
+        const fastenerUnblocked = baseUnblocked.filter((i: any) =>
+          !fastenerGuards.isBlocked(i, placedBeforeStep, emptyStepSet, remaining)
+        );
+        if (fastenerUnblocked.length > 0) {
+          frontier = fastenerUnblocked;
+        } else if (baseUnblocked.length > 0) {
+          frontier = baseUnblocked;
+        } else {
+          const readyFrontier = rawFrontier.filter((i: any) => !isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, placedBeforeStep));
+          frontier = readyFrontier.length > 0 ? readyFrontier : rawFrontier;
+        }
+        if (frontier.length === 0) {
+          frontier = Array.from<any>(remaining).sort((a: any, b: any) => layerY[a] - layerY[b]);
+        }
+        const uprightInFrontier = frontier.filter((i: any) => !isStrictDeckUndersidePart(i, boxes, adj, placedBeforeStep));
+        if (uprightInFrontier.length > 0 && uprightInFrontier.length < frontier.length) {
+          let minUnderY = Infinity;
+          for (const i of frontier) {
+            if (isStrictDeckUndersidePart(i, boxes, adj, placedBeforeStep) && layerY[i] < minUnderY) {
+              minUnderY = layerY[i];
+            }
+          }
+          const uprightNearBand = uprightInFrontier.filter((i: any) => layerY[i] <= minUnderY + 32);
+          if (uprightNearBand.length > 0) {
+            frontier = uprightNearBand;
+          }
+        }
+        const skuCountsInBand = new Map<any, any>();
+        const avoidableOverhangSet = new Set<any>();
+        for (const idx of frontier) {
+          const sku = allPartDescriptors[idx].sku;
+          skuCountsInBand.set(sku, (skuCountsInBand.get(sku) || 0) + 1);
+          if (hasAvoidableOverhang(idx, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags)) {
+            avoidableOverhangSet.add(idx);
+          }
+        }
+        const refBounds = builtBounds || scopeBounds;
+        frontier.sort((a: any, b: any) => compareFrontierCandidates(allPartDescriptors[a], allPartDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet));
+      }
+
+      const anchor = frontier[0];
+      const inlineCluster = scopePartToInlineSub.get(anchor);
+      if (inlineCluster) {
+        const inlineIndices = inlineCluster.partIndices.filter((pi: any) => remaining.has(pi));
+        for (const pi of inlineIndices) {
+          remaining.delete(pi);
+          placed.add(pi);
+        }
+        const inlineParts = inlineIndices.map((i: any) => parts[i]);
+        const inlineBoxes = inlineIndices.map((i: any) => boxes[i]);
+        const camChoice = chooseStickyStepCamera(inlineBoxes, builtBoxes, builtBounds, activeCam);
+        activeCam = { side: camChoice.side, corner: camChoice.corner, az: camChoice.az, el: camChoice.el };
+        for (const b of inlineBoxes) {
+          builtBounds = expandBoundsWithBox(builtBounds, b);
+          builtBoxes.push(b);
+        }
+        localStepCount++;
+        globalStep++;
+        const buildParts = normalizeCanonicalSubParts(inlineParts, `${idPrefix}_${inlineCluster.id}`);
+        outSteps.push({
+          id: `${idPrefix}_s${globalStep}`,
+          num: globalStep,
+          side: camChoice.side,
+          corner: camChoice.corner,
+          az: camChoice.az,
+          el: camChoice.el,
+          cue: localStepCount === 1 && prePlacedSet.size === 0 ? 'none' : camChoice.cue,
+          parts: inlineParts,
+          subassembly: {
+            name: inlineCluster.name,
+            repeatCount: 1,
+            direction: 'horizontal',
+            asPages: false,
+            buildParts,
+          },
+        });
+        continue;
+      }
+
+      const anchorY = layerY[anchor];
+      const anchorConnectedToPrev = placedBeforeStep.size > 0 && adj[anchor].some((nb: any) => placedBeforeStep.has(nb));
+      const anchorIsStrictUnderside = placedBeforeStep.size > 0 && isStrictDeckUndersidePart(anchor, boxes, adj, placedBeforeStep);
+      const anchorHasAvoidableOverhang = placedBeforeStep.size > 0 && hasAvoidableOverhang(anchor, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags);
+      const coPlanarFloorPartners = placedBeforeStep.size === 0
+        ? findCoPlanarFloorFoundation(anchor, remaining, boxes, adj, roles, claddingFlags, belowMap)
+        : undefined;
+      const stepIndices = selectDynamicStepIndices({
+        anchor,
+        parts: allPartDescriptors,
+        getEligibleCandidates: (placedInStep: any) => {
+          const supportSet = placedBeforeStep.size > 0 ? placedBeforeStep : placedInStep;
+          return Array.from<any>(remaining).filter((i: any) => {
+            if (placedInStep.has(i)) return false;
+            if (scopePartToInlineSub.has(i)) return false;
+            if (isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, supportSet)) return false;
+            if (Math.abs(layerY[i] - anchorY) > 12) return false;
+            if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
+            if (placedBeforeStep.size > 0) {
+              if (isStrictDeckUndersidePart(i, boxes, adj, placedBeforeStep) !== anchorIsStrictUnderside) return false;
+              if (!anchorHasAvoidableOverhang && hasAvoidableOverhang(i, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags)) return false;
+              if (belowMap[i].some((u: any) => !placedBeforeStep.has(u) && (isPrereqGrounded as any)(u))) return false;
+            } else {
+              if (belowMap[i].length > 0) return false;
+              if (coPlanarFloorPartners?.has(i)) return true;
+            }
+            return isCandidateConnectedForStep(i, anchorConnectedToPrev, adj, placedBeforeStep, placedInStep);
+          });
+        },
+        modelBounds: scopeBounds,
+        builtBounds,
+        activeCam,
+        isFirstStep: localStepCount === 0 && prePlacedSet.size === 0,
+        totalPartsInScope: idxList.length,
+        coPlanarFloorPartners,
+      });
+
+      for (const i of stepIndices) {
+        remaining.delete(i);
+        placed.add(i);
+      }
+
+      const stepBoxes = stepIndices.map((i: any) => boxes[i]);
+      const camChoice = chooseStickyStepCamera(stepBoxes, builtBoxes, builtBounds, activeCam);
+      activeCam = { side: camChoice.side, corner: camChoice.corner, az: camChoice.az, el: camChoice.el };
+      for (const b of stepBoxes) {
+        builtBounds = expandBoundsWithBox(builtBounds, b);
+        builtBoxes.push(b);
+      }
+
+      localStepCount++;
+      globalStep++;
+      outSteps.push({
+        id: `${idPrefix}_s${globalStep}`,
+        num: globalStep,
+        side: camChoice.side,
+        corner: camChoice.corner,
+        az: camChoice.az,
+        el: camChoice.el,
+        cue: localStepCount === 1 && prePlacedSet.size === 0 ? 'none' : camChoice.cue,
+        parts: stepIndices.map((i: any) => parts[i]),
+      });
+    }
+    return { steps: outSteps, placed, lastCam: activeCam };
+  };
+
+  // 3b. SUBDIVISION PLAN EXECUTION (Modular Halves / Floors / Modules + Connect, OR Numbered Build Bags!)
+  if (subdivisionPlan && subdivisionPlan.strategy !== 'none' && Array.isArray(subdivisionPlan.sections) && subdivisionPlan.sections.length >= 1) {
+    // Track every non-minifig part index so zero bricks are ever duplicated or dropped
+    const assigned = new Set<any>();
+    const filterUnassigned = (list: any) => {
+      const clean: any[] = [];
+      for (const idx of list || []) {
+        if (idx >= 0 && idx < parts.length && !mfClaimed[idx] && !assigned.has(idx)) {
+          assigned.add(idx);
+          clean.push(idx);
+        }
+      }
+      return clean;
+    };
+
+    const resolvedSections = subdivisionPlan.sections.map((sec: any) => {
+      if (sec.repeatPartIndexGroups && sec.repeatPartIndexGroups.length > 1) {
+        const groups = sec.repeatPartIndexGroups.map((g: any) => filterUnassigned(g)).filter((g: any) => g.length > 0);
+        return { ...sec, cleanIndices: groups[0] || [], cleanRepeatGroups: groups };
+      }
+      const clean = filterUnassigned(sec.partIndices);
+      return { ...sec, cleanIndices: clean, cleanRepeatGroups: clean.length > 0 ? [clean] : [] };
+    }).filter((s: any) => s.cleanIndices.length > 0);
+
+    // Fold any stray unassigned non-minifig parts into a join/final bucket
+    const leftover: any[] = [];
+    for (let i = 0; i < parts.length; i++) {
+      if (!mfClaimed[i] && !assigned.has(i)) leftover.push(i);
+    }
+
+    const appendMinifigPlacementSteps = (targetSteps: any, nm: any, idPrefix: any) => {
+      // Official LEGO manuals never insert a separate pose/rotate step before placing a minifigure;
+      // the minifigure is built standing upright and then placed directly in its final scene pose.
+      globalStep++;
+      targetSteps.push({
+        id: `${idPrefix}_mfplace_${nm.id}_s${globalStep}`,
+        num: globalStep,
+        side: 'top',
+        corner: 'front_right',
+        cue: 'none',
+        attachedMinifig: {
+          id: nm.id,
+          name: nm.name,
+          repeatCount: 1,
+          previewParts: nm.posedPreviewParts,
+          canonicalParts: nm.canonicalParts,
+          needsTransform: nm.needsTransform,
+          transformLabel: nm.transformLabel,
+          worldForward: nm.worldForward,
+        },
+        parts: nm.worldParts,
+      });
+    };
+
+    if (subdivisionPlan.outputMode === 'numbered_bags') {
+      const runningPlaced = new Set<any>();
+      const rawBagSections = [...resolvedSections];
+      if (leftover.length > 0) {
+        if (rawBagSections.length > 0) {
+          rawBagSections[rawBagSections.length - 1].cleanRepeatGroups[0].push(...leftover);
+          rawBagSections[rawBagSections.length - 1].cleanIndices.push(...leftover);
+        } else {
+          rawBagSections.push({ id: 'bag_rest', name: 'Final Bag', role: 'bag', cleanIndices: leftover, cleanRepeatGroups: [leftover] });
+        }
+      }
+
+      const bagScenePlan = planFreestandingScenePlacements(
+        rawBagSections.map((sec: any, idx: any) => ({
+          id: `bag_${idx}_${sec.id}`,
+          indices: sec.cleanRepeatGroups.flat(),
+          repeatCount: sec.cleanRepeatGroups.length,
+        })),
+        [],
+        normalizedMinifigs.map((nm: any) => ({ id: nm.id, worldBox: nm.worldBox })),
+        [],
+        boxes,
+        adj,
+      );
+      const pairedBagPropById = new Map<any, any>();
+      const pairedBagPropSecIds = new Set<any>();
+      for (const propList of Object.values(bagScenePlan.propsAfterMinifig)) {
+        for (const pid of propList) pairedBagPropSecIds.add(pid);
+      }
+      const bagSections: any[] = [];
+      rawBagSections.forEach((sec: any, idx: any) => {
+        const candId = `bag_${idx}_${sec.id}`;
+        if (pairedBagPropSecIds.has(candId)) {
+          pairedBagPropById.set(candId, sec.cleanRepeatGroups.flat());
+        } else {
+          bagSections.push(sec);
+        }
+      });
+      if (bagSections.length === 0) {
+        bagSections.push(...rawBagSections);
+        pairedBagPropById.clear();
+      }
+
+      // Assign each minifigure to the bag whose bricks are closest to its placement spot
+      const bagMinifigs = bagSections.map((): any[] => []);
+      for (const nm of normalizedMinifigs) {
+        let bestBag = Math.max(0, bagSections.length - 1), bestD = Infinity;
+        bagSections.forEach((sec: any, bIdx: any) => {
+          for (const pi of sec.cleanRepeatGroups.flat()) {
+            const b = boxes[pi];
+            const gx = Math.max(0, nm.worldBox.min[0] - b.max[0], b.min[0] - nm.worldBox.max[0]);
+            const gy = Math.max(0, nm.worldBox.min[1] - b.max[1], b.min[1] - nm.worldBox.max[1]);
+            const gz = Math.max(0, nm.worldBox.min[2] - b.max[2], b.min[2] - nm.worldBox.max[2]);
+            const d = Math.hypot(gx, gy, gz);
+            if (d < bestD) { bestD = d; bestBag = bIdx; }
+          }
+        });
+        if (bagMinifigs[bestBag]) bagMinifigs[bestBag].push(nm);
+      }
+
+      let runningCam = { ...DEFAULT_STUDIO_CAMERA };
+      bagSections.forEach((sec: any, bIdx: any) => {
+        const bagIndices = [...sec.cleanRepeatGroups.flat()];
+        const { steps: bagSteps, placed: afterPlaced, lastCam } = buildStepsForIndexList(
+          bagIndices,
+          `bag${bIdx + 1}`,
+          runningPlaced,
+          adaptiveMaxSpread,
+          runningCam,
+        );
+        if (lastCam) runningCam = lastCam;
+        for (const pi of afterPlaced) runningPlaced.add(pi);
+        for (const nm of (bagMinifigs[bIdx] || [])) {
+          appendMinifigPlacementSteps(bagSteps, nm, `bag${bIdx + 1}`);
+          for (const propId of (bagScenePlan.propsAfterMinifig[nm.id] || [])) {
+            const propIndices = pairedBagPropById.get(propId);
+            if (!propIndices || propIndices.length === 0) continue;
+            bagIndices.push(...propIndices);
+            if (propIndices.length === 1) {
+              runningPlaced.add(propIndices[0]);
+              globalStep++;
+              bagSteps.push({
+                id: `bag${bIdx + 1}_prop_s${globalStep}`,
+                num: globalStep,
+                side: runningCam.side || 'top',
+                corner: runningCam.corner || 'front_right',
+                cue: 'none',
+                parts: [parts[propIndices[0]]],
+              });
+            } else {
+              const { steps: propSteps, placed: afterProp, lastCam: propCam } = buildStepsForIndexList(
+                propIndices,
+                `bag${bIdx + 1}_prop`,
+                runningPlaced,
+                adaptiveMaxSpread,
+                runningCam,
+              );
+              if (propCam) runningCam = propCam;
+              for (const pi of afterProp) runningPlaced.add(pi);
+              bagSteps.push(...propSteps);
+            }
+          }
+        }
+        if (bagSteps.length > 0) {
+          chapters.push({
+            id: `bagch_${++chSeq}_${sec.id}`,
+            name: sec.name || `Bag ${bIdx + 1}`,
+            kind: 'bag',
+            sectionId: 'sec_bags',
+            bagNumber: bIdx + 1,
+            pieceCount: bagIndices.length,
+            bagPreviewParts: bagIndices.map((i: any) => parts[i]),
+            steps: bagSteps,
+          });
+        }
+      });
+
+      const camAspect = getActivePageLayoutAspect();
+      optimizeManualStepCameras(chapters, camAspect);
+      return {
+        title: parsed.title,
+        subtitle: `${parts.length} pieces · ${globalStep} steps · ${bagSections.length} build bags`,
+        chapters,
+        _parsed: parsed,
+        _mode: mode,
+        _subdivisionPlan: subdivisionPlan,
+        _cameraLayoutAspect: camAspect,
+      };
+    } else {
+      // MODULAR CHAPTERS + CONNECT / FINAL ASSEMBLY
+      const moduleSecs = resolvedSections.filter((s: any) => s.role !== 'join');
+      const joinSecs = resolvedSections.filter((s: any) => s.role === 'join');
+      const joinIndices = [
+        ...joinSecs.flatMap((s: any) => s.cleanRepeatGroups.flat()),
+        ...leftover,
+      ];
+      const artJoinSecs = joinSecs.filter((s: any) => s.articulatedJoin);
+
+      // Pre-classify structural modules vs. disconnected freestanding scene assemblies (e.g., loose
+      // scene props near minifigures) so 1-piece freestanding props skip redundant 1-step section
+      // chapters and freestanding assemblies never interrupt the main structural join.
+      const preNonCapCandidates: any[] = [];
+      const preCapCandidates: any[] = [];
+      moduleSecs.forEach((sec: any, mIdx: any) => {
+        const repeatCount = sec.cleanRepeatGroups.length;
+        const subId = `mod_${mIdx + 1}_${sec.id}`;
+        sec.cleanRepeatGroups.forEach((grpIndices: any, copyIdx: any) => {
+          const cand = { id: `${subId}_c${copyIdx}`, indices: grpIndices, repeatCount };
+          if (sec.isDetachableCap) preCapCandidates.push(cand);
+          else preNonCapCandidates.push(cand);
+        });
+      });
+      const scenePlan = planFreestandingScenePlacements(
+        preNonCapCandidates.length > 0 ? preNonCapCandidates : preCapCandidates,
+        joinIndices,
+        normalizedMinifigs.map((nm: any) => ({ id: nm.id, worldBox: nm.worldBox })),
+        preNonCapCandidates.length > 0 ? preCapCandidates : [],
+        boxes,
+        adj,
+      );
+
+      // Detect oblique-tilted hinged assemblies whose rest-stop structure (e.g. a removable roof edge)
+      // lives in a DIFFERENT section module. Keep those assemblies upright (0°) while building their
+      // owner module and during section joining, then tilt them in Connect Sections & Finish right
+      // AFTER their rest-stop module is attached!
+      const globalPartToModuleKey = new Map<any, any>();
+      const moduleRepeatCountByKey = new Map<any, any>();
+      moduleSecs.forEach((sec: any, mIdx: any) => {
+        const repeatCount = sec.cleanRepeatGroups.length;
+        const subId = `mod_${mIdx + 1}_${sec.id}`;
+        sec.cleanRepeatGroups.forEach((grpIndices: any, copyIdx: any) => {
+          const mKey = `${subId}_c${copyIdx}`;
+          moduleRepeatCountByKey.set(mKey, repeatCount);
+          for (const gi of grpIndices) globalPartToModuleKey.set(gi, mKey);
+        });
+      });
+      for (const gi of joinIndices) globalPartToModuleKey.set(gi, '__join__');
+      const fullHingeInputs = parts.map((p: any, i: any) => ({
+        index: i,
+        partId: normId(p.p),
+        partName: resolvePart(p.p)?.name || '',
+        role: roles[i],
+        x: p.x || 0,
+        y: p.y || 0,
+        z: p.z || 0,
+        m: p.m || R_ID,
+        box: boxes[i],
+      }));
+      const fullHingePlan = analyzeTiltedHingedAssemblies(fullHingeInputs, adj);
+      const crossSectionHingeAssemblies: any[] = [];
+      const crossSectionUprightPartByIdx = new Map<any, any>();
+      for (const asm of fullHingePlan.assemblies) {
+        const ownerKeys = new Set<any>(asm.partIndices.map((gi: any) => globalPartToModuleKey.get(gi)).filter(Boolean));
+        if (ownerKeys.size !== 1) continue;
+        const ownerKey = Array.from<any>(ownerKeys)[0];
+        if (ownerKey === '__join__' || (moduleRepeatCountByKey.get(ownerKey) || 1) !== 1) continue;
+        const hasExternalRestStop = asm.restStopIndices.some((ri: any) => {
+          const rk = globalPartToModuleKey.get(ri);
+          return Boolean(rk && rk !== ownerKey);
+        });
+        if (!hasExternalRestStop) continue;
+        crossSectionHingeAssemblies.push(asm);
+        for (const [gi, xf] of asm.uprightTransforms.entries()) {
+          crossSectionUprightPartByIdx.set(gi, { ...parts[gi], x: xf.x, y: xf.y, z: xf.z, m: xf.m });
+        }
+      }
+      const joinBuildPart = (i: any) => crossSectionUprightPartByIdx.get(i) || parts[i];
+
+      const attachQueue: any[] = [];
+      let builtSectionChapterCount = 0;
+      moduleSecs.forEach((sec: any, mIdx: any) => {
+        const repeatCount = sec.cleanRepeatGroups.length;
+        const subId = `mod_${mIdx + 1}_${sec.id}`;
+        const firstCopyId = `${subId}_c0`;
+        const isSinglePartProp = repeatCount === 1 && scenePlan.singlePartPropIds.has(firstCopyId);
+
+        let canonicalParts: any = null;
+        if (!isSinglePartProp) {
+          canonicalParts = normalizeCanonicalSubParts(sec.cleanIndices.map((i: any) => joinBuildPart(i)), subId);
+          const prebuiltMechChapters: any[] = [];
+          const subSteps = buildLocalSubmodelSteps(canonicalParts, subId, repeatCount, prebuiltMechChapters);
+          if (prebuiltMechChapters.length === 0) {
+            // Mark as a standalone section module (uses clean "SECTION · N pcs" banner when repeatCount === 1)
+            chapters.push({
+              id: `subch_${++chSeq}_${subId}`,
+              name: sec.name || `Section ${mIdx + 1}`,
+              kind: 'submodel',
+              isSectionModule: true,
+              sectionId: `subsec_${subId}`,
+              repeatCount,
+              pieceCount: sec.cleanIndices.length,
+              canonicalParts,
+              steps: subSteps,
+            });
+          } else {
+            // Emit each pre-built mechanism or underside module sub-assembly RIGHT BEFORE the step
+            // that attaches it, rather than up front before the section starts or dumped at the end!
+            const mechById = new Map<any, any>();
+            for (const m of prebuiltMechChapters) {
+              mechById.set(m.id, m);
+              mechById.set(`${m.id}_c0`, m);
+            }
+            const emittedMechs = new Set<any>();
+            let curChunk: any[] = [];
+            let chunkSeq = 0;
+            const flushSectionChunk = () => {
+              if (curChunk.length === 0) return;
+              chapters.push({
+                id: `subch_${++chSeq}_${subId}${chunkSeq > 0 ? `_p${chunkSeq + 1}` : ''}`,
+                name: sec.name || `Section ${mIdx + 1}`,
+                kind: 'submodel',
+                isSectionModule: true,
+                isSectionContinuation: chunkSeq > 0,
+                sectionId: `subsec_${subId}`,
+                repeatCount,
+                pieceCount: sec.cleanIndices.length,
+                canonicalParts,
+                steps: curChunk,
+              });
+              curChunk = [];
+              chunkSeq++;
+            };
+            for (const st of subSteps) {
+              const attKey = st.attachedSubmodel?.subChapterId || st.attachedSubmodel?.id;
+              const mechCh = attKey ? mechById.get(attKey) : null;
+              if (mechCh && !emittedMechs.has(mechCh.id)) {
+                flushSectionChunk();
+                emitSubmodelWithNested(mechCh);
+                emittedMechs.add(mechCh.id);
+              }
+              curChunk.push(st);
+            }
+            flushSectionChunk();
+            for (const mechCh of prebuiltMechChapters) {
+              if (!emittedMechs.has(mechCh.id)) {
+                emitSubmodelWithNested(mechCh);
+              }
+            }
+          }
+          builtSectionChapterCount++;
+        }
+
+        sec.cleanRepeatGroups.forEach((grpIndices: any, copyIdx: any) => {
+          const itemId = `${subId}_c${copyIdx}`;
+          attachQueue.push({
+            id: itemId,
+            name: repeatCount > 1 ? `${sec.name} #${copyIdx + 1}` : sec.name,
+            baseName: sec.name,
+            indices: grpIndices,
+            canonicalParts,
+            isDetachableCap: Boolean(sec.isDetachableCap),
+            isFreestanding: scenePlan.freestandingModuleIds.has(itemId),
+            isSinglePartProp: scenePlan.singlePartPropIds.has(itemId),
+          });
+        });
+      });
+
+      const primaryAttachQueue = attachQueue.filter((item: any) => !item.isDetachableCap);
+      const capAttachQueue = attachQueue.filter((item: any) => item.isDetachableCap);
+      const allMainCandidates = primaryAttachQueue.length > 0 ? primaryAttachQueue : attachQueue;
+      const structuralCandidates = allMainCandidates.filter((item: any) => !item.isFreestanding);
+      const mainAttachList = structuralCandidates.length > 0 ? structuralCandidates : allMainCandidates;
+      const freestandingById = new Map<any, any>(
+        allMainCandidates.filter((item: any) => item.isFreestanding).map((item: any) => [item.id, item]),
+      );
+      const deferredCaps = primaryAttachQueue.length > 0 ? capAttachQueue : [];
+
+      // Partition join indices cleanly when 1 or more articulated axle-through-round-hole joints are present
+      const preparedArtJoints: any[] = [];
+      const deferredJointChapters: any[] = [];
+      const cleanFinishIndices: any[] = [];
+
+      if (artJoinSecs.length > 0 && mainAttachList.length >= 2) {
+        const joinPool = new Set<any>(joinIndices);
+        const takeFromPool = (list: any) => {
+          const out: any[] = [];
+          for (const idx of list || []) {
+            if (joinPool.has(idx)) {
+              joinPool.delete(idx);
+              out.push(idx);
+            }
+          }
+          return out;
+        };
+
+        artJoinSecs.forEach((artSec: any, jIdx: any) => {
+          const aj = artSec.articulatedJoin;
+          if (!aj) return;
+          const cleanCollarIndices = takeFromPool(aj.floatingCollarIndices);
+          const cleanRodIndices = takeFromPool(aj.pivotRodIndices);
+          const cleanBogieIndices = takeFromPool(aj.bogiePartIndices);
+          cleanFinishIndices.push(...takeFromPool(aj.finishPartIndices));
+
+          if (cleanBogieIndices.length > 0 || cleanRodIndices.length > 0) {
+            let bogieSubId: any = null;
+            let bogieCanonical: any = null;
+            // Prepare each intact end assembly (e.g., Center Wheel Assembly / Pivot Assembly) as its own
+            // zoomed-in chapter, deferred until immediately before the join step that attaches it!
+            if (cleanBogieIndices.length >= 2) {
+              bogieSubId = artJoinSecs.length === 1 ? 'mod_center_end_asm' : `mod_joint_${jIdx + 1}_end_asm`;
+              bogieCanonical = normalizeCanonicalSubParts(cleanBogieIndices.map((i: any) => parts[i]), bogieSubId);
+              const bogieNested: any[] = [];
+              const bogieSteps = buildLocalSubmodelSteps(bogieCanonical, bogieSubId, 1, bogieNested);
+              const baseBogieName = aj.bogieName || 'Center Assembly';
+              const bogieTitle = artJoinSecs.length === 1 ? baseBogieName : `${baseBogieName} ${jIdx + 1}`;
+              deferredJointChapters.push({
+                id: bogieSubId,
+                name: bogieTitle,
+                repeatCount: 1,
+                pieceCount: cleanBogieIndices.length,
+                canonicalParts: bogieCanonical,
+                steps: bogieSteps,
+                nestedSubChapters: bogieNested,
+              });
+            }
+            preparedArtJoints.push({
+              artJoin: aj,
+              allIndices: [...cleanCollarIndices, ...cleanRodIndices, ...cleanBogieIndices],
+              cleanCollarIndices,
+              cleanRodIndices,
+              cleanBogieIndices,
+              bogieSubId,
+              bogieCanonical,
+              bogieTitle: artJoinSecs.length === 1
+                ? (aj.bogieName || 'Center Assembly')
+                : `${aj.bogieName || 'Center Assembly'} ${jIdx + 1}`,
+            });
+          }
+        });
+        cleanFinishIndices.push(...Array.from<any>(joinPool));
+      }
+
+      const useArticulatedSequence = preparedArtJoints.length > 0;
+
+      // Emit Connect & Finish chapter joining all completed sections + any articulated joints or connector bricks!
+      const joinSteps: any[] = [];
+      const joinedPlaced = new Set<any>();
+      const emittedJoinHingePoses = new Set<any>();
+      const flushReadyJoinHingePoses = (forceAll = false) => {
+        if (crossSectionHingeAssemblies.length === 0) return;
+        for (const asm of crossSectionHingeAssemblies) {
+          if (emittedJoinHingePoses.has(asm.id)) continue;
+          if (asm.partIndices.some((gi: any) => !joinedPlaced.has(gi))) continue;
+          if (!forceAll && asm.restStopIndices.some((gi: any) => !joinedPlaced.has(gi))) continue;
+          emittedJoinHingePoses.add(asm.id);
+          const posedParts = asm.partIndices.map((gi: any) => parts[gi]);
+          const ghostParts = asm.partIndices.map((gi: any) => joinBuildPart(gi));
+          globalStep++;
+          joinSteps.push({
+            id: `join_hinge_${asm.id}_s${globalStep}`,
+            num: globalStep,
+            side: 'top',
+            corner: 'front_right',
+            cue: 'none',
+            isHingePoseStep: true,
+            parts: [],
+            hingePose: {
+              id: asm.id,
+              angleDeg: asm.angleDeg,
+              tangent: asm.tangent,
+              partIds: asm.partIndices.map((gi: any) => parts[gi].id),
+              posedParts,
+              ghostParts,
+              indicators: asm.indicators,
+            },
+          });
+        }
+      };
+
+      if (useArticulatedSequence) {
+        const countTouchEdges = (indices: any, targetSet: any) => {
+          let edges = 0;
+          for (const pi of indices) {
+            for (const nb of (adj[pi] || [])) {
+              if (targetSet.has(nb)) edges++;
+            }
+          }
+          return edges;
+        };
+        const centroidXZ = (idxList: any) => {
+          let sx = 0, sz = 0;
+          for (const i of idxList) { sx += boxes[i].center[0]; sz += boxes[i].center[2]; }
+          const denom = Math.max(1, idxList.length);
+          return [sx / denom, sz / denom];
+        };
+        const emitNormalAttach = (item: any, isFirst: any) => {
+          for (const pi of item.indices) joinedPlaced.add(pi);
+          globalStep++;
+          joinSteps.push({
+            id: `join_s${globalStep}`,
+            num: globalStep,
+            side: 'top',
+            corner: 'front_right',
+            cue: 'none',
+            parts: item.indices.map((i: any) => joinBuildPart(i)),
+            attachedSubmodel: {
+              id: item.id,
+              name: item.name,
+              repeatCount: 1,
+              totalRepeatCount: 1,
+              isSectionAttach: true,
+              attachVerb: isFirst ? 'Place' : 'Connect',
+              canonicalParts: item.canonicalParts,
+            },
+          });
+          flushReadyJoinHingePoses();
+        };
+        const emitArticulatedJointSteps = (joint: any, nextMod: any) => {
+          const aj = joint.artJoin;
+          const endSide = aj.endAttachSide === 'top' ? 'top' : 'bottom';
+          const endName = joint.bogieTitle;
+          const [ax, az] = aj.slideAxis || [1, 0];
+          const cPlaced = centroidXZ(Array.from<any>(joinedPlaced));
+          const cNext = nextMod ? centroidXZ(nextMod.indices) : centroidXZ(joint.allIndices);
+          const dirSign = ((cNext[0] - cPlaced[0]) * ax + (cNext[1] - cPlaced[1]) * az) >= 0 ? 1 : -1;
+          const slideDir = [ax * dirSign, 0, az * dirSign];
+
+          // Stage 2: Drop floating circular cross-axle pieces into the cavity/scoop before closing sections
+          if (joint.cleanCollarIndices.length > 0) {
+            const sortedCollars = [...joint.cleanCollarIndices].sort((a: any, b: any) => boxes[a].min[1] - boxes[b].min[1]);
+            const chunkSize = Math.max(1, computeEvenRunTarget(sortedCollars.length, 8, 6));
+            for (let ci = 0; ci < sortedCollars.length; ci += chunkSize) {
+              const chunk = sortedCollars.slice(ci, ci + chunkSize);
+              const defaultPartOffsets: any = {};
+              chunk.forEach((idx: any, posInChunk: any) => {
+                joinedPlaced.add(idx);
+                defaultPartOffsets[parts[idx].id] = {
+                  x: Math.round(slideDir[0] * 18),
+                  y: 28,
+                  z: Math.round(slideDir[2] * 18),
+                  tilt: 0,
+                  arrow: posInChunk === 0 || posInChunk === chunk.length - 1,
+                };
+              });
+              globalStep++;
+              joinSteps.push({
+                id: `join_collar_s${globalStep}`,
+                num: globalStep,
+                side: 'top',
+                corner: 'front_right',
+                cue: 'none',
+                stepHint: 'Drop into joint',
+                defaultPartOffsets,
+                parts: chunk.map((i: any) => parts[i]),
+              });
+            }
+          }
+
+          // Stage 3: Slide the next section together around the center pieces
+          if (nextMod) {
+            const modOffsets: any = {};
+            let minProjB = Infinity, midYB = 0;
+            for (const i of nextMod.indices) midYB += boxes[i].center[1];
+            midYB /= Math.max(1, nextMod.indices.length);
+            let leadArrowId = parts[nextMod.indices[0]]?.id || null;
+            let bestLeadScore = Infinity;
+            for (const i of nextMod.indices) {
+              const pr = boxes[i].center[0] * slideDir[0] + boxes[i].center[2] * slideDir[2];
+              if (pr < minProjB) minProjB = pr;
+            }
+            for (const i of nextMod.indices) {
+              const pr = boxes[i].center[0] * slideDir[0] + boxes[i].center[2] * slideDir[2];
+              const score = (pr - minProjB) + Math.abs(boxes[i].center[1] - midYB) * 0.4;
+              if (score < bestLeadScore) { bestLeadScore = score; leadArrowId = parts[i].id; }
+            }
+            const slideOffX = Math.round(slideDir[0] * 60);
+            const slideOffZ = Math.round(slideDir[2] * 60);
+            for (const i of nextMod.indices) {
+              joinedPlaced.add(i);
+              modOffsets[parts[i].id] = {
+                x: slideOffX,
+                y: 0,
+                z: slideOffZ,
+                tilt: 0,
+                arrow: parts[i].id === leadArrowId,
+              };
+            }
+            globalStep++;
+            joinSteps.push({
+              id: `join_slide_s${globalStep}`,
+              num: globalStep,
+              side: 'top',
+              corner: 'front_right',
+              cue: 'none',
+              stepHint: 'Slide sections together',
+              defaultPartOffsets: modOffsets,
+              parts: nextMod.indices.map((i: any) => joinBuildPart(i)),
+              attachedSubmodel: {
+                id: nextMod.id,
+                name: nextMod.name,
+                repeatCount: 1,
+                totalRepeatCount: 1,
+                isSectionAttach: true,
+                attachVerb: 'Slide Together',
+                canonicalParts: nextMod.canonicalParts,
+              },
+            });
+            flushReadyJoinHingePoses();
+          }
+
+          // Stage 4: Push the vertical Technic axle/rod through both sections & cross-axle pieces
+          let rodTargetXZ: any = null;
+          if (joint.cleanRodIndices.length > 0) {
+            const rodOffsets: any = {};
+            let rSx = 0, rSz = 0;
+            for (const rIdx of joint.cleanRodIndices) {
+              joinedPlaced.add(rIdx);
+              const rb = boxes[rIdx];
+              rSx += rb.center[0];
+              rSz += rb.center[2];
+              if (endSide === 'bottom') {
+                let seamMaxY = rb.max[1];
+                for (const pi of joinedPlaced) {
+                  if (pi === rIdx) continue;
+                  const pb = boxes[pi];
+                  if (Math.hypot(pb.center[0] - rb.center[0], pb.center[2] - rb.center[2]) <= 60 && pb.max[1] > seamMaxY) {
+                    seamMaxY = pb.max[1];
+                  }
+                }
+                const liftY = Math.round(Math.max(48, Math.min(96, (seamMaxY - rb.max[1]) + 34)));
+                rodOffsets[parts[rIdx].id] = { x: 0, y: liftY, z: 0, tilt: 0, arrow: true };
+              } else {
+                rodOffsets[parts[rIdx].id] = { x: 0, y: -56, z: 0, tilt: 0, arrow: true };
+              }
+            }
+            rodTargetXZ = [rSx / joint.cleanRodIndices.length, rSz / joint.cleanRodIndices.length];
+            globalStep++;
+            joinSteps.push({
+              id: `join_rod_s${globalStep}`,
+              num: globalStep,
+              side: 'top',
+              corner: 'front_right',
+              cue: 'none',
+              stepHint: 'Push axle through',
+              defaultPartOffsets: rodOffsets,
+              parts: joint.cleanRodIndices.map((i: any) => parts[i]),
+            });
+          }
+
+          // Stage 5: Attach the intact end assembly (e.g., Center Wheel Assembly / Pivot Assembly) onto the protruding end of the rod
+          if (joint.cleanBogieIndices.length > 0) {
+            const bogieOffsets: any = {};
+            let bCx = 0, bCz = 0;
+            for (const i of joint.cleanBogieIndices) { bCx += boxes[i].center[0]; bCz += boxes[i].center[2]; }
+            bCx /= joint.cleanBogieIndices.length;
+            bCz /= joint.cleanBogieIndices.length;
+            const refX = rodTargetXZ ? rodTargetXZ[0] : bCx;
+            const refZ = rodTargetXZ ? rodTargetXZ[1] : bCz;
+            let bogieArrowId = parts[joint.cleanBogieIndices[0]]?.id || null;
+            let bestBogieScore = Infinity;
+            for (const i of joint.cleanBogieIndices) {
+              const dXZ = Math.hypot(boxes[i].center[0] - refX, boxes[i].center[2] - refZ);
+              const yBias = endSide === 'bottom' ? -boxes[i].max[1] * 0.25 : boxes[i].min[1] * 0.25;
+              const score = dXZ + yBias;
+              if (score < bestBogieScore) { bestBogieScore = score; bogieArrowId = parts[i].id; }
+            }
+            const endOffY = endSide === 'bottom' ? -44 : 44;
+            for (const i of joint.cleanBogieIndices) {
+              joinedPlaced.add(i);
+              bogieOffsets[parts[i].id] = {
+                x: 0,
+                y: endOffY,
+                z: 0,
+                tilt: 0,
+                arrow: parts[i].id === bogieArrowId,
+              };
+            }
+            globalStep++;
+            const bogieStep: any = {
+              id: `join_bogie_s${globalStep}`,
+              num: globalStep,
+              side: 'top',
+              corner: 'front_right',
+              cue: 'none',
+              stepHint: joint.cleanRodIndices.length > 0 ? `Attach ${endName.toLowerCase()} to axle` : `Attach ${endName.toLowerCase()}`,
+              defaultPartOffsets: bogieOffsets,
+              parts: joint.cleanBogieIndices.map((i: any) => parts[i]),
+            };
+            if (joint.bogieCanonical && joint.bogieSubId) {
+              bogieStep.attachedSubmodel = {
+                id: `${joint.bogieSubId}_c0`,
+                name: endName,
+                repeatCount: 1,
+                totalRepeatCount: 1,
+                isSectionAttach: true,
+                attachVerb: joint.cleanRodIndices.length > 0 ? 'Attach to Axle' : 'Attach',
+                canonicalParts: joint.bogieCanonical,
+              };
+            }
+            joinSteps.push(bogieStep);
+          }
+        };
+
+        const pendingAttach = [...mainAttachList];
+        const pendingJoints = [...preparedArtJoints];
+
+        // Stage 1: Place First Section
+        emitNormalAttach(pendingAttach.shift(), true);
+
+        // Iteratively connect each next section via its bridging articulated joint (or direct physical contact)
+        while (pendingAttach.length > 0) {
+          let matchedJointIdx = -1;
+          let matchedModIdx = -1;
+          let bestBridgeScore = 0;
+
+          for (let ji = 0; ji < pendingJoints.length; ji++) {
+            const jEdgesPlaced = countTouchEdges(pendingJoints[ji].allIndices, joinedPlaced);
+            if (jEdgesPlaced <= 0) continue;
+            const jSet = new Set<any>(pendingJoints[ji].allIndices);
+            for (let mi = 0; mi < pendingAttach.length; mi++) {
+              const mEdgesJoint = countTouchEdges(pendingAttach[mi].indices, jSet);
+              if (mEdgesJoint > 0) {
+                const score = jEdgesPlaced + mEdgesJoint;
+                if (score > bestBridgeScore) {
+                  bestBridgeScore = score;
+                  matchedJointIdx = ji;
+                  matchedModIdx = mi;
+                }
+              }
+            }
+          }
+
+          if (matchedJointIdx >= 0 && matchedModIdx >= 0) {
+            const joint = pendingJoints.splice(matchedJointIdx, 1)[0];
+            const nextMod = pendingAttach.splice(matchedModIdx, 1)[0];
+            emitArticulatedJointSteps(joint, nextMod);
+            continue;
+          }
+
+          // Fallback for single remaining joint + single remaining module
+          if (pendingJoints.length === 1 && pendingAttach.length === 1) {
+            emitArticulatedJointSteps(pendingJoints.shift(), pendingAttach.shift());
+            continue;
+          }
+
+          // Otherwise attach the next directly touching module
+          let bestModIdx = 0;
+          let bestModEdges = -1;
+          for (let mi = 0; mi < pendingAttach.length; mi++) {
+            const edges = countTouchEdges(pendingAttach[mi].indices, joinedPlaced);
+            if (edges > bestModEdges) {
+              bestModEdges = edges;
+              bestModIdx = mi;
+            }
+          }
+          emitNormalAttach(pendingAttach.splice(bestModIdx, 1)[0], false);
+        }
+
+        // Flush any remaining articulated joint (e.g., end-mounted pivot)
+        while (pendingJoints.length > 0) {
+          emitArticulatedJointSteps(pendingJoints.shift(), null);
+        }
+
+        // Stage 6: Any remaining finish/connector pieces after articulated joints are locked
+        if (cleanFinishIndices.length > 0) {
+          const { steps: connectorSteps, placed: afterFinish } = buildStepsForIndexList(
+            cleanFinishIndices,
+            'join_conn',
+            joinedPlaced,
+            adaptiveMaxSpread,
+          );
+          for (const pi of afterFinish) joinedPlaced.add(pi);
+          joinSteps.push(...connectorSteps);
+          flushReadyJoinHingePoses();
+        }
+      } else {
+        const pendingAttach = [...mainAttachList];
+        let pendingJoin = [...joinIndices];
+        const countTouchEdges = (indices: any, targetSet: any) => {
+          let edges = 0;
+          for (const pi of indices) {
+            for (const nb of (adj[pi] || [])) {
+              if (targetSet.has(nb)) edges++;
+            }
+          }
+          return edges;
+        };
+        const emitAttachItem = (item: any, isFirst: any) => {
+          for (const pi of item.indices) joinedPlaced.add(pi);
+          globalStep++;
+          joinSteps.push({
+            id: `join_s${globalStep}`,
+            num: globalStep,
+            side: 'top',
+            corner: 'front_right',
+            cue: 'none',
+            parts: item.indices.map((i: any) => joinBuildPart(i)),
+            attachedSubmodel: {
+              id: item.id,
+              name: item.name,
+              repeatCount: 1,
+              totalRepeatCount: 1,
+              isSectionAttach: true,
+              attachVerb: isFirst ? 'Place' : 'Connect',
+              canonicalParts: item.canonicalParts,
+            },
+          });
+          flushReadyJoinHingePoses();
+        };
+
+        if (pendingAttach.length > 0) {
+          emitAttachItem(pendingAttach.shift(), true);
+        }
+        while (pendingAttach.length > 0) {
+          let bestIdx = -1, bestEdges = 0;
+          for (let i = 0; i < pendingAttach.length; i++) {
+            const edges = countTouchEdges(pendingAttach[i].indices, joinedPlaced);
+            if (edges > bestEdges) { bestEdges = edges; bestIdx = i; }
+          }
+          if (bestIdx >= 0) {
+            emitAttachItem(pendingAttach.splice(bestIdx, 1)[0], false);
+            continue;
+          }
+          if (pendingJoin.length > 0 && countTouchEdges(pendingJoin, joinedPlaced) > 0) {
+            const { steps: bridgeSteps, placed: afterBridge } = buildStepsForIndexList(
+              pendingJoin,
+              'join_conn',
+              joinedPlaced,
+              adaptiveMaxSpread,
+            );
+            for (const pi of afterBridge) joinedPlaced.add(pi);
+            joinSteps.push(...bridgeSteps);
+            flushReadyJoinHingePoses();
+            pendingJoin = [];
+            continue;
+          }
+          emitAttachItem(pendingAttach.shift(), false);
+        }
+
+        if (pendingJoin.length > 0) {
+          const { steps: connectorSteps, placed: afterConn } = buildStepsForIndexList(
+            pendingJoin,
+            'join_conn',
+            joinedPlaced,
+            adaptiveMaxSpread,
+          );
+          for (const pi of afterConn) joinedPlaced.add(pi);
+          joinSteps.push(...connectorSteps);
+          flushReadyJoinHingePoses();
+        }
+      }
+
+      const mainAttachIdSet = new Set<any>(mainAttachList.map((item: any) => item.id));
+      const emittedFreestanding = new Set<any>();
+      const emitFreestandingItem = (item: any) => {
+        if (!item || mainAttachIdSet.has(item.id) || emittedFreestanding.has(item.id)) return;
+        emittedFreestanding.add(item.id);
+        for (const pi of item.indices) joinedPlaced.add(pi);
+        globalStep++;
+        if (item.isSinglePartProp) {
+          joinSteps.push({
+            id: `join_prop_s${globalStep}`,
+            num: globalStep,
+            side: 'top',
+            corner: 'front_right',
+            cue: 'none',
+            parts: item.indices.map((i: any) => joinBuildPart(i)),
+          });
+        } else {
+          joinSteps.push({
+            id: `join_prop_s${globalStep}`,
+            num: globalStep,
+            side: 'top',
+            corner: 'front_right',
+            cue: 'none',
+            parts: item.indices.map((i: any) => joinBuildPart(i)),
+            attachedSubmodel: {
+              id: item.id,
+              name: item.name,
+              repeatCount: 1,
+              totalRepeatCount: 1,
+              isSectionAttach: true,
+              attachVerb: 'Place',
+              canonicalParts: item.canonicalParts,
+            },
+          });
+        }
+        flushReadyJoinHingePoses();
+      };
+
+      const minifigById = new Map<any, any>(normalizedMinifigs.map((nm: any) => [nm.id, nm]));
+      const emitMinifigWithPairedProps = (mfId: any) => {
+        const nm = minifigById.get(mfId);
+        if (!nm) return;
+        appendMinifigPlacementSteps(joinSteps, nm, 'join');
+        for (const propId of (scenePlan.propsAfterMinifig[mfId] || [])) {
+          emitFreestandingItem(freestandingById.get(propId));
+        }
+      };
+
+      // Place interior/mounted minifigures BEFORE snapping on removable roofs/caps so interior figures can be seated easily!
+      for (const mfId of scenePlan.interiorMinifigIds) {
+        emitMinifigWithPairedProps(mfId);
+      }
+
+      // Snap removable tile-majority roofs / caps cleanly onto the finished model with crisp downward arrows!
+      for (const cap of deferredCaps) {
+        const capOffsets: any = {};
+        let cx = 0, cz = 0;
+        for (const i of cap.indices) { cx += boxes[i].center[0]; cz += boxes[i].center[2]; }
+        cx /= Math.max(1, cap.indices.length);
+        cz /= Math.max(1, cap.indices.length);
+        let capArrowId = parts[cap.indices[0]]?.id || null;
+        let bestCapD = Infinity;
+        for (const i of cap.indices) {
+          const d = Math.hypot(boxes[i].center[0] - cx, boxes[i].center[2] - cz);
+          if (d < bestCapD) { bestCapD = d; capArrowId = parts[i].id; }
+        }
+        for (const i of cap.indices) {
+          joinedPlaced.add(i);
+          capOffsets[parts[i].id] = {
+            x: 0,
+            y: 44,
+            z: 0,
+            tilt: 0,
+            arrow: parts[i].id === capArrowId,
+          };
+        }
+        globalStep++;
+        joinSteps.push({
+          id: `join_cap_s${globalStep}`,
+          num: globalStep,
+          side: 'top',
+          corner: 'front_right',
+          cue: 'none',
+          stepHint: /roof/i.test(cap.name) ? 'Place removable roof' : 'Place removable cap',
+          defaultPartOffsets: capOffsets,
+          parts: cap.indices.map((i: any) => parts[i]),
+          attachedSubmodel: {
+            id: cap.id,
+            name: cap.name,
+            repeatCount: 1,
+            totalRepeatCount: 1,
+            isSectionAttach: true,
+            attachVerb: 'Place',
+            canonicalParts: cap.canonicalParts,
+          },
+        });
+        flushReadyJoinHingePoses();
+      }
+      flushReadyJoinHingePoses(true);
+
+      // Place exterior/freestanding minifigures (alongside any adjacent freestanding props) after closing removable caps!
+      for (const mfId of scenePlan.exteriorMinifigIds) {
+        emitMinifigWithPairedProps(mfId);
+      }
+
+      // Place any remaining unpaired freestanding scene assemblies cleanly at the end!
+      for (const propId of scenePlan.unpairedFreestandingIds) {
+        emitFreestandingItem(freestandingById.get(propId));
+      }
+
+      if (joinSteps.length > 0) {
+        const joinName = 'Connect Sections & Finish';
+        if (deferredJointChapters.length > 0) {
+          const deferredByKey = new Map<any, any>();
+          for (const spec of deferredJointChapters) {
+            deferredByKey.set(spec.id, spec);
+            deferredByKey.set(`${spec.id}_c0`, spec);
+          }
+          const emittedDeferred = new Set<any>();
+          let curJoinChunk: any[] = [];
+          let joinChunkSeq = 0;
+          const flushJoinChunk = () => {
+            if (curJoinChunk.length === 0) return;
+            chapters.push({
+              id: `ach_${++chSeq}_connect${joinChunkSeq > 0 ? `_p${joinChunkSeq + 1}` : ''}`,
+              name: joinName,
+              kind: 'main',
+              isSectionContinuation: joinChunkSeq > 0,
+              sectionId: 'sec_connect',
+              steps: curJoinChunk,
+            });
+            curJoinChunk = [];
+            joinChunkSeq++;
+          };
+          for (const st of joinSteps) {
+            const attId = st.attachedSubmodel?.subChapterId || st.attachedSubmodel?.id;
+            const spec = attId ? deferredByKey.get(attId) : null;
+            if (spec && !emittedDeferred.has(spec.id)) {
+              flushJoinChunk();
+              emitSubmodelWithNested(spec, { isSectionModule: true });
+              emittedDeferred.add(spec.id);
+            }
+            curJoinChunk.push(st);
+          }
+          flushJoinChunk();
+          for (const spec of deferredJointChapters) {
+            if (!emittedDeferred.has(spec.id)) {
+              emitSubmodelWithNested(spec, { isSectionModule: true });
+            }
+          }
+        } else {
+          chapters.push({
+            id: `ach_${++chSeq}_connect`,
+            name: joinName,
+            kind: 'main',
+            sectionId: 'sec_connect',
+            steps: joinSteps,
+          });
+        }
+      }
+
+      const camAspect = getActivePageLayoutAspect();
+      optimizeManualStepCameras(chapters, camAspect);
+      const modCount = builtSectionChapterCount + preparedArtJoints.filter((j: any) => j.bogieCanonical).length;
+      return {
+        title: parsed.title,
+        subtitle: `${parts.length} pieces · ${modCount} section${modCount === 1 ? '' : 's'} + final join`,
+        chapters,
+        _parsed: parsed,
+        _mode: mode,
+        _subdivisionPlan: subdivisionPlan,
+        _cameraLayoutAspect: camAspect,
+      };
+    }
+  }
+
+  groupedComps.forEach((group: any, secIdx: any) => {
+    const sectionId = `sec_${secIdx + 1}`;
+    const isFigSec = false;
+    const indices = group.indices;
+    const placed = new Set<any>();
+    const remaining = new Set<any>(indices);
+
+    // Detect oblique-tilted hinged assemblies & enforce physical hinge base -> top prerequisites
+    const localIdxToGlobal = indices;
+    const globalToLocalIdx = new Map<any, any>();
+    for (let li = 0; li < indices.length; li++) globalToLocalIdx.set(indices[li], li);
+    const localOrigAdj = indices.map((gi: any) =>
+      adj[gi].filter((nb: any) => globalToLocalIdx.has(nb)).map((nb: any) => globalToLocalIdx.get(nb)),
+    );
+    const localHingeInputs = indices.map((gi: any, li: any) => {
+      const p = parts[gi];
+      return {
+        index: li,
+        partId: normId(p.p),
+        partName: resolvePart(p.p)?.name || '',
+        role: roles[gi],
+        x: p.x || 0,
+        y: p.y || 0,
+        z: p.z || 0,
+        m: p.m || R_ID,
+        box: boxes[gi],
+      };
+    });
+    const rawHingePlan = analyzeTiltedHingedAssemblies(localHingeInputs, localOrigAdj);
+    const hingeAssemblies = rawHingePlan.assemblies
+      .map((asm: any) => ({
+        ...asm,
+        globalPartIndices: asm.partIndices.map((li: any) => localIdxToGlobal[li]),
+        globalRestStopIndices: asm.restStopIndices.map((li: any) => localIdxToGlobal[li]),
+      }))
+      .filter((asm: any) => !asm.globalPartIndices.some((gi: any) => partToDup.has(gi)));
+    const hasHingeTilt = hingeAssemblies.length > 0;
+    const secParts = hasHingeTilt ? parts.slice() : parts;
+    const secBoxes = hasHingeTilt ? boxes.slice() : boxes;
+    const secSubBoxes = hasHingeTilt ? subBoxes.slice() : subBoxes;
+    const secAdj = (hasHingeTilt || rawHingePlan.allBasePrereqPairs.length > 0) ? adj.map((a: any) => a.slice()) : adj;
+    const secLayerY = hasHingeTilt ? layerY.slice() : layerY;
+    const secDescriptors = hasHingeTilt ? allPartDescriptors.slice() : allPartDescriptors;
+
+    if (hasHingeTilt) {
+      for (const asm of hingeAssemblies) {
+        for (const [li, xf] of asm.uprightTransforms.entries()) {
+          const gi = localIdxToGlobal[li];
+          const upPart = { ...parts[gi], x: xf.x, y: xf.y, z: xf.z, m: xf.m };
+          secParts[gi] = upPart;
+          secBoxes[gi] = computeWorldBox(upPart);
+          secSubBoxes[gi] = computeWorldSubBoxes(upPart);
+          secLayerY[gi] = computeBuildLayerY(upPart, secBoxes[gi]);
+          secDescriptors[gi] = { ...allPartDescriptors[gi], box: secBoxes[gi], layerY: secLayerY[gi] };
+        }
+      }
+      const localUpParts = indices.map((gi: any) => secParts[gi]);
+      const localUpBoxes = indices.map((gi: any) => secBoxes[gi]);
+      const localUpSubBoxes = indices.map((gi: any) => secSubBoxes[gi]);
+      const localUpRoles = indices.map((gi: any) => roles[gi]);
+      const localUpSideCaps = indices.map((gi: any) => canConnectSideways(secParts[gi], roles[gi]));
+      const localUpSmoothTop = indices.map((gi: any, li: any) => isSmoothStudlessTopPart(secParts[gi], localUpBoxes[li], roles[gi], localUpSideCaps[li]));
+      const rebuiltLocalAdj = buildSpatialAdjacency(localUpParts, localUpBoxes, localUpRoles, localUpSideCaps, localUpSubBoxes, localUpSmoothTop);
+      for (let li = 0; li < indices.length; li++) {
+        const gi = indices[li];
+        const externalNbs = secAdj[gi].filter((nb: any) => !globalToLocalIdx.has(nb));
+        secAdj[gi] = [...externalNbs, ...rebuiltLocalAdj[li].map((nli: any) => localIdxToGlobal[nli])];
+      }
+    }
+
+    const { belowMap } = buildVerticalPrereqMap(secBoxes, secAdj, roles, claddingFlags, indices, secSubBoxes, smoothTopFlags);
+    for (const [topLi, baseLi] of rawHingePlan.allBasePrereqPairs) {
+      const topGi = localIdxToGlobal[topLi];
+      const baseGi = localIdxToGlobal[baseLi];
+      if (!secAdj[topGi].includes(baseGi)) secAdj[topGi].push(baseGi);
+      if (!secAdj[baseGi].includes(topGi)) secAdj[baseGi].push(topGi);
+      if (!belowMap[topGi].includes(baseGi)) belowMap[topGi].push(baseGi);
+    }
+
+    let curSteps: any[] = [];
+
+    // Analyze support & overhead enclosure for minifigures belonging to this model section
+    const indexSet = new Set<any>(indices);
+    const unplacedMinifigs = (sectionMinifigs[secIdx] || []).map((nm: any) => {
+      const mfIdxSet = new Set<any>(nm.indices);
+      const wb = nm.worldBox;
+      const supportSet = new Set<any>();
+      const overheadSet = new Set<any>();
+      for (const j of indices) {
+        const b = secBoxes[j];
+        const ovX = Math.min(wb.max[0] + 8, b.max[0]) - Math.max(wb.min[0] - 8, b.min[0]);
+        const ovZ = Math.min(wb.max[2] + 8, b.max[2]) - Math.max(wb.min[2] - 8, b.min[2]);
+        if (ovX > 2 && ovZ > 2 && b.max[1] <= wb.min[1] + 28 && b.max[1] >= wb.min[1] - 32) {
+          supportSet.add(j);
+        }
+        const strictOvX = Math.min(wb.max[0], b.max[0]) - Math.max(wb.min[0], b.min[0]);
+        const strictOvZ = Math.min(wb.max[2], b.max[2]) - Math.max(wb.min[2], b.min[2]);
+        if (strictOvX >= 6 && strictOvZ >= 6 && b.min[1] >= wb.max[1] - 12) {
+          overheadSet.add(j);
+        }
+      }
+      for (const mi of mfIdxSet) {
+        for (const nb of secAdj[mi]) {
+          if (indexSet.has(nb) && secBoxes[nb].max[1] <= wb.min[1] + 32) supportSet.add(nb);
+        }
+      }
+      return {
+        nm,
+        supportIndices: Array.from<any>(supportSet),
+        overheadIndices: overheadSet,
+        isEnclosed: overheadSet.size > 0,
+      };
+    });
+
+    const emitMinifigPlacement = (nm: any) => {
+      // Official LEGO manuals place minifigures directly in their final scene pose without a
+      // standalone pre-placement pose/rotation step.
+      globalStep++;
+      curSteps.push({
+        id: `ac${secIdx + 1}_mfplace_${nm.id}_s${globalStep}`,
+        num: globalStep,
+        side: 'top',
+        corner: 'front_right',
+        cue: 'none',
+        attachedMinifig: {
+          id: nm.id,
+          name: nm.name,
+          repeatCount: 1,
+          previewParts: nm.posedPreviewParts,
+          canonicalParts: nm.canonicalParts,
+          needsTransform: nm.needsTransform,
+          transformLabel: nm.transformLabel,
+          worldForward: nm.worldForward,
+        },
+        parts: nm.worldParts,
+      });
+    };
+
+    const flushReadyEnclosedMinifigs = (upcomingIndices: any = null) => {
+      for (let mi = 0; mi < unplacedMinifigs.length; ) {
+        const entry = unplacedMinifigs[mi];
+        if (!entry.isEnclosed) { mi++; continue; }
+        const supportReady = entry.supportIndices.length > 0 && entry.supportIndices.every((s: any) => placed.has(s));
+        const aboutToEnclose = Boolean(upcomingIndices && placed.size > 0 && upcomingIndices.some((u: any) => entry.overheadIndices.has(u)));
+        if (supportReady || aboutToEnclose) {
+          unplacedMinifigs.splice(mi, 1);
+          emitMinifigPlacement(entry.nm);
+        } else {
+          mi++;
+        }
+      }
+    };
+
+    const isInstBlockedFromBelow = (instIndices: any, isPrereqGrounded: ((idx: number) => boolean) | null = null) => {
+      const instSet = new Set<any>(instIndices);
+      for (const pi of instIndices) {
+        if (!remaining.has(pi)) continue;
+        for (const u of belowMap[pi]) {
+          if (!instSet.has(u) && remaining.has(u) && (!isPrereqGrounded || (isPrereqGrounded as any)(u))) {
+            return true;
+          }
+        }
+      }
+      return false;
+    };
+
+    const isPartBlockedFromBelow = (i: any, isPrereqGrounded: ((idx: number) => boolean) | null = null) => {
+      const di = partToDup.get(i);
+      if (di) return isInstBlockedFromBelow(di.group.instances[di.instIdx], isPrereqGrounded);
+      return belowMap[i].some((u: any) => remaining.has(u) && (!isPrereqGrounded || (isPrereqGrounded as any)(u)));
+    };
+
+    const flushMainSteps = () => {
+      if (curSteps.length === 0) return;
+      chapters.push({
+        id: `ach_${++chSeq}`,
+        name: group.name,
+        kind: isFigSec ? 'minifigure' : 'main',
+        sectionId,
+        steps: curSteps,
+      });
+      curSteps = [];
+    };
+
+    const sectionBounds = computeBoundsFromBoxes(indices.map((i: any) => secBoxes[i]));
+    const fastenerGuards = createHorizontalFastenerGuards(secBoxes, secAdj, roles, belowMap, indices);
+    let builtBounds: any = null;
+    const builtBoxes: any[] = [];
+    let activeCam = { ...DEFAULT_STUDIO_CAMERA };
+    let emittedInSection = 0;
+
+    const emittedHingePoses = new Set<any>();
+    const flushReadyHingePoses = (forceAll = false) => {
+      if (!hasHingeTilt) return;
+      for (const asm of hingeAssemblies) {
+        if (emittedHingePoses.has(asm.id)) continue;
+        if (asm.globalPartIndices.some((gi: any) => !placed.has(gi))) continue;
+        if (!forceAll && asm.globalRestStopIndices.some((gi: any) => !placed.has(gi))) continue;
+        emittedHingePoses.add(asm.id);
+        const posedParts = asm.globalPartIndices.map((gi: any) => parts[gi]);
+        const ghostParts = asm.globalPartIndices.map((gi: any) => secParts[gi]);
+        for (const gi of asm.globalPartIndices) {
+          builtBounds = expandBoundsWithBox(builtBounds, boxes[gi]);
+          builtBoxes.push(boxes[gi]);
+        }
+        emittedInSection++;
+        globalStep++;
+        curSteps.push({
+          id: `ac${secIdx + 1}_hinge_${asm.id}_s${globalStep}`,
+          num: globalStep,
+          side: 'top',
+          corner: activeCam.corner,
+          az: activeCam.az,
+          el: 28,
+          cue: 'none',
+          isHingePoseStep: true,
+          parts: [],
+          hingePose: {
+            id: asm.id,
+            angleDeg: asm.angleDeg,
+            tangent: asm.tangent,
+            partIds: asm.globalPartIndices.map((gi: any) => parts[gi].id),
+            posedParts,
+            ghostParts,
+            indicators: asm.indicators,
+          },
+        });
+      }
+    };
+
+    while (remaining.size > 0) {
+      const isPrereqGrounded = placed.size > 0
+        ? createGroundedPrereqChecker(secAdj, belowMap, placed, remaining)
+        : null;
+      let frontier: any;
+      if (placed.size === 0) {
+        const nonWheels = Array.from<any>(remaining).filter((i: any) => roles[i] !== 'wheel' && roles[i] !== 'pin' && !claddingFlags[i] && !isPartBlockedFromBelow(i, null));
+        const pool = nonWheels.length > 0 ? nonWheels : Array.from<any>(remaining);
+        pool.sort((a: any, b: any) => secLayerY[a] - secLayerY[b]);
+        const minY = secLayerY[pool[0]];
+        const lowBand = pool.filter((i: any) => secLayerY[i] <= minY + 32);
+        lowBand.sort((a: any, b: any) => {
+          const sa = (partToDup.has(a) ? -80 : 0) + (roles[a] === 'structural' || roles[a] === 'wheel_holder' ? 50 : 0) + secAdj[a].length * 6 - (secLayerY[a] - minY) * 0.8;
+          const sb = (partToDup.has(b) ? -80 : 0) + (roles[b] === 'structural' || roles[b] === 'wheel_holder' ? 50 : 0) + secAdj[b].length * 6 - (secLayerY[b] - minY) * 0.8;
+          return sb - sa;
+        });
+        frontier = lowBand;
+      } else {
+        const rawFrontier = Array.from<any>(remaining).filter((i: any) => secAdj[i].some((nb: any) => placed.has(nb)));
+        const emptyStepSet = new Set<any>();
+        const baseUnblocked = rawFrontier.filter((i: any) =>
+          !isCladdingWaitingForUpperSupport(i, claddingFlags, secBoxes, secAdj, placed)
+          && !isPartBlockedFromBelow(i, isPrereqGrounded)
+        );
+        const fastenerUnblocked = baseUnblocked.filter((i: any) =>
+          !fastenerGuards.isBlocked(i, placed, emptyStepSet, remaining)
+        );
+        if (fastenerUnblocked.length > 0) {
+          frontier = fastenerUnblocked;
+        } else if (baseUnblocked.length > 0) {
+          frontier = baseUnblocked;
+        } else {
+          const claddingReady = rawFrontier.filter((i: any) => !isCladdingWaitingForUpperSupport(i, claddingFlags, secBoxes, secAdj, placed));
+          frontier = claddingReady.length > 0 ? claddingReady : rawFrontier;
+        }
+        if (frontier.length === 0) {
+          frontier = Array.from<any>(remaining).sort((a: any, b: any) => secLayerY[a] - secLayerY[b]);
+        }
+        const uprightInFrontier = frontier.filter((i: any) => !isStrictDeckUndersidePart(i, secBoxes, secAdj, placed));
+        if (uprightInFrontier.length > 0 && uprightInFrontier.length < frontier.length) {
+          let minUnderY = Infinity;
+          for (const i of frontier) {
+            if (isStrictDeckUndersidePart(i, secBoxes, secAdj, placed) && secLayerY[i] < minUnderY) {
+              minUnderY = secLayerY[i];
+            }
+          }
+          const uprightNearBand = uprightInFrontier.filter((i: any) => secLayerY[i] <= minUnderY + 32);
+          if (uprightNearBand.length > 0) {
+            frontier = uprightNearBand;
+          }
+        }
+        const skuCountsInBand = new Map<any, any>();
+        const avoidableOverhangSet = new Set<any>();
+        for (const idx of frontier) {
+          const sku = secDescriptors[idx].sku;
+          skuCountsInBand.set(sku, (skuCountsInBand.get(sku) || 0) + 1);
+          if (hasAvoidableOverhang(idx, secBoxes, secAdj, placed, remaining, roles, claddingFlags)) {
+            avoidableOverhangSet.add(idx);
+          }
+        }
+        const refBounds = builtBounds || sectionBounds;
+        frontier.sort((a: any, b: any) => compareFrontierCandidates(secDescriptors[a], secDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet));
+      }
+
+      const anchor = frontier[0];
+      const dupInfo = partToDup.get(anchor);
+
+      // DUPLICATE SUBMODEL HANDLING: Build 1 canonical copy with ×N, then attach copies cleanly!
+      if (dupInfo) {
+        const g = dupInfo.group;
+        const readyInsts: any[] = [];
+        g.instances.forEach((instIndices: any, instIdx: any) => {
+          const unplacedInSec = instIndices.filter((pi: any) => remaining.has(pi));
+          if (unplacedInSec.length === 0) return;
+          const isAnchorInst = instIdx === dupInfo.instIdx;
+          const touchesPlaced = placed.size > 0 && unplacedInSec.some((pi: any) => secAdj[pi].some((nb: any) => placed.has(nb)));
+          const underClear = !isInstBlockedFromBelow(instIndices, isPrereqGrounded);
+          if (isAnchorInst || (touchesPlaced && underClear)) readyInsts.push(unplacedInSec);
+        });
+
+        const attachIndices = readyInsts.flat();
+        flushReadyEnclosedMinifigs(attachIndices);
+
+        // Emit the submodel's own step-by-step chapter ONCE right before its first attachment!
+        if (!emittedSubChapters.has(g.id)) {
+          flushMainSteps();
+          const subNested: any[] = [];
+          const subSteps = buildLocalSubmodelSteps(g.canonicalParts, g.id, g.repeatCount, subNested);
+          emitSubmodelWithNested({
+            id: g.id,
+            name: g.name,
+            repeatCount: g.repeatCount,
+            canonicalParts: g.canonicalParts,
+            steps: subSteps,
+            nestedSubChapters: subNested,
+          });
+          emittedSubChapters.add(g.id);
+        }
+
+        for (const pi of attachIndices) { remaining.delete(pi); placed.add(pi); }
+        const attachBoxes = attachIndices.map((i: any) => secBoxes[i]);
+        const camChoice = chooseStickyStepCamera(attachBoxes, builtBoxes, builtBounds, activeCam);
+        activeCam = { side: camChoice.side, corner: camChoice.corner, az: camChoice.az, el: camChoice.el };
+        for (const b of attachBoxes) {
+          builtBounds = expandBoundsWithBox(builtBounds, b);
+          builtBoxes.push(b);
+        }
+        emittedInSection++;
+        globalStep++;
+        curSteps.push({
+          id: `ac${secIdx+1}_s${globalStep}`,
+          num: globalStep,
+          side: camChoice.side,
+          corner: camChoice.corner,
+          az: camChoice.az,
+          el: camChoice.el,
+          cue: emittedInSection === 1 ? 'none' : camChoice.cue,
+          parts: attachIndices.map((i: any) => secParts[i]),
+          attachedSubmodel: {
+            id: g.id,
+            name: g.name,
+            repeatCount: readyInsts.length,
+            totalRepeatCount: g.repeatCount,
+            canonicalParts: g.canonicalParts,
+          },
+        });
+        flushReadyHingePoses();
+        flushReadyEnclosedMinifigs();
+        continue;
+      }
+
+      // NORMAL STEP (non-duplicate-submodel bricks)
+      const placedBeforeStep = new Set<any>(placed);
+      const anchorY = secLayerY[anchor];
+      const anchorConnectedToPrev = placedBeforeStep.size > 0 && secAdj[anchor].some((nb: any) => placedBeforeStep.has(nb));
+      const anchorIsStrictUnderside = placedBeforeStep.size > 0 && isStrictDeckUndersidePart(anchor, secBoxes, secAdj, placedBeforeStep);
+      const anchorHasAvoidableOverhang = placedBeforeStep.size > 0 && hasAvoidableOverhang(anchor, secBoxes, secAdj, placedBeforeStep, remaining, roles, claddingFlags);
+      const coPlanarFloorPartners = placedBeforeStep.size === 0
+        ? findCoPlanarFloorFoundation(anchor, remaining, secBoxes, secAdj, roles, claddingFlags, belowMap)
+        : undefined;
+      const stepIndices = selectDynamicStepIndices({
+        anchor,
+        parts: secDescriptors,
+        getEligibleCandidates: (placedInStep: any) => {
+          const supportSet = placedBeforeStep.size > 0 ? placedBeforeStep : placedInStep;
+          return Array.from<any>(remaining).filter((i: any) => {
+            if (placedInStep.has(i)) return false;
+            if (partToDup.has(i)) return false;
+            if (isCladdingWaitingForUpperSupport(i, claddingFlags, secBoxes, secAdj, supportSet)) return false;
+            if (Math.abs(secLayerY[i] - anchorY) > 12) return false;
+            if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
+            if (placedBeforeStep.size > 0) {
+              if (isStrictDeckUndersidePart(i, secBoxes, secAdj, placedBeforeStep) !== anchorIsStrictUnderside) return false;
+              if (!anchorHasAvoidableOverhang && hasAvoidableOverhang(i, secBoxes, secAdj, placedBeforeStep, remaining, roles, claddingFlags)) return false;
+              if (belowMap[i].some((u: any) => !placedBeforeStep.has(u) && (isPrereqGrounded as any)(u))) return false;
+            } else {
+              if (belowMap[i].length > 0) return false;
+              if (coPlanarFloorPartners?.has(i)) return true;
+            }
+            return isCandidateConnectedForStep(i, anchorConnectedToPrev, secAdj, placedBeforeStep, placedInStep);
+          });
+        },
+        modelBounds: sectionBounds,
+        builtBounds,
+        activeCam,
+        isFirstStep: placedBeforeStep.size === 0,
+        totalPartsInScope: indices.length,
+        coPlanarFloorPartners,
+      });
+
+      for (const i of stepIndices) {
+        remaining.delete(i);
+        placed.add(i);
+      }
+
+      // If this step places an overhead roof brick over an enclosed minifig, pose & place that minifig right BEFORE!
+      flushReadyEnclosedMinifigs(stepIndices);
+
+      const stepBoxes = stepIndices.map((i: any) => secBoxes[i]);
+      const camChoice = chooseStickyStepCamera(stepBoxes, builtBoxes, builtBounds, activeCam);
+      activeCam = { side: camChoice.side, corner: camChoice.corner, az: camChoice.az, el: camChoice.el };
+      for (const b of stepBoxes) {
+        builtBounds = expandBoundsWithBox(builtBounds, b);
+        builtBoxes.push(b);
+      }
+
+      emittedInSection++;
+      globalStep++;
+      curSteps.push({
+        id: `ac${secIdx+1}_s${globalStep}`,
+        num: globalStep,
+        side: camChoice.side,
+        corner: camChoice.corner,
+        az: camChoice.az,
+        el: camChoice.el,
+        cue: emittedInSection === 1 ? 'none' : camChoice.cue,
+        parts: stepIndices.map((i: any) => secParts[i]),
+      });
+
+      flushReadyHingePoses();
+
+      // If this step finished the floor/seat under an enclosed minifig, pose & place it right now!
+      flushReadyEnclosedMinifigs();
+    }
+
+    flushReadyHingePoses(true);
+
+    // Place any remaining open-air / exterior minifigures at the end of this build section
+    while (unplacedMinifigs.length > 0) {
+      const entry = unplacedMinifigs.shift()!;
+      emitMinifigPlacement(entry.nm);
+    }
+
+    flushMainSteps();
+  });
+
+  const camAspect = getActivePageLayoutAspect();
+  optimizeManualStepCameras(chapters, camAspect);
+  const dupSummary = dupGroups.length > 0 ? ` · ${dupGroups.length} repeated submodel${dupGroups.length === 1 ? '' : 's'}` : '';
+  return { title: parsed.title, subtitle: `${parts.length} pieces · ${globalStep} steps${dupSummary}`, chapters, _parsed: parsed, _mode: mode, _subdivisionPlan: null, _cameraLayoutAspect: camAspect };
+}
+
+// =========================================================================
+
+  return {
+    cleanSubName,
+    readZipEntryBytes,
+    readZipEntryText,
+    bytesToBase64,
+    extractIoArchive,
+    parseImportedModel,
+    computeWorldBox,
+    computeWorldSubBoxes,
+    prepareSubdivisionData,
+    getActivePageLayoutAspect,
+    optimizeManualStepCameras,
+    buildManualFromParsed,
+  };
+}

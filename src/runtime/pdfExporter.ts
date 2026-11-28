@@ -1,0 +1,2319 @@
+/* eslint-disable */
+// Brick Instruction Works — Interactive WebGL Manual Studio Runtime
+// Compiled & bundled locally by Vite for GitHub Pages and Neocities deployment.
+
+import { MINIFIG_BUILD_CAMERA } from '../engine/minifigPose';
+import { detectCoaxialPositionCallout, draw1to1SilhouetteCanvas, drawCoaxialPositionCalloutCanvas, drawLengthBadgeCanvas, drawMultiPart1to1CardCanvas } from '../engine/lengthBadges';
+import { drawProgressBarCanvas } from '../engine/buildRoadmap';
+import { computeAttachmentStarburstPlacement, detectConfusablePliColors, detectNonOrthogonalArticulationAngle, drawAttachmentStarburstCanvas, drawCalmCelebrationCanvas, drawCurvedMotionArrowCanvas, drawOrthogonalLeadersCanvas, routeOrthogonalLeaders } from '../engine/calloutCraft';
+import { detectRadialSymmetricCompletion } from '../engine/substepStrips';
+import { detectPlayFeaturePanels, drawPlayFeatureArrowCanvas } from '../engine/playFeatures';
+import { BRICK_SEPARATOR_PANELS, drawBrickSeparatorPanelCanvas } from '../engine/brickSeparatorGuide';
+import { detectMosaicGridStep, drawMosaicChartCanvas } from '../engine/mosaicChart';
+import { computePageDividerLines, computePageSlotRects, resolveEffectiveStepBorderStyle, resolvePageNumberSide } from '../engine/pageLayout';
+import { computeBomCellTypography, computeBomTableColumns, computeBomTableTypography, getEnabledBomFields, wrapBomTextLines } from '../engine/partsList';
+import { computeCoverHeroRenderSize, computeMinifigDiagramRenderSize, computePdfPagePixelDimensions, computeStepSlotRenderSize } from '../engine/stepRenderResolution';
+import { THEME_FONTS, ensureThemeFontsLoaded, fillThemeBackgroundCanvas, getStepDividerLineColor, isDarkHexColor, sanitizeStepBorderStyle, themeCanvasFont, toHexColor } from '../themes/customThemes';
+import { BACK_COVER_CREDIT, COVER_MADE_WITH_LABEL, COVER_QR_HINT_TEXT, PROGRAM_NAME, PROGRAM_URL, computeCoverLayout, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta } from '../cover/coverLayout';
+import { drawQrCanvas } from '../cover/qrCode';
+import { buildPdfBinaryChunks, canvasRectToPdfLink } from '../export/pdfBinary';
+import { computePageTypography } from '../engine/pageTypography';
+import { classifyStepHintAction, drawAttachArrowIconCanvas, drawBomTableHeaderIconCanvas, drawBrickGlyphCanvas, drawMinifigPoseIconCanvas, drawNumberedBagCanvas, drawPoseAdjustIconCanvas, drawStepHintIconCanvas, drawStepsBookletIconCanvas, formatMinifig1to1Header, formatMinifigPoseBadgeText } from '../engine/wordlessMode';
+import { computeRotationBadgePlacement } from '../engine/rotationBadgeLayout';
+import { COLORS, DENSITY_PAD, normId, resolveColorInfo } from './catalog';
+import { isRenderEntryUsable } from './renderCache';
+
+import { BRAND_LOGO_PATHS, BRAND_LOGO_ROTATION_DEG } from './catalog';
+
+export interface PdfExporterDeps {
+  computeWorldBox: (part: any) => any;
+  drawFireworksCanvas: (...args: any[]) => any;
+  drawRotationCueBadgeCanvasAt: (...args: any[]) => any;
+  formatPageNumber: (...args: any[]) => any;
+  getActivePagePhysicalInches: (...args: any[]) => any;
+  getActualSizeGuide: (...args: any[]) => any;
+  getAllParts: (...args: any[]) => any;
+  getAllSteps: (...args: any[]) => any;
+  getBomPartThumb: (...args: any[]) => any;
+  getCoverHeroGpuMaxDim: (...args: any[]) => any;
+  getEffectiveBomConfig: (...args: any[]) => any;
+  getEffectiveMinifigStyle: (...args: any[]) => any;
+  getEffectivePartOffsets: (...args: any[]) => any;
+  getEffectiveStepCue: (...args: any[]) => any;
+  getMinifigSequentialPlanForStep: (...args: any[]) => any;
+  getMinifigThumb: (...args: any[]) => any;
+  getMirroredSubassemblyMap: (...args: any[]) => any;
+  getPliThumb: (...args: any[]) => any;
+  getPoseOverlayOptsForStep: (...args: any[]) => any;
+  getPreviousPartsForStep: (...args: any[]) => any;
+  getRenderNewPartsForStep: (...args: any[]) => any;
+  getStepCamera: (...args: any[]) => any;
+  getSubmodelThumb: (...args: any[]) => any;
+  getThemeForPage: (...args: any[]) => any;
+  measureRotationCueBadgeCanvas: (...args: any[]) => any;
+  renderCoverHeroSnapshot: (...args: any[]) => any;
+  renderMinifigExplodedDiagram: (...args: any[]) => any;
+  renderMinifigOneToOne: (...args: any[]) => any;
+  renderMinifigSequentialStage: (...args: any[]) => any;
+  renderSnapshot: (...args: any[]) => any;
+  resolvePart: (...args: any[]) => any;
+  resolveStepPageProgressBar: (...args: any[]) => any;
+  showToast: (...args: any[]) => any;
+  snapshotEngine: any;
+  state: any;
+}
+
+export function createPdfExporter(deps: PdfExporterDeps) {
+  const {
+    computeWorldBox,
+    drawFireworksCanvas,
+    drawRotationCueBadgeCanvasAt,
+    formatPageNumber,
+    getActivePagePhysicalInches,
+    getActualSizeGuide,
+    getAllParts,
+    getAllSteps,
+    getBomPartThumb,
+    getCoverHeroGpuMaxDim,
+    getEffectiveBomConfig,
+    getEffectiveMinifigStyle,
+    getEffectivePartOffsets,
+    getEffectiveStepCue,
+    getMinifigSequentialPlanForStep,
+    getMinifigThumb,
+    getMirroredSubassemblyMap,
+    getPliThumb,
+    getPoseOverlayOptsForStep,
+    getPreviousPartsForStep,
+    getRenderNewPartsForStep,
+    getStepCamera,
+    getSubmodelThumb,
+    getThemeForPage,
+    measureRotationCueBadgeCanvas,
+    renderCoverHeroSnapshot,
+    renderMinifigExplodedDiagram,
+    renderMinifigOneToOne,
+    renderMinifigSequentialStage,
+    renderSnapshot,
+    resolvePart,
+    resolveStepPageProgressBar,
+    showToast,
+    snapshotEngine,
+    state,
+  } = deps;
+
+// 12. PURE-JS MULTI-PAGE PDF 1.4 GENERATOR (Imported from src/export/pdfBinary.ts)
+// =========================================================================
+function getPdfPaperPts() {
+  const [wIn, hIn] = getActivePagePhysicalInches();
+  return [Math.round(wIn * 72), Math.round(hIn * 72)];
+}
+
+function loadImgPromise(src: any) {
+  return new Promise((res: any) => { const img = new Image(); img.onload = () => res(img); img.onerror = () => res(null); img.src = src; });
+}
+
+function resolveRenderDrawable(entry: any) {
+  if (!entry) return Promise.resolve(null);
+  if (isRenderEntryUsable(entry)) return Promise.resolve(entry.canvas);
+  return entry.url ? loadImgPromise(entry.url) : Promise.resolve(null);
+}
+
+function drawContain(ctx: any, img: any, x: any, y: any, w: any, h: any) {
+  if (!img || !img.width || !img.height || w <= 2 || h <= 2) return null;
+  const sc = Math.min(w / img.width, h / img.height);
+  const dw = img.width * sc, dh = img.height * sc;
+  const dx = x + (w - dw) / 2, dy = y + (h - dh) / 2;
+  ctx.drawImage(img, dx, dy, dw, dh);
+  return { x: dx, y: dy, w: dw, h: dh };
+}
+
+function drawAlignedContain(ctx: any, img: any, x: any, y: any, maxW: any, maxH: any, alignX = 'left', alignY = 'top') {
+  if (!img || !img.width || !img.height || maxW <= 2 || maxH <= 2) return null;
+  const sc = Math.min(maxW / img.width, maxH / img.height);
+  const dw = img.width * sc, dh = img.height * sc;
+  const dx = alignX === 'right' ? (x + maxW - dw) : alignX === 'center' ? (x + (maxW - dw) / 2) : x;
+  const dy = alignY === 'bottom' ? (y + maxH - dh) : alignY === 'center' ? (y + (maxH - dh) / 2) : y;
+  ctx.drawImage(img, dx, dy, dw, dh);
+  return { x: dx, y: dy, w: dw, h: dh };
+}
+
+function drawCoverImage(ctx: any, img: any, x: any, y: any, w: any, h: any) {
+  if (!img || !img.width || !img.height || w <= 2 || h <= 2) return;
+  const sc = Math.max(w / img.width, h / img.height);
+  const dw = img.width * sc, dh = img.height * sc;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+  ctx.restore();
+}
+
+function drawRoundedRectPath(ctx: any, x: any, y: any, w: any, h: any, r: any) {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+function drawWrappedText(ctx: any, text: any, x: any, y: any, maxW: any, lineH: any, maxLines = 2) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 0;
+  const lines: any[] = [];
+  let current = words[0];
+  for (let i = 1; i < words.length; i++) {
+    const candidate = `${current} ${words[i]}`;
+    if (ctx.measureText(candidate).width <= maxW) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = words[i];
+      if (lines.length >= maxLines - 1) {
+        const rest = [current, ...words.slice(i + 1)].join(' ');
+        current = rest;
+        break;
+      }
+    }
+  }
+  lines.push(current);
+  const finalLines = lines.slice(0, maxLines);
+  finalLines.forEach((ln: any, idx: any) => {
+    ctx.fillText(ln, x, y + idx * lineH, maxW);
+  });
+  return finalLines.length * lineH;
+}
+
+function drawBrandLogoCanvas(ctx: any, x: any, y: any, size: any) {
+  if (typeof Path2D === 'undefined') return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / 64, size / 64);
+  ctx.translate(32, 32);
+  ctx.rotate((BRAND_LOGO_ROTATION_DEG * Math.PI) / 180);
+  ctx.translate(-32, -32);
+  for (const [d, col] of BRAND_LOGO_PATHS) { ctx.fillStyle = col; ctx.fill(new Path2D(d)); }
+  ctx.restore();
+}
+
+async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 792, pageHpt = 612) {
+  const canvas = document.createElement('canvas');
+  canvas.width = pxW; canvas.height = pxH;
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  const theme = getThemeForPage(page);
+  await ensureThemeFontsLoaded(theme);
+  const allParts = getAllParts(state.model);
+  const allSteps = getAllSteps(state.model);
+  const links: any[] = [];
+
+  // Fill background (supports solid, angled gradient, and blueprint grid for built-in & custom themes)
+  fillThemeBackgroundCanvas(ctx, theme, pxW, pxH);
+
+  const [wIn, hIn] = getActivePagePhysicalInches();
+  const pxPerInch = pxW / Math.max(1, wIn);
+  const typo = computePageTypography({
+    widthIn: wIn,
+    heightIn: hIn,
+    pxPerInch,
+    density: state.density,
+    bomDensity: state.bomConfig?.density,
+  });
+  const pad = typo.pad;
+  const footerH = typo.footerH;
+  const footerTextY = pxH - Math.max(6, Math.round(pad * 0.42)) - Math.round(typo.footerFont * 1.15);
+  const pgNumText = formatPageNumber(page.num, state.pages.length);
+  const pgNumSide = pgNumText ? resolvePageNumberSide(page.num, state.pageNumberPosition) : 'right';
+  const wordless = Boolean(state.wordlessMode);
+  const showFooterTitle = !wordless && Boolean(state.showPageTitle);
+  const drawFooter = (leftLabel: any, progressBar: any = null) => {
+    const gap = Math.round(typo.pt(12));
+    const hasTitle = Boolean(showFooterTitle && leftLabel);
+    const hasNum = Boolean(pgNumText);
+    const progressFrac = typeof progressBar === 'number'
+      ? progressBar
+      : (progressBar && typeof progressBar.fraction === 'number' ? progressBar.fraction : null);
+    const hasBar = typeof progressFrac === 'number' && state.showProgressBar !== false;
+    const barSegment = hasBar && progressBar && typeof progressBar === 'object' && (progressBar.segment === 'left' || progressBar.segment === 'right')
+      ? progressBar.segment
+      : 'full';
+    const maxTitleW = Math.round(pxW * 0.32);
+
+    let barLeft = pad;
+    let barRight = pxW - pad;
+
+    if (barSegment === 'left') {
+      // Even (verso) spread page: progress bar exits flush at right spine (x = pxW).
+      barLeft = pad;
+      barRight = pxW;
+      if (pgNumSide === 'left' && hasNum) {
+        ctx.fillStyle = theme.text;
+        ctx.textAlign = 'left';
+        ctx.font = themeCanvasFont(theme, 700, typo.footerFont);
+        ctx.fillText(pgNumText, pad, footerTextY);
+        barLeft = pad + ctx.measureText(pgNumText).width + gap;
+      }
+      if (hasTitle) {
+        ctx.fillStyle = theme.muted;
+        ctx.textAlign = 'left';
+        ctx.font = themeCanvasFont(theme, 600, typo.footerFont);
+        const measured = ctx.measureText(leftLabel).width;
+        ctx.fillText(leftLabel, barLeft, footerTextY, maxTitleW);
+        barLeft += Math.min(maxTitleW, measured) + gap;
+      }
+      if (pgNumSide === 'right' && hasNum) {
+        ctx.fillStyle = theme.text;
+        ctx.textAlign = 'right';
+        ctx.font = themeCanvasFont(theme, 700, typo.footerFont);
+        ctx.fillText(pgNumText, pxW - pad, footerTextY - Math.round(typo.footerFont * 1.15));
+        ctx.textAlign = 'left';
+      }
+    } else if (barSegment === 'right') {
+      // Odd (recto) spread page: progress bar enters flush from left spine (x = 0).
+      barLeft = 0;
+      barRight = pxW - pad;
+      if (hasNum) {
+        ctx.fillStyle = theme.text;
+        ctx.textAlign = 'right';
+        ctx.font = themeCanvasFont(theme, 700, typo.footerFont);
+        ctx.fillText(pgNumText, pxW - pad, footerTextY);
+        barRight = pxW - pad - ctx.measureText(pgNumText).width - gap;
+      }
+      if (hasTitle) {
+        ctx.fillStyle = theme.muted;
+        ctx.textAlign = 'right';
+        ctx.font = themeCanvasFont(theme, 600, typo.footerFont);
+        const measured = ctx.measureText(leftLabel).width;
+        ctx.fillText(leftLabel, barRight, footerTextY, maxTitleW);
+        barRight -= Math.min(maxTitleW, measured) + gap;
+      }
+      ctx.textAlign = 'left';
+    } else if (pgNumSide === 'left' && hasNum) {
+      ctx.fillStyle = theme.text;
+      ctx.textAlign = 'left';
+      ctx.font = themeCanvasFont(theme, 700, typo.footerFont);
+      ctx.fillText(pgNumText, pad, footerTextY);
+      const numW = ctx.measureText(pgNumText).width;
+      barLeft = pad + numW + gap;
+
+      if (hasTitle) {
+        ctx.fillStyle = theme.muted;
+        ctx.textAlign = 'right';
+        ctx.font = themeCanvasFont(theme, 600, typo.footerFont);
+        const availTitleW = hasBar
+          ? maxTitleW
+          : Math.max(40, pxW - pad * 2 - numW - gap);
+        const measured = ctx.measureText(leftLabel).width;
+        ctx.fillText(leftLabel, pxW - pad, footerTextY, availTitleW);
+        barRight = pxW - pad - Math.min(maxTitleW, measured + gap);
+      }
+      ctx.textAlign = 'left';
+    } else {
+      if (hasTitle) {
+        ctx.fillStyle = theme.muted;
+        ctx.textAlign = 'left';
+        ctx.font = themeCanvasFont(theme, 600, typo.footerFont);
+        let numW = 0;
+        if (hasNum) {
+          ctx.font = themeCanvasFont(theme, 700, typo.footerFont);
+          numW = ctx.measureText(pgNumText).width;
+          ctx.font = themeCanvasFont(theme, 600, typo.footerFont);
+        }
+        const availTitleW = hasBar
+          ? maxTitleW
+          : Math.max(40, pxW - pad * 2 - (hasNum ? numW + gap : 0));
+        const measured = ctx.measureText(leftLabel).width;
+        ctx.fillText(leftLabel, pad, footerTextY, availTitleW);
+        barLeft = pad + Math.min(maxTitleW, measured + gap);
+      }
+      if (hasNum) {
+        ctx.fillStyle = theme.text;
+        ctx.textAlign = 'right';
+        ctx.font = themeCanvasFont(theme, 700, typo.footerFont);
+        ctx.fillText(pgNumText, pxW - pad, footerTextY);
+        barRight = pxW - pad - ctx.measureText(pgNumText).width - gap;
+        ctx.textAlign = 'left';
+      }
+    }
+    if (hasBar && barRight - barLeft > 40) {
+      drawProgressBarCanvas(
+        ctx,
+        barLeft,
+        footerTextY + typo.footerFont * 0.52,
+        barRight - barLeft,
+        progressFrac,
+        { accent: theme.accent, barHeight: Math.max(3, Math.round(typo.pt(3.2))), segment: barSegment },
+      );
+    }
+  };
+  ctx.fillStyle = theme.text;
+  ctx.textBaseline = 'top';
+
+  if (page.kind === 'cover') {
+    const dens = (DENSITY_PAD as Record<string, any>)[state.density] || DENSITY_PAD.balanced;
+    const cm = normalizeCoverMeta(state.coverMeta, !wordless);
+    const showCoverText = cm.showText !== false;
+    const title = showCoverText ? (cm.title || state.model.title || 'Untitled Model').trim() : '';
+    const sub = showCoverText ? (cm.subtitle || '').trim() : '';
+    const layout = computeCoverLayout({
+      pageW: pxW,
+      pageH: pxH,
+      hasCreatorLogo: Boolean(cm.creatorLogoSrc),
+      hasTitle: showCoverText && title.length > 0,
+      hasSubtitle: showCoverText && sub.length > 0,
+      hasThemeImage: Boolean(cm.themeImageSrc),
+      densityPadFactor: dens.pad / 20,
+    });
+
+    if (cm.bgSrc) {
+      const bgImg = await loadImgPromise(cm.bgSrc);
+      if (bgImg) drawCoverImage(ctx, bgImg, 0, 0, pxW, pxH);
+    }
+
+    // 1. High-Quality Page-Filling Hero Model Render (300 DPI print quality)
+    const heroSize = computeCoverHeroRenderSize({
+      heroWidth: layout.heroRect.w,
+      heroHeight: layout.heroRect.h,
+      mode: 'pdf',
+      gpuMaxDim: getCoverHeroGpuMaxDim(),
+    });
+    const snap = renderCoverHeroSnapshot(
+      allParts,
+      cm.az,
+      cm.el,
+      cm.zoom,
+      heroSize.width,
+      heroSize.height,
+      theme,
+    );
+    const heroImg = await resolveRenderDrawable(snap);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    drawContain(ctx, heroImg, layout.heroRect.x, layout.heroRect.y, layout.heroRect.w, layout.heroRect.h);
+
+    // 2. Top-Left: Optional Creator Logo + Optional Model Name & Subtitle
+    let topLeftY = layout.pad;
+    if (cm.creatorLogoSrc) {
+      const creatorImg = await loadImgPromise(cm.creatorLogoSrc);
+      const drawn = drawAlignedContain(
+        ctx,
+        creatorImg,
+        layout.pad,
+        topLeftY,
+        layout.creatorLogoMaxW,
+        layout.creatorLogoMaxH,
+        'left',
+        'top',
+      );
+      if (drawn) topLeftY += drawn.h + layout.creatorLogoGap;
+    }
+
+    if (showCoverText && (title || sub)) {
+      ctx.save();
+      if (cm.bgSrc) {
+        ctx.shadowColor = 'rgba(0,0,0,0.28)';
+        ctx.shadowBlur = Math.max(4, Math.round(pxH * 0.008));
+        ctx.shadowOffsetY = 1;
+      }
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      let titleH = 0;
+      if (title) {
+        ctx.fillStyle = theme.text;
+        ctx.font = themeCanvasFont(theme, 800, layout.titleFontPx);
+        titleH = drawWrappedText(ctx, title, layout.pad, topLeftY, layout.topLeftMaxW, layout.titleLineHeightPx, 2);
+      }
+
+      if (sub) {
+        ctx.fillStyle = theme.muted;
+        ctx.font = themeCanvasFont(theme, 500, layout.subtitleFontPx);
+        drawWrappedText(
+          ctx,
+          sub,
+          layout.pad,
+          topLeftY + (titleH > 0 ? titleH + layout.subtitleGap : 0),
+          layout.topLeftMaxW,
+          Math.round(layout.subtitleFontPx * 1.25),
+          2,
+        );
+      }
+      ctx.restore();
+    }
+
+    // 3. Top-Right: Optional Theming Image
+    if (cm.themeImageSrc) {
+      const themeImg = await loadImgPromise(cm.themeImageSrc);
+      drawAlignedContain(
+        ctx,
+        themeImg,
+        pxW - layout.pad - layout.topRightMaxW,
+        layout.pad,
+        layout.topRightMaxW,
+        layout.topRightMaxH,
+        'right',
+        'top',
+      );
+    }
+
+    // 4. Bottom-Right: Non-Editable Clickable Program Attribution + QR Code
+    {
+      const darkBg = isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff'));
+      const qr = layout.qrCardRect;
+      const lineW = Math.max(1, Math.round(pxH * 0.0014));
+      const brandPadX = layout.brandPadX;
+      const brandInnerGap = layout.brandInnerGap;
+      const qrHintArrowGap = Math.max(3, Math.round(layout.brandQrHintFontPx * 0.35));
+      const qrHintArrowSize = Math.max(7, Math.round(layout.brandQrHintFontPx * 1.05));
+
+      ctx.font = themeCanvasFont(theme, 600, layout.brandEyebrowFontPx);
+      const eyebrowW = Math.ceil(ctx.measureText(COVER_MADE_WITH_LABEL).width);
+      ctx.font = themeCanvasFont(theme, 800, layout.brandTitleFontPx);
+      const titleW = Math.ceil(ctx.measureText(PROGRAM_NAME).width);
+      ctx.font = themeCanvasFont(theme, 500, layout.brandQrHintFontPx);
+      const hintTextW = Math.ceil(ctx.measureText(COVER_QR_HINT_TEXT).width);
+      const hintTotalW = hintTextW + qrHintArrowGap + qrHintArrowSize;
+
+      const maxBrandCardW = Math.max(
+        layout.brandCardRect.w,
+        pxW - layout.pad * 2 - qr.w - layout.brandGap,
+      );
+      const neededBrandW =
+        brandPadX * 2 +
+        layout.brandIconSize +
+        brandInnerGap +
+        Math.max(eyebrowW, titleW, hintTotalW) +
+        2;
+      const actualBrandW = Math.min(maxBrandCardW, Math.max(layout.brandCardRect.w, neededBrandW));
+      const bc = {
+        x: qr.x - layout.brandGap - actualBrandW,
+        y: layout.brandCardRect.y,
+        w: actualBrandW,
+        h: layout.brandCardRect.h,
+      };
+      const actualGroupRect = {
+        x: bc.x,
+        y: layout.brandGroupRect.y,
+        w: qr.x + qr.w - bc.x,
+        h: layout.brandGroupRect.h,
+      };
+
+      // Program attribution card
+      drawRoundedRectPath(ctx, bc.x, bc.y, bc.w, bc.h, layout.cardRadius);
+      ctx.fillStyle = darkBg ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.94)';
+      ctx.fill();
+      ctx.strokeStyle = darkBg ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.14)';
+      ctx.lineWidth = lineW;
+      ctx.stroke();
+
+      const iconX = bc.x + brandPadX;
+      const iconY = bc.y + Math.round((bc.h - layout.brandIconSize) / 2);
+      drawBrandLogoCanvas(ctx, iconX, iconY, layout.brandIconSize);
+
+      const textX = iconX + layout.brandIconSize + brandInnerGap;
+      const textMaxW = Math.max(20, bc.x + bc.w - textX - brandPadX);
+      const eyebrowLineH = Math.round(layout.brandEyebrowFontPx * 1.15);
+      const titleLineH = Math.round(layout.brandTitleFontPx * 1.16);
+      const hintLineH = Math.round(layout.brandQrHintFontPx * 1.15);
+      const totalTextH = eyebrowLineH + titleLineH + layout.brandQrHintGap + hintLineH;
+      const textStartY = bc.y + Math.round((bc.h - totalTextH) / 2);
+      const badgeInk = darkBg ? '#f8fafc' : '#1e293b';
+
+      ctx.fillStyle = badgeInk;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+
+      ctx.globalAlpha = 0.72;
+      ctx.font = themeCanvasFont(theme, 600, layout.brandEyebrowFontPx);
+      ctx.fillText(COVER_MADE_WITH_LABEL, textX, textStartY, textMaxW);
+
+      ctx.globalAlpha = 1;
+      ctx.font = themeCanvasFont(theme, 800, layout.brandTitleFontPx);
+      ctx.fillText(PROGRAM_NAME, textX, textStartY + eyebrowLineH, textMaxW);
+
+      const hintY = textStartY + eyebrowLineH + titleLineH + layout.brandQrHintGap;
+      const hintTextMaxW = Math.max(20, textMaxW - qrHintArrowGap - qrHintArrowSize);
+      ctx.globalAlpha = 0.76;
+      ctx.font = themeCanvasFont(theme, 500, layout.brandQrHintFontPx);
+      ctx.fillText(COVER_QR_HINT_TEXT, textX, hintY, hintTextMaxW);
+
+      const drawnHintW = Math.min(hintTextW, hintTextMaxW);
+      const arrowLeft = textX + drawnHintW + qrHintArrowGap;
+      const arrowMidY = hintY + hintLineH * 0.52;
+      const arrowRight = arrowLeft + qrHintArrowSize * 0.85;
+      const headSize = qrHintArrowSize * 0.28;
+      ctx.save();
+      ctx.strokeStyle = badgeInk;
+      ctx.lineWidth = Math.max(1, qrHintArrowSize * 0.13);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(arrowLeft + qrHintArrowSize * 0.1, arrowMidY);
+      ctx.lineTo(arrowRight, arrowMidY);
+      ctx.moveTo(arrowRight - headSize, arrowMidY - headSize);
+      ctx.lineTo(arrowRight, arrowMidY);
+      ctx.lineTo(arrowRight - headSize, arrowMidY + headSize);
+      ctx.stroke();
+      ctx.restore();
+      ctx.globalAlpha = 1;
+
+      // QR Code square card
+      drawRoundedRectPath(ctx, qr.x, qr.y, qr.w, qr.h, layout.cardRadius);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(15,23,42,0.16)';
+      ctx.lineWidth = lineW;
+      ctx.stroke();
+
+      const inset = layout.qrInnerInset;
+      drawQrCanvas(ctx, PROGRAM_URL, qr.x + inset, qr.y + inset, qr.w - inset * 2, {
+        fg: '#111827',
+        bg: '#ffffff',
+        quietZone: 1,
+      });
+
+      // Register clickable PDF hyperlink over the program attribution + QR code
+      links.push(canvasRectToPdfLink(actualGroupRect, pxW, pxH, pageWpt, pageHpt, PROGRAM_URL));
+    }
+  } else if (page.kind === 'spec_sheet') {
+    const spParts = getAllParts(state.model);
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    const uniqParts = new Set<any>();
+    const uniqCols = new Set<any>();
+    for (const p of spParts) {
+      uniqParts.add(p.p); uniqCols.add(p.c);
+      const b = computeWorldBox(p);
+      if (b.min[0] < minX) minX = b.min[0]; if (b.max[0] > maxX) maxX = b.max[0];
+      if (b.min[1] < minY) minY = b.min[1]; if (b.max[1] > maxY) maxY = b.max[1];
+      if (b.min[2] < minZ) minZ = b.min[2]; if (b.max[2] > maxZ) maxZ = b.max[2];
+    }
+    const wLdu = Number.isFinite(maxX - minX) ? Math.max(20, maxX - minX) : 20;
+    const hLdu = Number.isFinite(maxY - minY) ? Math.max(24, maxY - minY) : 24;
+    const dLdu = Number.isFinite(maxZ - minZ) ? Math.max(20, maxZ - minZ) : 20;
+    const wCm = (wLdu * 0.04).toFixed(1), hCm = (hLdu * 0.04).toFixed(1), dCm = (dLdu * 0.04).toFixed(1);
+    const totalSt = getAllSteps(state.model).length;
+    const headerH = wordless ? 0 : Math.round(typo.pt(32));
+    if (!wordless) {
+      ctx.fillStyle = theme.text;
+      ctx.font = themeCanvasFont(theme, 800, Math.round(typo.pt(18)));
+      ctx.fillText(state.model?.title || 'Model Overview', pad, pad);
+    }
+    const bodyY = pad + headerH;
+    const bodyH = pxH - bodyY - pad - footerH;
+    const bodyW = pxW - pad * 2;
+    const heroW = Math.round(bodyW * 0.56);
+    const snap = renderSnapshot([], spParts, 35, 22, 1100, 900, 1.0, {
+      highlightNew: false, fadePrev: false, showArrows: false,
+      stepLighting: state.stepLighting, highQualityStepRender: state.highQualityStepRender,
+      starkBlackOutlines: state.starkBlackOutlines, outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+      darkBackground: isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff')), accent: theme.accent,
+    });
+    const img = await resolveRenderDrawable(snap);
+    ctx.beginPath(); ctx.roundRect(pad, bodyY, heroW, bodyH, Math.round(typo.pt(10)));
+    ctx.fillStyle = theme.calloutBg; ctx.fill(); ctx.strokeStyle = theme.calloutBorder; ctx.lineWidth = 1.5; ctx.stroke();
+    drawContain(ctx, img, pad + 10, bodyY + 10, heroW - 20, bodyH - 20);
+    const stats = [
+      ['PIECES', String(spParts.length)],
+      ['UNIQUE PARTS', String(uniqParts.size)],
+      ['COLORS', String(uniqCols.size)],
+      ['STEPS', String(totalSt)],
+      ['FOOTPRINT', `${Math.max(1, Math.round(wLdu / 20))} × ${Math.max(1, Math.round(dLdu / 20))} studs`],
+      ['SIZE', `${wCm} × ${dCm} × ${hCm} cm`],
+    ];
+    const sx0 = pad + heroW + Math.round(typo.pt(12));
+    const sw = (bodyW - heroW - Math.round(typo.pt(12)) - Math.round(typo.pt(8))) / 2;
+    const sh = (bodyH - Math.round(typo.pt(16))) / 3;
+    for (let si = 0; si < stats.length; si++) {
+      const sc = si % 2, sr = Math.floor(si / 2);
+      const bx = sx0 + sc * (sw + Math.round(typo.pt(8)));
+      const by = bodyY + sr * (sh + Math.round(typo.pt(8)));
+      ctx.beginPath(); ctx.roundRect(bx, by, sw, sh, Math.round(typo.pt(8)));
+      ctx.fillStyle = theme.pliBg; ctx.fill(); ctx.strokeStyle = theme.pliBorder; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = theme.muted; ctx.font = themeCanvasFont(theme, 700, Math.round(typo.pt(8)));
+      ctx.fillText(stats[si][0], bx + 10, by + 10);
+      ctx.fillStyle = theme.text; ctx.font = themeCanvasFont(theme, 800, Math.round(typo.pt(11)));
+      ctx.fillText(stats[si][1], bx + 10, by + 10 + Math.round(typo.pt(14)));
+    }
+  } else if (page.kind === 'brick_separator') {
+    const isDarkSep = isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff'));
+    const sepInk = isDarkSep ? '#e2e8f0' : '#0f172a';
+    const headerH = wordless ? 0 : Math.round(typo.pt(26));
+    if (!wordless) {
+      ctx.fillStyle = theme.text;
+      ctx.font = themeCanvasFont(theme, 800, Math.round(typo.pt(15)));
+      ctx.fillText('Brick Separator Guide', pad, pad);
+    }
+    const gapPx = Math.round(typo.pt(10));
+    const gridTop = pad + headerH;
+    const cardW = (pxW - pad * 2 - gapPx) / 2;
+    const cardH = (pxH - gridTop - pad - footerH - gapPx) / 2;
+    for (let idx = 0; idx < BRICK_SEPARATOR_PANELS.length; idx++) {
+      const pn = BRICK_SEPARATOR_PANELS[idx];
+      const cx = pad + (idx % 2) * (cardW + gapPx);
+      const cy = gridTop + Math.floor(idx / 2) * (cardH + gapPx);
+      ctx.beginPath(); ctx.roundRect(cx, cy, cardW, cardH, Math.round(typo.pt(10)));
+      ctx.fillStyle = theme.calloutBg; ctx.fill(); ctx.strokeStyle = theme.calloutBorder; ctx.lineWidth = 1.5; ctx.stroke();
+      const iconSz = Math.min(cardW * 0.55, cardH * 0.58);
+      drawBrickSeparatorPanelCanvas(ctx, pn.id, cx + cardW / 2, cy + cardH * 0.42, iconSz, { ink: sepInk });
+      ctx.textAlign = 'center';
+      ctx.fillStyle = theme.text;
+      ctx.font = themeCanvasFont(theme, 800, Math.round(typo.pt(10.5)));
+      ctx.fillText(wordless ? String(idx + 1) : `${idx + 1}. ${pn.title}`, cx + cardW / 2, cy + cardH - Math.round(typo.pt(24)));
+      if (!wordless) {
+        ctx.fillStyle = theme.muted;
+        ctx.font = themeCanvasFont(theme, 500, Math.round(typo.pt(8.5)));
+        ctx.fillText(pn.caption, cx + cardW / 2, cy + cardH - Math.round(typo.pt(11)));
+      }
+      ctx.textAlign = 'left';
+    }
+  } else if (page.kind === 'roadmap') {
+    const rp = page.roadmapPage || { cols: 2, rows: 2, stages: [] };
+    const headerH = wordless ? 0 : Math.round(typo.pt(26));
+    if (!wordless) {
+      ctx.fillStyle = theme.text;
+      ctx.font = themeCanvasFont(theme, 800, Math.round(typo.pt(15)));
+      ctx.fillText('Build Roadmap', pad, pad);
+    }
+    const gapPx = Math.round(typo.pt(9));
+    const gridTop = pad + headerH;
+    const cardW = (pxW - pad * 2 - (rp.cols - 1) * gapPx) / Math.max(1, rp.cols);
+    const cardH = (pxH - gridTop - pad - footerH - (rp.rows - 1) * gapPx) / Math.max(1, rp.rows);
+    for (let idx = 0; idx < (rp.stages || []).length; idx++) {
+      const stg = rp.stages[idx];
+      const cx = pad + (idx % rp.cols) * (cardW + gapPx);
+      const cy = gridTop + Math.floor(idx / rp.cols) * (cardH + gapPx);
+      ctx.beginPath(); ctx.roundRect(cx, cy, cardW, cardH, Math.round(typo.pt(10)));
+      ctx.fillStyle = theme.calloutBg; ctx.fill(); ctx.strokeStyle = theme.calloutBorder; ctx.lineWidth = 1.5; ctx.stroke();
+      const pillR = Math.round(typo.pt(10));
+      ctx.beginPath(); ctx.arc(cx + 12 + pillR, cy + 12 + pillR, pillR, 0, Math.PI * 2);
+      ctx.fillStyle = theme.accent; ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.font = themeCanvasFont(theme, 900, Math.round(typo.pt(10)));
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(stg.stageNumber), cx + 12 + pillR, cy + 12 + pillR + 0.5);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      if (!wordless) {
+        ctx.fillStyle = theme.text; ctx.font = themeCanvasFont(theme, 700, Math.round(typo.pt(9)));
+        ctx.fillText(stg.title || `Stage ${stg.stageNumber}`, cx + 18 + pillR * 2, cy + 14);
+      }
+      const snap = renderSnapshot([], stg.cumulativeParts || getAllParts(state.model), 38, 28, 720, 540, 1.0, {
+        highlightNew: false, fadePrev: false, showArrows: false,
+        stepLighting: state.stepLighting, highQualityStepRender: state.highQualityStepRender,
+        starkBlackOutlines: state.starkBlackOutlines, outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+        darkBackground: isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff')), accent: theme.accent,
+      });
+      const img = await resolveRenderDrawable(snap);
+      drawContain(ctx, img, cx + 8, cy + 20 + pillR * 2, cardW - 16, cardH - 28 - pillR * 2);
+    }
+  } else if (page.kind === 'play_features') {
+    const pfParts = getAllParts(state.model);
+    const panels = detectPlayFeaturePanels(
+      pfParts.map((p: any) => ({ id: p.id, partId: p.p, title: resolvePart(p.p).name || '', m: p.m })),
+      (state.model?.chapters || []).map((c: any) => ({ id: c.id, kind: c.kind, name: c.name, isSectionModule: Boolean(c.isSectionModule) })),
+    );
+    const isLand = pxW >= pxH;
+    const cols = isLand ? panels.length : 1;
+    const rows = isLand ? 1 : panels.length;
+    const headerH = wordless ? 0 : Math.round(typo.pt(26));
+    if (!wordless) {
+      ctx.fillStyle = theme.text;
+      ctx.font = themeCanvasFont(theme, 800, Math.round(typo.pt(15)));
+      ctx.fillText('Play & Display Features', pad, pad);
+    }
+    const gapPx = Math.round(typo.pt(10));
+    const gridTop = pad + headerH;
+    const gridW = pxW - pad * 2;
+    const gridH = pxH - gridTop - pad - footerH;
+    const cardW = (gridW - (cols - 1) * gapPx) / cols;
+    const cardH = (gridH - (rows - 1) * gapPx) / rows;
+    for (let idx = 0; idx < panels.length; idx++) {
+      const pn = panels[idx];
+      const c = idx % cols;
+      const r = Math.floor(idx / cols);
+      const cx = pad + c * (cardW + gapPx);
+      const cy = gridTop + r * (cardH + gapPx);
+      ctx.beginPath();
+      ctx.roundRect(cx, cy, cardW, cardH, Math.round(typo.pt(10)));
+      ctx.fillStyle = theme.calloutBg;
+      ctx.fill();
+      ctx.strokeStyle = theme.calloutBorder;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      const snap = renderSnapshot([], pfParts, pn.az, pn.el, Math.min(1100, Math.round(cardW * 1.6)), Math.min(1100, Math.round(cardH * 1.6)), 1.0, {
+        highlightNew: false,
+        fadePrev: false,
+        showArrows: false,
+        stepLighting: state.stepLighting,
+        highQualityStepRender: state.highQualityStepRender,
+        starkBlackOutlines: state.starkBlackOutlines,
+        outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+        darkBackground: isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff')),
+        accent: theme.accent,
+      });
+      const img = await resolveRenderDrawable(snap);
+      const labelSpace = wordless ? 0 : Math.round(typo.pt(18));
+      drawContain(ctx, img, cx + 8, cy + 8, cardW - 16, cardH - 16 - labelSpace);
+      drawPlayFeatureArrowCanvas(ctx, pn.kind, cx + cardW - Math.round(typo.pt(22)), cy + Math.round(typo.pt(22)), Math.round(typo.pt(32)));
+      if (!wordless) {
+        ctx.fillStyle = theme.text;
+        ctx.font = themeCanvasFont(theme, 700, Math.round(typo.pt(9.5)));
+        ctx.textAlign = 'center';
+        ctx.fillText(pn.label, cx + cardW / 2, cy + cardH - labelSpace + 2);
+        ctx.textAlign = 'left';
+      }
+    }
+  } else if (page.kind === 'complete') {
+    const cm = normalizeCompleteMeta(state.completeMeta);
+    if (cm.bgSrc) {
+      const bgImg = await loadImgPromise(cm.bgSrc);
+      if (bgImg) drawCoverImage(ctx, bgImg, 0, 0, pxW, pxH);
+    }
+    if (cm.showFireworks !== false) {
+      if ((cm as any).celebrationStyle === 'fireworks') drawFireworksCanvas(ctx, pxW, pxH);
+      else drawCalmCelebrationCanvas(ctx, pxW, pxH, { starStroke: theme.accent });
+    }
+    const showText = cm.showText !== false;
+    let topOff = pad + Math.round(typo.pt(8));
+    if (showText) {
+      ctx.fillStyle = theme.text;
+      ctx.textAlign = 'center';
+      ctx.font = themeCanvasFont(theme, 800, typo.complete.titleFont);
+      ctx.fillText(cm.title || 'Build Complete!', pxW / 2, pad);
+      topOff = pad + Math.round(typo.complete.titleFont * 1.3);
+      if (cm.subtitle) {
+        ctx.fillStyle = theme.muted;
+        ctx.font = themeCanvasFont(theme, 500, typo.complete.subtitleFont);
+        ctx.fillText(cm.subtitle, pxW / 2, topOff);
+        topOff += Math.round(typo.complete.subtitleFont * 1.5);
+      }
+      ctx.textAlign = 'left';
+    }
+    const availH = pxH - topOff - pad - footerH;
+    const heroSize = computeCoverHeroRenderSize({
+      heroWidth: pxW - pad * 2,
+      heroHeight: availH,
+      mode: 'pdf',
+      gpuMaxDim: getCoverHeroGpuMaxDim(),
+    });
+    const snap = renderCoverHeroSnapshot(allParts, cm.az, cm.el, cm.zoom, heroSize.width, heroSize.height, theme);
+    const img = await resolveRenderDrawable(snap);
+    drawContain(ctx, img, pad, topOff, pxW - pad * 2, availH);
+    drawFooter(state.model.title);
+  } else if (page.kind === 'back') {
+    const bm = normalizeBackMeta(state.backMeta);
+    if (bm.bgSrc) {
+      const bgImg = await loadImgPromise(bm.bgSrc);
+      if (bgImg) drawCoverImage(ctx, bgImg, 0, 0, pxW, pxH);
+    }
+    const credit = BACK_COVER_CREDIT;
+    ctx.textAlign = 'center';
+    const logoSz = typo.back.logoIcon;
+    const logoY = Math.round(pxH * 0.5 - logoSz * 0.65);
+    drawBrandLogoCanvas(ctx, (pxW - logoSz) / 2, logoY, logoSz);
+
+    const creditFontPx = typo.back.creditFont;
+    const creditY = logoY + logoSz + Math.round(typo.pt(12));
+    ctx.fillStyle = theme.muted;
+    ctx.font = themeCanvasFont(theme, 600, creditFontPx);
+    ctx.fillText(credit, pxW / 2, creditY);
+    const creditW = Math.max(logoSz, Math.round(ctx.measureText(credit).width));
+    ctx.textAlign = 'left';
+
+    links.push(
+      canvasRectToPdfLink(
+        {
+          x: Math.round((pxW - creditW) / 2),
+          y: logoY,
+          w: creditW,
+          h: creditY + creditFontPx * 1.4 - logoY,
+        },
+        pxW,
+        pxH,
+        pageWpt,
+        pageHpt,
+        PROGRAM_URL,
+      ),
+    );
+  } else if (page.kind === 'divider') {
+    const d = state.dividerAfter[page.sourcePgId] || { title: wordless ? '' : 'Section Divider', note: '' };
+    const divTitle = (d.title || '').trim();
+    const divNote = (d.note || '').trim();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (divTitle) {
+      ctx.fillStyle = theme.text;
+      ctx.font = themeCanvasFont(theme, 800, typo.divider.customTitleFont);
+      ctx.fillText(divTitle, pxW / 2, divNote ? pxH * 0.45 : pxH * 0.5, pxW - pad * 2);
+    }
+    if (divNote) {
+      ctx.fillStyle = theme.muted;
+      ctx.font = themeCanvasFont(theme, 500, typo.divider.customNoteFont);
+      ctx.fillText(divNote, pxW / 2, divTitle ? pxH * 0.56 : pxH * 0.5, Math.min(pxW - pad * 2, Math.round(typo.pt(360))));
+    }
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+  } else if (page.kind === 'submodel_page' && page.step?.subassembly) {
+    const sub = page.step.subassembly;
+    const badgeLabel = wordless ? `×${sub.repeatCount}` : `Build ${sub.repeatCount}×`;
+    ctx.font = themeCanvasFont(theme, 900, typo.submodelPage.badgeFont);
+    const bW = Math.max(Math.round(typo.pt(42)), Math.ceil(ctx.measureText(badgeLabel).width + typo.pt(18)));
+    const bH = Math.round(typo.submodelPage.badgeFont * 1.85);
+    const bX = pxW - pad - bW;
+    const bY = pad;
+    if (!wordless) {
+      ctx.fillStyle = theme.text;
+      ctx.font = themeCanvasFont(theme, 800, typo.submodelPage.titleFont);
+      ctx.fillText(sub.name || 'Submodel', pad, pad, Math.max(40, bX - pad - typo.pt(12)));
+    }
+    drawRoundedRectPath(ctx, bX, bY, bW, bH, bH / 2);
+    ctx.fillStyle = theme.accent;
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = themeCanvasFont(theme, 900, typo.submodelPage.badgeFont);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(badgeLabel, bX + bW / 2, bY + bH / 2 + 0.5);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+
+    const imgTop = pad + Math.max(bH, Math.round(typo.submodelPage.titleFont * 1.4)) + Math.round(typo.pt(8));
+    const subAvailW = pxW - pad * 2;
+    const subAvailH = Math.max(120, pxH - imgTop - pad - footerH);
+    const subDims = computeStepSlotRenderSize({
+      slotWidth: subAvailW,
+      slotHeight: subAvailH,
+      slotCount: 1,
+      isFeatured: true,
+      mode: 'pdf',
+      gpuMaxDim: snapshotEngine.maxDim,
+    });
+    const snap = renderSnapshot([], sub.buildParts || [], 38, 30, subDims.width, subDims.height, 1.0, {
+      highlightNew: false,
+      fadePrev: false,
+      showArrows: false,
+      accent: theme.accent,
+      stepLighting: state.stepLighting,
+      highQualityStepRender: state.highQualityStepRender,
+      starkBlackOutlines: state.starkBlackOutlines,
+      outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+      darkBackground: isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff')),
+    });
+    const img = await resolveRenderDrawable(snap);
+    drawContain(ctx, img, pad, imgTop, subAvailW, subAvailH);
+    drawFooter(page.chapterName || state.model.title);
+  } else if (page.kind === 'section_divider') {
+    let imgTop: any;
+    if (wordless) {
+      const bagH = Math.round(typo.pt(56));
+      const bagNumStr = String(page.bagNumber || 1);
+      drawNumberedBagCanvas(
+        ctx,
+        pad,
+        pad,
+        bagH,
+        page.bagNumber || 1,
+        theme.accent,
+        theme.pliBg,
+        theme.text,
+        themeCanvasFont(theme, 900, bagNumStr.length >= 2 ? 24 : 30),
+      );
+      // Right-aligned brick glyph + piece count pill & booklet icon + step range
+      const metaFont = typo.divider.metaFont;
+      const subMetaFont = typo.divider.subMetaFont;
+      const pieceStr = String(page.pieceCount || 0);
+      const brickSz = Math.max(12, Math.round(metaFont * 1.12));
+      const pillGap = Math.round(typo.pt(4));
+      const pillPadX = Math.round(typo.pt(8));
+      const pillPadY = Math.round(typo.pt(3));
+      ctx.font = themeCanvasFont(theme, 800, metaFont);
+      const pieceW = Math.ceil(ctx.measureText(pieceStr).width);
+      const pillW = pillPadX * 2 + brickSz + pillGap + pieceW;
+      const pillH = Math.max(brickSz, metaFont) + pillPadY * 2;
+      const pillX = pxW - pad - pillW;
+      const pillY = pad + Math.round(typo.pt(4));
+      drawRoundedRectPath(ctx, pillX, pillY, pillW, pillH, pillH / 2);
+      ctx.fillStyle = theme.pliBg;
+      ctx.fill();
+      ctx.strokeStyle = theme.pliBorder;
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+      drawBrickGlyphCanvas(ctx, pillX + pillPadX, pillY + (pillH - brickSz) / 2, brickSz, theme.text);
+      ctx.fillStyle = theme.text;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(pieceStr, pillX + pillPadX + brickSz + pillGap, pillY + pillH / 2 + 0.5);
+
+      const rangeStr = `${page.firstStepNum}–${page.lastStepNum}`;
+      const bookSz = Math.max(11, Math.round(subMetaFont * 1.15));
+      ctx.font = themeCanvasFont(theme, 700, subMetaFont);
+      const rangeW = Math.ceil(ctx.measureText(rangeStr).width);
+      const rangeX = pxW - pad - rangeW;
+      const rangeY = pillY + pillH + Math.round(typo.pt(5)) + Math.max(bookSz, subMetaFont) / 2;
+      drawStepsBookletIconCanvas(ctx, rangeX - pillGap - bookSz, rangeY - bookSz / 2, bookSz, theme.muted);
+      ctx.fillStyle = theme.muted;
+      ctx.fillText(rangeStr, rangeX, rangeY + 0.5);
+      ctx.textBaseline = 'top';
+      imgTop = pad + bagH + Math.round(typo.pt(10));
+    } else {
+      ctx.fillStyle = theme.accent;
+      ctx.font = themeCanvasFont(theme, 800, typo.divider.badgeFont);
+      ctx.fillText(`BUILD STAGE ${page.bagNumber || 1}`, pad, pad);
+      const titleY = pad + Math.round(typo.divider.badgeFont * 1.5);
+      ctx.fillStyle = theme.text;
+      ctx.font = themeCanvasFont(theme, 800, typo.divider.titleFont);
+      ctx.fillText(page.chapterName || page.label || 'Build Stage', pad, titleY);
+      ctx.fillStyle = theme.muted;
+      ctx.textAlign = 'right';
+      ctx.font = themeCanvasFont(theme, 700, typo.divider.metaFont);
+      ctx.fillText(`${page.pieceCount || 0} pcs · Steps ${page.firstStepNum}–${page.lastStepNum}`, pxW - pad, titleY + Math.round((typo.divider.titleFont - typo.divider.metaFont) * 0.5));
+      ctx.textAlign = 'left';
+      imgTop = titleY + Math.round(typo.divider.titleFont * 1.4);
+    }
+    const divAvailW = pxW - pad * 2;
+    const divAvailH = Math.max(120, pxH - imgTop - pad - footerH);
+    const divDims = computeStepSlotRenderSize({
+      slotWidth: divAvailW,
+      slotHeight: divAvailH,
+      slotCount: 1,
+      isFeatured: true,
+      mode: 'pdf',
+      gpuMaxDim: snapshotEngine.maxDim,
+    });
+    const snap = renderSnapshot([], page.previewParts || [], 38, 28, divDims.width, divDims.height, 1.0, {
+      highlightNew: false,
+      fadePrev: false,
+      showArrows: false,
+      accent: theme.accent,
+      stepLighting: state.stepLighting,
+      highQualityStepRender: state.highQualityStepRender,
+      starkBlackOutlines: state.starkBlackOutlines,
+      outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+      darkBackground: isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff')),
+    });
+    const img = await resolveRenderDrawable(snap);
+    drawContain(ctx, img, pad, imgTop, divAvailW, divAvailH);
+    drawFooter(state.model.title);
+  } else if (page.kind === 'bom') {
+    const cfg = getEffectiveBomConfig();
+    const enabledFields = getEnabledBomFields(cfg);
+    const entries = page.bomEntries || [];
+    const bt = typo.bom;
+    const monoStack = THEME_FONTS.mono.stack;
+    const headerTitle = page.bomPageCount > 1
+      ? `Parts List  ${page.bomPageIdx + 1} / ${page.bomPageCount}`
+      : 'Parts List';
+
+    const fitText = (rawText: any, maxW: any) => {
+      const text = String(rawText || '');
+      if (!text || maxW <= 2) return '';
+      if (ctx.measureText(text).width <= maxW) return text;
+      const ell = '…';
+      const ellW = ctx.measureText(ell).width;
+      if (ellW >= maxW) return '';
+      let lo = 0, hi = text.length;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (ctx.measureText(text.slice(0, mid)).width + ellW <= maxW) lo = mid;
+        else hi = mid - 1;
+      }
+      return lo > 0 ? text.slice(0, lo).trimEnd() + ell : ell;
+    };
+
+    const headerH = wordless ? 0 : bt.headerH;
+    if (!wordless) {
+      ctx.fillStyle = theme.text;
+      ctx.font = themeCanvasFont(theme, 700, bt.titleFont);
+      ctx.fillText(headerTitle, pad, pad);
+      ctx.fillStyle = theme.muted;
+      ctx.textAlign = 'right';
+      ctx.font = themeCanvasFont(theme, 500, bt.summaryFont);
+      ctx.fillText(`${page.bomTotalPieces || allParts.length} pcs · ${page.bomTotalUnique || entries.length} unique`, pxW - pad, pad + Math.round((bt.titleFont - bt.summaryFont) * 0.72));
+      ctx.textAlign = 'left';
+
+      ctx.strokeStyle = theme.pliBorder; ctx.lineWidth = 1.25;
+      ctx.beginPath(); ctx.moveTo(pad, pad + headerH - bt.headerMb); ctx.lineTo(pxW - pad, pad + headerH - bt.headerMb); ctx.stroke();
+    }
+
+    const bodyX = pad, bodyY = pad + headerH;
+    const bodyW = pxW - pad * 2, bodyH = pxH - bodyY - pad - footerH;
+
+    if (page.bomFormat === 'table') {
+      const rowsPerPage = page.bomTableRowsPerPage || 20;
+      const tTypo = computeBomTableTypography({
+        tableHeightPx: bodyH,
+        rowsPerPage,
+        pxPerInch,
+        typeScale: typo.typeScale,
+      });
+      const tCols = computeBomTableColumns(enabledFields, bodyW, tTypo.rowH);
+
+      // Header row
+      ctx.fillStyle = theme.pliBg;
+      ctx.fillRect(bodyX, bodyY, bodyW, tTypo.headerH);
+      ctx.strokeStyle = theme.pliBorder;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(bodyX, bodyY + tTypo.headerH);
+      ctx.lineTo(bodyX + bodyW, bodyY + tTypo.headerH);
+      ctx.stroke();
+
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = theme.muted;
+      ctx.font = themeCanvasFont(theme, 700, tTypo.headerFont);
+      for (const col of tCols) {
+        const midY = bodyY + tTypo.headerH / 2;
+        if (wordless) {
+          const icoSz = Math.max(12, Math.min(tTypo.headerH - 4, Math.round(tTypo.headerFont * 1.45)));
+          const icoX = col.align === 'right'
+            ? bodyX + col.x + col.width - tTypo.cellPadX - icoSz
+            : col.align === 'center'
+              ? bodyX + col.x + (col.width - icoSz) / 2
+              : bodyX + col.x + tTypo.cellPadX;
+          drawBomTableHeaderIconCanvas(ctx, col.id, icoX, midY - icoSz / 2, icoSz, theme.muted);
+          continue;
+        }
+        const label = col.label.toUpperCase();
+        const maxW = Math.max(8, col.width - tTypo.cellPadX * 2);
+        const fitted = fitText(label, maxW);
+        if (col.align === 'right') {
+          ctx.textAlign = 'right';
+          ctx.fillText(fitted, bodyX + col.x + col.width - tTypo.cellPadX, midY);
+        } else if (col.align === 'center') {
+          ctx.textAlign = 'center';
+          ctx.fillText(fitted, bodyX + col.x + col.width / 2, midY);
+        } else {
+          ctx.textAlign = 'left';
+          ctx.fillText(fitted, bodyX + col.x + tTypo.cellPadX, midY);
+        }
+      }
+
+      // Data rows
+      const preloadedBomImgs = tCols.some((c: any) => c.id === 'image')
+        ? await Promise.all(entries.map((entry: any) => loadImgPromise(getPliThumb(entry.part))))
+        : [];
+      for (let ri = 0; ri < entries.length; ri++) {
+        const entry = entries[ri];
+        const ry = bodyY + tTypo.headerH + ri * tTypo.rowH;
+        const midY = ry + tTypo.rowH / 2;
+        if (ri % 2 === 1) {
+          ctx.fillStyle = 'rgba(127, 127, 127, 0.06)';
+          ctx.fillRect(bodyX, ry, bodyW, tTypo.rowH);
+        }
+        ctx.save();
+        ctx.globalAlpha = 0.48;
+        ctx.strokeStyle = theme.pliBorder;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(bodyX, ry + tTypo.rowH);
+        ctx.lineTo(bodyX + bodyW, ry + tTypo.rowH);
+        ctx.stroke();
+        ctx.restore();
+
+        for (const col of tCols) {
+          const cx = bodyX + col.x;
+          const cw = col.width;
+          const maxW = Math.max(8, cw - tTypo.cellPadX * 2);
+          if (col.id === 'image') {
+            const img = preloadedBomImgs[ri];
+            drawContain(ctx, img, cx + tTypo.cellPadX, ry + tTypo.imgPad, maxW, Math.max(8, tTypo.rowH - tTypo.imgPad * 2));
+          } else if (col.id === 'qty') {
+            ctx.textAlign = 'right';
+            ctx.fillStyle = theme.text;
+            ctx.font = themeCanvasFont(theme, 800, tTypo.qtyFont);
+            ctx.fillText(fitText(`${entry.qty}×`, maxW), cx + cw - tTypo.cellPadX, midY);
+          } else if (col.id === 'partId') {
+            ctx.textAlign = 'left';
+            ctx.fillStyle = theme.muted;
+            ctx.font = `500 ${tTypo.monoFont}px ${monoStack}`;
+            ctx.fillText(fitText(entry.partIdDisplay, maxW), cx + tTypo.cellPadX, midY);
+          } else if (col.id === 'color') {
+            const sw = tTypo.swatchSize;
+            const swGap = Math.max(3, Math.round(sw * 0.5));
+            const sx = cx + tTypo.cellPadX + sw / 2;
+            ctx.beginPath();
+            ctx.arc(sx, midY, sw / 2, 0, Math.PI * 2);
+            ctx.fillStyle = entry.colorHex || '#9ea3a8';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(127, 127, 127, 0.45)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.textAlign = 'left';
+            ctx.fillStyle = theme.text;
+            ctx.font = themeCanvasFont(theme, 500, tTypo.bodyFont);
+            ctx.fillText(fitText(entry.colorName, Math.max(6, maxW - sw - swGap)), cx + tTypo.cellPadX + sw + swGap, midY);
+          } else {
+            ctx.textAlign = 'left';
+            ctx.fillStyle = theme.text;
+            ctx.font = themeCanvasFont(theme, 500, tTypo.bodyFont);
+            if (cfg.wrapPartNames) {
+              const tableLineH = tTypo.bodyFont * 1.18;
+              const tableNameMaxLines = Math.max(2, Math.min(3, Math.floor((tTypo.rowH - 4) / Math.max(1, tableLineH))));
+              const lines = wrapBomTextLines(entry.meta.name, maxW, (s: any) => ctx.measureText(s).width, tableNameMaxLines);
+              const blockH = lines.length * tableLineH;
+              const startY = midY - blockH / 2 + tableLineH / 2;
+              for (let li = 0; li < lines.length; li++) {
+                ctx.fillText(lines[li], cx + tTypo.cellPadX, startY + li * tableLineH);
+              }
+            } else {
+              ctx.fillText(fitText(entry.meta.name, maxW), cx + tTypo.cellPadX, midY);
+            }
+          }
+        }
+      }
+      ctx.textBaseline = 'top';
+      ctx.textAlign = 'left';
+    } else {
+      const cells = page.bomCells || [];
+      const wrapPartNames = Boolean(cfg.wrapPartNames);
+      const drawGridTextField = (fieldId: any, entry: any, ct: any, xLeft: any, boxW: any, yTop: any, centered: any, precomputedNameLines: any = null) => {
+        ctx.textBaseline = 'top';
+        if (fieldId === 'qty') {
+          ctx.fillStyle = theme.text;
+          ctx.font = themeCanvasFont(theme, 800, ct.qtyFont);
+          ctx.textAlign = centered ? 'center' : 'left';
+          ctx.fillText(fitText(`${entry.qty}×`, boxW), centered ? xLeft + boxW / 2 : xLeft, yTop);
+          return ct.qtyLineH;
+        }
+        if (fieldId === 'name') {
+          ctx.fillStyle = theme.text;
+          ctx.font = themeCanvasFont(theme, 500, ct.nameFont);
+          ctx.textAlign = centered ? 'center' : 'left';
+          if (wrapPartNames) {
+            const lines = precomputedNameLines || wrapBomTextLines(entry.meta.name, boxW, (s: any) => ctx.measureText(s).width, ct.nameMaxLines);
+            const drawX = centered ? xLeft + boxW / 2 : xLeft;
+            for (let li = 0; li < lines.length; li++) {
+              ctx.fillText(lines[li], drawX, yTop + li * ct.textLineH);
+            }
+            return Math.max(1, lines.length) * ct.textLineH;
+          }
+          ctx.fillText(fitText(entry.meta.name, boxW), centered ? xLeft + boxW / 2 : xLeft, yTop);
+          return ct.textLineH;
+        }
+        if (fieldId === 'partId') {
+          ctx.fillStyle = theme.muted;
+          ctx.font = `500 ${ct.partIdFont}px ${monoStack}`;
+          ctx.textAlign = centered ? 'center' : 'left';
+          ctx.fillText(fitText(entry.partIdDisplay, boxW), centered ? xLeft + boxW / 2 : xLeft, yTop);
+          return ct.idLineH;
+        }
+        if (fieldId === 'color') {
+          ctx.font = themeCanvasFont(theme, 500, ct.colorFont);
+          const sw = ct.swatchSize;
+          const swGap = Math.max(2, Math.round(sw * 0.45));
+          const txt = fitText(entry.colorName, Math.max(4, boxW - sw - swGap));
+          const totalW = sw + swGap + ctx.measureText(txt).width;
+          const startX = centered ? xLeft + (boxW - totalW) / 2 : xLeft;
+          const cyMid = yTop + ct.textLineH * 0.46;
+          ctx.beginPath();
+          ctx.arc(startX + sw / 2, cyMid, sw / 2, 0, Math.PI * 2);
+          ctx.fillStyle = entry.colorHex || '#9ea3a8';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(127, 127, 127, 0.45)';
+          ctx.lineWidth = 0.85;
+          ctx.stroke();
+          ctx.fillStyle = theme.muted;
+          ctx.textAlign = 'left';
+          ctx.fillText(txt, startX + sw + swGap, yTop);
+          return ct.textLineH;
+        }
+        return 0;
+      };
+
+      for (const c of cells) {
+        const entry = c.item;
+        const cx = bodyX + c.xFrac * bodyW;
+        const cy = bodyY + c.yFrac * bodyH;
+        const cw = c.wFrac * bodyW;
+        const ch = c.hFrac * bodyH;
+        const ct = computeBomCellTypography({
+          cellW: cw,
+          cellH: ch,
+          pxPerInch,
+          enabledFields,
+          typeScale: typo.typeScale,
+          wrapPartNames,
+        });
+
+        const hasImage = enabledFields.includes('image');
+        const img = hasImage ? await loadImgPromise(getBomPartThumb(entry.part, c.colSpan || 1, c.rowSpan || 1)) : null;
+        const pdfBomBadge = state.bomConfig?.showLengthBadges !== false ? getActualSizeGuide(entry.part.p) : null;
+        const pdfBomScale = state.bomConfig?.relativeScale
+          ? (() => {
+              const def = resolvePart(entry.part.p);
+              const span = Math.max(20, (def.sx || 1) * 20, (def.sz || 1) * 20, def.h || 24);
+              return Math.max(0.48, Math.min(1.0, Math.pow(span / 120, 0.65)));
+            })()
+          : 1.0;
+
+        if (ct.layoutMode === 'horizontal-img-first' || ct.layoutMode === 'horizontal-img-last') {
+          const innerW = Math.max(10, cw - ct.padX * 2);
+          const innerH = Math.max(10, ch - ct.padY * 2);
+          const imgColW = innerW * 0.44;
+          const txtColW = Math.max(10, innerW - imgColW - Math.max(3, ct.padX));
+          const imgX = ct.layoutMode === 'horizontal-img-first'
+            ? cx + ct.padX + ct.imgPad
+            : cx + cw - ct.padX - imgColW + ct.imgPad;
+          const txtX = ct.layoutMode === 'horizontal-img-first'
+            ? cx + ct.padX + imgColW + Math.max(3, ct.padX)
+            : cx + ct.padX;
+          if (img) {
+            const boxW = Math.max(8, imgColW - ct.imgPad * 2);
+            const boxH = Math.max(8, innerH - ct.imgPad * 2);
+            const dw = boxW * pdfBomScale;
+            const dh = boxH * pdfBomScale;
+            drawContain(ctx, img, imgX + (boxW - dw) / 2, cy + ct.padY + ct.imgPad + (boxH - dh) / 2, dw, dh);
+            if (pdfBomBadge) {
+              const bSz = Math.max(12, Math.round(ct.qtyFont * 1.25));
+              drawLengthBadgeCanvas(ctx, pdfBomBadge, imgX + boxW - bSz * 0.55, cy + ct.padY + bSz * 0.55, bSz);
+            }
+          }
+          const textFields = enabledFields.filter((f: any) => f !== 'image');
+          let nameLines: any = null;
+          if (wrapPartNames && enabledFields.includes('name')) {
+            ctx.font = themeCanvasFont(theme, 500, ct.nameFont);
+            nameLines = wrapBomTextLines(entry.meta.name, txtColW, (s: any) => ctx.measureText(s).width, ct.nameMaxLines);
+          }
+          const actualTextH = ct.totalTextH + (nameLines ? Math.max(0, nameLines.length - 1) * ct.textLineH : 0);
+          let curY = cy + ct.padY + Math.max(0, (innerH - actualTextH) / 2);
+          for (const f of textFields) {
+            const lh = drawGridTextField(f, entry, ct, txtX, txtColW, curY, false, f === 'name' ? nameLines : null);
+            curY += lh + ct.textGap;
+          }
+        } else {
+          const innerX = cx + ct.padX;
+          const innerW = Math.max(10, cw - ct.padX * 2);
+          const innerH = Math.max(10, ch - ct.padY * 2);
+          const totalGap = Math.max(0, enabledFields.length - 1) * ct.textGap;
+          let nameLines: any = null;
+          if (wrapPartNames && enabledFields.includes('name')) {
+            ctx.font = themeCanvasFont(theme, 500, ct.nameFont);
+            nameLines = wrapBomTextLines(entry.meta.name, innerW, (s: any) => ctx.measureText(s).width, ct.nameMaxLines);
+          }
+          const actualTextH = ct.totalTextH + (nameLines ? Math.max(0, nameLines.length - 1) * ct.textLineH : 0);
+          const imgSlotH = hasImage ? Math.max(8, innerH - actualTextH - totalGap) : 0;
+          let curY = hasImage
+            ? cy + ct.padY
+            : cy + ct.padY + Math.max(0, (innerH - actualTextH) / 2);
+
+          for (const f of enabledFields) {
+            if (f === 'image') {
+              if (img) {
+                const boxW = Math.max(8, innerW - ct.imgPad * 2);
+                const boxH = Math.max(8, imgSlotH - ct.imgPad * 2);
+                const dw = boxW * pdfBomScale;
+                const dh = boxH * pdfBomScale;
+                drawContain(ctx, img, innerX + ct.imgPad + (boxW - dw) / 2, curY + ct.imgPad + (boxH - dh) / 2, dw, dh);
+                if (pdfBomBadge) {
+                  const bSz = Math.max(12, Math.round(ct.qtyFont * 1.25));
+                  drawLengthBadgeCanvas(ctx, pdfBomBadge, innerX + innerW - bSz * 0.55, curY + bSz * 0.55, bSz);
+                }
+              }
+              curY += imgSlotH + ct.textGap;
+            } else {
+              const lh = drawGridTextField(f, entry, ct, innerX, innerW, curY, true, f === 'name' ? nameLines : null);
+              curY += lh + ct.textGap;
+            }
+          }
+        }
+      }
+      ctx.textAlign = 'left';
+    }
+    drawFooter(state.model.title);
+  } else if (page.kind === 'steps') {
+    const drawRRect = (x: any, y: any, w: any, h: any, r: any) => {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    };
+    const drawTruncatedText = (rawText: any, x: any, y: any, maxW: any) => {
+      const text = String(rawText || '');
+      if (!text || maxW <= 2) return;
+      if (ctx.measureText(text).width <= maxW) {
+        ctx.fillText(text, x, y);
+        return;
+      }
+      const ell = '…';
+      const ellW = ctx.measureText(ell).width;
+      if (ellW >= maxW) return;
+      let lo = 0;
+      let hi = text.length;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (ctx.measureText(text.slice(0, mid)).width + ellW <= maxW) lo = mid;
+        else hi = mid - 1;
+      }
+      ctx.fillText(lo > 0 ? text.slice(0, lo).trimEnd() + ell : ell, x, y);
+    };
+
+    const slots = page.slots;
+    const isLand = pxW >= pxH;
+    const pageSpec = page.layoutSpec || state.layoutConfig;
+    const gap = typo.gap;
+    const st = typo.steps;
+
+    // Optional Finished Submodel / Section Intro Banner at top of chapter's first page
+    let topY = pad;
+    if (page.submodelIntro) {
+      const sub = page.submodelIntro;
+      const bannerH = Math.round(st.introThumbH + typo.pt(12));
+      const hasMult = sub.repeatCount > 1;
+      const multLabel = hasMult ? `×${sub.repeatCount}` : '';
+      const pillH = Math.round(st.introPillFont * 1.9);
+      let pillW = 0;
+      if (hasMult) {
+        ctx.font = themeCanvasFont(theme, 900, st.introPillFont);
+        const multTextW = Math.ceil(ctx.measureText(multLabel).width);
+        pillW = Math.max(Math.round(typo.pt(42)), Math.round(multTextW + typo.pt(20)));
+      }
+      const pdfMirrorInfo = getMirroredSubassemblyMap(state.model).get(sub.id) || null;
+      const mLabel = pdfMirrorInfo ? (wordless ? '⇄' : `⇄ Mirror ${pdfMirrorInfo.role}`) : '';
+      const mFont = Math.max(9, Math.round(st.introPillFont * 0.85));
+      let mW = 0;
+      const mH = Math.round(pillH * 0.88);
+      if (pdfMirrorInfo) {
+        ctx.font = themeCanvasFont(theme, 700, mFont);
+        mW = Math.ceil(ctx.measureText(mLabel).width) + Math.round(typo.pt(14));
+      }
+      const pillGap = Math.round(typo.pt(6));
+      const rightPillsW = (mW > 0 && pillW > 0) ? (mW + pillGap + pillW) : (mW + pillW);
+      const fullBannerW = pxW - pad * 2;
+      const bannerW = wordless
+        ? Math.min(
+            fullBannerW,
+            Math.round(typo.pt(10) + st.introThumbW + (rightPillsW > 0 ? typo.pt(10) + rightPillsW : 0) + typo.pt(10)),
+          )
+        : fullBannerW;
+      drawRRect(pad, pad, bannerW, bannerH, Math.round(typo.pt(10)));
+      ctx.fillStyle = theme.calloutBg;
+      ctx.fill();
+      ctx.strokeStyle = theme.calloutBorder;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      const rightEdgeX = pad + bannerW - Math.round(typo.pt(10));
+      const pillX = hasMult ? rightEdgeX - pillW : rightEdgeX;
+      const pillY = pad + Math.round((bannerH - pillH) / 2);
+      const mX = pdfMirrorInfo ? (hasMult ? pillX - mW - pillGap : rightEdgeX - mW) : rightEdgeX;
+      const rightBoundaryX = pdfMirrorInfo ? mX : pillX;
+
+      ctx.save();
+      drawRRect(pad, pad, bannerW, bannerH, Math.round(typo.pt(10)));
+      ctx.clip();
+      const thumbUrl = getSubmodelThumb(sub, 520, 320);
+      if (thumbUrl) {
+        const introImg = await loadImgPromise(thumbUrl);
+        drawContain(ctx, introImg, pad + Math.round(typo.pt(10)), pad + Math.round(typo.pt(6)), st.introThumbW, bannerH - Math.round(typo.pt(12)));
+      }
+      if (!wordless) {
+        const textX = pad + Math.round(typo.pt(10)) + st.introThumbW + Math.round(typo.pt(10));
+        const introTextMaxW = Math.max(0, rightBoundaryX - textX - (rightPillsW > 0 ? Math.round(typo.pt(8)) : 0));
+        ctx.fillStyle = theme.muted;
+        ctx.font = themeCanvasFont(theme, 700, st.introLabelFont);
+        drawTruncatedText(sub.isSectionModule ? 'BUILD SECTION' : 'SUBMODEL', textX, pad + Math.round(bannerH * 0.22), introTextMaxW);
+        ctx.fillStyle = theme.text;
+        ctx.font = themeCanvasFont(theme, 800, st.introTitleFont);
+        drawTruncatedText(sub.name || 'Submodel', textX, pad + Math.round(bannerH * 0.48), introTextMaxW);
+      }
+
+      if (pdfMirrorInfo) {
+        const mY = pad + Math.round((bannerH - mH) / 2);
+        if (mX > pad + st.introThumbW + Math.round(typo.pt(14))) {
+          drawRRect(mX, mY, mW, mH, mH / 2);
+          ctx.fillStyle = 'rgba(15,23,42,0.08)';
+          ctx.fill();
+          ctx.strokeStyle = theme.calloutBorder;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.fillStyle = theme.text;
+          ctx.font = themeCanvasFont(theme, 700, mFont);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(mLabel, mX + mW / 2, mY + mH / 2 + 0.5);
+        }
+      }
+
+      if (hasMult) {
+        drawRRect(pillX, pillY, pillW, pillH, pillH / 2);
+        ctx.fillStyle = theme.accent;
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = themeCanvasFont(theme, 900, st.introPillFont);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(multLabel, pillX + pillW / 2, pillY + pillH / 2 + 1);
+      }
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.restore();
+
+      topY = pad + bannerH + Math.round(gap * 0.8);
+    }
+
+    const availW = Math.max(80, pxW - pad * 2);
+    const availH = Math.max(80, pxH - topY - pad - footerH);
+    const slotRects = computePageSlotRects(slots.length, pageSpec, isLand, availW, availH, gap, page.autoGrid);
+    const effectiveBorderStyle = resolveEffectiveStepBorderStyle(
+      page.layoutGroup,
+      sanitizeStepBorderStyle(state.stepBorderStyle, 'lines'),
+    );
+
+    if (effectiveBorderStyle === 'lines' && slots.length > 1) {
+      const pdfDividers = computePageDividerLines(slotRects, availW, availH, pageSpec.flow, {
+        junctionGap: Math.max(3, Math.round(gap * 0.5)),
+      });
+      if (pdfDividers.length > 0) {
+        ctx.save();
+        ctx.strokeStyle = getStepDividerLineColor(theme);
+        ctx.lineWidth = Math.max(1.25, typo.pt(1.1));
+        ctx.lineCap = 'butt';
+        for (const ln of pdfDividers) {
+          ctx.beginPath();
+          ctx.moveTo(pad + ln.x1, topY + ln.y1);
+          ctx.lineTo(pad + ln.x2, topY + ln.y2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    for (let idx = 0; idx < slots.length; idx++) {
+      const { ch, step, minifigSeqSlice } = slots[idx];
+      const rect = slotRects[idx] || { x: 0, y: 0, w: availW, h: availH, isFeatured: slots.length === 1, isCompact: false };
+      const sx = pad + rect.x;
+      const sy = topY + rect.y;
+      const slotW = rect.w;
+      const slotH = rect.h;
+      const isTightSlot = rect.isCompact || slotH < typo.pt(250) || slotW < typo.pt(230);
+      const stepNumPx = (slots.length === 1 || rect.isFeatured) ? st.stepNum1Up : (isTightSlot ? st.stepNumTight : st.stepNum2Up);
+      const pliThumbPx = isTightSlot ? st.pliThumbTight : st.pliThumb;
+      const pliQtyPx = isTightSlot ? st.pliQtyFontTight : st.pliQtyFont;
+      const isMfBuild = Boolean((step.isStandaloneFigure || ch.kind === 'minifigure') && !step.isMinifigPoseStep);
+      const mfStyle = isMfBuild ? getEffectiveMinifigStyle(step) : 'classic';
+      const isMfExploded = isMfBuild && mfStyle === 'exploded';
+      const isMfSeq = isMfBuild && mfStyle === 'sequential';
+      const isOfficialMfStyle = isMfExploded || isMfSeq;
+
+      if (effectiveBorderStyle === 'boxes' && !(isOfficialMfStyle && slots.length === 1)) {
+        ctx.strokeStyle = theme.pliBorder; ctx.lineWidth = 1.5;
+        ctx.strokeRect(sx, sy, slotW, slotH);
+      }
+
+      const cam = getStepCamera(step);
+      const ov = state.overrides[step.id] || {};
+      const modelScale = ov.modelScale || 1.0;
+
+      const pliH = Math.min(Math.round(pliThumbPx + typo.pt(10)), slotH * 0.22);
+      const pliRadius = Math.round(typo.pt(7));
+      const mfPrep = step.isMinifigPoseStep ? step.minifigPrep : null;
+      const poseLegendH = (mfPrep && mfPrep.indicators && mfPrep.indicators.length > 0) ? Math.round(typo.pt(22)) : 0;
+      const stepMeta = state.stepFramingMeta.get(step.id) || null;
+      const hasStaticBadgesPdf = Boolean(step.stepHint || step.minifigPrep);
+      const useOverlayPli = Boolean(
+        slots.length === 1 &&
+        !isOfficialMfStyle &&
+        !hasStaticBadgesPdf &&
+        stepMeta?.canOverlayPli &&
+        stepMeta?.pliObstacle,
+      );
+      let renderTopY = useOverlayPli
+        ? sy + st.slotPad
+        : sy + st.slotPad + pliH + Math.round(typo.pt(8));
+      let renderAvailH = useOverlayPli
+        ? Math.max(40, slotH - st.slotPad * 2 - poseLegendH)
+        : Math.max(40, slotH - st.slotPad * 2 - pliH - Math.round(typo.pt(10)) - poseLegendH);
+
+      if (isOfficialMfStyle) {
+        const showMfLabel = !wordless && (ch.steps.length > 1 || slots.length > 1);
+        if (showMfLabel) {
+          ctx.fillStyle = theme.muted;
+          ctx.font = themeCanvasFont(theme, 700, st.pliSubNameFont);
+          ctx.fillText(step.minifigName || `Minifigure ${step.num}`, sx + st.slotPad, sy + st.slotPad);
+          renderTopY = sy + st.slotPad + Math.round(st.pliSubNameFont * 1.6);
+          renderAvailH = Math.max(40, slotH - st.slotPad * 2 - Math.round(st.pliSubNameFont * 1.8));
+        } else {
+          renderTopY = sy + st.slotPad;
+          renderAvailH = Math.max(40, slotH - st.slotPad * 2);
+        }
+      } else {
+        // Step number
+        ctx.fillStyle = theme.text;
+        ctx.font = themeCanvasFont(theme, theme.stepNumWeight || state.stepNumWeight || 800, stepNumPx);
+        ctx.fillText(String(step.num), sx + st.slotPad, sy + st.slotPad);
+        const numWidth = Math.max(Math.round(stepNumPx * 1.15), Math.round(ctx.measureText(String(step.num)).width));
+
+        // PLI Box (shows finished submodel/minifigure thumbnail + ×N or Connect verb/icon on prep & attachment steps, or raw parts otherwise)
+        const pliX = sx + st.slotPad + numWidth + Math.round(typo.pt(8));
+        const pliY = sy + st.slotPad;
+        const pliIconSz = Math.max(13, Math.round(st.pliSubCountFont * 1.25));
+        if (step.attachedSubmodel) {
+          const att = step.attachedSubmodel;
+          const attBoxW = wordless
+            ? Math.min(slotW - (pliX - sx) - st.slotPad, Math.max(Math.round(typo.pt(76)), Math.round(pliH * 1.25 + pliIconSz + typo.pt(28))))
+            : Math.min(slotW - (pliX - sx) - st.slotPad, Math.max(Math.round(typo.pt(115)), pliH * 3.4));
+          drawRRect(pliX, pliY, attBoxW, pliH, pliRadius);
+          ctx.fillStyle = theme.calloutBg;
+          ctx.fill();
+          ctx.strokeStyle = theme.calloutBorder;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.save();
+          drawRRect(pliX, pliY, attBoxW, pliH, pliRadius);
+          ctx.clip();
+          const attUrl = getSubmodelThumb(att, 360, 270);
+          if (attUrl) {
+            const attImg = await loadImgPromise(attUrl);
+            drawContain(ctx, attImg, pliX + 6, pliY + 4, pliH * 1.25, pliH - 8);
+          }
+          const tx = pliX + 6 + pliH * 1.25 + 8;
+          const textMaxW = Math.max(0, pliX + attBoxW - tx - 8);
+          if (wordless) {
+            if (att.isSectionAttach) {
+              drawAttachArrowIconCanvas(ctx, tx, pliY + (pliH - pliIconSz) / 2, pliIconSz, theme.accent);
+              if ((att.repeatCount || 1) > 1) {
+                ctx.fillStyle = theme.accent;
+                ctx.font = themeCanvasFont(theme, 900, st.pliSubCountFont);
+                ctx.textBaseline = 'middle';
+                ctx.fillText(`×${att.repeatCount}`, tx + pliIconSz + 4, pliY + pliH / 2 + 0.5);
+                ctx.textBaseline = 'top';
+              }
+            } else {
+              ctx.fillStyle = theme.accent;
+              ctx.font = themeCanvasFont(theme, 900, st.pliSubCountFont);
+              ctx.textBaseline = 'middle';
+              ctx.fillText(`×${att.repeatCount}`, tx, pliY + pliH / 2 + 0.5);
+              ctx.textBaseline = 'top';
+            }
+          } else {
+            ctx.fillStyle = theme.accent;
+            ctx.font = themeCanvasFont(theme, 900, st.pliSubCountFont);
+            drawTruncatedText(att.isSectionAttach ? (att.attachVerb || 'Connect') : `×${att.repeatCount}`, tx, pliY + Math.round(pliH * 0.16), textMaxW);
+            ctx.fillStyle = theme.text;
+            ctx.font = themeCanvasFont(theme, 600, st.pliSubNameFont);
+            drawTruncatedText(att.name || 'Submodel', tx, pliY + Math.round(pliH * 0.56), textMaxW);
+          }
+          ctx.restore();
+        } else if (step.minifigPrep) {
+          const prep = step.minifigPrep;
+          const prepBoxW = wordless
+            ? Math.min(slotW - (pliX - sx) - st.slotPad, Math.max(Math.round(typo.pt(64)), Math.round(pliH * 1.0 + pliIconSz + typo.pt(24))))
+            : Math.min(slotW - (pliX - sx) - st.slotPad, Math.max(Math.round(typo.pt(130)), pliH * 3.8));
+          drawRRect(pliX, pliY, prepBoxW, pliH, pliRadius);
+          ctx.fillStyle = theme.calloutBg;
+          ctx.fill();
+          ctx.strokeStyle = theme.calloutBorder;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.save();
+          drawRRect(pliX, pliY, prepBoxW, pliH, pliRadius);
+          ctx.clip();
+          const prepUrl = getMinifigThumb(prep.canonicalParts, `prep_${prep.id}`, MINIFIG_BUILD_CAMERA.az, MINIFIG_BUILD_CAMERA.el, 320, 320);
+          if (prepUrl) {
+            const prepImg = await loadImgPromise(prepUrl);
+            drawContain(ctx, prepImg, pliX + 6, pliY + 4, pliH * 1.0, pliH - 8);
+          }
+          const tx = pliX + 6 + pliH * 1.0 + 8;
+          const textMaxW = Math.max(0, pliX + prepBoxW - tx - 8);
+          if (wordless) {
+            drawPoseAdjustIconCanvas(ctx, tx, pliY + (pliH - pliIconSz) / 2, pliIconSz, theme.accent);
+          } else {
+            ctx.fillStyle = theme.accent;
+            ctx.font = themeCanvasFont(theme, 800, st.pliSubCountFont);
+            drawTruncatedText(prep.label || 'Position', tx, pliY + Math.round(pliH * 0.16), textMaxW);
+            ctx.fillStyle = theme.text;
+            ctx.font = themeCanvasFont(theme, 600, st.pliSubNameFont);
+            drawTruncatedText(prep.name || 'Minifigure', tx, pliY + Math.round(pliH * 0.56), textMaxW);
+          }
+          ctx.restore();
+        } else if (step.attachedMinifig) {
+          const att = step.attachedMinifig;
+          const attBoxW = wordless
+            ? Math.min(slotW - (pliX - sx) - st.slotPad, Math.max(Math.round(typo.pt(68)), Math.round(pliH * 1.0 + typo.pt(34))))
+            : Math.min(slotW - (pliX - sx) - st.slotPad, Math.max(Math.round(typo.pt(115)), pliH * 3.3));
+          drawRRect(pliX, pliY, attBoxW, pliH, pliRadius);
+          ctx.fillStyle = theme.calloutBg;
+          ctx.fill();
+          ctx.strokeStyle = theme.calloutBorder;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.save();
+          drawRRect(pliX, pliY, attBoxW, pliH, pliRadius);
+          ctx.clip();
+          const attUrl = getMinifigThumb(
+            att.canonicalParts || att.previewParts,
+            `att_${att.id}`,
+            MINIFIG_BUILD_CAMERA.az,
+            MINIFIG_BUILD_CAMERA.el,
+            320,
+            320,
+          );
+          if (attUrl) {
+            const attImg = await loadImgPromise(attUrl);
+            drawContain(ctx, attImg, pliX + 6, pliY + 4, pliH * 1.0, pliH - 8);
+          }
+          const tx = pliX + 6 + pliH * 1.0 + 8;
+          const textMaxW = Math.max(0, pliX + attBoxW - tx - 8);
+          if (wordless) {
+            ctx.fillStyle = theme.accent;
+            ctx.font = themeCanvasFont(theme, 900, st.pliSubCountFont);
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`×${att.repeatCount || 1}`, tx, pliY + pliH / 2 + 0.5);
+            ctx.textBaseline = 'top';
+          } else {
+            ctx.fillStyle = theme.accent;
+            ctx.font = themeCanvasFont(theme, 900, st.pliSubCountFont);
+            drawTruncatedText(`×${att.repeatCount || 1}`, tx, pliY + Math.round(pliH * 0.16), textMaxW);
+            ctx.fillStyle = theme.text;
+            ctx.font = themeCanvasFont(theme, 600, st.pliSubNameFont);
+            drawTruncatedText(att.name || 'Minifigure', tx, pliY + Math.round(pliH * 0.56), textMaxW);
+          }
+          ctx.restore();
+        } else {
+          const pliMap = new Map<any, any>();
+          for (const p of step.parts) { const k = `${p.p}:${p.c}`; if (!pliMap.has(k)) pliMap.set(k, { part: p, qty: 0 }); pliMap.get(k).qty++; }
+          const pli = Array.from(pliMap.values()).slice(0, 6);
+          if (pli.length > 0) {
+            const itemW = Math.min(Math.round(pliThumbPx * 1.95), (slotW - (pliX - sx) - st.slotPad - 10) / Math.max(1, pli.length));
+            drawRRect(pliX, pliY, pli.length * itemW + 10, pliH, pliRadius);
+            ctx.fillStyle = theme.pliBg;
+            ctx.fill();
+            ctx.strokeStyle = theme.pliBorder; ctx.lineWidth = 1.25;
+            ctx.stroke();
+            const pdfConfusable = detectConfusablePliColors(
+              pli.map((it: any) => {
+                const ci = resolveColorInfo(it.part.c) || COLORS[71];
+                return { colorId: it.part.c, hex: ci.hex, name: ci.name };
+              }),
+            );
+            for (let pi = 0; pi < pli.length; pi++) {
+              const im = await loadImgPromise(getPliThumb(pli[pi].part));
+              const ix = pliX + 5 + pi * itemW;
+              const guide = state.showSizeGuides ? getActualSizeGuide(pli[pi].part.p) : null;
+              const imgH = guide ? pliH * 0.64 : pliH - 8;
+              drawContain(ctx, im, ix, pliY + 3, itemW * 0.54, imgH);
+              ctx.fillStyle = theme.text; ctx.font = themeCanvasFont(theme, 700, pliQtyPx);
+              ctx.fillText(`${pli[pi].qty}×`, ix + itemW * 0.58, pliY + Math.round((imgH - pliQtyPx) * 0.45));
+              if (pdfConfusable.has(pli[pi].part.c)) {
+                const cInfoPdf = resolveColorInfo(pli[pi].part.c) || COLORS[71];
+                const dotX = ix + itemW * 0.64;
+                const dotY = pliY + Math.round((imgH - pliQtyPx) * 0.45) + pliQtyPx + 5;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(dotX, dotY, 4, 0, Math.PI * 2);
+                ctx.fillStyle = cInfoPdf.hex;
+                ctx.fill();
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                ctx.restore();
+              }
+              if (guide) {
+                const gCol = (resolveColorInfo(pli[pi].part.c) || COLORS[71]).hex;
+                const silW = Math.min(itemW * 0.54, Math.max(16, guide.lengthL * typo.pt(3.8)));
+                const silH = Math.max(6, Math.round(typo.pt(guide.kind === 'liftarm' || guide.kind === 'technic_brick' ? 6.5 : 4.5)));
+                const gy = pliY + pliH - silH - 4;
+                draw1to1SilhouetteCanvas(ctx, guide, ix + 2, gy, silW, silH, gCol);
+                drawLengthBadgeCanvas(ctx, guide, ix + silW + 10, gy + silH / 2, Math.max(11, Math.round(typo.pt(9.5))));
+              }
+            }
+            if (state.showSizeGuides && pli.length >= 2) {
+              const seen1to1 = new Map<any, any>();
+              for (const entry of pli) {
+                const g = getActualSizeGuide(entry.part.p);
+                if (!g) continue;
+                const k = `${g.kind}:${g.lengthL}:${entry.part.c}`;
+                if (!seen1to1.has(k)) {
+                  seen1to1.set(k, { badge: g, colorHex: (resolveColorInfo(entry.part.c) || COLORS[71]).hex });
+                }
+              }
+              const pliBoxW = pli.length * itemW + 10;
+              if (seen1to1.size >= 2 && pliX + pliBoxW + 110 < sx + slotW - st.slotPad) {
+                drawMultiPart1to1CardCanvas(
+                  ctx,
+                  Array.from(seen1to1.values()),
+                  pliX + pliBoxW + Math.round(typo.pt(6)),
+                  pliY,
+                  Math.max(2.0, typo.pt(72 / 25.4)),
+                  { bg: theme.pliBg, border: theme.pliBorder, text: theme.text },
+                );
+              }
+            }
+          }
+        }
+      }
+
+      let badgeRightX = sx + slotW - 10;
+      const effectiveCue = getEffectiveStepCue(ch, step);
+
+      if (step.minifigPrep) {
+        if (wordless) {
+          const bD = Math.max(24, Math.round(typo.pt(isTightSlot ? 22 : 26)));
+          const bx = badgeRightX - bD;
+          const by = sy + 10;
+          drawRRect(bx, by, bD, bD, bD / 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.strokeStyle = theme.accent;
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+          const icoSz = Math.max(13, Math.round(bD * 0.58));
+          drawPoseAdjustIconCanvas(ctx, bx + (bD - icoSz) / 2, by + (bD - icoSz) / 2, icoSz, theme.accent);
+          badgeRightX = bx - 6;
+        } else {
+          ctx.font = themeCanvasFont(theme, 700, Math.max(10, st.cueFont));
+          const prepLbl = '↻ Prepare';
+          const prepW = Math.ceil(ctx.measureText(prepLbl).width + 16);
+          const prepH = Math.round(Math.max(20, st.cueFont * 1.9));
+          const px = badgeRightX - prepW;
+          const py = sy + 12;
+          drawRRect(px, py, prepW, prepH, prepH / 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.strokeStyle = theme.accent;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.fillStyle = '#202124';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(prepLbl, px + 8, py + prepH / 2 + 0.5);
+          ctx.textBaseline = 'top';
+          badgeRightX = px - 6;
+        }
+      }
+
+      if (step.stepHint) {
+        if (wordless) {
+          const bD = Math.max(24, Math.round(typo.pt(isTightSlot ? 22 : 26)));
+          const bx = badgeRightX - bD;
+          const by = sy + 10;
+          drawRRect(bx, by, bD, bD, bD / 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.strokeStyle = theme.accent;
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+          const icoSz = Math.max(13, Math.round(bD * 0.58));
+          drawStepHintIconCanvas(ctx, classifyStepHintAction(step.stepHint), bx + (bD - icoSz) / 2, by + (bD - icoSz) / 2, icoSz, theme.accent);
+          badgeRightX = bx - 6;
+        } else {
+          ctx.font = themeCanvasFont(theme, 700, 11);
+          const hintW = Math.min(slotW * 0.42, ctx.measureText(step.stepHint).width + 18);
+          const hintX = badgeRightX - hintW;
+          const hintY = sy + 12;
+          drawRRect(hintX, hintY, hintW, 22, 11);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.strokeStyle = theme.accent;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.fillStyle = '#202124';
+          ctx.fillText(step.stepHint, hintX + 9, hintY + 5, hintW - 16);
+          badgeRightX = hintX - 6;
+        }
+      }
+
+      // 3D Step Render / Official Minifig Style (+ optional true physical 1:1 Minifigure View card on printed paper!)
+      const prev = getPreviousPartsForStep(state.model, ch, step);
+      const allowMf1to1OnPage = !isMfSeq || !minifigSeqSlice || minifigSeqSlice.pageIdx === minifigSeqSlice.pageCount - 1;
+      const show1to1Here = Boolean(state.showMinifig1to1 && isMfBuild && allowMf1to1OnPage);
+
+      let mainAvailW = slotW - st.slotPad * 2;
+      let mf1CardInfo: any = null;
+      if (show1to1Here) {
+        const mf1 = renderMinifigOneToOne(step.parts, pxH, hIn, Math.round(slotW * (isMfSeq ? 0.24 : 0.34)), Math.round(renderAvailH * 0.72), theme.accent);
+        const cardPad = Math.round(typo.pt(8));
+        const headerH = Math.round(st.mf1to1Font * 1.9);
+        const mfHeaderLabel = formatMinifig1to1Header(mf1.heightMm, mf1.isExact, wordless).canvasLabel;
+        ctx.font = themeCanvasFont(theme, 800, st.mf1to1Font);
+        const mfHeaderW = Math.ceil(ctx.measureText(mfHeaderLabel).width);
+        const cardW = Math.min(Math.round(slotW * 0.44), Math.max(Math.round(typo.pt(68)), mfHeaderW + cardPad * 2, mf1.displayPxW + cardPad * 2 + 12));
+        const cardH = Math.min(renderAvailH - 4, mf1.displayPxH + headerH + cardPad * 2);
+        const cardX = sx + slotW - cardW - st.slotPad;
+        const cardY = renderTopY + Math.round((renderAvailH - cardH) / 2);
+        const cardRadius = Math.round(typo.pt(8));
+        mainAvailW = Math.max(40, cardX - (sx + st.slotPad + 8));
+        mf1CardInfo = { mf1, cardPad, headerH, mfHeaderLabel, cardW, cardH, cardX, cardY, cardRadius };
+      }
+
+      let renderedStepSnap: any = null;
+      if (isMfExploded) {
+        const expDims = computeMinifigDiagramRenderSize({
+          kind: 'exploded',
+          slotCount: slots.length,
+          isFeatured: Boolean(rect.isFeatured),
+          targetWidth: mainAvailW,
+          targetHeight: renderAvailH,
+          mode: 'pdf',
+          gpuMaxDim: snapshotEngine.maxDim,
+        });
+        const expDiag = renderMinifigExplodedDiagram(step, cam, expDims.width, expDims.height, theme, modelScale);
+        const expImg = await resolveRenderDrawable(expDiag);
+        drawContain(ctx, expImg, sx + st.slotPad, renderTopY, mainAvailW, renderAvailH);
+      } else if (isMfSeq) {
+        const seqPlan = getMinifigSequentialPlanForStep(step);
+        const sl = minifigSeqSlice || { start: 0, end: seqPlan.stages.length, cols: Math.min(3, seqPlan.stages.length), pageIdx: 0, pageCount: 1 };
+        const visibleStages = seqPlan.stages.slice(sl.start, sl.end);
+        const stGap = Math.round(Math.max(8, mainAvailW * 0.015));
+        const stCellW = (mainAvailW - stGap * Math.max(0, visibleStages.length - 1)) / Math.max(1, visibleStages.length);
+        const seqDims = computeMinifigDiagramRenderSize({
+          kind: 'sequential',
+          slotCount: slots.length,
+          stageCount: visibleStages.length,
+          targetWidth: stCellW,
+          targetHeight: renderAvailH,
+          mode: 'pdf',
+          gpuMaxDim: snapshotEngine.maxDim,
+        });
+        for (let si = 0; si < visibleStages.length; si++) {
+          const stDiag = renderMinifigSequentialStage(step, visibleStages[si], seqPlan, cam, seqDims.width, seqDims.height, theme, modelScale);
+          const stImg = await resolveRenderDrawable(stDiag);
+          drawContain(ctx, stImg, sx + st.slotPad + si * (stCellW + stGap), renderTopY, stCellW, renderAvailH);
+        }
+      } else {
+        const effectivePartOffsets = getEffectivePartOffsets(step, ov);
+        const pdfStepDims = computeStepSlotRenderSize({
+          slotWidth: mainAvailW,
+          slotHeight: renderAvailH,
+          slotCount: slots.length,
+          isFeatured: Boolean(rect.isFeatured),
+          isCompact: Boolean(rect.isCompact),
+          mode: 'pdf',
+          gpuMaxDim: state.highQualityStepRender ? getCoverHeroGpuMaxDim() : snapshotEngine.maxDim,
+        });
+        const snap = renderSnapshot(prev, getRenderNewPartsForStep(step), cam.az, cam.el, pdfStepDims.width, pdfStepDims.height, modelScale, {
+          highlightNew: state.highlightNew, highlightColor: state.highlightColor,
+          highlightLineWeight: state.highlightLineWeight,
+          fadePrev: state.fadePrev, fadeOpacity: state.fadeOpacity,
+          stepLighting: state.stepLighting,
+          highQualityStepRender: state.highQualityStepRender,
+          starkBlackOutlines: state.starkBlackOutlines,
+          outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+          darkBackground: isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff')),
+          showArrows: true, arrowColor: state.arrowColor, arrowStyle: state.arrowStyle, arrowOutlines: state.arrowOutlines, arrowLighting: state.arrowLighting, accent: theme.accent, ov, partOffsets: effectivePartOffsets,
+          readableTarget: stepMeta?.readableTarget || null,
+          pliObstacle: useOverlayPli ? stepMeta.pliObstacle : null,
+          ...(getPoseOverlayOptsForStep(step) || {}),
+        });
+        renderedStepSnap = snap;
+        const stepImg: any = await resolveRenderDrawable(snap);
+        const pdfRadialRing = (!isOfficialMfStyle && (step.parts || []).length >= 3)
+          ? detectRadialSymmetricCompletion(
+              (step.parts || []).map((p: any) => ({ id: p.id, partId: p.p, colorId: p.c, center: computeWorldBox(p).center })),
+            )
+          : null;
+        if (state.showAttachmentStarburst === true && (step.attachedSubmodel || step.subassembly || pdfRadialRing) && !isOfficialMfStyle) {
+          const pdfBurst = computeAttachmentStarburstPlacement({
+            containerW: mainAvailW,
+            containerH: renderAvailH,
+            snapW: stepImg?.width || renderedStepSnap?.w || mainAvailW,
+            snapH: stepImg?.height || renderedStepSnap?.h || renderAvailH,
+            mvp: renderedStepSnap?.mvp || null,
+            newPartBoxes: renderedStepSnap?.mesh?.newPartBoxes || null,
+          });
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(sx + st.slotPad, renderTopY, mainAvailW, renderAvailH);
+          ctx.clip();
+          drawAttachmentStarburstCanvas(ctx, sx + st.slotPad + pdfBurst.cx, renderTopY + pdfBurst.cy, pdfBurst.radius);
+          ctx.restore();
+        }
+        const pdfMosaicPlan = (!isOfficialMfStyle && (step.parts || []).length >= 12)
+          ? detectMosaicGridStep(
+              (step.parts || []).map((p: any) => {
+                const b = computeWorldBox(p);
+                const ci = resolveColorInfo(p.c) || COLORS[71];
+                const title = resolvePart(p.p).name || '';
+                return {
+                  id: p.id,
+                  partId: p.p,
+                  colorId: p.c,
+                  colorHex: ci.hex,
+                  colorName: ci.name,
+                  isRound: /round/i.test(title),
+                  center: b.center,
+                  spanLdu: [b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]],
+                };
+              }),
+            )
+          : null;
+        const hasPdfInlineCallout = Boolean(step.subassembly && !ov.calloutAsPages && !isOfficialMfStyle && Array.isArray(step.subassembly.buildParts) && step.subassembly.buildParts.length > 0);
+        const calloutGapPdf = Math.round(typo.pt(6));
+        let modelDrawX = sx + st.slotPad;
+        let modelDrawW = mainAvailW;
+        let pdfCallBox: any = null;
+        if (hasPdfInlineCallout) {
+          const cw = Math.min(Math.round(mainAvailW * 0.34), isTightSlot ? st.calloutWTight : st.calloutW);
+          const chH = Math.min(Math.round(renderAvailH * 0.62), Math.max(Math.round(cw * 0.82), Math.round(typo.pt(64))));
+          const cy = renderTopY + Math.round((renderAvailH - chH) / 2);
+          pdfCallBox = { x: sx + st.slotPad, y: cy, w: cw, h: chH };
+          modelDrawX = sx + st.slotPad + cw + calloutGapPdf;
+          modelDrawW = Math.max(40, mainAvailW - cw - calloutGapPdf);
+        }
+        if (pdfMosaicPlan) {
+          drawMosaicChartCanvas(ctx, pdfMosaicPlan, modelDrawX, renderTopY, modelDrawW, renderAvailH);
+        } else {
+          drawContain(ctx, stepImg, modelDrawX, renderTopY, modelDrawW, renderAvailH);
+        }
+        if (hasPdfInlineCallout && pdfCallBox) {
+          const reps = Math.min(4, Math.max(1, step.subassembly.repeatCount || 1));
+          const targets = reps === 1
+            ? [{ x: modelDrawX + modelDrawW * 0.42, y: renderTopY + renderAvailH * 0.5 }]
+            : Array.from({ length: reps }, (_: any, rIdx: any) => ({
+                x: modelDrawX + modelDrawW * (0.34 + (rIdx / Math.max(1, reps - 1)) * 0.24),
+                y: renderTopY + renderAvailH * (0.46 + (rIdx % 2) * 0.08),
+              }));
+          drawOrthogonalLeadersCanvas(ctx, routeOrthogonalLeaders(pdfCallBox, targets), { stroke: theme.text, strokeWidth: 1.5, arrowSize: 8 });
+          const cPad = Math.round(typo.pt(5));
+          drawRRect(pdfCallBox.x, pdfCallBox.y, pdfCallBox.w, pdfCallBox.h, Math.round(typo.pt(8)));
+          ctx.fillStyle = theme.calloutBg;
+          ctx.fill();
+          ctx.strokeStyle = theme.calloutBorder;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          let imgTopY = pdfCallBox.y + cPad;
+          const hasSubRepPdf = (step.subassembly.repeatCount || 1) > 1;
+          if (!wordless || hasSubRepPdf) {
+            const hdrH = Math.round(st.calloutFont * 1.45);
+            ctx.font = themeCanvasFont(theme, 700, st.calloutFont);
+            if (!wordless && step.subassembly.name) {
+              ctx.fillStyle = theme.text;
+              ctx.fillText(step.subassembly.name, pdfCallBox.x + cPad, imgTopY + Math.round(st.calloutFont * 0.15));
+            }
+            if (hasSubRepPdf) {
+              const repLbl = `${step.subassembly.repeatCount}×`;
+              const repW = Math.ceil(ctx.measureText(repLbl).width + typo.pt(9));
+              const repH = Math.round(st.calloutFont * 1.35);
+              const rx = pdfCallBox.x + pdfCallBox.w - cPad - repW;
+              drawRRect(rx, imgTopY, repW, repH, repH / 2);
+              ctx.fillStyle = theme.accent;
+              ctx.fill();
+              ctx.fillStyle = '#ffffff';
+              ctx.fillText(repLbl, rx + Math.round(typo.pt(4.5)), imgTopY + Math.round((repH - st.calloutFont) * 0.45));
+            }
+            imgTopY += hdrH + Math.round(typo.pt(2));
+          }
+          const subSnapPdf = renderSnapshot([], step.subassembly.buildParts, 38, 30, 520, 360, 1.0, {
+            highlightNew: false,
+            fadePrev: false,
+            showArrows: false,
+            accent: theme.accent,
+            stepLighting: state.stepLighting,
+            highQualityStepRender: state.highQualityStepRender,
+            starkBlackOutlines: state.starkBlackOutlines,
+            outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+            darkBackground: isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff')),
+          });
+          const subImgPdf = await resolveRenderDrawable(subSnapPdf);
+          const imgAvailH = Math.max(16, pdfCallBox.y + pdfCallBox.h - cPad - imgTopY);
+          drawContain(ctx, subImgPdf, pdfCallBox.x + cPad, imgTopY, Math.max(16, pdfCallBox.w - cPad * 2), imgAvailH);
+        }
+        if (state.showSizeGuides && !isOfficialMfStyle) {
+          const pdfCoax = detectCoaxialPositionCallout(
+            (step.parts || []).map((p: any) => ({ id: p.id, title: resolvePart(p.p).name, colorHex: (resolveColorInfo(p.c) || COLORS[71]).hex, box: computeWorldBox(p) })),
+            (prev || []).map((p: any) => ({ id: p.id, title: resolvePart(p.p).name, colorHex: (resolveColorInfo(p.c) || COLORS[71]).hex, box: computeWorldBox(p) })),
+          );
+          if (pdfCoax) {
+            const pxMm = Math.max(2.6, typo.pt(3.1));
+            drawCoaxialPositionCalloutCanvas(ctx, pdfCoax, sx + slotW - st.slotPad - Math.round(typo.pt(68)), renderTopY + 6, pxMm, { bg: theme.calloutBg, border: theme.calloutBorder, text: theme.text });
+          }
+        }
+        const pdfHasHinge = !isOfficialMfStyle && (Math.abs(ov.hingeAngleDeg || 0) >= 10 || (step.parts || []).some((p: any) => p.m && detectNonOrthogonalArticulationAngle(p.m) !== null));
+        if (pdfHasHinge) {
+          drawCurvedMotionArrowCanvas(ctx, sx + slotW - st.slotPad - 20, renderTopY + 22, Math.max(14, Math.round(typo.pt(14))), 'cw');
+        }
+      }
+
+      if (state.showRotCues && effectiveCue && effectiveCue !== 'none') {
+        const { cueW, cueH } = measureRotationCueBadgeCanvas(ctx, effectiveCue, theme, typo, slots.length > 2, wordless);
+        const rotPos = computeRotationBadgePlacement({
+          containerW: mainAvailW,
+          containerH: renderAvailH,
+          badgeW: cueW,
+          badgeH: cueH,
+          snapW: renderedStepSnap?.w || mainAvailW,
+          snapH: renderedStepSnap?.h || renderAvailH,
+          mvp: renderedStepSnap?.mvp || null,
+          triPos: renderedStepSnap?.mesh?.triPos || null,
+          texDraws: renderedStepSnap?.mesh?.texDraws || null,
+          bounds: renderedStepSnap?.mesh?.bounds || null,
+        });
+        drawRotationCueBadgeCanvasAt(
+          ctx,
+          effectiveCue,
+          sx + st.slotPad + rotPos.x,
+          renderTopY + rotPos.y,
+          theme,
+          typo,
+          slots.length > 2,
+          drawRRect,
+          wordless,
+        );
+      }
+
+      if (mf1CardInfo) {
+        const { mf1, cardPad, headerH, mfHeaderLabel, cardW, cardH, cardX, cardY, cardRadius } = mf1CardInfo;
+        drawRRect(cardX, cardY, cardW, cardH, cardRadius);
+        ctx.fillStyle = theme.calloutBg;
+        ctx.fill();
+        ctx.strokeStyle = theme.calloutBorder;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.save();
+        drawRRect(cardX, cardY, cardW, cardH, cardRadius);
+        ctx.clip();
+        ctx.fillStyle = theme.accent;
+        ctx.font = themeCanvasFont(theme, 800, st.mf1to1Font);
+        drawTruncatedText(mfHeaderLabel, cardX + cardPad, cardY + Math.round(cardPad * 0.7), Math.max(0, cardW - cardPad * 2));
+        const mf1Img: any = await resolveRenderDrawable(mf1);
+        const imgX = cardX + Math.round((cardW - 10 - mf1.displayPxW) / 2);
+        const imgY = cardY + headerH + Math.round((cardH - headerH - cardPad - mf1.displayPxH) / 2);
+        ctx.drawImage(mf1Img, imgX, imgY, mf1.displayPxW, mf1.displayPxH);
+
+        // Vertical height bracket next to 1:1 figure
+        const rx = imgX + mf1.displayPxW + 5;
+        const ry0 = imgY + Math.round(mf1.displayPxH * 0.04);
+        const ry1 = imgY + Math.round(mf1.displayPxH * 0.96);
+        ctx.strokeStyle = theme.muted;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(rx - 3, ry0); ctx.lineTo(rx + 3, ry0);
+        ctx.moveTo(rx, ry0); ctx.lineTo(rx, ry1);
+        ctx.moveTo(rx - 3, ry1); ctx.lineTo(rx + 3, ry1);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Color-coded rotation indicator pills at bottom of minifigure Prepare steps
+      if (mfPrep && mfPrep.indicators && mfPrep.indicators.length > 0) {
+        const pillFont = Math.max(9, st.cueFont);
+        ctx.font = themeCanvasFont(theme, 700, pillFont);
+        const pillH = Math.round(pillFont * 1.85), pillGap = Math.round(typo.pt(6)), dotR = Math.max(3, pillFont * 0.34);
+        const poseIcoSz = wordless ? Math.max(11, Math.round(pillFont * 1.22)) : 0;
+        const poseIcoGap = wordless ? Math.round(typo.pt(3.5)) : 0;
+        const pills = mfPrep.indicators.map((ind: any) => {
+          const text = formatMinifigPoseBadgeText(ind, wordless);
+          const textW = ctx.measureText(text).width;
+          return { ind, text, w: Math.ceil(textW + pillFont * 2.1 + poseIcoSz + poseIcoGap) };
+        });
+        const totalW = pills.reduce((sum: any, p: any) => sum + p.w, 0) + pillGap * Math.max(0, pills.length - 1);
+        let pxCur = sx + Math.max(st.slotPad, Math.round((slotW - totalW) / 2));
+        const pyCur = sy + slotH - pillH - st.slotPad;
+        for (const p of pills) {
+          if (pxCur + p.w > sx + slotW - st.slotPad) break;
+          const pCol = p.ind.color || theme.accent;
+          drawRRect(pxCur, pyCur, p.w, pillH, pillH / 2);
+          ctx.fillStyle = 'rgba(255,255,255,0.92)';
+          ctx.fill();
+          ctx.strokeStyle = pCol;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = pCol;
+          ctx.beginPath();
+          ctx.arc(pxCur + Math.round(pillFont * 0.9), pyCur + pillH / 2, dotR, 0, Math.PI * 2);
+          ctx.fill();
+          let txtX = pxCur + Math.round(pillFont * 1.5);
+          if (wordless && poseIcoSz > 0) {
+            drawMinifigPoseIconCanvas(ctx, p.ind.kind, txtX, pyCur + (pillH - poseIcoSz) / 2, poseIcoSz, pCol);
+            txtX += poseIcoSz + poseIcoGap;
+          }
+          ctx.fillStyle = '#1e293b';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(p.text, txtX, pyCur + pillH / 2 + 0.5);
+          ctx.textBaseline = 'top';
+          pxCur += p.w + pillGap;
+        }
+      }
+
+      // Final step of a duplicate submodel: show prominent ×N badge ONLY on this last step
+      if (step.isSubmodelFinal) {
+        const badgeLabel = `×${step.submodelRepeat || 2}`;
+        const badgeFont = st.subFinalFont;
+        ctx.font = themeCanvasFont(theme, 900, badgeFont);
+        const bW = Math.max(Math.round(badgeFont * 2.1), Math.round(ctx.measureText(badgeLabel).width + typo.pt(16)));
+        const bH = Math.round(badgeFont * 1.6);
+        const bX = sx + slotW - bW - st.slotPad;
+        const bY = sy + slotH - bH - st.slotPad;
+        drawRRect(bX, bY, bW, bH, bH / 2);
+        ctx.fillStyle = theme.accent;
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(badgeLabel, bX + bW / 2, bY + bH / 2 + 1);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+      }
+
+      // Step-specific custom callouts (notes & images)
+      const slotInserts = state.stepInserts[step.id] || [];
+      for (let insIdx = 0; insIdx < slotInserts.length; insIdx++) {
+        const ins = slotInserts[insIdx];
+        const scale = ins.scale || 1;
+        const corner = ins.corner || 'bottom-right';
+        const padIn = Math.round(typo.pt(8));
+        const stackShift = insIdx * Math.round(typo.pt(28));
+        if (ins.kind === 'text' && ins.text) {
+          const fontPx = Math.round(st.insertTextFont * scale);
+          ctx.font = themeCanvasFont(theme, 700, fontPx);
+          const maxBoxW = Math.min(slotW - padIn * 2, Math.round(st.insertTextMaxW * scale));
+          const txtW = Math.min(maxBoxW, Math.ceil(ctx.measureText(ins.text).width));
+          const boxPadX = Math.round(typo.pt(7) * scale);
+          const boxPadY = Math.round(typo.pt(5) * scale);
+          const boxW = txtW + boxPadX * 2;
+          const boxH = Math.round(fontPx * 1.35) + boxPadY * 2;
+          let ix = corner.endsWith('left') ? sx + padIn : sx + slotW - padIn - boxW;
+          let iy = corner.startsWith('top') ? sy + padIn + stackShift : sy + slotH - padIn - boxH - stackShift;
+          if (typeof ins.x === 'number' && typeof ins.y === 'number') {
+            ix = sx + ins.x;
+            iy = sy + ins.y;
+          }
+          drawRRect(ix, iy, boxW, boxH, Math.round(typo.pt(8)));
+          ctx.fillStyle = theme.calloutBg;
+          ctx.fill();
+          ctx.strokeStyle = theme.calloutBorder;
+          ctx.lineWidth = 1.25;
+          ctx.stroke();
+          ctx.fillStyle = theme.text;
+          ctx.textBaseline = 'top';
+          drawTruncatedText(ins.text, ix + boxPadX, iy + boxPadY, Math.max(10, boxW - boxPadX * 2));
+        } else if (ins.kind === 'image' && ins.src) {
+          try {
+            const insImg: any = await loadImgPromise(ins.src);
+            const imgSz = Math.round(st.insertImgSize * scale);
+            let ix = corner.endsWith('left') ? sx + padIn : sx + slotW - padIn - imgSz;
+            let iy = corner.startsWith('top') ? sy + padIn + stackShift : sy + slotH - padIn - imgSz - stackShift;
+            if (typeof ins.x === 'number' && typeof ins.y === 'number') {
+              ix = sx + ins.x;
+              iy = sy + ins.y;
+            }
+            const ar = insImg.naturalWidth / Math.max(1, insImg.naturalHeight);
+            const dw = ar >= 1 ? imgSz : Math.round(imgSz * ar);
+            const dh = ar >= 1 ? Math.round(imgSz / ar) : imgSz;
+            ctx.drawImage(insImg, ix + (imgSz - dw) / 2, iy + (imgSz - dh) / 2, dw, dh);
+          } catch (_: any) {}
+        }
+      }
+    }
+
+    const progBarPdf = resolveStepPageProgressBar(page, allSteps.length);
+    drawFooter(page.chapterName || '', progBarPdf);
+  }
+
+  // Build invisible Ctrl+F searchable metadata tokens (step numbers & LDraw part IDs) for this PDF page
+  const searchableSet = new Set<any>();
+  if (page.kind === 'steps' && Array.isArray(page.slots)) {
+    for (const slot of page.slots) {
+      const s = slot?.step;
+      if (s?.num != null) searchableSet.add(`Step ${s.num}`);
+      if (Array.isArray(s?.parts)) {
+        for (const p of s.parts) {
+          if (p?.p) searchableSet.add(normId(p.p));
+        }
+      }
+    }
+  } else if (page.kind === 'bom' && Array.isArray(page.bomItems)) {
+    for (const it of page.bomItems) {
+      if (it?.p) searchableSet.add(normId(it.p));
+    }
+  }
+  const searchableText = Array.from(searchableSet);
+
+  const jpegQuality = page.kind === 'cover' ? 0.94 : 0.92;
+  const dataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
+  const b64 = dataUrl.split(',')[1];
+  const binStr = atob(b64);
+  const bytes = new Uint8Array(binStr.length);
+  for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+  return { bytes, pxW, pxH, dataUrl, links, searchableText };
+}
+
+let lastGeneratedPdfBlob: any = null, lastGeneratedPdfUrl: any = null, lastGeneratedPdfName = 'manual.pdf';
+let pdfExportInFlight = false;
+async function runPdfExport(pagesToExport: any) {
+  if (pdfExportInFlight) {
+    showToast('PDF export is already in progress.');
+    return;
+  }
+  pdfExportInFlight = true;
+  const [pageWpt, pageHpt] = getPdfPaperPts();
+  const progWrap = document.getElementById('expProgressWrap')!;
+  const readyWrap = document.getElementById('expReadyWrap')!;
+  progWrap.classList.remove('hidden');
+  readyWrap.classList.add('hidden');
+  try {
+    const jpegPages: any[] = [];
+    let firstPreviewDataUrl = '';
+    const bookmarks: any[] = [];
+    const seenChapters = new Set<any>();
+    for (let i = 0; i < pagesToExport.length; i++) {
+      const pct = Math.round(((i + 1) / Math.max(1, pagesToExport.length)) * 100);
+      document.getElementById('expProgressLabel')!.textContent = `Rendering page ${i + 1} of ${pagesToExport.length}…`;
+      document.getElementById('expProgressPct')!.textContent = pct + '%';
+      document.getElementById('expProgressBar')!.style.width = pct + '%';
+      await new Promise((r: any) => setTimeout(r, 8));
+      const pg = pagesToExport[i];
+      if (pg.kind === 'cover') bookmarks.push({ title: 'Cover', pageIndex: i });
+      else if (pg.kind === 'bom' && !seenChapters.has('__bom__')) { seenChapters.add('__bom__'); bookmarks.push({ title: 'Parts List', pageIndex: i }); }
+      else if (pg.kind === 'complete') bookmarks.push({ title: 'Complete Model', pageIndex: i });
+      else if (pg.kind === 'steps' && pg.chapterName && !seenChapters.has(pg.chapterName)) {
+        seenChapters.add(pg.chapterName);
+        bookmarks.push({ title: pg.chapterName, pageIndex: i });
+      }
+      const pgDims = computePdfPagePixelDimensions(pageWpt, pageHpt, pg.kind);
+      const rendered = await renderPageToJpegBytes(pg, pgDims.width, pgDims.height, pageWpt, pageHpt);
+      if (i === 0 && rendered.dataUrl) firstPreviewDataUrl = rendered.dataUrl;
+      // Drop base64 dataUrl on pages after page 0 to cut peak RAM in half
+      jpegPages.push({
+        bytes: rendered.bytes,
+        pxW: rendered.pxW,
+        pxH: rendered.pxH,
+        links: rendered.links,
+        searchableText: rendered.searchableText,
+      });
+    }
+    const pdfChunks = buildPdfBinaryChunks(jpegPages, pageWpt, pageHpt, {
+      title: state.coverMeta?.title || state.model?.title || 'Brick Instruction Manual',
+      author: state.coverMeta?.creatorName || undefined,
+      creator: 'Brick Instruction Works',
+      bookmarks,
+    });
+    if (lastGeneratedPdfUrl) URL.revokeObjectURL(lastGeneratedPdfUrl);
+    lastGeneratedPdfBlob = new Blob(pdfChunks as BlobPart[], { type: 'application/pdf' });
+    lastGeneratedPdfUrl = URL.createObjectURL(lastGeneratedPdfBlob);
+    lastGeneratedPdfName = `${state.model.title.replace(/[^a-z0-9_-]+/gi, '_')}_${pagesToExport.length === 1 ? 'page' + pagesToExport[0].num : 'manual'}.pdf`;
+
+    progWrap.classList.add('hidden');
+    readyWrap.classList.remove('hidden');
+    document.getElementById('expReadyNote')!.textContent = `PDF Ready (${(lastGeneratedPdfBlob.size / 1024).toFixed(0)} KB · ${pagesToExport.length} page${pagesToExport.length > 1 ? 's' : ''})`;
+    const prevImg = document.getElementById('expPreviewImg') as HTMLImageElement | null;
+    if (prevImg && firstPreviewDataUrl) prevImg.src = firstPreviewDataUrl;
+    const dlLink = document.getElementById('linkDownloadPdf') as HTMLAnchorElement;
+    dlLink.href = lastGeneratedPdfUrl; dlLink.download = lastGeneratedPdfName;
+
+    const shareBtn = document.getElementById('btnSharePdf')!;
+    const canShareFiles = Boolean(typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [new File([lastGeneratedPdfBlob], lastGeneratedPdfName, { type: 'application/pdf' })] }));
+    shareBtn.classList.toggle('hidden', !canShareFiles);
+  } catch (err: any) {
+    progWrap.classList.add('hidden');
+    showToast(`PDF export failed: ${err?.message || 'unexpected error'}`);
+  } finally {
+    pdfExportInFlight = false;
+  }
+}
+
+// =========================================================================
+
+  return {
+    getPdfPaperPts,
+    renderPageToJpegBytes,
+    runPdfExport,
+    getLastGeneratedPdf: () => ({ blob: lastGeneratedPdfBlob, url: lastGeneratedPdfUrl, name: lastGeneratedPdfName }),
+  };
+}
