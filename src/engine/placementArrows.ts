@@ -647,6 +647,13 @@ function analyzeContacts(
       ovX >= Math.min(s[0], rs[0]) * 0.72 &&
       ovZ >= Math.min(s[2], rs[2]) * 0.72;
     if (ovY > 3 && nestedXZ) {
+      // Genuine vertical coaxial penetrations (axles/pins through holes, bushes/plates
+      // sleeved on vertical rods, or open-top/bottom hinge U-slots) always overlap strictly
+      // deeper than a standard 4 LDU LEGO stud (`ovY > 6.0`). Guarding with
+      // `deepVerticalOverlap` prevents ordinary studded bricks, slopes, and plates resting
+      // on or plugged underneath wider plates (4 LDU stud overlap) from being misclassified
+      // as coaxial through-hole insertions.
+      const deepVerticalOverlap = ovY > STUD_HEIGHT_LDU + 2.0;
       const partVertElongated = s[1] >= Math.max(s[0], s[2]) * 1.1;
       const partHorizElongated = Math.max(s[0], s[2]) >= s[1] * 1.15;
       const partProtrudesTop = b.max[1] > rb.max[1] + 2;
@@ -672,7 +679,7 @@ function analyzeContacts(
         (b.min[2] < rb.min[2] - 2 && b.max[2] < rb.max[2] - 2) ||
         (b.max[2] > rb.max[2] + 2 && b.min[2] > rb.min[2] + 2);
       const isSideMountedBelowTop = hangsOffOneSide && b.max[1] <= rb.max[1] + 2;
-      if (coaxialXZ && !isSideMountedBelowTop && ((partVertElongated && (partProtrudesVert || refHorizWider)) || (partProtrudesVert && refHorizWider) || refVertRod)) {
+      if (deepVerticalOverlap && coaxialXZ && !isSideMountedBelowTop && ((partVertElongated && (partProtrudesVert || refHorizWider)) || (partProtrudesVert && refHorizWider) || refVertRod)) {
         verticalCoaxial = true;
         if (!refVertRod) {
           if (partProtrudesBot && !partProtrudesTop && b.max[1] < rb.max[1] - 2) {
@@ -735,6 +742,7 @@ function analyzeContacts(
       // while its top rises to/above the host's top rim, so it physically inserts vertically
       // from above (+Y), never sideways!
       const isTopEntryInterlock =
+        deepVerticalOverlap &&
         coaxialXZ &&
         !hangsOffOneSide &&
         b.max[1] >= rb.max[1] - 1.5 &&
@@ -748,6 +756,7 @@ function analyzeContacts(
         continue;
       }
       const isBottomEntryInterlock =
+        deepVerticalOverlap &&
         coaxialXZ &&
         !hangsOffOneSide &&
         b.min[1] <= rb.min[1] + 1.5 &&
@@ -768,9 +777,10 @@ function analyzeContacts(
       const touchNegX = ovZ > 2 && Math.abs(rb.min[0] - b.max[0]) <= CONTACT_EPS;
       const touchPosZ = ovX > 2 && Math.abs(b.min[2] - rb.max[2]) <= CONTACT_EPS;
       const touchNegZ = ovX > 2 && Math.abs(rb.min[2] - b.max[2]) <= CONTACT_EPS;
-      if (touchPosX || touchNegX || touchPosZ || touchNegZ || nestedXZ) {
+      const nestedLateral = nestedXZ && ovY > STUD_HEIGHT_LDU + 2.0;
+      if (touchPosX || touchNegX || touchPosZ || touchNegZ || nestedLateral) {
         // Two upright pieces sitting side-by-side on the same horizontal plane (flush bottoms
-        // or flush tops) without horizontal interlocking/penetration (`!nestedXZ`) do NOT
+        // or flush tops) without horizontal interlocking/penetration (`!nestedLateral`) do NOT
         // attach sideways (e.g. a 4×4 plate placed next to a 2×6 plate). Genuine sideways stud
         // clutch (SNOT) is handled independently via `studPullDir`.
         const partSidewaysOriented = Boolean(part.localUp && Math.abs(part.localUp[1]) < 0.7);
@@ -778,7 +788,7 @@ function analyzeContacts(
         const flushCoplanar =
           Math.abs(b.min[1] - rb.min[1]) <= 2 || Math.abs(b.max[1] - rb.max[1]) <= 2;
         const isPassiveSideBySide =
-          !nestedXZ && !partSidewaysOriented && !refSidewaysOriented && flushCoplanar;
+          !nestedLateral && !partSidewaysOriented && !refSidewaysOriented && flushCoplanar;
         if (!isPassiveSideBySide) {
           lateralCount++;
           if (touchPosX) latX += 1;

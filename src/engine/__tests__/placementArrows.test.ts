@@ -822,6 +822,60 @@ describe('placementArrows — LEGO-style automatic placement arrows & offsets', 
     expect(res.get('s2')).toBeUndefined();
   });
 
+  it('does NOT misclassify contrasting bricks or inverted slopes with 4 LDU stud overlap on wider plates as verticalCoaxial (IMG_0480 Step 15)', () => {
+    // Real compiled .dat parts include 4 LDU top studs in their AABB, so attaching two
+    // dark-gray 1x2 inverted slopes (3665, 20x28x40) to the underside of wider red plates
+    // creates ovY = 4 LDU. That standard stud overlap must NEVER trigger verticalCoaxial.
+    const bottomSteps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: -30, side: 'bottom' },
+        parts: [
+          makePart('red_base_front', 0, 0, 60, 120, 12, 80, RED),
+          makePart('red_base_mid', 0, 0, -20, 120, 12, 80, RED),
+          makePart('red_base_back', 0, 0, -100, 120, 12, 80, RED),
+          makePart('black_center', 0, -8, 10, 80, 12, 80, BLACK),
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: -30, side: 'bottom' },
+        parts: [
+          // Two dark-gray 1x2 inverted slopes (20x28x40) with 4 LDU studs penetrating y=[0..4]
+          { ...makePart('slope_left', -50, -24, 60, 20, 28, 40, DARK_GRAY), localUp: [0, 1, 0] },
+          { ...makePart('slope_right', 50, -24, 60, 20, 28, 40, DARK_GRAY), localUp: [0, 1, 0] },
+        ],
+      },
+    ];
+
+    expect(computeAutoPlacementOffsetsForSequence(bottomSteps).get('s2')).toBeUndefined();
+
+    // Same invariant in upright top view: contrasting 1x2 bricks/plates with 4 LDU stud overlap
+    // on top of a wider plate must stay cleanly seated without arrows.
+    const topSteps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          makePart('deck_a', -60, 0, 0, 120, 12, 120, RED),
+          makePart('deck_b', 60, 0, 0, 120, 12, 120, RED),
+          makePart('deck_c', -60, 0, 120, 120, 12, 120, RED),
+          makePart('deck_d', 60, 0, 120, 120, 12, 120, RED),
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          { ...makePart('gray_brick', -40, 8, 0, 40, 28, 20, DARK_GRAY), localUp: [0, 1, 0] },
+          { ...makePart('yellow_plate', 40, 8, 0, 40, 12, 40, YELLOW), localUp: [0, 1, 0] },
+        ],
+      },
+    ];
+
+    expect(computeAutoPlacementOffsetsForSequence(topSteps).get('s2')).toBeUndefined();
+  });
+
   it('caps subsequent-step non-lateral offsets and skips nearby candidates that would crowd/occlude an accepted offset in screen space', () => {
     const steps: PlacementStepInput[] = [
       {
