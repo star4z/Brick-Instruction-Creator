@@ -3149,6 +3149,7 @@ initStageGestures({
   cancelStageZoomAnimation,
   getStageOrigin,
   isPanGestureEnabled,
+  openConfirmActionDialog,
   setZoom,
   state,
   getSuppressedBlankResetEvent: () => pageRenderer.getSuppressedBlankResetEvent(),

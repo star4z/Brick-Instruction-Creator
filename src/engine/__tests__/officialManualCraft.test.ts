@@ -576,23 +576,6 @@ describe('Official Manual Craft Pass 2 — Substep Strips, Vertical Stacks, Cele
     expect(build3AxisRotationIconSvg('yaw180')).toContain('yaw180');
   });
 
-  it('exports valid BrickLink Wanted List XML and Rebrickable CSV (Phase C)', async () => {
-    const { buildBrickLinkWantedXml, buildRebrickableCsv } = await import('../../export/bomExporters');
-    const items = [
-      { partId: '3001.dat', colorId: 4, qty: 6 },
-      { partId: '3705', colorId: 0, qty: 2 },
-    ];
-    const xml = buildBrickLinkWantedXml(items);
-    expect(xml).toContain('<INVENTORY>');
-    expect(xml).toContain('<ITEMID>3001</ITEMID>');
-    expect(xml).toContain('<MINQTY>6</MINQTY>');
-
-    const csv = buildRebrickableCsv(items);
-    expect(csv.split('\n')[0]).toBe('Part,Color,Quantity');
-    expect(csv).toContain('3001,4,6');
-    expect(csv).toContain('3705,0,2');
-  });
-
   it('detects and renders LEGO Art mosaic charts, sticker badges, and swap arrows (Phase D)', async () => {
     const { detectMosaicGridStep, buildMosaicChartSvg } = await import('../mosaicChart');
     const { buildStickerBadgeSvg, buildSwapArrowSvg } = await import('../calloutCraft');

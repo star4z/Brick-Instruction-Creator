@@ -127,8 +127,73 @@ describe('placementArrows — LEGO-style automatic placement arrows & offsets', 
     ];
 
     const res = computeAutoPlacementOffsetsForSequence(steps);
-    expect(res.get('s1')).toBeDefined();
+    // Two coplanar plates placed side-by-side on Step 1 need no sideways offset
+    expect(res.get('s1')).toBeUndefined();
     expect(res.get('s2')).toBeUndefined();
+  });
+
+  it('does NOT add a sideways offset for coplanar side-by-side plates on Step 1 while still lifting stacked upper plates (IMG_0478)', () => {
+    // Mirrors IMG_0478 Step 1: black 4x4 plate sits side-by-side next to red 2x6 + red 1x6 plates
+    // on the base plane, while an upper red 1x6 plate stacks on top of the two red plates.
+    const step1: PlacementStepInput = {
+      id: 's1',
+      camera: { az: 38, el: 28, side: 'top' },
+      parts: [
+        makePart('black_4x4', 0, 0, 60, 80, 8, 80, BLACK),     // z in [20, 100]
+        makePart('red_2x6', 0, 0, 0, 120, 8, 40, RED),         // z in [-20, 20] — touches black_4x4 at z=20
+        makePart('red_1x6_back', 0, 0, -30, 120, 8, 20, RED),  // z in [-40, -20]
+        makePart('red_1x6_top', 0, 8, -20, 120, 8, 20, RED),   // bridges red_2x6 and red_1x6_back
+      ],
+    };
+
+    const res = computeAutoPlacementOffsetsForSequence([step1]);
+    const offs = res.get('s1');
+    expect(offs).toBeDefined();
+    expect(offs!['black_4x4']).toBeUndefined();
+    expect(offs!['red_2x6']).toBeUndefined();
+    expect(offs!['red_1x6_back']).toBeUndefined();
+    expect(offs!['red_1x6_top']).toBeDefined();
+    expect(offs!['red_1x6_top'].y).toBeGreaterThanOrEqual(24);
+    expect(offs!['red_1x6_top'].x).toBe(0);
+    expect(offs!['red_1x6_top'].z).toBe(0);
+    expect(Object.keys(offs!)).toHaveLength(1);
+  });
+
+  it('does NOT add a sideways offset when a subsequent step places a coplanar plate next to an existing plate', () => {
+    const steps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [makePart('plate_a', 0, 0, 0, 80, 8, 80, DARK_GRAY)],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [makePart('plate_b', 80, 0, 0, 80, 8, 80, BLACK)],
+      },
+    ];
+
+    const res = computeAutoPlacementOffsetsForSequence(steps);
+    expect(res.get('s2')).toBeUndefined();
+  });
+
+  it('caps vertical Step 1 offsets on crowded first steps to prevent clutter', () => {
+    const step1: PlacementStepInput = {
+      id: 's1',
+      camera: { az: 38, el: 28, side: 'top' },
+      parts: [
+        makePart('base_plate', 0, 0, 0, 200, 8, 200, DARK_GRAY),
+        makePart('top_1', -70, 8, -70, 20, 8, 20, YELLOW),
+        makePart('top_2', 70, 8, -70, 20, 8, 20, RED),
+        makePart('top_3', -70, 8, 70, 20, 8, 20, LIGHT_BLUE),
+        makePart('top_4', 70, 8, 70, 20, 8, 20, TAN),
+      ],
+    };
+
+    const res = computeAutoPlacementOffsetsForSequence([step1]);
+    const offs = res.get('s1') ?? {};
+    expect(Object.keys(offs).length).toBeLessThanOrEqual(2);
+    expect(Object.keys(offs).length).toBeGreaterThanOrEqual(1);
   });
 
   it('adds an upward offset + arrow when a slender same-color piece blends into adjacent existing parts', () => {

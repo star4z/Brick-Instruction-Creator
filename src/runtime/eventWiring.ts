@@ -38,7 +38,12 @@ import { BUILT_IN_THEME_IDS, THEME_FONT_CATEGORIES, applyThemeBackgroundToElemen
 import { createInitialThemeEditorSession, getStylePanelPresentation, type ThemeEditorOrigin } from '../themes/themeEditorState';
 import { PROJECT_FILE_EXT, THEME_FILE_EXT, assertProjectFileName, buildProjectFileName, buildThemeFileName, isProjectFileName, parseStudioProjectJson } from '../storage/fileFormats';
 import { BACK_COVER_CREDIT, PROGRAM_URL, clampCoverElevation, createDefaultBackMeta, createDefaultCompleteMeta, createDefaultCoverMeta, isHeroCameraCustomized, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta } from '../cover/coverLayout';
-import { buildBrickLinkWantedXml, buildRebrickableCsv } from '../export/bomExporters';
+import {
+  buildLDrawMpd,
+  buildLDrawMpdFilename,
+  buildStudioIoArchive,
+  buildStudioIoFilename,
+} from '../export/ldrawStudioExporter';
 import { getAllStarterPackPartIds, isOnlineOnlyItem, parsePartIdListInput } from '../engine/bricksLibrary';
 import { formatStepRangeSpans, getAbsStepNum, getChapterAbsRange, getSectionAbsRange, stepSetToRangeSpans } from '../engine/stepNumbering';
 import { clearStepRangeSelection, setStepRangeSelectionSpan } from '../engine/stepRangeSelection';
@@ -126,7 +131,6 @@ export function createEventWiring(deps: Record<string, any>) {
     getRenderNewPartsForStep,
     getRotationCueLabel,
     getSideMenuLayout,
-    getSortedBomEntries,
     getStepCamera,
     getSubmodelThumb,
     hasKnownShape,
@@ -4134,38 +4138,26 @@ if (btnBackPageSetupWizardEl) btnBackPageSetupWizardEl.onclick = closePageSetupM
 (document.getElementById('errorsModal') as any).onclick = (e: any) => { if (e.target.id === 'errorsModal') { (document.getElementById('errorsModal') as any).classList.add('hidden'); syncAppUrlHash(); } };
 (document.getElementById('btnCloseExport') as any).onclick = () => { (document.getElementById('exportModal') as any).classList.add('hidden'); syncAppUrlHash(); };
 (document.getElementById('btnExpAllPdf') as any).onclick = () => runPdfExport(state.pages);
-const triggerTextDownload = (content: any, filename: any, mime: any) => {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a: any = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
-const buildBomExportList = () => {
-  if (!state.model) return [];
-  return getSortedBomEntries(getAllParts(state.model)).map((e: any) => ({
-    partId: e.part.p,
-    colorId: e.part.c,
-    qty: e.qty,
-    name: e.meta?.name || '',
-  }));
-};
-const btnExpBlXml: any = document.getElementById('btnExpBrickLinkXml');
-if (btnExpBlXml) {
-  btnExpBlXml.onclick = () => {
-    const slug = (state.model?.title || 'parts').replace(/[^a-z0-9]+/gi, '_').toLowerCase();
-    triggerTextDownload(buildBrickLinkWantedXml(buildBomExportList()), `${slug}_bricklink.xml`, 'application/xml;charset=utf-8');
+const btnExpLDrawMpd: any = document.getElementById('btnExpLDrawMpd');
+if (btnExpLDrawMpd) {
+  btnExpLDrawMpd.onclick = async () => {
+    if (!state.model) return;
+    const mpdText = buildLDrawMpd(state.model, { embeddedDatRaw });
+    const fileName = buildLDrawMpdFilename(state.model.title);
+    await shareOrDownloadCustomFile(mpdText, fileName, 'Shared LDraw model.', `Exported ${fileName}`);
   };
 }
-const btnExpRebCsv: any = document.getElementById('btnExpRebrickableCsv');
-if (btnExpRebCsv) {
-  btnExpRebCsv.onclick = () => {
-    const slug = (state.model?.title || 'parts').replace(/[^a-z0-9]+/gi, '_').toLowerCase();
-    triggerTextDownload(buildRebrickableCsv(buildBomExportList()), `${slug}_rebrickable.csv`, 'text/csv;charset=utf-8');
+const btnExpStudioIo: any = document.getElementById('btnExpStudioIo');
+if (btnExpStudioIo) {
+  btnExpStudioIo.onclick = async () => {
+    if (!state.model) return;
+    try {
+      const ioBytes = await buildStudioIoArchive(state.model, { embeddedDatRaw });
+      const fileName = buildStudioIoFilename(state.model.title);
+      await shareOrDownloadCustomFile(ioBytes, fileName, 'Shared Studio model.', `Exported ${fileName}`);
+    } catch (err: any) {
+      showToast(err instanceof Error ? err.message : 'Failed to export Studio (.io) file.');
+    }
   };
 }
 (document.getElementById('btnSharePdf') as any).onclick = async () => {
