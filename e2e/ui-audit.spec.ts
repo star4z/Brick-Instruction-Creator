@@ -670,8 +670,10 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await page.locator('#btnHeaderExport').click();
     await expect(page.locator('#exportModal')).toBeVisible();
     await expect(page.locator('#expFormatSummary')).toContainText('Booklet outside page numbers');
-    await expect(page.locator('#btnExpBrickLinkXml')).toBeVisible();
-    await expect(page.locator('#btnExpRebrickableCsv')).toBeVisible();
+    await expect(page.locator('#btnExpLDrawMpd')).toBeVisible();
+    await expect(page.locator('#btnExpStudioIo')).toBeVisible();
+    await expect(page.locator('#btnExpBrickLinkXml')).toHaveCount(0);
+    await expect(page.locator('#btnExpRebrickableCsv')).toHaveCount(0);
     await auditSurface(page, `${testInfo.project.name}: Export & Print Modal`, {
       activeContainerSelector: '#exportModal',
     });

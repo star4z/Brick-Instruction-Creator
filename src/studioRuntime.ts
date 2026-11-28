@@ -513,7 +513,12 @@ import {
 import { buildQrSvg, drawQrCanvas } from './cover/qrCode';
 import { StudioPhotoRenderer } from './cover/studioPhotoRenderer';
 import { buildPdfBinary, buildPdfBinaryChunks, canvasRectToPdfLink } from './export/pdfBinary';
-import { buildBrickLinkWantedXml, buildRebrickableCsv } from './export/bomExporters';
+import {
+  buildLDrawMpd,
+  buildLDrawMpdFilename,
+  buildStudioIoArchive,
+  buildStudioIoFilename,
+} from './export/ldrawStudioExporter';
 import {
   computeCanonicalPageMetrics,
   computePageTypography,
@@ -28290,38 +28295,26 @@ document.getElementById('bomSetupModal').onclick = (e) => { if (e.target.id === 
 document.getElementById('errorsModal').onclick = (e) => { if (e.target.id === 'errorsModal') { document.getElementById('errorsModal').classList.add('hidden'); syncAppUrlHash(); } };
 document.getElementById('btnCloseExport').onclick = () => { document.getElementById('exportModal').classList.add('hidden'); syncAppUrlHash(); };
 document.getElementById('btnExpAllPdf').onclick = () => runPdfExport(state.pages);
-const triggerTextDownload = (content, filename, mime) => {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
-const buildBomExportList = () => {
-  if (!state.model) return [];
-  return getSortedBomEntries(getAllParts(state.model)).map((e) => ({
-    partId: e.part.p,
-    colorId: e.part.c,
-    qty: e.qty,
-    name: e.meta?.name || '',
-  }));
-};
-const btnExpBlXml = document.getElementById('btnExpBrickLinkXml');
-if (btnExpBlXml) {
-  btnExpBlXml.onclick = () => {
-    const slug = (state.model?.title || 'parts').replace(/[^a-z0-9]+/gi, '_').toLowerCase();
-    triggerTextDownload(buildBrickLinkWantedXml(buildBomExportList()), `${slug}_bricklink.xml`, 'application/xml;charset=utf-8');
+const btnExpLDrawMpd = document.getElementById('btnExpLDrawMpd');
+if (btnExpLDrawMpd) {
+  btnExpLDrawMpd.onclick = async () => {
+    if (!state.model) return;
+    const mpdText = buildLDrawMpd(state.model, { embeddedDatRaw });
+    const fileName = buildLDrawMpdFilename(state.model.title);
+    await shareOrDownloadCustomFile(mpdText, fileName, 'Shared LDraw model.', `Exported ${fileName}`);
   };
 }
-const btnExpRebCsv = document.getElementById('btnExpRebrickableCsv');
-if (btnExpRebCsv) {
-  btnExpRebCsv.onclick = () => {
-    const slug = (state.model?.title || 'parts').replace(/[^a-z0-9]+/gi, '_').toLowerCase();
-    triggerTextDownload(buildRebrickableCsv(buildBomExportList()), `${slug}_rebrickable.csv`, 'text/csv;charset=utf-8');
+const btnExpStudioIo = document.getElementById('btnExpStudioIo');
+if (btnExpStudioIo) {
+  btnExpStudioIo.onclick = async () => {
+    if (!state.model) return;
+    try {
+      const ioBytes = await buildStudioIoArchive(state.model, { embeddedDatRaw });
+      const fileName = buildStudioIoFilename(state.model.title);
+      await shareOrDownloadCustomFile(ioBytes, fileName, 'Shared Studio model.', `Exported ${fileName}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to export Studio (.io) file.');
+    }
   };
 }
 document.getElementById('btnSharePdf').onclick = async () => {
