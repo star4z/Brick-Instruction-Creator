@@ -99,7 +99,8 @@ const COLOR_NEIGHBOR_EPS = CONTACT_EPS;
 const TOUCH_COLOR_EPS = 4;
 const SAME_COLOR_DIST_THRESHOLD = 42;
 const ARROW_CONTRAST_DIST_THRESHOLD = 75;
-const MAX_FIRST_STEP_OFFSETS = 6;
+const MAX_FIRST_STEP_OFFSETS = 2;
+const MAX_FIRST_STEP_LATERAL_OFFSETS = 3;
 const MAX_SUBSEQUENT_STEP_OFFSETS = 2;
 const MAX_SUBSEQUENT_STEP_LATERAL_OFFSETS = 3;
 
@@ -768,21 +769,33 @@ function analyzeContacts(
       const touchPosZ = ovX > 2 && Math.abs(b.min[2] - rb.max[2]) <= CONTACT_EPS;
       const touchNegZ = ovX > 2 && Math.abs(rb.min[2] - b.max[2]) <= CONTACT_EPS;
       if (touchPosX || touchNegX || touchPosZ || touchNegZ || nestedXZ) {
-        lateralCount++;
-        if (touchPosX) latX += 1;
-        else if (touchNegX) latX -= 1;
-        else if (touchPosZ) latZ += 1;
-        else if (touchNegZ) latZ -= 1;
-        else {
-          // Embedded horizontal pin/axle inside a side hole: normalize by ref half-extent
-          const rbHalfX = Math.max(1, (rb.max[0] - rb.min[0]) * 0.5);
-          const rbHalfZ = Math.max(1, (rb.max[2] - rb.min[2]) * 0.5);
-          const nx = (b.center[0] - rb.center[0]) / rbHalfX;
-          const nz = (b.center[2] - rb.center[2]) / rbHalfZ;
-          if (Math.abs(nx) >= Math.abs(nz)) {
-            latX += nx >= 0 ? 1 : -1;
-          } else {
-            latZ += nz >= 0 ? 1 : -1;
+        // Two upright pieces sitting side-by-side on the same horizontal plane (flush bottoms
+        // or flush tops) without horizontal interlocking/penetration (`!nestedXZ`) do NOT
+        // attach sideways (e.g. a 4×4 plate placed next to a 2×6 plate). Genuine sideways stud
+        // clutch (SNOT) is handled independently via `studPullDir`.
+        const partSidewaysOriented = Boolean(part.localUp && Math.abs(part.localUp[1]) < 0.7);
+        const refSidewaysOriented = Boolean(ref.localUp && Math.abs(ref.localUp[1]) < 0.7);
+        const flushCoplanar =
+          Math.abs(b.min[1] - rb.min[1]) <= 2 || Math.abs(b.max[1] - rb.max[1]) <= 2;
+        const isPassiveSideBySide =
+          !nestedXZ && !partSidewaysOriented && !refSidewaysOriented && flushCoplanar;
+        if (!isPassiveSideBySide) {
+          lateralCount++;
+          if (touchPosX) latX += 1;
+          else if (touchNegX) latX -= 1;
+          else if (touchPosZ) latZ += 1;
+          else if (touchNegZ) latZ -= 1;
+          else {
+            // Embedded horizontal pin/axle inside a side hole: normalize by ref half-extent
+            const rbHalfX = Math.max(1, (rb.max[0] - rb.min[0]) * 0.5);
+            const rbHalfZ = Math.max(1, (rb.max[2] - rb.min[2]) * 0.5);
+            const nx = (b.center[0] - rb.center[0]) / rbHalfX;
+            const nz = (b.center[2] - rb.center[2]) / rbHalfZ;
+            if (Math.abs(nx) >= Math.abs(nz)) {
+              latX += nx >= 0 ? 1 : -1;
+            } else {
+              latZ += nz >= 0 ? 1 : -1;
+            }
           }
         }
       }
@@ -1846,7 +1859,7 @@ function computeFirstStepOffsets(
   const acceptedShiftedObstacles: PlacementPartInput[] = [];
 
   for (const p of orderedAttached) {
-    if (acceptedParts.length >= MAX_FIRST_STEP_OFFSETS) break;
+    if (acceptedParts.length >= MAX_FIRST_STEP_LATERAL_OFFSETS) break;
     // Never offset two physically touching bricks together as a floating cluster
     if (acceptedParts.some((acc) => boxesWithinMargin(p.box, acc.box, CONTACT_EPS))) continue;
 
@@ -1854,10 +1867,24 @@ function computeFirstStepOffsets(
     const contacts = analyzeContacts(p, seatedRefs);
     if (contacts.touchingRefs.length === 0) continue;
 
+    // Pieces merely sitting side-by-side next to another piece on the same plane without
+    // vertical support, stud clutch, coaxial interlock, or side-mounted attachment stay grounded.
+    const hasPhysicalAttachment =
+      contacts.supportedFromBelow ||
+      contacts.supportedFromAbove ||
+      contacts.verticalCoaxial ||
+      contacts.horizontalCoaxial ||
+      contacts.studPullDir !== null ||
+      contacts.lateralCount > 0;
+    if (!hasPhysicalAttachment) continue;
+
     const isStudDrivenLateral = contacts.studPullDir !== null && Math.abs(contacts.studPullDir[1]) < 0.94;
     const isLateral =
       isStudDrivenLateral ||
       (contacts.lateralCount > 0 && !contacts.supportedFromBelow && !contacts.supportedFromAbove);
+    const isCoaxialOrLateral = isLateral || contacts.verticalCoaxial || contacts.horizontalCoaxial;
+    const stepCap = isCoaxialOrLateral ? MAX_FIRST_STEP_LATERAL_OFFSETS : MAX_FIRST_STEP_OFFSETS;
+    if (acceptedParts.length >= stepCap) continue;
     const { preferred, fallbacks, preferShortestDir } = chooseInsertionDirs(
       contacts,
       cameraSide,
@@ -1991,8 +2018,17 @@ function computeSubsequentStepOffsets(
     const extraHosts = sameStepHostByPin.get(part.id);
     const contacts = contactsById.get(part.id)!;
     // Must directly attach to the already-built model (or a grounded same-step pin host);
-    // pieces resting solely on another new piece in this step belong to an in-step stack.
+    // pieces resting solely on another new piece in this step belong to an in-step stack,
+    // and pieces merely sitting side-by-side on the same plane without clutch/interlock stay grounded.
     if (contacts.touchingRefs.length === 0) continue;
+    const hasPhysicalAttachment =
+      contacts.supportedFromBelow ||
+      contacts.supportedFromAbove ||
+      contacts.verticalCoaxial ||
+      contacts.horizontalCoaxial ||
+      contacts.studPullDir !== null ||
+      contacts.lateralCount > 0;
+    if (!hasPhysicalAttachment) continue;
 
     // Never pull `part` away if another sibling in this step touches `part` and has
     // no direct contact with `prevParts` (pulling `part` would leave that sibling floating),
