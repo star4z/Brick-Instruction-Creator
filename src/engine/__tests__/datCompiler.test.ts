@@ -794,13 +794,15 @@ describe('compileDatEntry — smooth circular studs & crease-angle vertex normal
       () => null,
     );
     expect(antiPin).not.toBeNull();
-    // 24 segments: 24 * (2 outer wall + 1 tip cap) = 72 tris, 48 rim edges (tip + base), 24 silhouette condEdges
+    // 24 segments: 24 * (2 outer wall [STUD_SIDE_COLOR_FLAG] + 1 tip cap [16]) = 72 tris, 48 rim edges (tip + base), 24 silhouette condEdges
     expect(antiPin!.tris.length / 9).toBe(72);
     expect(antiPin!.edges.length / 6).toBe(48);
     expect(antiPin!.condEdges?.length ?? 0).toBe(24 * 12);
     expect(antiPin!.max[0]).toBeCloseTo(4.0, 2);
     expect(antiPin!.min[1]).toBeCloseTo(-8.0, 2);
     expect(antiPin!.max[1]).toBeCloseTo(-4.0, 2);
+    expect(Array.from(antiPin!.triCols!).filter((c) => c === STUD_SIDE_COLOR_FLAG).length).toBe(48);
+    expect(Array.from(antiPin!.triCols!).filter((c) => c === 16).length).toBe(24);
 
     // Official LDraw 1x2 brick (3004): stud3 at y=4 scaled by -5 -> LDraw y=4..24 -> GL y=-24..-4 (NEVER pokes above top y=0!)
     const brickPin = compileDatEntry(
@@ -812,7 +814,7 @@ describe('compileDatEntry — smooth circular studs & crease-angle vertex normal
     expect(brickPin!.max[1]).toBeCloseTo(-4.0, 2);
     expect(brickPin!.max[1]).toBeLessThan(0);
 
-    // stud3a omits base rim edges at local y=0 (24 tip rim edges only)
+    // stud3a omits base rim edges at local y=0 (24 tip rim edges only) and tags outer wall with STUD_SIDE_COLOR_FLAG
     const antiPinNoBase = compileDatEntry(
       { key: 'anti_pin_a', lines: ['1 16 0 18 0 1 0 0 0 -1.5 0 0 0 1 stud3a.dat'] },
       () => null,
@@ -821,6 +823,7 @@ describe('compileDatEntry — smooth circular studs & crease-angle vertex normal
     expect(antiPinNoBase!.edges.length / 6).toBe(24);
     expect(antiPinNoBase!.min[1]).toBeCloseTo(-24.0, 2);
     expect(antiPinNoBase!.max[1]).toBeCloseTo(-18.0, 2);
+    expect(Array.from(antiPinNoBase!.triCols!).filter((c) => c === STUD_SIDE_COLOR_FLAG).length).toBe(48);
 
     // Official LDraw 2x4 brick (3001): stud4 at y=4 scaled by -5 -> LDraw y=4..24 -> GL y=-24..-4
     const antiTube = compileDatEntry(
@@ -828,7 +831,7 @@ describe('compileDatEntry — smooth circular studs & crease-angle vertex normal
       () => null,
     );
     expect(antiTube).not.toBeNull();
-    // 24 segments: 24 * (2 outer + 2 tip ring + 2 inner wall) = 144 tris (open bore, no solid inner cap)
+    // 24 segments: 24 * (2 outer [16] + 2 tip ring [16] + 2 inner wall [STUD_INNER_COLOR_FLAG]) = 144 tris
     // 96 rim edges (outer tip + outer base + inner tip + inner base), 48 silhouette condEdges (outer + inner)
     expect(antiTube!.tris.length / 9).toBe(144);
     expect(antiTube!.edges.length / 6).toBe(96);
@@ -836,8 +839,9 @@ describe('compileDatEntry — smooth circular studs & crease-angle vertex normal
     expect(antiTube!.max[0]).toBeCloseTo(8.0, 2);
     expect(antiTube!.min[1]).toBeCloseTo(-24.0, 2);
     expect(antiTube!.max[1]).toBeCloseTo(-4.0, 2);
-    // Uses plastic color rather than STUD_INNER_COLOR_FLAG so tubes read as 3D hollow plastic
-    expect(antiTube!.triCols).toBeNull();
+    // Inner bore wall uses STUD_INNER_COLOR_FLAG (black in Part Outlines mode); outer wall & tip ring stay plastic color (16)
+    expect(Array.from(antiTube!.triCols!).filter((c) => c === STUD_INNER_COLOR_FLAG).length).toBe(48);
+    expect(Array.from(antiTube!.triCols!).filter((c) => c === 16).length).toBe(96);
 
     // stud4a omits base edges at y=0 (48 tip edges only: outer tip + inner tip)
     const antiTubeNoBase = compileDatEntry(
@@ -848,6 +852,39 @@ describe('compileDatEntry — smooth circular studs & crease-angle vertex normal
     expect(antiTubeNoBase!.edges.length / 6).toBe(48);
     expect(antiTubeNoBase!.min[1]).toBeCloseTo(-8.0, 2);
     expect(antiTubeNoBase!.max[1]).toBeCloseTo(-4.0, 2);
+    expect(Array.from(antiTubeNoBase!.triCols!).filter((c) => c === STUD_INNER_COLOR_FLAG).length).toBe(48);
+
+    // Specialized stud4* subfile (e.g. stud4h): inner r=6 bore cylinder gets STUD_INNER_COLOR_FLAG; outer r=8 wall & tip ring stay 16
+    const stud4hSub: DatEntrySource = {
+      key: 'stud4h',
+      lines: [
+        '1 16 0 -4 0 6 0 0 0 8 0 0 0 6 4-4cyli.dat',
+        '1 16 0 -4 0 8 0 0 0 4 0 0 0 8 4-4cyli.dat',
+        '1 16 0 -4 0 2 0 0 0 1 0 0 0 2 4-4ring3.dat',
+      ],
+    };
+    const stud4hPart = compileDatEntry(
+      { key: 'part_stud4h', lines: ['1 16 0 4 0 1 0 0 0 -1 0 0 0 1 stud4h.dat'] },
+      (ref) => (ref === 'stud4h' ? stud4hSub : null),
+    );
+    expect(stud4hPart).not.toBeNull();
+    // 48-seg high-res synth: inner 4-4cyli = 96 tris tagged STUD_INNER_COLOR_FLAG; outer 4-4cyli (96) + 4-4ring3 (96) = 192 tris at 16
+    expect(Array.from(stud4hPart!.triCols!).filter((c) => c === STUD_INNER_COLOR_FLAG).length).toBe(96);
+    expect(Array.from(stud4hPart!.triCols!).filter((c) => c === 16).length).toBe(192);
+
+    // Explicit non-16 subcolor on stud3/stud4 is preserved rather than overridden by sentinel flags
+    const coloredAnti = compileDatEntry(
+      {
+        key: 'colored_anti',
+        lines: [
+          '1 4 0 4 0 1 0 0 0 -1 0 0 0 1 stud3.dat',
+          '1 1 20 4 0 1 0 0 0 -1 0 0 0 1 stud4.dat',
+        ],
+      },
+      () => null,
+    );
+    expect(coloredAnti).not.toBeNull();
+    expect(Array.from(coloredAnti!.triCols!).every((c) => c === 4 || c === 1)).toBe(true);
   });
 
   it('computes smooth radial per-vertex normals on curved cylinders while keeping 90-degree top caps crisp', () => {

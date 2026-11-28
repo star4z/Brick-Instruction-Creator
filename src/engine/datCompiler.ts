@@ -10,9 +10,9 @@ import { isUnconvertedStudioDatLines, mapBrickLinkColorToLDraw } from '../data/b
  * Disjoint from all standard LDraw color indices (0..99999).
  */
 export const DIRECT_RGB_COLOR_FLAG = 0x2000000;
-/** Sentinel color ID tagging outer cylindrical side walls of studs (rendered black in Part Outlines mode). */
+/** Sentinel color ID tagging outer cylindrical side walls of top studs (`stud`/`stud2`) and 1x underside pins (`stud3`/`stud3a`), rendered black in Part Outlines mode on non-black parts. */
 export const STUD_SIDE_COLOR_FLAG = -101;
-/** Sentinel color ID tagging hollow Technic stud interiors (rendered black in Part Outlines mode). */
+/** Sentinel color ID tagging inner cylindrical bore walls of hollow top studs (`stud2`/`stud2a`) and 2x+ underside anti-stud tubes (`stud4`/`stud4a`/`stud4*`), rendered black in Part Outlines mode. */
 export const STUD_INNER_COLOR_FLAG = -102;
 
 /**
@@ -1084,6 +1084,9 @@ export function compileDatEntry(
   ) => {
     const rOut = isTube ? 8 : 4;
     const rIn = 6;
+    const sideColId = colId === 16 ? STUD_SIDE_COLOR_FLAG : colId;
+    const innerColId = colId === 16 ? STUD_INNER_COLOR_FLAG : colId;
+    const outerWallColId = isTube ? colId : sideColId;
     const tp = (x: number, y: number, z: number): Vec3 => {
       const v = mat3Vec(pm, x, y, z);
       return [px + v[0], py + v[1], pz + v[2]];
@@ -1116,18 +1119,19 @@ export function compileDatEntry(
       const prev = (i + segs - 1) % segs;
       const b0 = basePts[i], b1 = basePts[next];
       const t0 = tipPts[i], t1 = tipPts[next];
-      // Outer cylindrical wall (outward normal)
-      emitOrientedTri(b0, b1, t1, colId);
-      emitOrientedTri(b0, t1, t0, colId);
+      // Outer cylindrical wall: solid pin (stud3, r=4) uses STUD_SIDE_COLOR_FLAG;
+      // wide tube outer wall (stud4, r=8) stays plastic color.
+      emitOrientedTri(b0, b1, t1, outerWallColId);
+      emitOrientedTri(b0, t1, t0, outerWallColId);
       if (isTube) {
         const ib0 = inBasePts[i], ib1 = inBasePts[next];
         const it0 = inTipPts[i], it1 = inTipPts[next];
         // Tip flat annular ring at y = -4 (outward normal along -Y local)
         emitOrientedTri(it0, t0, t1, colId);
         emitOrientedTri(it0, t1, it1, colId);
-        // Inner cylindrical wall (inward normal toward tube axis)
-        emitOrientedTri(ib0, it1, ib1, colId);
-        emitOrientedTri(ib0, it0, it1, colId);
+        // Inner cylindrical bore wall (r=6, inward normal) uses STUD_INNER_COLOR_FLAG
+        emitOrientedTri(ib0, it1, ib1, innerColId);
+        emitOrientedTri(ib0, it0, it1, innerColId);
         if (edges.length < edgeLimit) {
           emitEdge(it0, it1, colId);
           if (hasBaseEdges) emitEdge(ib0, ib1, colId);
@@ -1474,6 +1478,7 @@ export function compileDatEntry(
     inheritedTexmap: TexmapProjection | null,
     inheritedPeTex: PeTexPathEntry[],
     parentInvert = false,
+    inAntiStudTube = false,
   ) => {
     if (depth > maxDepth || totalTriFloats >= triLimit) return;
     const isStudioDat = isUnconvertedStudioDatLines(rawLines);
@@ -1801,7 +1806,15 @@ export function compileDatEntry(
         if (canSynthesizePrim(base)) {
           if (totalTriFloats < triLimit) {
             const synthCircleRes: 8 | 16 | 48 = circleRes === 8 ? 8 : 48;
-            emitSynthPrim(base, synthCircleRes, nx, ny, nz, nm, childCol, edgeLimit, lineTexmap, primProjList);
+            let synthCol = childCol;
+            if (inAntiStudTube && childCol === 16 && /^\d+-\d+cyl[ioc]$/.test(base)) {
+              const rx = Math.hypot(lm[0], lm[3], lm[6]);
+              const rz = Math.hypot(lm[2], lm[5], lm[8]);
+              if (rx >= 5.5 && rx <= 6.5 && rz >= 5.5 && rz <= 6.5) {
+                synthCol = STUD_INNER_COLOR_FLAG;
+              }
+            }
+            emitSynthPrim(base, synthCircleRes, nx, ny, nz, nm, synthCol, edgeLimit, lineTexmap, primProjList);
           }
           continue;
         }
@@ -1840,6 +1853,7 @@ export function compileDatEntry(
             lineTexmap,
             childPeTex,
             childInvert,
+            inAntiStudTube || /^stud4/.test(base),
           );
         } else if (totalTriFloats < childTriLimit) {
           // Procedural fallback for missing torus bevels (t04o6250, t08o6250, t16o6250), cones, boxes, axles

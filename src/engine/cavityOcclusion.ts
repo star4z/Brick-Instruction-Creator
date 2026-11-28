@@ -1,4 +1,4 @@
-import { STUD_INNER_COLOR_FLAG, STUD_SIDE_COLOR_FLAG } from './datCompiler';
+import { STUD_SIDE_COLOR_FLAG } from './datCompiler';
 
 /**
  * Pure geometric concave-cavity ambient occlusion for compiled LDraw part meshes.
@@ -374,10 +374,7 @@ export function computeMeshCavityOcclusion(
   let anyOccluded = false;
 
   for (let t = 0; t < triCount; t++) {
-    if (triCols) {
-      const c = triCols[t];
-      if (c === STUD_SIDE_COLOR_FLAG || c === STUD_INNER_COLOR_FLAG) continue;
-    }
+    if (triCols && triCols[t] === STUD_SIDE_COLOR_FLAG) continue;
     const i = t * 9;
     const ax = tris[i], ay = tris[i + 1], az = tris[i + 2];
     const bx = tris[i + 3], by = tris[i + 4], bz = tris[i + 5];
