@@ -2323,6 +2323,36 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
     expect(p2!['technic_pin'].x).toBeGreaterThan(20);
     expect(p2!['technic_pin'].z).toBe(0);
   });
+
+  it('inserts a tall narrow 1x2x3 window glass pane from the front along its face normal rather than vertically through the top frame rail', () => {
+    const CLEAR: [number, number, number] = [220, 232, 240];
+    const BLUE: [number, number, number] = [0, 85, 191];
+    const tallSteps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          makePart('floor', 0, 0, -20, 80, 8, 80, DARK_GRAY),
+          makePart('tall_frame', 0, 8, 10, 40, 76, 20, BLACK),
+          makePart('interior', 0, 8, -18, 30, 48, 20, BLUE),
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          // Tall narrow 1x2x3 glass (width 30, height 64, thickness 6) inside 40x76x20 frame
+          makePart('tall_glass', 0, 14, 10, 30, 64, 6, CLEAR),
+        ],
+      },
+    ];
+
+    const tallS2 = computeAutoPlacementOffsetsForSequence(tallSteps).get('s2');
+    expect(tallS2?.['tall_glass']).toBeDefined();
+    expect(tallS2!['tall_glass'].z).toBeGreaterThan(15);
+    expect(tallS2!['tall_glass'].x).toBe(0);
+    expect(tallS2!['tall_glass'].y).toBe(0);
+  });
 });
 
 

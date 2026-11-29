@@ -679,6 +679,35 @@ function analyzeContacts(
         (b.min[2] < rb.min[2] - 2 && b.max[2] < rb.max[2] - 2) ||
         (b.max[2] > rb.max[2] + 2 && b.min[2] > rb.min[2] + 2);
       const isSideMountedBelowTop = hangsOffOneSide && b.max[1] <= rb.max[1] + 2;
+      const nestedInsideRefY = b.min[1] >= rb.min[1] + 1.5 && b.max[1] <= rb.max[1] - 1.5;
+      const wideHorizAxis: 0 | 2 = s[0] >= s[2] ? 0 : 2;
+      const thinHorizAxis: 0 | 2 = wideHorizAxis === 0 ? 2 : 0;
+      const wideHoriz = s[wideHorizAxis];
+      const thinHoriz = s[thinHorizAxis];
+      // A flat vertical slab/pane (e.g. window glass, door, shutter, lattice panel) is
+      // thin along its face normal (`thinHoriz`) while tall (`s[1]`) and wide (`wideHoriz`),
+      // and sits contained inside the host frame along `wideHorizAxis` (between the frame's
+      // solid vertical posts) and vertically inside the frame's top/bottom rails (`nestedInsideRefY`).
+      // Check this BEFORE `verticalCoaxial` so tall narrow panes (e.g. 1×2×3 glass or shutters)
+      // insert perpendicularly to their face (`thinHorizAxis`), never vertically through the top rail
+      // or sideways through the vertical posts.
+      const panelOrFrameWide =
+        wideHoriz >= thinHoriz * 1.4 ||
+        rs[wideHorizAxis] >= rs[thinHorizAxis] * 1.4;
+      const isFlatVerticalPanel =
+        nestedInsideRefY &&
+        ovY >= s[1] * 0.72 &&
+        s[1] >= thinHoriz * 1.5 &&
+        panelOrFrameWide &&
+        b.min[wideHorizAxis] >= rb.min[wideHorizAxis] - 1.5 &&
+        b.max[wideHorizAxis] <= rb.max[wideHorizAxis] + 1.5;
+      if (isFlatVerticalPanel) {
+        horizontalCoaxial = true;
+        horizontalCoaxialAxis = thinHorizAxis;
+        coaxialHostIds.add(ref.id);
+        continue;
+      }
+
       if (deepVerticalOverlap && coaxialXZ && !isSideMountedBelowTop && ((partVertElongated && (partProtrudesVert || refHorizWider)) || (partProtrudesVert && refHorizWider) || refVertRod)) {
         verticalCoaxial = true;
         if (!refVertRod) {
@@ -693,32 +722,13 @@ function analyzeContacts(
         continue;
       }
 
-      // Horizontal pin/axle embedded coaxially inside a Technic brick/beam side hole, OR
-      // flat vertical panel/pane/door/shutter snapped into a surrounding frame:
+      // Horizontal pin/axle embedded coaxially inside a Technic brick/beam side hole:
       // MUST be vertically contained inside the host's Y span (`nestedInsideRefY`),
       // so stacked horizontal plates overlapping by 4 LDU of top/bottom studs are NEVER
       // misclassified as horizontal insertions!
-      const nestedInsideRefY = b.min[1] >= rb.min[1] + 1.5 && b.max[1] <= rb.max[1] - 1.5;
       if (nestedInsideRefY && (partHorizElongated || ovY >= s[1] * 0.72)) {
-        const wideHorizAxis: 0 | 2 = s[0] >= s[2] ? 0 : 2;
-        const thinHorizAxis: 0 | 2 = wideHorizAxis === 0 ? 2 : 0;
-        const wideHoriz = s[wideHorizAxis];
-        const thinHoriz = s[thinHorizAxis];
-        // A flat vertical slab/pane (e.g. window glass, door, shutter, lattice panel) is
-        // thin along its face normal (`thinHoriz`) while tall (`s[1]`) and wide (`wideHoriz`),
-        // and sits contained inside the host frame along `wideHorizAxis` (between the frame's
-        // solid vertical posts). It physically inserts perpendicular to its face (`thinHorizAxis`),
-        // never sideways through the frame's vertical posts.
-        const panelOrFrameWide =
-          wideHoriz >= thinHoriz * 1.4 ||
-          rs[wideHorizAxis] >= rs[thinHorizAxis] * 1.4;
-        const isFlatVerticalPanel =
-          s[1] >= thinHoriz * 1.5 &&
-          panelOrFrameWide &&
-          b.min[wideHorizAxis] >= rb.min[wideHorizAxis] - 1.5 &&
-          b.max[wideHorizAxis] <= rb.max[wideHorizAxis] + 1.5;
         horizontalCoaxial = true;
-        horizontalCoaxialAxis = isFlatVerticalPanel ? thinHorizAxis : wideHorizAxis;
+        horizontalCoaxialAxis = wideHorizAxis;
         coaxialHostIds.add(ref.id);
         continue;
       }
