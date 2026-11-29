@@ -1050,6 +1050,119 @@ describe('pageLayout engine', () => {
     expect(stackedEval.fits).toBe(false);
     expect(overlayEval.fits).toBe(true);
   });
+
+  it('center-aligns partially full columns and rows in uniform grids and hero companion subgrids', () => {
+    const W = 800;
+    const H = 600;
+    const gap = 12;
+    const jGap = 6;
+
+    // 1. Column-first 2×2 with 3 steps (e.g. Steps 11↓12 | 13):
+    //    Right column has 1 step -> vertically centered at (H - cellH) / 2
+    const col3 = computePageSlotRects(
+      3,
+      { ...createDefaultPageLayoutSpec(), cols: 2, rows: 2, flow: 'column' },
+      false,
+      W,
+      H,
+      gap,
+    );
+    const cellH2 = (H - gap) / 2;
+    expect(col3[0].y).toBeCloseTo(0, 2);
+    expect(col3[1].y).toBeCloseTo(cellH2 + gap, 2);
+    expect(col3[2].y).toBeCloseTo((H - cellH2) / 2, 2);
+    expect(col3[2].y + col3[2].h / 2).toBeCloseTo(H / 2, 2);
+    const col3Lines = computePageDividerLines(col3, W, H, 'column', { junctionGap: jGap });
+    expect(col3Lines).toHaveLength(1);
+    expect(col3Lines[0]).toMatchObject({ orientation: 'vertical', level: 0, x1: W / 2, y1: 0, x2: W / 2, y2: H });
+
+    // 2. Column-first 2×3 with 5 steps:
+    //    Right column has 2 steps -> vertically centered as a pair around H / 2
+    const col5 = computePageSlotRects(
+      5,
+      { ...createDefaultPageLayoutSpec(), cols: 2, rows: 3, flow: 'column' },
+      false,
+      W,
+      H,
+      gap,
+    );
+    const pairTop = col5[3].y;
+    const pairBottom = col5[4].y + col5[4].h;
+    expect((pairTop + pairBottom) / 2).toBeCloseTo(H / 2, 2);
+    expect(pairTop).toBeGreaterThan(0);
+
+    // 3. Row-first 2×2 with 3 steps:
+    //    Bottom row has 1 step -> horizontally centered at (W - cellW) / 2
+    const row3 = computePageSlotRects(
+      3,
+      { ...createDefaultPageLayoutSpec(), cols: 2, rows: 2, flow: 'row' },
+      true,
+      W,
+      H,
+      gap,
+    );
+    const cellW2 = (W - gap) / 2;
+    expect(row3[0].x).toBeCloseTo(0, 2);
+    expect(row3[1].x).toBeCloseTo(cellW2 + gap, 2);
+    expect(row3[2].x).toBeCloseTo((W - cellW2) / 2, 2);
+    expect(row3[2].x + row3[2].w / 2).toBeCloseTo(W / 2, 2);
+
+    // 4. Row-first 3×2 with 5 steps:
+    //    Bottom row has 2 steps -> horizontally centered around W / 2, with bottom vertical divider at W / 2
+    const row5 = computePageSlotRects(
+      5,
+      { ...createDefaultPageLayoutSpec(), cols: 3, rows: 2, flow: 'row' },
+      true,
+      W,
+      H,
+      gap,
+    );
+    const pairLeft = row5[3].x;
+    const pairRight = row5[4].x + row5[4].w;
+    expect((pairLeft + pairRight) / 2).toBeCloseTo(W / 2, 2);
+    const row5Lines = computePageDividerLines(row5, W, H, 'row', { junctionGap: jGap });
+    const bottomVerts = row5Lines.filter((l) => l.orientation === 'vertical' && l.y1 > H / 2);
+    expect(bottomVerts).toHaveLength(1);
+    expect(bottomVerts[0].x1).toBeCloseTo(W / 2, 2);
+
+    // 5. Explicit 3×2 grid with only 2 steps remaining (1 occupied track out of 2/3):
+    //    Centers the occupied block along both axes
+    const sparseCol = computePageSlotRects(
+      2,
+      { ...createDefaultPageLayoutSpec(), cols: 3, rows: 2, flow: 'column' },
+      true,
+      W,
+      H,
+      gap,
+    );
+    expect(sparseCol[0].x + sparseCol[0].w / 2).toBeCloseTo(W / 2, 2);
+    expect(sparseCol[1].x + sparseCol[1].w / 2).toBeCloseTo(W / 2, 2);
+
+    const sparseRow = computePageSlotRects(
+      2,
+      { ...createDefaultPageLayoutSpec(), cols: 3, rows: 2, flow: 'row' },
+      true,
+      W,
+      H,
+      gap,
+    );
+    expect((sparseRow[0].x + sparseRow[1].x + sparseRow[1].w) / 2).toBeCloseTo(W / 2, 2);
+    expect(sparseRow[0].y + sparseRow[0].h / 2).toBeCloseTo(H / 2, 2);
+
+    // 6. Hero Left with 4 steps and 2×2 companion subgrid (3 companion steps, column-first):
+    //    Last companion step is vertically centered inside the right companion region
+    const hero4 = computePageSlotRects(
+      4,
+      { ...createDefaultPageLayoutSpec(), mixedLayout: 'hero_left', flow: 'column' },
+      true,
+      W,
+      H,
+      gap,
+      { cols: 2, rows: 2 },
+    );
+    expect(hero4[3].y + hero4[3].h / 2).toBeCloseTo(H / 2, 2);
+  });
 });
+
 
 

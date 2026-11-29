@@ -286,6 +286,70 @@ function weightValue(w: SlotSizeWeight | undefined): number {
   return 1.0;
 }
 
+function computeCenteredGridRects(
+  count: number,
+  cols: number,
+  rows: number,
+  originX: number,
+  originY: number,
+  availW: number,
+  availH: number,
+  gap: number,
+  flow: StepFlowDirection,
+  startIndex: number,
+  isCompact: boolean,
+): ComputedSlotRect[] {
+  const cellW = Math.max(1, (availW - gap * (cols - 1)) / cols);
+  const cellH = Math.max(1, (availH - gap * (rows - 1)) / rows);
+  const out: ComputedSlotRect[] = [];
+
+  if (flow === 'column') {
+    const usedCols = Math.ceil(count / rows);
+    const usedW = usedCols * cellW + Math.max(0, usedCols - 1) * gap;
+    const colBlockOffsetX = usedCols < cols ? Math.max(0, (availW - usedW) / 2) : 0;
+
+    for (let i = 0; i < count; i++) {
+      const col = Math.floor(i / rows);
+      const row = i % rows;
+      const itemsInCol = Math.min(rows, count - col * rows);
+      const colUsedH = itemsInCol * cellH + Math.max(0, itemsInCol - 1) * gap;
+      const colOffsetY = itemsInCol < rows ? Math.max(0, (availH - colUsedH) / 2) : 0;
+      out.push({
+        slotIndex: startIndex + i,
+        x: originX + colBlockOffsetX + col * (cellW + gap),
+        y: originY + colOffsetY + row * (cellH + gap),
+        w: cellW,
+        h: cellH,
+        isFeatured: false,
+        isCompact,
+      });
+    }
+    return out;
+  }
+
+  const usedRows = Math.ceil(count / cols);
+  const usedH = usedRows * cellH + Math.max(0, usedRows - 1) * gap;
+  const rowBlockOffsetY = usedRows < rows ? Math.max(0, (availH - usedH) / 2) : 0;
+
+  for (let i = 0; i < count; i++) {
+    const row = Math.floor(i / cols);
+    const col = i % cols;
+    const itemsInRow = Math.min(cols, count - row * cols);
+    const rowUsedW = itemsInRow * cellW + Math.max(0, itemsInRow - 1) * gap;
+    const rowOffsetX = itemsInRow < cols ? Math.max(0, (availW - rowUsedW) / 2) : 0;
+    out.push({
+      slotIndex: startIndex + i,
+      x: originX + rowOffsetX + col * (cellW + gap),
+      y: originY + rowBlockOffsetY + row * (cellH + gap),
+      w: cellW,
+      h: cellH,
+      isFeatured: false,
+      isCompact,
+    });
+  }
+  return out;
+}
+
 function layoutSubGrid(
   count: number,
   originX: number,
@@ -340,24 +404,19 @@ function layoutSubGrid(
     rows = Math.ceil(count / cols);
   }
 
-  const cellW = Math.max(1, (availW - gap * (cols - 1)) / cols);
-  const cellH = Math.max(1, (availH - gap * (rows - 1)) / rows);
-  const out: ComputedSlotRect[] = [];
-
-  for (let i = 0; i < count; i++) {
-    const col = flow === 'column' ? Math.floor(i / rows) : i % cols;
-    const row = flow === 'column' ? i % rows : Math.floor(i / cols);
-    out.push({
-      slotIndex: startIndex + i,
-      x: originX + col * (cellW + gap),
-      y: originY + row * (cellH + gap),
-      w: cellW,
-      h: cellH,
-      isFeatured: false,
-      isCompact: true,
-    });
-  }
-  return out;
+  return computeCenteredGridRects(
+    count,
+    cols,
+    rows,
+    originX,
+    originY,
+    availW,
+    availH,
+    gap,
+    flow,
+    startIndex,
+    true,
+  );
 }
 
 /**
@@ -562,23 +621,19 @@ export function computePageSlotRects(
         rows: Math.round(resolvedGridOverride!.rows),
       }
     : resolveGridDimensions(n, spec, isLandscape);
-  const cellW = Math.max(1, (W - g * (cols - 1)) / cols);
-  const cellH = Math.max(1, (H - g * (rows - 1)) / rows);
-  const rects: ComputedSlotRect[] = [];
-
-  for (let i = 0; i < n; i++) {
-    const col = spec.flow === 'column' ? Math.floor(i / rows) : i % cols;
-    const row = spec.flow === 'column' ? i % rows : Math.floor(i / cols);
-    rects.push({
-      slotIndex: i,
-      x: col * (cellW + g),
-      y: row * (cellH + g),
-      w: cellW,
-      h: cellH,
-      isFeatured: false,
-      isCompact: false,
-    });
-  }
+  const rects = computeCenteredGridRects(
+    n,
+    cols,
+    rows,
+    0,
+    0,
+    W,
+    H,
+    g,
+    spec.flow,
+    0,
+    false,
+  );
 
   return tagCompact(rects);
 }
