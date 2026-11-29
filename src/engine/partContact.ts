@@ -945,12 +945,21 @@ export interface HorizontalFastenerGuards {
   ) => boolean;
 }
 
+interface HostCorridorRecord {
+  hostIdx: number;
+  isCantilever: boolean;
+  negBlockers: Set<number>;
+  posBlockers: Set<number>;
+}
+
 interface HorizontalFastenerRecord {
   pinIdx: number;
   allHosts: number[];
   vertHosts: number[];
+  vertHostSet: Set<number>;
   negBlockers: Set<number>;
   posBlockers: Set<number>;
+  hostCorridors: HostCorridorRecord[];
 }
 
 /**
@@ -968,6 +977,11 @@ export function createHorizontalFastenerGuards(
   const activeSet = new Set(idxList);
   const fastenerByPin = new Map<number, HorizontalFastenerRecord>();
   const blockerToFasteners = new Map<number, HorizontalFastenerRecord[]>();
+  const blockerToHostCorridors = new Map<
+    number,
+    Array<{ rec: HorizontalFastenerRecord; corridor: HostCorridorRecord }>
+  >();
+  const cantileverHostToPins = new Map<number, number[]>();
 
   const isStructuralHostRole = (r: string): boolean =>
     r !== 'pin' && r !== 'axle' && r !== 'wheel' && r !== 'figure';
@@ -1009,6 +1023,7 @@ export function createHorizontalFastenerGuards(
     if (allHosts.length === 0) continue;
 
     const vertHosts = allHosts.filter((h) => isVerticallySeated(h));
+    const vertHostSet = new Set(vertHosts);
     const hostSet = new Set(allHosts);
     const hostBelowSet = new Set<number>();
     for (const h of vertHosts) {
@@ -1040,7 +1055,52 @@ export function createHorizontalFastenerGuards(
       }
     }
 
-    const rec: HorizontalFastenerRecord = { pinIdx: p, allHosts, vertHosts, negBlockers, posBlockers };
+    // Also compute per-host axial approach corridors so an unplaced host that must slide
+    // horizontally onto an already-placed pin (e.g. a cantilevered 1×1 Technic brick 6541
+    // hanging on a protruding pin) is never trapped behind an adjacent brick along the pin axis.
+    const hostCorridors: HostCorridorRecord[] = [];
+    for (const h of allHosts) {
+      const isCantilever = !vertHostSet.has(h);
+      if (isCantilever) {
+        let pinList = cantileverHostToPins.get(h);
+        if (!pinList) { pinList = []; cantileverHostToPins.set(h, pinList); }
+        pinList.push(p);
+      }
+      const bh = boxes[h];
+      const hLen = bh.max[axis] - bh.min[axis];
+      const belowH = new Set<number>(belowMap[h] ?? []);
+      const hNeg = new Set<number>();
+      const hPos = new Set<number>();
+      for (const b of idxList) {
+        if (b === p || b === h || belowH.has(b)) continue;
+        if (!isStructuralHostRole(roles[b])) continue;
+        const bb = boxes[b];
+        // Require >= 5.0 LDU vertical overlap so plates/bricks directly below/above `h`
+        // (4 LDU stud overlap) are never treated as horizontal corridor blockers.
+        const ovY = Math.min(bh.max[1], bb.max[1]) - Math.max(bh.min[1], bb.min[1]);
+        const ovPerp = Math.min(bh.max[perpAxis], bb.max[perpAxis]) - Math.max(bh.min[perpAxis], bb.min[perpAxis]);
+        if (ovY < 5.0 || ovPerp < 2.0) continue;
+        if (bb.max[axis] <= bh.min[axis] + 4.0 && bb.max[axis] >= bh.min[axis] - (hLen + 24.0)) {
+          hNeg.add(b);
+        }
+        if (bb.min[axis] >= bh.max[axis] - 4.0 && bb.min[axis] <= bh.max[axis] + (hLen + 24.0)) {
+          hPos.add(b);
+        }
+      }
+      if (hNeg.size > 0 && hPos.size > 0) {
+        hostCorridors.push({ hostIdx: h, isCantilever, negBlockers: hNeg, posBlockers: hPos });
+      }
+    }
+
+    const rec: HorizontalFastenerRecord = {
+      pinIdx: p,
+      allHosts,
+      vertHosts,
+      vertHostSet,
+      negBlockers,
+      posBlockers,
+      hostCorridors,
+    };
     fastenerByPin.set(p, rec);
     for (const b of negBlockers) {
       let list = blockerToFasteners.get(b);
@@ -1052,6 +1112,19 @@ export function createHorizontalFastenerGuards(
       let list = blockerToFasteners.get(b);
       if (!list) { list = []; blockerToFasteners.set(b, list); }
       list.push(rec);
+    }
+    for (const corridor of hostCorridors) {
+      for (const b of corridor.negBlockers) {
+        let list = blockerToHostCorridors.get(b);
+        if (!list) { list = []; blockerToHostCorridors.set(b, list); }
+        list.push({ rec, corridor });
+      }
+      for (const b of corridor.posBlockers) {
+        if (corridor.negBlockers.has(b)) continue;
+        let list = blockerToHostCorridors.get(b);
+        if (!list) { list = []; blockerToHostCorridors.set(b, list); }
+        list.push({ rec, corridor });
+      }
     }
   }
 
@@ -1078,25 +1151,65 @@ export function createHorizontalFastenerGuards(
     remaining: ReadonlySet<number>,
   ): boolean => {
     const list = blockerToFasteners.get(idx);
-    if (!list) return false;
-    for (const rec of list) {
-      if (!remaining.has(rec.pinIdx)) continue;
-      const inNeg = rec.negBlockers.has(idx);
-      const inPos = rec.posBlockers.has(idx);
-      if (placedInStep.has(rec.pinIdx) && (inNeg || inPos)) {
-        return true;
-      }
-      if (inNeg) {
-        for (const opp of rec.posBlockers) {
-          if (placedBeforeStep.has(opp) || placedInStep.has(opp)) return true;
+    if (list) {
+      for (const rec of list) {
+        if (!remaining.has(rec.pinIdx)) continue;
+        const inNeg = rec.negBlockers.has(idx);
+        const inPos = rec.posBlockers.has(idx);
+        if (placedInStep.has(rec.pinIdx) && (inNeg || inPos)) {
+          return true;
         }
-      }
-      if (inPos) {
-        for (const opp of rec.negBlockers) {
-          if (placedBeforeStep.has(opp) || placedInStep.has(opp)) return true;
+        if (inNeg) {
+          for (const opp of rec.posBlockers) {
+            if (placedBeforeStep.has(opp) || placedInStep.has(opp)) return true;
+          }
+        }
+        if (inPos) {
+          for (const opp of rec.negBlockers) {
+            if (placedBeforeStep.has(opp) || placedInStep.has(opp)) return true;
+          }
         }
       }
     }
+
+    // Never merge a cantilevered host (e.g. 6541 hanging on a horizontal pin) into the
+    // exact same step as the pin itself: insert the pin first, then slide the host onto it.
+    const hostPins = cantileverHostToPins.get(idx);
+    if (hostPins) {
+      for (const p of hostPins) {
+        if (placedInStep.has(p)) return true;
+      }
+    }
+
+    // Keep at least one axial entrance open for any unplaced host that must slide
+    // horizontally onto a horizontal pin (cantilevered hosts, or any host whose pin
+    // is already placed / being placed in the current step).
+    const hostList = blockerToHostCorridors.get(idx);
+    if (hostList) {
+      for (const { rec, corridor } of hostList) {
+        if (!remaining.has(corridor.hostIdx)) continue;
+        // Never block a vertically-seated host that the pin itself is waiting for.
+        if (rec.vertHostSet.has(idx)) continue;
+        const pinPlacedOrInStep =
+          !remaining.has(rec.pinIdx) ||
+          placedBeforeStep.has(rec.pinIdx) ||
+          placedInStep.has(rec.pinIdx);
+        if (!corridor.isCantilever && !pinPlacedOrInStep) continue;
+        const inNeg = corridor.negBlockers.has(idx);
+        const inPos = corridor.posBlockers.has(idx);
+        if (inNeg) {
+          for (const opp of corridor.posBlockers) {
+            if (placedBeforeStep.has(opp) || placedInStep.has(opp)) return true;
+          }
+        }
+        if (inPos) {
+          for (const opp of corridor.negBlockers) {
+            if (placedBeforeStep.has(opp) || placedInStep.has(opp)) return true;
+          }
+        }
+      }
+    }
+
     return false;
   };
 

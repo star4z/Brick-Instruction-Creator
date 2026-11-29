@@ -322,6 +322,8 @@ interface ContactSummary {
   verticalCoaxialBotBlocked: boolean;
   /** True when the piece passes horizontally through a side hole (e.g. Technic pin/axle inside a Technic brick). */
   horizontalCoaxial: boolean;
+  /** True when `horizontalCoaxial` came from wrapping around an already-placed slender horizontal pin/rod/axle. */
+  horizontalCoaxialFromRod?: boolean;
   /** Primary world horizontal insertion axis (0 = X, 2 = Z) when `horizontalCoaxial` is true. */
   horizontalCoaxialAxis: 0 | 2 | null;
   /** Exact reference part IDs that genuinely form a coaxial through-hole/shaft pair with this part. */
@@ -593,6 +595,7 @@ function analyzeContacts(
   let verticalCoaxialTopBlocked = false;
   let verticalCoaxialBotBlocked = false;
   let horizontalCoaxial = false;
+  let horizontalCoaxialFromRod = false;
   let horizontalCoaxialAxis: 0 | 2 | null = null;
   const coaxialHostIds = new Set<string>();
   let lateralCount = 0;
@@ -647,6 +650,43 @@ function analyzeContacts(
       ovX >= Math.min(s[0], rs[0]) * 0.72 &&
       ovZ >= Math.min(s[2], rs[2]) * 0.72;
     if (ovY > 3 && nestedXZ) {
+      // Any brick, beam, ring, bush, half-bush, gear, or wheel threaded around a slender
+      // protruding horizontal pin/rod/axle (along X or Z) MUST slide horizontally along
+      // that pin/axle axis — NEVER lifted vertically through the pin. Evaluate this BEFORE
+      // `verticalCoaxial` so vertically-tall 1×1 Technic bricks (6541, 20×28×20) wrapped
+      // around a horizontal pin are never misclassified as vertical shafts!
+      let matchedHorizRod = false;
+      for (const hAxis of [0, 2] as const) {
+        const pB = hAxis === 0 ? 2 : 0;
+        const ovArr = [ovX, ovY, ovZ];
+        const coaxialCross =
+          ovArr[1] >= Math.min(s[1], rs[1]) * 0.72 &&
+          ovArr[pB] >= Math.min(s[pB], rs[pB]) * 0.72;
+        const partWrapsRef = s[1] >= rs[1] + 1 && s[pB] >= rs[pB] + 1;
+        const refInsidePart =
+          rb.min[1] >= b.min[1] - 1.5 &&
+          rb.max[1] <= b.max[1] + 1.5 &&
+          rb.min[pB] >= b.min[pB] - 1.5 &&
+          rb.max[pB] <= b.max[pB] + 1.5;
+        const refCrossMax = Math.max(rs[1], rs[pB]);
+        const refHorizRod =
+          coaxialCross &&
+          partWrapsRef &&
+          refInsidePart &&
+          refCrossMax <= 18.5 &&
+          rs[hAxis] >= refCrossMax * 1.4 &&
+          (rb.max[hAxis] > b.max[hAxis] + 2 || rb.min[hAxis] < b.min[hAxis] - 2);
+        if (refHorizRod) {
+          horizontalCoaxial = true;
+          horizontalCoaxialFromRod = true;
+          horizontalCoaxialAxis = hAxis;
+          coaxialHostIds.add(ref.id);
+          matchedHorizRod = true;
+          break;
+        }
+      }
+      if (matchedHorizRod) continue;
+
       // Genuine vertical coaxial penetrations (axles/pins through holes, bushes/plates
       // sleeved on vertical rods, or open-top/bottom hinge U-slots) always overlap strictly
       // deeper than a standard 4 LDU LEGO stud (`ovY > 6.0`). Guarding with
@@ -732,37 +772,6 @@ function analyzeContacts(
         coaxialHostIds.add(ref.id);
         continue;
       }
-
-      // Any ring, bush, half-bush, gear, or wheel threaded around a slender protruding
-      // horizontal rod/axle (along X or Z) MUST slide horizontally along that axle axis.
-      let matchedHorizRod = false;
-      for (const hAxis of [0, 2] as const) {
-        const pB = hAxis === 0 ? 2 : 0;
-        const ovArr = [ovX, ovY, ovZ];
-        const coaxialCross =
-          ovArr[1] >= Math.min(s[1], rs[1]) * 0.72 &&
-          ovArr[pB] >= Math.min(s[pB], rs[pB]) * 0.72;
-        const partWrapsRef = s[1] >= rs[1] + 1 && s[pB] >= rs[pB] + 1;
-        const refInsidePart =
-          rb.min[1] >= b.min[1] - 1.5 &&
-          rb.max[1] <= b.max[1] + 1.5 &&
-          rb.min[pB] >= b.min[pB] - 1.5 &&
-          rb.max[pB] <= b.max[pB] + 1.5;
-        const refHorizRod =
-          coaxialCross &&
-          partWrapsRef &&
-          refInsidePart &&
-          rs[hAxis] >= Math.max(rs[1], rs[pB]) * 1.8 &&
-          (rb.max[hAxis] > b.max[hAxis] + 2 || rb.min[hAxis] < b.min[hAxis] - 2);
-        if (refHorizRod) {
-          horizontalCoaxial = true;
-          horizontalCoaxialAxis = hAxis;
-          coaxialHostIds.add(ref.id);
-          matchedHorizRod = true;
-          break;
-        }
-      }
-      if (matchedHorizRod) continue;
 
       // Open-top / open-bottom vertical interlocking snaps (e.g. Hinge Brick Top 3938/6134
       // snapping straight down into Hinge Brick Base 3937's open top U-slot):
@@ -864,6 +873,7 @@ function analyzeContacts(
     verticalCoaxialTopBlocked,
     verticalCoaxialBotBlocked,
     horizontalCoaxial,
+    horizontalCoaxialFromRod,
     horizontalCoaxialAxis,
     coaxialHostIds,
     lateralCount,
@@ -1705,14 +1715,20 @@ function chooseInsertionDirs(
   const verticalDefault: Vec3 = cameraSide === 'bottom' ? [0, -1, 0] : [0, 1, 0];
   const verticalOpposite: Vec3 = cameraSide === 'bottom' ? [0, 1, 0] : [0, -1, 0];
 
-  // Physical stud-clutch direction always takes top priority:
-  // a piece attached to (or via) studs can ONLY be inserted/removed along the direction of those studs
-  // (never slid sideways off studs or teleported backward through its host brick).
+  // Physical stud-clutch direction always takes top priority, EXCEPT when an already-placed
+  // horizontal pin/axle penetrates the piece coaxially along a perpendicular axis (lifting
+  // vertically off a stud through a horizontal pin is physically impossible).
   if (contacts.studPullDir) {
-    return {
-      preferred: contacts.studPullDir,
-      fallbacks: [],
-    };
+    const conflictsWithHorizCoaxial =
+      Boolean(contacts.horizontalCoaxialFromRod) &&
+      contacts.horizontalCoaxialAxis !== null &&
+      Math.abs(contacts.studPullDir[contacts.horizontalCoaxialAxis]) < 0.85;
+    if (!conflictsWithHorizCoaxial) {
+      return {
+        preferred: contacts.studPullDir,
+        fallbacks: [],
+      };
+    }
   }
 
   if (contacts.verticalCoaxial) {

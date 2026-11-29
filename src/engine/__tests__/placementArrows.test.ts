@@ -796,6 +796,68 @@ describe('placementArrows — LEGO-style automatic placement arrows & offsets', 
     expect(pinOff!.z).toBeGreaterThanOrEqual(24);
   });
 
+  it('inserts a 1x1 Technic brick (6541) horizontally onto an already-placed protruding horizontal pin instead of lifting vertically through the pin', () => {
+    // Wall Technic brick at z in [-20..0] with protruding 2L pin at z in [-20..20] (y in [6..22]).
+    // Step 2 adds the black 1x1 Technic brick (6541, 20x28x20) at z in [0..20] onto the pin.
+    const steps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          makePart('wall_base', 0, -8, -10, 80, 12, 20, DARK_GRAY),
+          makePart('wall_technic', 0, 0, -10, 20, 28, 20, LIGHT_BLUE), // z in [-20..0]
+          makePart('pin_3673', 0, 6, 0, 16, 16, 40, LIGHT_BLUE),       // z in [-20..20], y in [6..22]
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          makePart('technic_6541', 0, 0, 10, 20, 28, 20, BLACK),       // z in [0..20], y in [0..28]
+        ],
+      },
+    ];
+
+    const res = computeAutoPlacementOffsetsForSequence(steps);
+    const brickOff = res.get('s2')?.['technic_6541'];
+    expect(brickOff).toBeDefined();
+    // Must slide strictly horizontally along +Z off the protruding pin — NEVER vertically (+Y) through the pin!
+    expect(brickOff!.x).toBe(0);
+    expect(brickOff!.y).toBe(0);
+    expect(brickOff!.z).toBeGreaterThanOrEqual(36);
+    // Shifted brick back face (0 + z) must clear the protruding pin tip (z = +20) by >= 16 LDU
+    expect(0 + brickOff!.z).toBeGreaterThanOrEqual(20 + 16);
+  });
+
+  it('inserts a 1x1 Technic brick (6541) horizontally onto a shorter protruding half-pin (4274) instead of lifting vertically through it', () => {
+    // Shorter 1/2 pin (16x16x28) protruding out of wall_technic into technic_6541
+    const steps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          makePart('wall_base', 0, -8, -10, 80, 12, 20, DARK_GRAY),
+          makePart('wall_technic', 0, 0, -10, 20, 28, 20, LIGHT_BLUE), // z in [-20..0]
+          makePart('pin_4274', 0, 6, 4, 16, 16, 28, LIGHT_BLUE),       // z in [-10..18], y in [6..22]
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          makePart('technic_6541', 0, 0, 10, 20, 28, 20, BLACK),       // z in [0..20], y in [0..28]
+        ],
+      },
+    ];
+
+    const res = computeAutoPlacementOffsetsForSequence(steps);
+    const brickOff = res.get('s2')?.['technic_6541'];
+    expect(brickOff).toBeDefined();
+    expect(brickOff!.x).toBe(0);
+    expect(brickOff!.y).toBe(0);
+    expect(brickOff!.z).toBeGreaterThanOrEqual(34);
+  });
+
   it('does NOT trigger unnecessary offset placements for contrasting, unobstructed standard 1x2 bricks on large models', () => {
     const steps: PlacementStepInput[] = [
       {

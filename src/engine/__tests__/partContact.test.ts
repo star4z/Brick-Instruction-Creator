@@ -946,6 +946,117 @@ describe('Concave Sub-Box Collider & Zero-Floating Support Rules', () => {
     expect(Math.max(stepOf(4), stepOf(5))).toBeGreaterThan(stepOf(3));
   });
 
+  it('orders pin -> cantilevered 1x1 Technic brick -> adjacent blocking 1x2 brick in separate steps', () => {
+    // Wall Technic brick (1) sits on wallBase (0). A horizontal pin (2) protrudes from (1)
+    // along +Z into a cantilevered 1x1 Technic brick 6541 (3) with open air underneath.
+    // A 1x2 brick 3004 (4) sits on couplerPlate (5) directly in front of (3) at z in [20..40],
+    // blocking (3)'s only horizontal approach corridor onto pin (2).
+    const boxes: WorldBox[] = [
+      makeWorldBox(-40, -8, -40, 40, 4, 0),    // 0: wallBase (under wall only, z <= 0)
+      makeWorldBox(-10, 0, -20, 10, 28, 0),    // 1: wallTechnic (6541, vertically seated)
+      makeWorldBox(-8, 6, -20, 8, 22, 20),     // 2: pin (horizontal along Z)
+      makeWorldBox(-10, 0, 0, 10, 28, 20),     // 3: cantilevered6541 (no studs below!)
+      makeWorldBox(-30, 0, 20, 10, 28, 40),    // 4: frontBrick1x2 (3004, blocks +Z approach of 3!)
+      makeWorldBox(-40, -8, 20, 10, 4, 40),    // 5: frontCouplerPlate (supports 4, connected to 0 via bridge)
+      makeWorldBox(-40, -8, -40, -20, 4, 40),  // 6: sideBridgePlate (connects wallBase 0 and frontCouplerPlate 5)
+    ];
+    const roles = ['structural', 'structural', 'pin', 'structural', 'structural', 'structural', 'structural'];
+    const sideCaps: Array<'none' | 'articulated'> = ['none', 'none', 'articulated', 'none', 'none', 'none', 'none'];
+    const cladding = boxes.map(() => false);
+    const partIds = ['3034', '6541', '3673', '6541', '3004', '3023', '3020'];
+    const colors = [71, 71, 71, 0, 0, 0, 71];
+
+    const adj: number[][] = boxes.map(() => []);
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        if (partsPhysicallyTouch(boxes[i], boxes[j], null, null, roles[i], roles[j], sideCaps[i], sideCaps[j])) {
+          adj[i].push(j);
+          adj[j].push(i);
+        }
+      }
+    }
+
+    const { belowMap } = buildPhysicalVerticalPrereqMap(boxes, adj, roles, cladding);
+    const fastenerGuards = createHorizontalFastenerGuards(boxes, adj, roles, belowMap);
+    const descriptors: DynamicPartDescriptor[] = boxes.map((box, i) => ({
+      index: i,
+      partId: partIds[i],
+      colorId: colors[i],
+      sku: `${partIds[i]}|${colors[i]}`,
+      role: roles[i],
+      box,
+      layerY: box.min[1],
+      isCladding: false,
+    }));
+
+    const modelBounds = computeBoundsFromBoxes(boxes);
+    let builtBounds: WorldBox | null = null;
+    const activeCam: StudioCameraPose = { ...DEFAULT_STUDIO_CAMERA };
+    const placed = new Set<number>();
+    const remaining = new Set<number>(boxes.map((_, i) => i));
+    const stepHistory: number[][] = [];
+
+    while (remaining.size > 0) {
+      const placedBeforeStep = new Set(placed);
+      const isPrereqGrounded = placedBeforeStep.size > 0
+        ? createGroundedPrereqChecker(adj, belowMap, placedBeforeStep, remaining)
+        : null;
+      let frontier: number[];
+      if (placed.size === 0) {
+        frontier = Array.from(remaining)
+          .filter((i) => roles[i] !== 'pin' && belowMap[i].length === 0)
+          .sort((a, b) => boxes[a].min[1] - boxes[b].min[1]);
+      } else {
+        const rawFrontier = Array.from(remaining).filter((i) => adj[i].some((nb) => placedBeforeStep.has(nb)));
+        const emptyStepSet = new Set<number>();
+        const baseUnblocked = rawFrontier.filter((i) => !belowMap[i].some((u) => remaining.has(u) && isPrereqGrounded!(u)));
+        const fastenerUnblocked = baseUnblocked.filter((i) => !fastenerGuards.isBlocked(i, placedBeforeStep, emptyStepSet, remaining));
+        frontier = fastenerUnblocked.length > 0 ? fastenerUnblocked : (baseUnblocked.length > 0 ? baseUnblocked : rawFrontier);
+        const refBounds = builtBounds ?? modelBounds;
+        frontier.sort((a, b) => compareFrontierCandidates(descriptors[a], descriptors[b], activeCam.corner, refBounds));
+      }
+
+      const anchor = frontier[0];
+      const anchorY = boxes[anchor].min[1];
+      const anchorConnectedToPrev = placedBeforeStep.size > 0 && adj[anchor].some((nb) => placedBeforeStep.has(nb));
+      const stepIdx = selectDynamicStepIndices({
+        anchor,
+        parts: descriptors,
+        getEligibleCandidates: (placedInStep) =>
+          Array.from(remaining).filter((i) => {
+            if (placedInStep.has(i)) return false;
+            if (Math.abs(boxes[i].min[1] - anchorY) > 12) return false;
+            if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
+            if (placedBeforeStep.size > 0) {
+              if (belowMap[i].some((u) => !placedBeforeStep.has(u) && isPrereqGrounded!(u))) return false;
+            } else {
+              if (belowMap[i].length > 0) return false;
+            }
+            return isCandidateConnectedForStep(i, anchorConnectedToPrev, adj, placedBeforeStep, placedInStep);
+          }),
+        modelBounds,
+        builtBounds,
+        activeCam,
+        isFirstStep: stepHistory.length === 0,
+        totalPartsInScope: boxes.length,
+        isSubmodel: false,
+      });
+
+      stepHistory.push(stepIdx);
+      for (const pi of stepIdx) {
+        remaining.delete(pi);
+        placed.add(pi);
+        builtBounds = expandBoundsWithBox(builtBounds, boxes[pi]);
+      }
+    }
+
+    const stepOf = (idx: number) => stepHistory.findIndex((s) => s.includes(idx));
+    // Wall (1) -> Pin (2) -> Cantilevered 1x1 Technic brick (3) -> Front blocking 1x2 brick (4)
+    expect(stepOf(1)).toBeLessThan(stepOf(2));
+    expect(stepOf(2)).toBeLessThan(stepOf(3));
+    expect(stepOf(3)).toBeLessThan(stepOf(4));
+  });
+
   it('rejects structural stud-clutch contact on smooth studless tile tops while allowing minifigures, studded undersides, and through-axles', () => {
     const floorPlate = makeWorldBox(-40, 0, -40, 40, 12, 40);
     const smoothTile = makeWorldBox(-20, 8, -20, 20, 16, 20);
