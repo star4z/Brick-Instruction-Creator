@@ -51,6 +51,7 @@ import { createLibraryAndStorage } from './runtime/libraryAndStorage';
 import { createEventWiring } from './runtime/eventWiring';
 import { drawMinifigCelebrationStarburst, drawMinifigRoundedRect, drawProjectedMinifigArrows, drawVectorArrow2D, projectWorldToCanvasPt } from './runtime/canvasDrawHelpers';
 import { canEvictRenderEntry, captureOffscreenCanvas, createCanvasRenderResult, createManagedRenderCache, getRenderEntryPixels, isRenderEntryUsable, releaseRenderEntryCanvas } from './runtime/renderCache';
+import { computePliThumbCanvasSpec, estimateBoxProjectedExtents, PLI_THUMB_AZ, PLI_THUMB_EL, PLI_THUMB_MARGIN_FACTOR } from './engine/pliProportional';
 
 let initialized = false;
 
@@ -688,19 +689,58 @@ function getStudioPhotoEngine() {
   return studioPhotoEngine;
 }
 
-function getPliThumb(part: any) {
+const pliThumbMetricsCache = new Map<string, { projW: number; projH: number }>();
+
+function getPliThumbInfo(part: any): { url: string; projW: number; projH: number } {
   const sb = Boolean(state.starkBlackOutlines);
   const outW = sb ? sanitizeLineWeight(state.outlineLineWeight, 'medium') : 'light';
   const unlit = state.stepLighting === 'none';
   const key = `${part.p}:${part.c}${sb ? `:sb_${outW}` : ''}${unlit ? ':unlit' : ''}`;
-  if (pliThumbCache.has(key)) return pliThumbCache.get(key);
+  if (pliThumbCache.has(key) && pliThumbMetricsCache.has(key)) {
+    const m = pliThumbMetricsCache.get(key)!;
+    return { url: pliThumbCache.get(key), projW: m.projW, projH: m.projH };
+  }
   const samplePart = normalizeCompositeThumbPart(part, (pid: any) => resolvePart(pid).name, computeWorldBox as any);
   const mesh = buildMeshBuffers([], [samplePart], { highlightNew:false, fadePrev:false, showArrows:false, accent:'#1a73e8', starkBlackOutlines: sb });
-  snapshotEngine.draw(mesh, 420, 420, 32, 22, 1.08, 0, { ...(sb ? { outlineLineWeight: outW } : {}), unlit });
+  const tightArrays: Float32Array[] = [];
+  if (mesh.triPos && mesh.triPos.length >= 9) tightArrays.push(mesh.triPos);
+  if (mesh.texDraws && mesh.texDraws.length > 0) {
+    for (const td of mesh.texDraws) {
+      if (td.triPos && td.triPos.length >= 9) tightArrays.push(td.triPos);
+    }
+  }
+  const spec = tightArrays.length > 0
+    ? computePliThumbCanvasSpec(tightArrays, mesh.center, 420, 48, PLI_THUMB_AZ, PLI_THUMB_EL, PLI_THUMB_MARGIN_FACTOR)
+    : null;
+  let projW: number;
+  let projH: number;
+  if (spec) {
+    snapshotEngine.draw(mesh, spec.canvasW, spec.canvasH, PLI_THUMB_AZ, PLI_THUMB_EL, 1.0, 0, {
+      tightFit: true,
+      ...(sb ? { outlineLineWeight: outW } : {}),
+      unlit,
+    });
+    projW = spec.frustumW;
+    projH = spec.frustumH;
+  } else {
+    const def = resolvePart(part.p);
+    const est = estimateBoxProjectedExtents(def.sx || 1, def.h || 24, def.sz || 1, PLI_THUMB_AZ, PLI_THUMB_EL, PLI_THUMB_MARGIN_FACTOR);
+    snapshotEngine.draw(mesh, 420, 420, PLI_THUMB_AZ, PLI_THUMB_EL, 1.08, 0, { ...(sb ? { outlineLineWeight: outW } : {}), unlit });
+    projW = est.projW;
+    projH = est.projH;
+  }
   const url = snapshotCanvas.toDataURL('image/png');
-  if (pliThumbCache.size > 360) pliThumbCache.clear();
+  if (pliThumbCache.size > 360) {
+    pliThumbCache.clear();
+    pliThumbMetricsCache.clear();
+  }
   pliThumbCache.set(key, url);
-  return url;
+  pliThumbMetricsCache.set(key, { projW, projH });
+  return { url, projW, projH };
+}
+
+function getPliThumb(part: any) {
+  return getPliThumbInfo(part).url;
 }
 
 function getBomPartThumb(part: any, colSpan = 1, rowSpan = 1) {
@@ -1569,6 +1609,7 @@ const state: any = {
   outlineLineWeight: 'medium',
   showRotCues: true,
   showSizeGuides: true,
+  proportionalPli: true,
   showAttachmentStarburst: false,
   minifigStyle: 'exploded', // 'exploded' (IMG_0316) | 'sequential' (IMG_0315) | 'classic'
   minifigPlacement: 'beginning', // 'beginning' | 'section_start' | 'before_placement'
@@ -2940,6 +2981,7 @@ const pageRenderer = createPageRenderer({
   getMinifigThumb,
   getMirroredSubassemblyMap,
   getPliThumb,
+  getPliThumbInfo,
   getPoseOverlayOptsForStep,
   getPreviousPartsForStep,
   getRenderNewPartsForStep,
@@ -3142,6 +3184,7 @@ const {
   getEffectivePartOffsets,
   getMinifigSequentialPlanForStep,
   getPliThumb,
+  getPliThumbInfo,
   getPoseOverlayOptsForStep,
   getPreviousPartsForStep,
   getRenderNewPartsForStep,
@@ -3366,6 +3409,7 @@ const {
   getMinifigThumb,
   getMirroredSubassemblyMap,
   getPliThumb,
+  getPliThumbInfo,
   getPoseOverlayOptsForStep,
   getPreviousPartsForStep,
   getRenderNewPartsForStep,
@@ -3487,6 +3531,7 @@ const {
   getMinifigThumb,
   getPdfPaperPts,
   getPliThumb,
+  getPliThumbInfo,
   getPreviousPartsForStep,
   getRenderNewPartsForStep,
   getRotationCueLabel,

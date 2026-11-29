@@ -130,6 +130,7 @@ export function createEventWiring(deps: Record<string, any>) {
     getMinifigThumb,
     getPdfPaperPts,
     getPliThumb,
+    getPliThumbInfo,
     getPreviousPartsForStep,
     getRenderNewPartsForStep,
     getRotationCueLabel,
@@ -1149,6 +1150,7 @@ function syncStylePanel() {
   syncOutlineWeightUI(opts);
   setChk('toggleRotCues', opts.showRotCues);
   setChk('toggleSizeGuides', opts.showSizeGuides);
+  setChk('toggleProportionalPli', opts.proportionalPli);
   setChk('toggleAttachmentStarburst', opts.showAttachmentStarburst);
   setChk('toggleMinifig1to1', opts.showMinifig1to1);
   syncStepBorderStyleUI(opts.stepBorderStyle);
@@ -3187,6 +3189,13 @@ const highlightColorEl: any = document.getElementById('highlightColor');
 if (highlightColorEl) highlightColorEl.oninput = (e: any) => patchEditedTheme({ highlightColor: e.target.value });
 (document.getElementById('toggleRotCues') as any).onchange = (e: any) => patchEditedTheme({ showRotCues: e.target.checked });
 (document.getElementById('toggleSizeGuides') as any).onchange = (e: any) => patchEditedTheme({ showSizeGuides: e.target.checked });
+const propPliToggleEl: any = document.getElementById('toggleProportionalPli');
+if (propPliToggleEl) {
+  propPliToggleEl.onchange = (e: any) => {
+    overviewThumbCache.bumpEpoch();
+    patchEditedTheme({ proportionalPli: e.target.checked });
+  };
+}
 const attachStarburstToggleEl: any = document.getElementById('toggleAttachmentStarburst');
 if (attachStarburstToggleEl) {
   attachStarburstToggleEl.onchange = (e: any) => {
@@ -3856,12 +3865,15 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
             for (const p of step.parts || []) {
               const k = `${p.p}:${p.c}`;
               if (!pliMap.has(k)) {
+                const tInfo = getPliThumbInfo(p);
                 pliMap.set(k, {
                   partId: p.p,
                   name: resolvePart(p.p).name,
                   colorName: COLORS[p.c]?.name || '',
                   qty: 0,
-                  thumb: getPliThumb(p),
+                  thumb: tInfo.url,
+                  projW: tInfo.projW,
+                  projH: tInfo.projH,
                 });
               }
               pliMap.get(k).qty++;
@@ -3998,6 +4010,7 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
       fadePrev: state.fadePrev,
       fadeOpacity: state.fadeOpacity,
       unlit: state.stepLighting === 'none',
+      proportionalPli: state.proportionalPli !== false,
       skipStaticFallback: isPreview,
       prototypes,
       textures,
@@ -4310,6 +4323,7 @@ async function handleIncomingProjectFile(f: any) {
     if (typeof data.skipColorCamoOffsetsWhenFaded === 'boolean') state.skipColorCamoOffsetsWhenFaded = data.skipColorCamoOffsetsWhenFaded;
     if (typeof data.showRotCues === 'boolean') state.showRotCues = data.showRotCues;
     if (typeof data.showSizeGuides === 'boolean') state.showSizeGuides = data.showSizeGuides;
+    if (typeof data.proportionalPli === 'boolean') state.proportionalPli = data.proportionalPli;
     if (typeof data.showAttachmentStarburst === 'boolean') state.showAttachmentStarburst = data.showAttachmentStarburst;
     if (Array.isArray(data.customFonts) && data.customFonts.length > 0) {
       showOperationLoadingOverlay('project_fonts', { label: projLabel });

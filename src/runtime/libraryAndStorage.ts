@@ -3292,7 +3292,7 @@ function scheduleSaveSessionPrefs() {
       highlightLineWeight: state.highlightLineWeight,
       fadePrev: state.fadePrev, fadeOpacity: state.fadeOpacity, skipColorCamoOffsetsWhenFaded: state.skipColorCamoOffsetsWhenFaded, stepLighting: state.stepLighting, highQualityStepRender: state.highQualityStepRender,
       starkBlackOutlines: state.starkBlackOutlines, outlineLineWeight: state.outlineLineWeight, showRotCues: state.showRotCues,
-      showSizeGuides: state.showSizeGuides, showAttachmentStarburst: state.showAttachmentStarburst, minifigStyle: state.minifigStyle, minifigPlacement: state.minifigPlacement, showMinifig1to1: state.showMinifig1to1, stepBorderStyle: state.stepBorderStyle, showStepBorders: state.showStepBorders,
+      showSizeGuides: state.showSizeGuides, proportionalPli: state.proportionalPli, showAttachmentStarburst: state.showAttachmentStarburst, minifigStyle: state.minifigStyle, minifigPlacement: state.minifigPlacement, showMinifig1to1: state.showMinifig1to1, stepBorderStyle: state.stepBorderStyle, showStepBorders: state.showStepBorders,
       showPageTitle: state.showPageTitle, wordlessMode: state.wordlessMode, bomShowTextFields: state.bomShowTextFields,
       pageNumberFormat: state.pageNumberFormat,
       pageNumberPosition: normalizePageNumberPosition(state.pageNumberPosition),
@@ -3384,6 +3384,7 @@ function buildBiwProjectPayload({ includeSessionMeta = false }: any = {}) {
     skipColorCamoOffsetsWhenFaded: state.skipColorCamoOffsetsWhenFaded,
     showRotCues: state.showRotCues,
     showSizeGuides: state.showSizeGuides,
+    proportionalPli: state.proportionalPli,
     showAttachmentStarburst: state.showAttachmentStarburst,
     pageNumberFormat: state.pageNumberFormat,
     pageNumberPosition: normalizePageNumberPosition(state.pageNumberPosition),
@@ -3925,6 +3926,8 @@ async function restoreLastSessionOnStart() {
     syncOutlineWeightUI(state);
     (document.getElementById('toggleRotCues') as any).checked = state.showRotCues;
     (document.getElementById('toggleSizeGuides') as any).checked = state.showSizeGuides;
+    const propPliEl: any = document.getElementById('toggleProportionalPli');
+    if (propPliEl) propPliEl.checked = state.proportionalPli !== false;
     const attachSbEl: any = document.getElementById('toggleAttachmentStarburst');
     if (attachSbEl) attachSbEl.checked = Boolean(state.showAttachmentStarburst);
     const mf1El: any = document.getElementById('toggleMinifig1to1');

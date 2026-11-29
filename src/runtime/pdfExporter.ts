@@ -12,6 +12,7 @@ import { BRICK_SEPARATOR_PANELS, drawBrickSeparatorPanelCanvas } from '../engine
 import { detectMosaicGridStep, drawMosaicChartCanvas } from '../engine/mosaicChart';
 import { computePageDividerLines, computePageSlotRects, resolveEffectiveStepBorderStyle, resolvePageNumberSide } from '../engine/pageLayout';
 import { computeBomCellTypography, computeBomTableColumns, computeBomTableTypography, getEnabledBomFields, wrapBomTextLines } from '../engine/partsList';
+import { computeProportionalPliLayout } from '../engine/pliProportional';
 import { computeCoverHeroRenderSize, computeMinifigDiagramRenderSize, computePdfPagePixelDimensions, computeStepSlotRenderSize } from '../engine/stepRenderResolution';
 import { THEME_FONTS, ensureThemeFontsLoaded, fillThemeBackgroundCanvas, getStepDividerLineColor, isDarkHexColor, sanitizeStepBorderStyle, themeCanvasFont, toHexColor } from '../themes/customThemes';
 import { BACK_COVER_CREDIT, COVER_MADE_WITH_LABEL, COVER_QR_HINT_TEXT, PROGRAM_NAME, PROGRAM_URL, computeCoverLayout, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta } from '../cover/coverLayout';
@@ -44,6 +45,7 @@ export interface PdfExporterDeps {
   getMinifigThumb: (...args: any[]) => any;
   getMirroredSubassemblyMap: (...args: any[]) => any;
   getPliThumb: (...args: any[]) => any;
+  getPliThumbInfo: (...args: any[]) => any;
   getPoseOverlayOptsForStep: (...args: any[]) => any;
   getPreviousPartsForStep: (...args: any[]) => any;
   getRenderNewPartsForStep: (...args: any[]) => any;
@@ -83,6 +85,7 @@ export function createPdfExporter(deps: PdfExporterDeps) {
     getMinifigThumb,
     getMirroredSubassemblyMap,
     getPliThumb,
+    getPliThumbInfo,
     getPoseOverlayOptsForStep,
     getPreviousPartsForStep,
     getRenderNewPartsForStep,
@@ -1678,35 +1681,84 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
         } else {
           const pliMap = new Map<any, any>();
           for (const p of step.parts) { const k = `${p.p}:${p.c}`; if (!pliMap.has(k)) pliMap.set(k, { part: p, qty: 0 }); pliMap.get(k).qty++; }
-          const pli = Array.from(pliMap.values()).slice(0, 6);
+          const pli = Array.from(pliMap.values()).slice(0, 7);
           if (pli.length > 0) {
-            const itemW = Math.min(Math.round(pliThumbPx * 1.95), (slotW - (pliX - sx) - st.slotPad - 10) / Math.max(1, pli.length));
-            drawRRect(pliX, pliY, pli.length * itemW + 10, pliH, pliRadius);
-            ctx.fillStyle = theme.pliBg;
-            ctx.fill();
-            ctx.strokeStyle = theme.pliBorder; ctx.lineWidth = 1.25;
-            ctx.stroke();
             const pdfConfusable = detectConfusablePliColors(
               pli.map((it: any) => {
                 const ci = resolveColorInfo(it.part.c) || COLORS[71];
                 return { colorId: it.part.c, hex: ci.hex, name: ci.name };
               }),
             );
-            for (let pi = 0; pi < pli.length; pi++) {
-              const im = await loadImgPromise(getPliThumb(pli[pi].part));
-              const ix = pliX + 5 + pi * itemW;
-              const guide = state.showSizeGuides ? getActualSizeGuide(pli[pi].part.p) : null;
-              const imgH = guide ? pliH * 0.64 : pliH - 8;
-              drawContain(ctx, im, ix, pliY + 3, itemW * 0.54, imgH);
-              ctx.fillStyle = theme.text; ctx.font = themeCanvasFont(theme, 700, pliQtyPx);
-              ctx.fillText(`${pli[pi].qty}×`, ix + itemW * 0.58, pliY + Math.round((imgH - pliQtyPx) * 0.45));
-              if (pdfConfusable.has(pli[pi].part.c)) {
-                const cInfoPdf = resolveColorInfo(pli[pi].part.c) || COLORS[71];
-                const dotX = ix + itemW * 0.64;
-                const dotY = pliY + Math.round((imgH - pliQtyPx) * 0.45) + pliQtyPx + 5;
+            const thumbInfos = pli.map((it: any) => getPliThumbInfo(it.part));
+            const maxPliBoxW = Math.max(80, slotW - (pliX - sx) - st.slotPad - 4);
+            const pliLayout = computeProportionalPliLayout(thumbInfos, {
+              baseThumbPx: pliThumbPx,
+              proportional: state.proportionalPli !== false,
+              maxThumbW: Math.min(Math.round(pliThumbPx * 2.85), Math.max(pliThumbPx, Math.round(slotW * 0.42))),
+              maxThumbH: Math.min(Math.round(pliThumbPx * 1.95), Math.max(pliThumbPx, Math.round(slotH * 0.18))),
+            });
+            const pliPadX = Math.round(typo.pt(6));
+            const pliPadY = Math.round(typo.pt(3.5));
+            const itemGap = Math.round(typo.pt(6));
+            const qtyGap = Math.round(typo.pt(3));
+            ctx.font = themeCanvasFont(theme, 700, pliQtyPx);
+            const measuredItems = pli.map((entry: any, pi: number) => {
+              const dim = pliLayout.items[pi] || { width: pliThumbPx, height: pliThumbPx };
+              const qtyLabel = `${entry.qty}×`;
+              const qtyW = Math.ceil(ctx.measureText(qtyLabel).width);
+              const guide = state.showSizeGuides ? getActualSizeGuide(entry.part.p) : null;
+              const guideH = guide ? Math.max(10, Math.round(typo.pt(10))) : 0;
+              const topW = dim.width + qtyGap + qtyW + (pdfConfusable.has(entry.part.c) ? 10 : 0);
+              const guideW = guide ? Math.min(54, Math.max(18, guide.lengthL * typo.pt(3.8))) + 16 : 0;
+              return {
+                entry,
+                thumbUrl: thumbInfos[pi].url,
+                tw: dim.width,
+                th: dim.height,
+                qtyLabel,
+                qtyW,
+                guide,
+                guideH,
+                colW: Math.max(topW, guideW),
+                rowH: Math.max(dim.height, pliQtyPx + 2) + (guideH > 0 ? guideH + 3 : 0),
+              };
+            });
+            const rawContentW = measuredItems.reduce((acc: number, it: any) => acc + it.colW, 0) + itemGap * Math.max(0, measuredItems.length - 1);
+            const fitFactor = rawContentW + pliPadX * 2 > maxPliBoxW
+              ? Math.max(0.5, (maxPliBoxW - pliPadX * 2) / Math.max(1, rawContentW))
+              : 1.0;
+            const pliBoxW = Math.min(maxPliBoxW, Math.round(rawContentW * fitFactor + pliPadX * 2));
+            const maxRowH = Math.max(pliH - pliPadY * 2, ...measuredItems.map((it: any) => Math.round(it.rowH * fitFactor)));
+            const pliBoxH = Math.min(Math.round(slotH * 0.24), Math.max(pliH, maxRowH + pliPadY * 2));
+
+            drawRRect(pliX, pliY, pliBoxW, pliBoxH, pliRadius);
+            ctx.fillStyle = theme.pliBg;
+            ctx.fill();
+            ctx.strokeStyle = theme.pliBorder; ctx.lineWidth = 1.25;
+            ctx.stroke();
+
+            let cursorX = pliX + pliPadX;
+            const effQtyPx = Math.max(7, Math.round(pliQtyPx * fitFactor));
+            for (let pi = 0; pi < measuredItems.length; pi++) {
+              const it = measuredItems[pi];
+              const im = await loadImgPromise(it.thumbUrl);
+              const tw = Math.max(6, Math.round(it.tw * fitFactor));
+              const th = Math.max(6, Math.round(it.th * fitFactor));
+              const colW = Math.round(it.colW * fitFactor);
+              const topAreaH = pliBoxH - pliPadY * 2 - (it.guide ? Math.round((it.guideH + 3) * fitFactor) : 0);
+              const imgY = pliY + pliPadY + Math.max(0, Math.round((topAreaH - th) / 2));
+              drawContain(ctx, im, cursorX, imgY, tw, th);
+              const qtyX = cursorX + tw + Math.max(2, Math.round(qtyGap * fitFactor));
+              const qtyY = pliY + pliPadY + Math.max(0, Math.round((topAreaH - effQtyPx) / 2));
+              ctx.fillStyle = theme.text; ctx.font = themeCanvasFont(theme, 700, effQtyPx);
+              ctx.fillText(it.qtyLabel, qtyX, qtyY);
+              if (pdfConfusable.has(it.entry.part.c)) {
+                const cInfoPdf = resolveColorInfo(it.entry.part.c) || COLORS[71];
+                const dotX = qtyX + Math.round(it.qtyW * fitFactor) + 5;
+                const dotY = qtyY + Math.round(effQtyPx * 0.5);
                 ctx.save();
                 ctx.beginPath();
-                ctx.arc(dotX, dotY, 4, 0, Math.PI * 2);
+                ctx.arc(dotX, dotY, 3.5, 0, Math.PI * 2);
                 ctx.fillStyle = cInfoPdf.hex;
                 ctx.fill();
                 ctx.strokeStyle = '#1e293b';
@@ -1714,14 +1766,15 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
                 ctx.stroke();
                 ctx.restore();
               }
-              if (guide) {
-                const gCol = (resolveColorInfo(pli[pi].part.c) || COLORS[71]).hex;
-                const silW = Math.min(itemW * 0.54, Math.max(16, guide.lengthL * typo.pt(3.8)));
-                const silH = Math.max(6, Math.round(typo.pt(guide.kind === 'liftarm' || guide.kind === 'technic_brick' ? 6.5 : 4.5)));
-                const gy = pliY + pliH - silH - 4;
-                draw1to1SilhouetteCanvas(ctx, guide, ix + 2, gy, silW, silH, gCol);
-                drawLengthBadgeCanvas(ctx, guide, ix + silW + 10, gy + silH / 2, Math.max(11, Math.round(typo.pt(9.5))));
+              if (it.guide) {
+                const gCol = (resolveColorInfo(it.entry.part.c) || COLORS[71]).hex;
+                const silW = Math.min(colW - 14, Math.max(14, it.guide.lengthL * typo.pt(3.8) * fitFactor));
+                const silH = Math.max(5, Math.round(typo.pt(it.guide.kind === 'liftarm' || it.guide.kind === 'technic_brick' ? 6.5 : 4.5) * fitFactor));
+                const gy = pliY + pliBoxH - pliPadY - silH;
+                draw1to1SilhouetteCanvas(ctx, it.guide, cursorX + 1, gy, silW, silH, gCol);
+                drawLengthBadgeCanvas(ctx, it.guide, cursorX + silW + 9, gy + silH / 2, Math.max(9, Math.round(typo.pt(9.5) * fitFactor)));
               }
+              cursorX += colW + Math.round(itemGap * fitFactor);
             }
             if (state.showSizeGuides && pli.length >= 2) {
               const seen1to1 = new Map<any, any>();
@@ -1733,7 +1786,6 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
                   seen1to1.set(k, { badge: g, colorHex: (resolveColorInfo(entry.part.c) || COLORS[71]).hex });
                 }
               }
-              const pliBoxW = pli.length * itemW + 10;
               if (seen1to1.size >= 2 && pliX + pliBoxW + 110 < sx + slotW - st.slotPad) {
                 drawMultiPart1to1CardCanvas(
                   ctx,

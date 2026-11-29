@@ -72,3 +72,9 @@ Every mechanism below is implemented using **pure physical, geometric, and perce
 - **Chiral Mirrored Subassembly Badges & Radial Completion Starbursts**: Wired `detectMirroredSubassemblyPairs` (cached via `getMirroredSubassemblyMap`) to display `⇄ Mirror L/R` pills on mirrored submodel intros (Live DOM + PDF), wired `shouldShowGhostSubmodelPreview` on inline callouts, and wired `detectRadialSymmetricCompletion` to trigger soft completion starbursts on rotationally symmetric ring steps (Live DOM + PDF).
 - **Vertical Exploded-Stack Auto-Spacing**: Wired `detectVerticalStackColumn` into `getBaseDefaultPartOffsets` as a clean geometric fallback for 2–4 layer vertical sub-stacks.
 
+### 2.13 True Physical-Scale Proportional Inline PLI ([`src/engine/pliProportional.ts`](../src/engine/pliProportional.ts))
+- **Exact Orthographic Projected Thumbnails**: `getPliThumbInfo` renders each part into a tight-fit, aspect-matched WebGL canvas at the canonical PLI angle (`az=32°`, `el=22°`) via `computePliThumbCanvasSpec`, recording the exact orthographic frustum extents `(projW, projH)` in LDU (`frustumW / frustumH === canvasW / canvasH`).
+- **Shared Physical Scale (`px / LDU`)**: `computeProportionalPliLayout` renders every piece in a step's inline parts list at a single shared physical scale (consistent across steps at nominal `PLI_NOMINAL_REF_LDU = 48`), uniformly scaling down only when an oversized piece exceeds slot bounds and applying a gentle minimum legibility floor only for tiny parts paired with extreme giant pieces.
+- **Default ON + Multi-Surface Parity**: Enabled by default (`proportionalPli: true` in `ThemeStyleOptions`) with a **Proportional Parts List** toggle (`#toggleProportionalPli`) in Style options, with full parity across Live DOM preview, PDF export, Print CSS, and Interactive 3D HTML export.
+
+

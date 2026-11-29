@@ -569,6 +569,14 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await page.locator('.step-num-weight-btn[data-step-num-weight="800"]').click();
     await expect(page.locator('.step-num-weight-btn[data-step-num-weight="800"]')).toHaveAttribute('aria-pressed', 'true');
 
+    // Verify Proportional Parts List toggle is on by default and interactive
+    await expect(page.locator('#toggleProportionalPli')).toBeVisible();
+    await expect(page.locator('#toggleProportionalPli')).toBeChecked();
+    await page.locator('#toggleProportionalPli').click();
+    await expect(page.locator('#toggleProportionalPli')).not.toBeChecked();
+    await page.locator('#toggleProportionalPli').click();
+    await expect(page.locator('#toggleProportionalPli')).toBeChecked();
+
     // Verify Attachment Starburst toggle is off by default and interactive
     await expect(page.locator('#toggleAttachmentStarburst')).toBeVisible();
     await expect(page.locator('#toggleAttachmentStarburst')).not.toBeChecked();

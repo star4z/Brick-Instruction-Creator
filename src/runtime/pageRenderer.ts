@@ -15,6 +15,7 @@ import { hasStepPageBreak } from '../engine/pageBreaks';
 import { computePageDividerLines, computePageSlotRects, resolveEffectiveStepBorderStyle, resolvePageNumberSide } from '../engine/pageLayout';
 import { computeStepPreviewPartSignature } from '../engine/overviewPreviews';
 import { computeBomCellTypography, computeBomTableColumns, computeBomTableTypography, getEnabledBomFields } from '../engine/partsList';
+import { computeProportionalPliLayout } from '../engine/pliProportional';
 import { getEditModeButtonLabel, getVisibleModeTabs, migratePageInsertsToSteps, resolveModeForPage } from '../engine/stepToolbar';
 import { formatShortcutTooltip, getEffectiveShortcut } from '../engine/keyboardShortcuts';
 import { clampRenderDimensions, computeCoverHeroRenderSize, computeMinifigDiagramRenderSize, computeStepSlotRenderSize } from '../engine/stepRenderResolution';
@@ -61,6 +62,7 @@ export function createPageRenderer(deps: Record<string, any>) {
     getMinifigThumb,
     getMirroredSubassemblyMap,
     getPliThumb,
+    getPliThumbInfo,
     getPoseOverlayOptsForStep,
     getPreviousPartsForStep,
     getRenderNewPartsForStep,
@@ -1983,19 +1985,20 @@ function renderAll(renderOpts: any = {}) {
                     return { colorId: it.part.c, hex: ci.hex, name: ci.name };
                   }),
                 );
-                const pliSpans = pliSlice.map((it: any) => {
-                  const def = resolvePart(it.part.p);
-                  return Math.max(20, (def.sx || 1) * 20, (def.sz || 1) * 20, def.h || 24);
+                const thumbInfos = pliSlice.map((it: any) => getPliThumbInfo(it.part));
+                const pliLayout = computeProportionalPliLayout(thumbInfos, {
+                  baseThumbPx: pliThumbPx,
+                  proportional: state.proportionalPli !== false,
+                  maxThumbW: Math.min(Math.round(pliThumbPx * 2.85), Math.max(pliThumbPx, Math.round(estSlotW * 0.42))),
+                  maxThumbH: Math.round(pliThumbPx * 1.95),
                 });
-                const maxPliSpan = Math.max(40, ...pliSpans);
                 return `
                 <div data-drag="pli" data-step="${step.id}" class="draggable-el flex items-center flex-wrap shadow-xs w-fit max-w-full min-w-0 ${isArrangeMode ? 'cursor-move' : ''}" style="gap:${Math.round(typo.pt(5))}px;padding:${Math.round(typo.pt(2.5))}px ${Math.round(typo.pt(6))}px;border-radius:${Math.round(typo.pt(8))}px;background:${theme.pliBg};border:${pliSel ? `2px solid ${theme.accent}` : `1px solid ${theme.pliBorder}`};transform:translate(${pliPos.x}px,${pliPos.y}px) scale(${pliScale});transform-origin:top left;">
                   ${pliSlice.map((item: any, itemIdx: any) => {
                     const anySel = isPartsMode && item.ids.some((id: any) => state.selectedPartIds.has(id));
-                    const thumb = getPliThumb(item.part);
+                    const thumb = thumbInfos[itemIdx].url;
                     const guideRingPx = Math.max(12, Math.round(st.pliGuideFont * 1.45));
-                    const relFactor = Math.max(0.72, Math.min(1.22, 0.72 + 0.5 * Math.pow(pliSpans[itemIdx] / maxPliSpan, 0.65)));
-                    const scaledThumbPx = Math.round(pliThumbPx * relFactor);
+                    const itemDim = pliLayout.items[itemIdx] || { width: pliThumbPx, height: pliThumbPx };
                     const isConfusable = confusableColors.has(item.part.c);
                     const cInfoPli = resolveColorInfo(item.part.c) || COLORS[71];
                     const confusableBadge = isConfusable
@@ -2003,7 +2006,7 @@ function renderAll(renderOpts: any = {}) {
                       : '';
                     return `<button type="button" data-pli-ids="${item.ids.join(',')}" data-step="${step.id}" class="pli-chip flex flex-col items-center rounded-lg transition ${isPartsMode ? 'cursor-pointer' : ''} ${anySel ? 'ring-2 ring-[var(--primary)] bg-[var(--primary-soft)]' : ''}" style="padding:${Math.round(typo.pt(1.5))}px ${Math.round(typo.pt(2))}px" title="${escHtml(resolvePart(item.part.p).name)}">
                       <div class="flex items-center font-bold" style="gap:${Math.round(typo.pt(2.5))}px;font-size:${pliQtyPx}px">
-                        <img src="${thumb}" style="width:${scaledThumbPx}px;height:${scaledThumbPx}px" class="shrink-0 object-contain pointer-events-none" />
+                        <img src="${thumb}" style="width:${itemDim.width}px;height:${itemDim.height}px" class="shrink-0 object-contain pointer-events-none" />
                         <span>${item.qty}×</span>
                         ${confusableBadge}
                       </div>

@@ -15,6 +15,8 @@
  * - Direct link back to Brick Instruction Creator
  */
 
+import { computeProportionalPliLayout, PLI_NOMINAL_REF_LDU } from '../engine/pliProportional';
+
 export const DEFAULT_EDITOR_URL = 'https://star4z.github.io/Brick-Instruction-Creator/';
 export const TOOL_DISPLAY_NAME = 'Brick Instruction Creator';
 
@@ -106,6 +108,10 @@ export interface InteractivePliEntry {
   lengthBadge?: { label: string; shape: 'circle' | 'square' } | null;
   /** True when this PLI entry represents a completed submodel being attached. */
   isSubmodel?: boolean;
+  /** Projected orthographic frustum width in LDU for proportional PLI sizing. */
+  projW?: number;
+  /** Projected orthographic frustum height in LDU for proportional PLI sizing. */
+  projH?: number;
 }
 
 export interface InteractiveArrowSpec {
@@ -248,6 +254,8 @@ export interface InteractiveHtmlPayload {
   fadeOpacity: number;
   /** When true, renders instruction steps with flat unlit colors (no lighting or specular shading). */
   unlit?: boolean;
+  /** When true (default), renders inline PLI thumbnails proportionally to real physical part dimensions. */
+  proportionalPli?: boolean;
   /** When true, omits the static no-JS Quick Look HTML cards (used for live in-app preview). */
   skipStaticFallback?: boolean;
   prototypes: InteractivePartPrototype[];
@@ -364,14 +372,24 @@ function buildStaticFallbackHtml(payload: InteractiveHtmlPayload, safeEditorUrl:
   for (const pg of payload.pages) {
     if (pg.kind === 'steps' && pg.steps && pg.steps.length > 0) {
       for (const st of pg.steps) {
+        const sfPropActive = payload.proportionalPli !== false && st.pli && st.pli.some((p) => !p.isSubmodel && p.projW && p.projH);
+        const sfLayout = sfPropActive && st.pli
+          ? computeProportionalPliLayout(
+              st.pli.map((p) => ({ projW: p.projW || 48, projH: p.projH || 48 })),
+              { baseThumbPx: 32, proportional: true },
+            )
+          : null;
         const pliHtml =
           st.pli && st.pli.length > 0
             ? `<div class="sf-pli">${st.pli
                 .map(
-                  (p) =>
-                    `<div class="sf-pli-item">${
-                      sanitizeExportImageUrl(p.thumb) ? `<img loading="lazy" src="${sanitizeExportImageUrl(p.thumb)}" alt="${escapeHtmlText(p.name)}" />` : ''
-                    }<div><strong>${p.qty}×</strong>${wordless ? '' : `<span>${escapeHtmlText(p.partId.toUpperCase())}</span>`}</div></div>`,
+                  (p, idx) => {
+                    const dim = !p.isSubmodel && sfLayout ? sfLayout.items[idx] : null;
+                    const imgStyle = dim ? ` style="width:${dim.width}px;height:${dim.height}px"` : '';
+                    return `<div class="sf-pli-item">${
+                      sanitizeExportImageUrl(p.thumb) ? `<img loading="lazy" src="${sanitizeExportImageUrl(p.thumb)}"${imgStyle} alt="${escapeHtmlText(p.name)}" />` : ''
+                    }<div><strong>${p.qty}×</strong>${wordless ? '' : `<span>${escapeHtmlText(p.partId.toUpperCase())}</span>`}</div></div>`;
+                  },
                 )
                 .join('')}</div>`
             : '';
@@ -2179,14 +2197,43 @@ ${staticFallbackHtml}
           '</span>'
         : '';
       const pliHtml = showPli && step.pli && step.pli.length > 0
-        ? '<div class="pli-panel' + (isSubStep ? ' is-submodel' : '') + '"><div class="pli-grid">' + step.pli.map(p =>
-            '<div class="pli-item' + (p.isSubmodel ? ' is-submodel' : '') + '">' +
-              (p.thumb ? '<img src="' + p.thumb + '" alt="' + esc(p.name) + '" />' : '') +
-              '<div><div class="pli-qty">' + p.qty + '×' +
-              (p.lengthBadge ? ' <span style="display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 3px;font-size:10px;font-weight:800;border:1.2px solid currentColor;border-radius:' + (p.lengthBadge.shape === 'circle' ? '999px' : '3px') + ';margin-left:2px">' + esc(p.lengthBadge.label) + '</span>' : '') +
-              '</div>' + (isWordless || p.isSubmodel ? '' : '<div class="pli-id">' + esc(p.partId.toUpperCase()) + '</div>') + '</div>' +
-            '</div>'
-          ).join('') + '</div></div>'
+        ? (() => {
+            const useProp = DATA.proportionalPli !== false && step.pli.some(p => !p.isSubmodel && p.projW && p.projH);
+            const basePx = 30;
+            const maxWCap = Math.round(basePx * 2.85);
+            const maxHCap = Math.round(basePx * 1.95);
+            const minLong = Math.max(12, Math.round(basePx * 0.42));
+            let pxPerLdu = basePx / ${PLI_NOMINAL_REF_LDU};
+            if (useProp) {
+              let maxPW = 0, maxPH = 0;
+              for (let i = 0; i < step.pli.length; i++) {
+                const it = step.pli[i];
+                if (it.isSubmodel) continue;
+                const pw = Math.max(12, Number(it.projW) || 24);
+                const ph = Math.max(12, Number(it.projH) || 24);
+                if (pw > maxPW) maxPW = pw;
+                if (ph > maxPH) maxPH = ph;
+              }
+              if (maxPW > 0 && maxPW * pxPerLdu > maxWCap) pxPerLdu = maxWCap / maxPW;
+              if (maxPH > 0 && maxPH * pxPerLdu > maxHCap) pxPerLdu = maxHCap / maxPH;
+            }
+            return '<div class="pli-panel' + (isSubStep ? ' is-submodel' : '') + '"><div class="pli-grid">' + step.pli.map(p => {
+              let imgStyle = '';
+              if (useProp && !p.isSubmodel && p.projW && p.projH) {
+                let w = Math.max(12, Number(p.projW)) * pxPerLdu;
+                let h = Math.max(12, Number(p.projH)) * pxPerLdu;
+                const longest = Math.max(w, h);
+                if (longest < minLong && longest > 0) { const b = minLong / longest; w *= b; h *= b; }
+                imgStyle = ' style="width:' + Math.max(8, Math.round(w)) + 'px;height:' + Math.max(8, Math.round(h)) + 'px"';
+              }
+              return '<div class="pli-item' + (p.isSubmodel ? ' is-submodel' : '') + '">' +
+                (p.thumb ? '<img src="' + p.thumb + '"' + imgStyle + ' alt="' + esc(p.name) + '" />' : '') +
+                '<div><div class="pli-qty">' + p.qty + '×' +
+                (p.lengthBadge ? ' <span style="display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 3px;font-size:10px;font-weight:800;border:1.2px solid currentColor;border-radius:' + (p.lengthBadge.shape === 'circle' ? '999px' : '3px') + ';margin-left:2px">' + esc(p.lengthBadge.label) + '</span>' : '') +
+                '</div>' + (isWordless || p.isSubmodel ? '' : '<div class="pli-id">' + esc(p.partId.toUpperCase()) + '</div>') + '</div>' +
+              '</div>';
+            }).join('') + '</div></div>';
+          })()
         : '';
       const showRot = Boolean(step.rotationCue || (step.rotationCueKind && step.rotationCueKind !== 'none'));
       const metaInner =

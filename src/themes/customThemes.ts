@@ -195,6 +195,7 @@ export interface ThemeStyleOptions {
   outlineLineWeight: LineWeightId;
   showRotCues: boolean;
   showSizeGuides: boolean;
+  proportionalPli: boolean;
   showAttachmentStarburst: boolean;
   showMinifig1to1: boolean;
   stepBorderStyle: StepBorderStyle;
@@ -224,6 +225,7 @@ export const THEME_STYLE_OPTION_KEYS: Array<keyof ThemeStyleOptions> = [
   'outlineLineWeight',
   'showRotCues',
   'showSizeGuides',
+  'proportionalPli',
   'showAttachmentStarburst',
   'showMinifig1to1',
   'stepBorderStyle',
@@ -253,6 +255,7 @@ export const DEFAULT_THEME_STYLE_OPTIONS: ThemeStyleOptions = {
   outlineLineWeight: 'medium',
   showRotCues: true,
   showSizeGuides: true,
+  proportionalPli: true,
   showAttachmentStarburst: false,
   showMinifig1to1: false,
   stepBorderStyle: 'lines',
@@ -334,6 +337,7 @@ export function normalizeThemeStyleOptions(
     outlineLineWeight: sanitizeLineWeight(r.outlineLineWeight, sanitizeLineWeight(fb.outlineLineWeight, 'medium')),
     showRotCues: bool('showRotCues'),
     showSizeGuides: bool('showSizeGuides'),
+    proportionalPli: bool('proportionalPli'),
     showAttachmentStarburst: bool('showAttachmentStarburst'),
     showMinifig1to1: bool('showMinifig1to1'),
     stepBorderStyle,
@@ -399,6 +403,7 @@ export interface ManualTheme {
   outlineLineWeight?: LineWeightId;
   showRotCues?: boolean;
   showSizeGuides?: boolean;
+  proportionalPli?: boolean;
   showAttachmentStarburst?: boolean;
   showMinifig1to1?: boolean;
   stepBorderStyle?: StepBorderStyle;
