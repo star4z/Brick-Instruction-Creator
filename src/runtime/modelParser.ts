@@ -60,6 +60,7 @@ import {
 import {
   analyzeTiltedHingedAssemblies,
 } from '../engine/hingedAssembly';
+import { analyzeSnotAppendages } from '../engine/snotAppendage';
 import { buildSmartAutoPageContext } from '../engine/pageLayout';
 import { COLORS, isBrickLinkTorsoAssemblyId, normId, resolveColorInfo } from './catalog';
 import { R_ID, hexToRgb255, m3v, mat3Mul, xformNorm, xformPt } from './math3d';
@@ -1030,6 +1031,30 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
 
   const fastenerGuards = createHorizontalFastenerGuards(boxes, adj, roles, belowMap);
   const verticalSandwichGuards = createVerticalSandwichGuards(boxes, adj, roles, claddingFlags, undefined, subBoxes, smoothTopFlags);
+  const snotAppendages = analyzeSnotAppendages(
+    canonicalParts.map((p: any, i: any) => {
+      const def = resolvePart(p.p);
+      return {
+        index: i,
+        partId: normId(p.p),
+        partName: def?.name || '',
+        shape: def?.shape,
+        role: roles[i],
+        m: p.m || R_ID,
+        box: boxes[i],
+        isCladding: claddingFlags[i],
+        hasChildren: Boolean(p.children && p.children.length > 0),
+      };
+    }),
+    adj,
+    belowMap,
+  );
+  for (const [idx, effY] of snotAppendages.deferredLayerY.entries()) {
+    if (effY > layerY[idx]) layerY[idx] = effY;
+  }
+  for (const [capIdx, supIdx] of snotAppendages.overheadCapPrereqPairs) {
+    if (!belowMap[capIdx].includes(supIdx)) belowMap[capIdx].push(supIdx);
+  }
   const subDescriptors = canonicalParts.map((p: any, i: any) => ({
     index: i,
     partId: normId(p.p),
@@ -1646,7 +1671,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
     if (placed.size === 0) {
       const coreNonDup = Array.from<any>(remaining).filter((i: any) => !localPartToDup.has(i) && !localPartToInlineSub.has(i));
       const basePool = coreNonDup.length > 0 ? coreNonDup : Array.from<any>(remaining);
-      const nonWheels = basePool.filter((i: any) => roles[i] !== 'wheel' && roles[i] !== 'pin' && !claddingFlags[i] && !belowMap[i].some((u: any) => remaining.has(u)));
+      const nonWheels = basePool.filter((i: any) => roles[i] !== 'wheel' && roles[i] !== 'pin' && !claddingFlags[i] && !snotAppendages.deferredLayerY.has(i) && !belowMap[i].some((u: any) => remaining.has(u)));
       const pool = nonWheels.length > 0 ? nonWheels : basePool;
       pool.sort((a: any, b: any) => layerY[a] - layerY[b]);
       const minY = layerY[pool[0]];
@@ -1669,6 +1694,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
       };
       const baseUnblocked = rawFrontier.filter((i: any) => {
         if (isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, placedBeforeStep)) return false;
+        if (snotAppendages.isWaitingForAnchors(i, placedBeforeStep, remaining)) return false;
         const dup = localPartToDup.get(i);
         if (dup) {
           const instIndices = dup.group.instances[dup.instIdx];
@@ -1706,7 +1732,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
       } else if (baseUnblocked.length > 0) {
         frontier = baseUnblocked;
       } else {
-        const claddingReady = rawFrontier.filter((i: any) => !isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, placedBeforeStep));
+        const claddingReady = rawFrontier.filter((i: any) => !isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, placedBeforeStep) && !snotAppendages.isWaitingForAnchors(i, placedBeforeStep, remaining));
         frontier = claddingReady.length > 0 ? claddingReady : rawFrontier;
       }
       if (frontier.length === 0) frontier = Array.from<any>(remaining).sort((a: any, b: any) => layerY[a] - layerY[b]);
@@ -1873,6 +1899,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
           const isOverhangPartner = Boolean(overhangSupportPartners && overhangSupportPartners.has(i));
           if (Math.abs(layerY[i] - anchorY) > (isOverhangPartner ? 24.5 : 12)) return false;
           if (!isOverhangPartner && isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, supportSet)) return false;
+          if (!isOverhangPartner && snotAppendages.isWaitingForAnchors(i, supportSet, remaining)) return false;
           if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
           if (verticalSandwichGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
           if (placedBeforeStep.size > 0) {
@@ -2902,6 +2929,34 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
     const { belowMap } = buildVerticalPrereqMap(boxes, adj, roles, claddingFlags, scopeIndices, subBoxes, smoothTopFlags);
     const fastenerGuards = createHorizontalFastenerGuards(boxes, adj, roles, belowMap, scopeIndices);
     const verticalSandwichGuards = createVerticalSandwichGuards(boxes, adj, roles, claddingFlags, scopeIndices, subBoxes, smoothTopFlags);
+    const snotInputs = new Map<number, any>();
+    for (const gi of scopeIndices) {
+      const p = parts[gi];
+      const def = resolvePart(p.p);
+      snotInputs.set(gi, {
+        index: gi,
+        partId: normId(p.p),
+        partName: def?.name || '',
+        shape: def?.shape,
+        role: roles[gi],
+        m: p.m || R_ID,
+        box: boxes[gi],
+        isCladding: claddingFlags[gi],
+        hasChildren: Boolean(p.children && p.children.length > 0),
+      });
+    }
+    const snotAppendages = analyzeSnotAppendages(snotInputs, adj, belowMap, scopeIndices);
+    const scopeLayerY = snotAppendages.deferredLayerY.size > 0 ? layerY.slice() : layerY;
+    const scopeDescriptors = snotAppendages.deferredLayerY.size > 0 ? allPartDescriptors.slice() : allPartDescriptors;
+    for (const [gi, effY] of snotAppendages.deferredLayerY.entries()) {
+      if (effY > scopeLayerY[gi]) {
+        scopeLayerY[gi] = effY;
+        scopeDescriptors[gi] = { ...allPartDescriptors[gi], layerY: effY };
+      }
+    }
+    for (const [capIdx, supIdx] of snotAppendages.overheadCapPrereqPairs) {
+      if (!belowMap[capIdx].includes(supIdx)) belowMap[capIdx].push(supIdx);
+    }
     const scopeBounds = computeBoundsFromBoxes(scopeIndices.map((i: any) => boxes[i]));
     let builtBounds = prePlacedSet.size > 0
       ? computeBoundsFromBoxes(Array.from<any>(prePlacedSet).map((i: any) => boxes[i]))
@@ -2955,14 +3010,14 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       if (placed.size === 0) {
         const coreNonInline = Array.from<any>(remaining).filter((i: any) => !scopePartToInlineSub.has(i));
         const basePool = coreNonInline.length > 0 ? coreNonInline : Array.from<any>(remaining);
-        const nonWheels = basePool.filter((i: any) => roles[i] !== 'wheel' && roles[i] !== 'pin' && !claddingFlags[i] && !belowMap[i].some((u: any) => remaining.has(u)));
+        const nonWheels = basePool.filter((i: any) => roles[i] !== 'wheel' && roles[i] !== 'pin' && !claddingFlags[i] && !snotAppendages.deferredLayerY.has(i) && !belowMap[i].some((u: any) => remaining.has(u)));
         const pool = nonWheels.length > 0 ? nonWheels : basePool;
-        pool.sort((a: any, b: any) => layerY[a] - layerY[b]);
-        const minY = layerY[pool[0]];
-        const lowBand = pool.filter((i: any) => layerY[i] <= minY + 32);
+        pool.sort((a: any, b: any) => scopeLayerY[a] - scopeLayerY[b]);
+        const minY = scopeLayerY[pool[0]];
+        const lowBand = pool.filter((i: any) => scopeLayerY[i] <= minY + 32);
         lowBand.sort((a: any, b: any) => {
-          const sa = (roles[a] === 'structural' || roles[a] === 'wheel_holder' ? 50 : 0) + adj[a].length * 6 - (layerY[a] - minY) * 0.8;
-          const sb = (roles[b] === 'structural' || roles[b] === 'wheel_holder' ? 50 : 0) + adj[b].length * 6 - (layerY[b] - minY) * 0.8;
+          const sa = (roles[a] === 'structural' || roles[a] === 'wheel_holder' ? 50 : 0) + adj[a].length * 6 - (scopeLayerY[a] - minY) * 0.8;
+          const sb = (roles[b] === 'structural' || roles[b] === 'wheel_holder' ? 50 : 0) + adj[b].length * 6 - (scopeLayerY[b] - minY) * 0.8;
           return sb - sa;
         });
         frontier = lowBand;
@@ -2976,6 +3031,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         };
         const baseUnblocked = rawFrontier.filter((i: any) => {
           if (isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, placedBeforeStep)) return false;
+          if (snotAppendages.isWaitingForAnchors(i, placedBeforeStep, remaining)) return false;
           const inl = scopePartToInlineSub.get(i);
           if (inl) {
             const mSet = scopeInlineMemberSets.get(inl.id);
@@ -3003,21 +3059,21 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         } else if (baseUnblocked.length > 0) {
           frontier = baseUnblocked;
         } else {
-          const readyFrontier = rawFrontier.filter((i: any) => !isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, placedBeforeStep));
+          const readyFrontier = rawFrontier.filter((i: any) => !isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, placedBeforeStep) && !snotAppendages.isWaitingForAnchors(i, placedBeforeStep, remaining));
           frontier = readyFrontier.length > 0 ? readyFrontier : rawFrontier;
         }
         if (frontier.length === 0) {
-          frontier = Array.from<any>(remaining).sort((a: any, b: any) => layerY[a] - layerY[b]);
+          frontier = Array.from<any>(remaining).sort((a: any, b: any) => scopeLayerY[a] - scopeLayerY[b]);
         }
         const uprightInFrontier = frontier.filter((i: any) => !isStrictDeckUndersidePart(i, boxes, adj, placedBeforeStep));
         if (uprightInFrontier.length > 0 && uprightInFrontier.length < frontier.length) {
           let minUnderY = Infinity;
           for (const i of frontier) {
-            if (isStrictDeckUndersidePart(i, boxes, adj, placedBeforeStep) && layerY[i] < minUnderY) {
-              minUnderY = layerY[i];
+            if (isStrictDeckUndersidePart(i, boxes, adj, placedBeforeStep) && scopeLayerY[i] < minUnderY) {
+              minUnderY = scopeLayerY[i];
             }
           }
-          const uprightNearBand = uprightInFrontier.filter((i: any) => layerY[i] <= minUnderY + 32);
+          const uprightNearBand = uprightInFrontier.filter((i: any) => scopeLayerY[i] <= minUnderY + 32);
           if (uprightNearBand.length > 0) {
             frontier = uprightNearBand;
           }
@@ -3026,7 +3082,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         const avoidableOverhangSet = new Set<any>();
         const isScopeExcluded = (idx: number) => scopePartToInlineSub.has(idx);
         for (const idx of frontier) {
-          const sku = allPartDescriptors[idx].sku;
+          const sku = scopeDescriptors[idx].sku;
           skuCountsInBand.set(sku, (skuCountsInBand.get(sku) || 0) + 1);
           if (
             hasAvoidableOverhang(idx, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags) ||
@@ -3036,7 +3092,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           }
         }
         const refBounds = builtBounds || scopeBounds;
-        frontier.sort((a: any, b: any) => compareFrontierCandidates(allPartDescriptors[a], allPartDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet));
+        frontier.sort((a: any, b: any) => compareFrontierCandidates(scopeDescriptors[a], scopeDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet));
       }
 
       const anchor = frontier[0];
@@ -3078,7 +3134,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         continue;
       }
 
-      const anchorY = layerY[anchor];
+      const anchorY = scopeLayerY[anchor];
       const anchorConnectedToPrev = placedBeforeStep.size > 0 && adj[anchor].some((nb: any) => placedBeforeStep.has(nb));
       const anchorIsStrictUnderside = placedBeforeStep.size > 0 && isStrictDeckUndersidePart(anchor, boxes, adj, placedBeforeStep);
       const isScopeExcluded = (idx: number) => scopePartToInlineSub.has(idx);
@@ -3094,7 +3150,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         : undefined;
       const stepIndices = selectDynamicStepIndices({
         anchor,
-        parts: allPartDescriptors,
+        parts: scopeDescriptors,
         getEligibleCandidates: (placedInStep: any) => {
           const supportSet = placedBeforeStep.size > 0 ? placedBeforeStep : placedInStep;
           return Array.from<any>(remaining).filter((i: any) => {
@@ -3102,7 +3158,8 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             if (scopePartToInlineSub.has(i)) return false;
             const isOverhangPartner = Boolean(overhangSupportPartners && overhangSupportPartners.has(i));
             if (!isOverhangPartner && isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, supportSet)) return false;
-            if (Math.abs(layerY[i] - anchorY) > (isOverhangPartner ? 24.5 : 12)) return false;
+            if (!isOverhangPartner && snotAppendages.isWaitingForAnchors(i, supportSet, remaining)) return false;
+            if (Math.abs(scopeLayerY[i] - anchorY) > (isOverhangPartner ? 24.5 : 12)) return false;
             if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
             if (verticalSandwichGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
             if (placedBeforeStep.size > 0) {
@@ -4242,8 +4299,8 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
     const secBoxes = hasHingeTilt ? boxes.slice() : boxes;
     const secSubBoxes = hasHingeTilt ? subBoxes.slice() : subBoxes;
     const secAdj = (hasHingeTilt || rawHingePlan.allBasePrereqPairs.length > 0) ? adj.map((a: any) => a.slice()) : adj;
-    const secLayerY = hasHingeTilt ? layerY.slice() : layerY;
-    const secDescriptors = hasHingeTilt ? allPartDescriptors.slice() : allPartDescriptors;
+    let secLayerY = hasHingeTilt ? layerY.slice() : layerY;
+    let secDescriptors = hasHingeTilt ? allPartDescriptors.slice() : allPartDescriptors;
 
     if (hasHingeTilt) {
       for (const asm of hingeAssemblies) {
@@ -4278,6 +4335,39 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       if (!secAdj[topGi].includes(baseGi)) secAdj[topGi].push(baseGi);
       if (!secAdj[baseGi].includes(topGi)) secAdj[baseGi].push(topGi);
       if (!belowMap[topGi].includes(baseGi)) belowMap[topGi].push(baseGi);
+    }
+
+    const secSnotInputs = new Map<number, any>();
+    for (const gi of indices) {
+      const p = secParts[gi];
+      const def = resolvePart(p.p);
+      secSnotInputs.set(gi, {
+        index: gi,
+        partId: normId(p.p),
+        partName: def?.name || '',
+        shape: def?.shape,
+        role: roles[gi],
+        m: p.m || R_ID,
+        box: secBoxes[gi],
+        isCladding: claddingFlags[gi],
+        hasChildren: Boolean(p.children && p.children.length > 0),
+      });
+    }
+    const secSnotAppendages = analyzeSnotAppendages(secSnotInputs, secAdj, belowMap, indices);
+    if (secSnotAppendages.deferredLayerY.size > 0) {
+      if (!hasHingeTilt) {
+        secLayerY = layerY.slice();
+        secDescriptors = allPartDescriptors.slice();
+      }
+      for (const [gi, effY] of secSnotAppendages.deferredLayerY.entries()) {
+        if (effY > secLayerY[gi]) {
+          secLayerY[gi] = effY;
+          secDescriptors[gi] = { ...secDescriptors[gi], layerY: effY };
+        }
+      }
+    }
+    for (const [capIdx, supIdx] of secSnotAppendages.overheadCapPrereqPairs) {
+      if (!belowMap[capIdx].includes(supIdx)) belowMap[capIdx].push(supIdx);
     }
 
     let curSteps: any[] = [];
@@ -4453,7 +4543,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         : null;
       let frontier: any;
       if (placed.size === 0) {
-        const nonWheels = Array.from<any>(remaining).filter((i: any) => roles[i] !== 'wheel' && roles[i] !== 'pin' && !claddingFlags[i] && !isPartBlockedFromBelow(i, null));
+        const nonWheels = Array.from<any>(remaining).filter((i: any) => roles[i] !== 'wheel' && roles[i] !== 'pin' && !claddingFlags[i] && !secSnotAppendages.deferredLayerY.has(i) && !isPartBlockedFromBelow(i, null));
         const pool = nonWheels.length > 0 ? nonWheels : Array.from<any>(remaining);
         pool.sort((a: any, b: any) => secLayerY[a] - secLayerY[b]);
         const minY = secLayerY[pool[0]];
@@ -4469,6 +4559,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         const emptyStepSet = new Set<any>();
         const baseUnblocked = rawFrontier.filter((i: any) =>
           !isCladdingWaitingForUpperSupport(i, claddingFlags, secBoxes, secAdj, placed)
+          && !secSnotAppendages.isWaitingForAnchors(i, placed, remaining)
           && !isPartBlockedFromBelow(i, isPrereqGrounded)
         );
         const physicalUnblocked = baseUnblocked.filter((i: any) =>
@@ -4486,7 +4577,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         } else if (baseUnblocked.length > 0) {
           frontier = baseUnblocked;
         } else {
-          const claddingReady = rawFrontier.filter((i: any) => !isCladdingWaitingForUpperSupport(i, claddingFlags, secBoxes, secAdj, placed));
+          const claddingReady = rawFrontier.filter((i: any) => !isCladdingWaitingForUpperSupport(i, claddingFlags, secBoxes, secAdj, placed) && !secSnotAppendages.isWaitingForAnchors(i, placed, remaining));
           frontier = claddingReady.length > 0 ? claddingReady : rawFrontier;
         }
         if (frontier.length === 0) {
@@ -4638,6 +4729,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             if (partToDup.has(i)) return false;
             const isOverhangPartner = Boolean(overhangSupportPartners && overhangSupportPartners.has(i));
             if (!isOverhangPartner && isCladdingWaitingForUpperSupport(i, claddingFlags, secBoxes, secAdj, supportSet)) return false;
+            if (!isOverhangPartner && secSnotAppendages.isWaitingForAnchors(i, supportSet, remaining)) return false;
             if (Math.abs(secLayerY[i] - anchorY) > (isOverhangPartner ? 24.5 : 12)) return false;
             if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
             if (verticalSandwichGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;

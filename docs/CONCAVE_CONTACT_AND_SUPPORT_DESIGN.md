@@ -59,3 +59,16 @@ When [`compileDatEntry`](../src/engine/datCompiler.ts) compiles an LDraw `.dat` 
   - Adjacent bricks sitting directly outside the pin's coaxial corridor cannot close **both** axial entrances before the pin is inserted, guaranteeing an open hole entrance for clean horizontal insertion before the final capping brick is placed.
 - **Official LDraw `stud3`/`stud4` anti-stud coordinates (`src/engine/datCompiler.ts`)**:
   - `emitFastAntiStud` and `undersideBoxes` synthesize `stud3`/`stud3a` (`r = 4.0`) and `stud4`/`stud4a` (`rOut = 8.0`, `rIn = 6.0`) over official LDraw local `y = -4..0` (and omit base rim edges on `stud3a`/`stud4a`), so negatively Y-scaled brick/plate anti-studs (`sy = -5` / `-1`) extend strictly downward inside the underside cavity (`y = 4..24` / `4..8`) and never protrude through the top surface between studs.
+
+### 5. Exterior SNOT-Mounted Appendage Deferral (`src/engine/snotAppendage.ts`)
+
+- **Motivation**: When structural SNOT pieces (sideways plates/bricks or cantilevered brackets) hang off floor-level SNOT bricks (such as `11211`, `87087`, `4733`) — e.g. a vehicle's front nose and windshield fascia — their `box.min[1]` often dips below or equals the floor/deck level. Without appendage-aware deferral, those cantilevered pieces enter the build frontier immediately after their floor-level SNOT host brick is placed, hanging awkwardly off the front before the surrounding walls, interior, or upper SNOT anchors exist.
+- **Pure geometric/graph-theoretic detection (`analyzeSnotAppendages`)**:
+  - Identifies sideways parts (`|m[4]| < 0.5`) and propagates SNOT-supported status upward to any upright parts whose direct geometric lower support lies solely inside the SNOT assembly (catching mixed SNOT-rooted assemblies such as an upright window resting on sideways SNOT mounts even if its top meets an upright roof overhang).
+  - Partitions remaining upright parts into the **Primary Upright Core** using vertical-stacking edges (`ovX >= 3 && ovZ >= 3`), so cantilevered brackets/assemblies attached to the core strictly horizontally via SNOT side studs separate cleanly from the core.
+  - Extracts minority connected appendages (`<= 45%` of eligible parts and `< core.size`) that contain sideways part(s) or attach via non-articulated SNOT/bracket hosts, while skipping predominantly sideways-built models (`upright < sideways`) and structural bridges linking two separate major core components.
+- **Cycle-free deferral & overhead-cap prerequisites**:
+  - Computes `prereqAnchors` by excluding core neighbors that transitively depend on the appendage via `belowMap` or sit strictly on top of it (`isOverheadCap`), guaranteeing zero deadlocks.
+  - Emits `overheadCapPrereqPairs` (both `[capIdx, supportIdx]` for roof overhangs and internal `[upper, lower]` stacking pairs inside the appendage) into `belowMap` so overhead roofs never close over an unplaced SNOT window assembly.
+  - Elevates each appendage part's effective `layerY` to `max(clusterMaxY - 4, maxAnchorMaxY + 4)` with a gentle bottom-to-top internal gradient, and blocks frontier entry via `isWaitingForAnchors` across all three step-generation loops (`buildLocalSubmodelSteps`, `buildStepsForIndexList`, `generateSectionSteps`) until all non-dependent upright anchors are placed.
+
