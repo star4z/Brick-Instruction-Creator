@@ -49,6 +49,9 @@ export interface CompiledTexBatch {
 /** Compact WebGL Y-up part-local stud descriptor: [baseX, baseY, baseZ, dirX, dirY, dirZ]. */
 export type LocalStud = readonly [number, number, number, number, number, number];
 
+/** Compact WebGL Y-up part-local clip / click-hinge-fork descriptor: [centerX, centerY, centerZ, gapDirX, gapDirY, gapDirZ] where gapDir points outward through the open clip mouth. */
+export type LocalClip = readonly [number, number, number, number, number, number];
+
 export interface CompiledDatMesh {
   tris: Float32Array;
   norms: Float32Array;
@@ -68,6 +71,10 @@ export interface CompiledDatMesh {
   bottomBox?: LocalBox6;
   /** Local-space outward external stud positions & unit normals (top & SNOT side studs). */
   studs?: LocalStud[];
+  /** Local-space clip / click-hinge-fork cavity centers & unit open-gap directions (pointing out through the open mouth). */
+  clips?: LocalClip[];
+  /** True when the part contains official LDraw click-lock hinge (`clh*`) geared-clip primitives. */
+  hasClickHinge?: boolean;
   /** Optional local-space unit vector pointing from narrow shaft toward wide head/ball/stop on asymmetric headed fasteners. */
   headedShaftDir?: readonly [number, number, number];
   /** Optional per-vertex concave-cavity ambient occlusion (0..255; undefined when no cavities exist). */
@@ -123,6 +130,43 @@ export function normalizeDatRef(raw: string): string {
 // (visible Technic liftarm faces), or stud10/stud15 (visible top studs on 2x2 round parts).
 const FAST_ANTI_STUD_RE = /^(stud3|stud3a|stud4|stud4a)$/;
 const EXTRA_OUTER_STUD_RE = /^(stud10|stud15|stud20|studel|stud2el)$/;
+const CLH_PRIM_RE = /^clh(?:\d|[-a-z])/;
+
+/**
+ * Official LDraw clip primitive cavity centers and outward open-gap unit vectors
+ * (in LDraw Y-down primitive local space).
+ */
+const CLIP_PRIM_SPEC: Readonly<Record<string, { c: readonly [number, number, number]; g: readonly [number, number, number] }>> = {
+  clip1:  { c: [0, 0, 0],   g: [0, 0, -1] },
+  clip2:  { c: [0, 0, -10], g: [0, 0, -1] },
+  clip3:  { c: [0, 2, 0],   g: [0, 0, -1] },
+  clip4:  { c: [0, 0, 0],   g: [0, 0, 1] },
+  clip5:  { c: [0, 0, 0],   g: [0, 0, -1] },
+  clip6:  { c: [0, 2, 0],   g: [0, 0, -1] },
+  clip7:  { c: [0, 0, 0],   g: [0, 0, -1] },
+  clip8:  { c: [0, -6, 0],  g: [0, -1, 0] },
+  clip9:  { c: [0, 0, -10], g: [0, 0, -1] },
+  clip10: { c: [0, 0, -10], g: [0, 0, -1] },
+  clip11: { c: [0, -6, 0],  g: [0, -1, 0] },
+  clip12: { c: [0, 0, 0],   g: [0, 0, -1] },
+  clip13: { c: [0, 0, 0],   g: [0, 0, -1] },
+  clip14: { c: [0, 0, -10], g: [0, 0, -1] },
+  clip15: { c: [0, 0, 0],   g: [0, 0, -1] },
+  clip16: { c: [0, 0, 0],   g: [0, 0, -1] },
+};
+
+/**
+ * Official LDraw dual-finger Click Lock Hinge (geared clip) fork cavity centers
+ * and outward open-mouth unit vectors (in LDraw Y-down primitive local space).
+ */
+const CLH_FORK_SPEC: Readonly<Record<string, { c: readonly [number, number, number]; g: readonly [number, number, number] }>> = {
+  clh4:  { c: [0, 0, 4],  g: [0, 0, 1] },
+  clh5:  { c: [0, 0, 10], g: [0, 0, 1] },
+  clh7:  { c: [0, 0, 4],  g: [0, 0, 1] },
+  clh10: { c: [0, 0, 4],  g: [0, 0, 1] },
+  clh11: { c: [0, 0, 4],  g: [0, 0, 1] },
+  clh14: { c: [0, 0, 10], g: [0, 0, 1] },
+};
 const SYNTH_ARC_RE = /^(\d+)-(\d+)(cyli|cylo|cylc|disc|edge|ring\d+|rin\d+|chrd|ndis)$/;
 const FALLBACK_TORUS_RE = /^t(\d+)([oiq])(\d{4})$/;
 const FALLBACK_CONE_RE = /^(\d+)-(\d+)con(\d+)$/;
@@ -841,6 +885,8 @@ export function compileDatEntry(
   let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
   const undersideBoxes: LocalBox6[] = [];
   const localStuds: LocalStud[] = [];
+  const localClips: LocalClip[] = [];
+  let hasClickHinge = false;
 
   const upd = (p: Vec3) => {
     if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
@@ -861,6 +907,36 @@ export function compileDatEntry(
     if (dLen > 0.5) {
       localStuds.push([baseGl[0], baseGl[1], baseGl[2], ddx / dLen, ddy / dLen, ddz / dLen]);
     }
+  };
+
+  const recordLocalClip = (
+    px: number,
+    py: number,
+    pz: number,
+    pm: Mat3,
+    localCenter: readonly [number, number, number],
+    localGapDir: readonly [number, number, number],
+  ) => {
+    const cV = mat3Vec(pm, localCenter[0], localCenter[1], localCenter[2]);
+    const cGl = ld2gl([px + cV[0], py + cV[1], pz + cV[2]]);
+    const gV = mat3Vec(pm, localGapDir[0], localGapDir[1], localGapDir[2]);
+    const tipGl = ld2gl([px + cV[0] + gV[0], py + cV[1] + gV[1], pz + cV[2] + gV[2]]);
+    const gx = tipGl[0] - cGl[0];
+    const gy = tipGl[1] - cGl[1];
+    const gz = tipGl[2] - cGl[2];
+    const gLen = Math.hypot(gx, gy, gz);
+    if (gLen <= 1e-4) return;
+    const ux = gx / gLen;
+    const uy = gy / gLen;
+    const uz = gz / gLen;
+    // Deduplicate nested clip primitives (e.g. clip7 -> clip15, or mirrored clh4 halves)
+    for (let i = 0; i < localClips.length; i++) {
+      const ex = localClips[i];
+      const dist = Math.hypot(ex[0] - cGl[0], ex[1] - cGl[1], ex[2] - cGl[2]);
+      const dot = ex[3] * ux + ex[4] * uy + ex[5] * uz;
+      if (dist <= 3.0 && dot >= 0.85) return;
+    }
+    localClips.push([cGl[0], cGl[1], cGl[2], ux, uy, uz]);
   };
 
   const emitTri = (
@@ -1776,6 +1852,25 @@ export function compileDatEntry(
         if (EXTRA_OUTER_STUD_RE.test(base)) {
           recordLocalStud(nx, ny, nz, nm);
         }
+        // Detect official LDraw clip primitives, click-lock hinge (geared clip) primitives,
+        // and inline 5-8cylo/5-8cyli bar-gripping C-clip bores (radius ~4 LDU, width 4..12 LDU).
+        if (CLH_PRIM_RE.test(base)) {
+          hasClickHinge = true;
+          const clhSpec = CLH_FORK_SPEC[base];
+          if (clhSpec) {
+            recordLocalClip(nx, ny, nz, nm, clhSpec.c, clhSpec.g);
+          }
+        } else if (CLIP_PRIM_SPEC[base]) {
+          const clipSpec = CLIP_PRIM_SPEC[base];
+          recordLocalClip(nx, ny, nz, nm, clipSpec.c, clipSpec.g);
+        } else if (base === '5-8cylo' || base === '5-8cyli') {
+          const rX = Math.hypot(nm[0], nm[3], nm[6]);
+          const rY = Math.hypot(nm[1], nm[4], nm[7]);
+          const rZ = Math.hypot(nm[2], nm[5], nm[8]);
+          if (rX >= 3.5 && rX <= 4.5 && rZ >= 3.5 && rZ <= 4.5 && rY >= 4.0 && rY <= 12.0) {
+            recordLocalClip(nx, ny, nz, nm, [0, 0.5, 0], [0.382683, 0, -0.92388]);
+          }
+        }
         if (FAST_ANTI_STUD_RE.test(base)) {
           const isTube = base.startsWith('stud4');
           const hasBaseEdges = !base.endsWith('a');
@@ -2299,6 +2394,8 @@ export function compileDatEntry(
     ...(subBoxes ? { subBoxes } : {}),
     ...(bottomBox ? { bottomBox } : {}),
     ...(localStuds.length > 0 ? { studs: localStuds } : {}),
+    ...(localClips.length > 0 ? { clips: localClips } : {}),
+    ...(hasClickHinge ? { hasClickHinge: true } : {}),
     ...(headedShaftDir ? { headedShaftDir } : {}),
     ...(cavityAo ? { cavityAo } : {}),
     min: [minX, minY, minZ],

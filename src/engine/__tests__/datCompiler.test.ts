@@ -1253,8 +1253,60 @@ describe('compileDatEntry — smooth circular studs & crease-angle vertex normal
     ]);
     expect(computeMeshHeadedShaftDir(brickTris, [-40, 0, -20], [40, 24, 20])).toBeNull();
   });
+
+  it('extracts clip cavity centers, open-gap directions, and hasClickHinge from clip*, inline 5-8cylo, and clh* primitives', () => {
+    const dummyGeo: DatEntrySource = {
+      key: 'clip8',
+      lines: ['3 16 0 -10 0  4 -6 0  -4 -6 0'],
+    };
+    const dummyClh4: DatEntrySource = {
+      key: 'clh4',
+      lines: ['3 16 0 0 0  4 0 4  -4 0 4'],
+    };
+    const topClipPart: DatEntrySource = {
+      key: 'top_clip_test',
+      lines: [
+        '1 16 10 0 0 1 0 0 0 1 0 0 0 1 clip8.dat',
+      ],
+    };
+    const compiledTop = compileDatEntry(topClipPart, (ref) => (ref === 'clip8' ? dummyGeo : null));
+    expect(compiledTop).not.toBeNull();
+    expect(compiledTop!.clips).toHaveLength(1);
+    // clip8 has LDraw center (0, -6, 0), gap (0, -1, 0) => WebGL (10, +6, 0), gap (0, +1, 0)
+    expect(compiledTop!.clips![0][0]).toBeCloseTo(10, 4);
+    expect(compiledTop!.clips![0][1]).toBeCloseTo(6, 4);
+    expect(compiledTop!.clips![0][2]).toBeCloseTo(0, 4);
+    expect(compiledTop!.clips![0][3]).toBeCloseTo(0, 4);
+    expect(compiledTop!.clips![0][4]).toBeCloseTo(1, 4);
+    expect(compiledTop!.clips![0][5]).toBeCloseTo(0, 4);
+    expect(compiledTop!.hasClickHinge).toBeUndefined();
+
+    // Inline 5-8cylo C-clip bore (like 15712 Tile 1x1 with Clip)
+    const inlineClipPart: DatEntrySource = {
+      key: 'inline_c_clip_test',
+      lines: [
+        '1 16 0 -6 -4 3.69552 0 1.53073 -1.53073 0 3.69552 0 8 0 5-8cylo.dat',
+      ],
+    };
+    const compiledInline = compileDatEntry(inlineClipPart, () => null);
+    expect(compiledInline).not.toBeNull();
+    expect(compiledInline!.clips).toHaveLength(1);
+    expect(compiledInline!.clips![0][1]).toBeCloseTo(6, 3);
+    expect(compiledInline!.clips![0][4]).toBeCloseTo(1, 3);
+
+    // Dual-finger click-lock hinge (geared clip, like 44302a with mirrored clh4 halves deduplicated into 1 fork)
+    const clickHingePart: DatEntrySource = {
+      key: 'click_hinge_test',
+      lines: [
+        '1 16 26 2 0 0 0 1 0 1 0 1 0 0 clh4.dat',
+        '1 16 26 2 0 0 0 1 0 1 0 -1 0 0 clh4.dat',
+      ],
+    };
+    const compiledClh = compileDatEntry(clickHingePart, (ref) => (ref === 'clh4' ? dummyClh4 : null));
+    expect(compiledClh).not.toBeNull();
+    expect(compiledClh!.hasClickHinge).toBe(true);
+    expect(compiledClh!.clips).toHaveLength(1);
+    expect(compiledClh!.clips![0][0]).toBeCloseTo(30, 3);
+    expect(compiledClh!.clips![0][3]).toBeCloseTo(1, 3);
+  });
 });
-
-
-
-

@@ -100,4 +100,18 @@ Implemented in `isHangingFromPlaced` and `detectHangingSubassembly` (`src/engine
    - When at least one non-anchoring upper part is collected (`cluster.size >= 2`), the hanging brick and its non-anchoring upper stack are built upright on the table via `buildLocalSubmodelSteps` and attached to the main model as a single unit: compact 1-step assemblies (`shouldInlineSimpleSubmodel`) render as an inline submodel callout box (`step.subassembly`), while larger multi-step assemblies emit a dedicated sub-chapter inline immediately before the attachment step (`attachedSubmodel`).
    - `getEligibleCandidates` also excludes hanging-submodel roots from being merged into unrelated steps so they always trigger their own submodel step cleanly.
 
+---
+
+## 6. Articulated Weak-Joint (Clip & Geared-Clip) Submodel Extraction (`src/engine/articulatedSubassembly.ts`, `src/runtime/modelParser.ts`)
+
+### Problem
+Free-standing multi-part assemblies connected by mechanically weak bar-clips and geared click-lock hinges (`clh*` primitives) — such as roof pantographs, articulated antennas, radar masts, and mechanical arms — bend or pop loose at their weak lower joints if the builder tries to snap upper clip/hinge parts onto an already-mounted arm on the main model.
+
+### General Physical Rule
+Implemented in `isWeakClipOrHingePart`, `isCompactArticulatedMountPart`, and `detectArticulatedClipSubassembly` (`src/engine/articulatedSubassembly.ts`), wired alongside `detectHangingSubassembly` across all three step-generation loops in `src/runtime/modelParser.ts`:
+
+1. **Weak-Joint Classification**: Identifies clips (from compiled `datCompiler.ts` `clips`, `clip_h`/`clip_v` shapes, or official LDraw clip naming/IDs) and geared click-lock hinges (from compiled `hasClickHinge` via LDraw `clh*` primitives or official locking-hinge naming/IDs).
+2. **Dead-End Articulated Branch Detection**: Starting from a compact root mount (`<= 64 LDU`) touching `placedBeforeStep`, BFS expands across unplaced parts (allowing up to 4 compact co-planar peer mount feet such as a 2-footed pantograph, while aborting if any non-root part re-anchors to `placedBeforeStep` or if any already-placed overhead part blocks downward attachment).
+3. **Qualification & Emission**: Extracts the branch as a standalone submodel (multi-step sub-chapter or 1-step inline callout via `shouldInlineSimpleSubmodel`) when `cluster.size >= 3`, `weakCount >= 2` (with at least 1 non-root weak connector), `weakCount / cluster.size >= 0.33`, and compact horizontal span `<= 160 LDU`. `getEligibleCandidates` excludes qualifying roots from normal steps so surrounding roof/deck tiles finish cleanly without absorbing the submodel's base.
+
 

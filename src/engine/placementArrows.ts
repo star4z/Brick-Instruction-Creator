@@ -48,6 +48,9 @@ export interface AutoPartOffset {
 /** World-space external stud descriptor: [baseX, baseY, baseZ, dirX, dirY, dirZ] where dir is a unit outward stud normal. */
 export type PlacementStud = readonly [number, number, number, number, number, number];
 
+/** World-space clip / click-hinge-fork descriptor: [centerX, centerY, centerZ, gapDirX, gapDirY, gapDirZ] where gapDir points outward through the open clip mouth. */
+export type PlacementClip = readonly [number, number, number, number, number, number];
+
 export interface PlacementPartInput {
   id: string;
   box: PlacementAABB;
@@ -57,6 +60,8 @@ export interface PlacementPartInput {
   localUp?: readonly [number, number, number];
   /** Optional world-space outward studs belonging to this part (from compiled .dat geometry). */
   studs?: ReadonlyArray<PlacementStud>;
+  /** Optional world-space clip / click-hinge-fork descriptors belonging to this part (from compiled .dat geometry). */
+  clips?: ReadonlyArray<PlacementClip>;
   /** Optional world-space unit vector pointing from narrow shaft toward wide head/ball/stop on asymmetric headed fasteners. */
   headedShaftDir?: readonly [number, number, number];
   /** Optional world-space tight convex sub-boxes for concave parts (e.g. L-brackets, arches, frames). */
@@ -336,6 +341,10 @@ interface ContactSummary {
   lateralNormal: Vec3 | null;
   /** Physical pull-off unit direction dictated by engaged studs (or SNOT/inverted localUp stud-face contact). */
   studPullDir: Vec3 | null;
+  /** Physical pull-off unit direction dictated by engaged clips / click-hinge forks (so clips insert towards their open gap, never sideways). */
+  clipPullDir: Vec3 | null;
+  /** Reference part IDs engaging `part` via clips along `clipPullDir` (exempt from swept-cavity exit false collision). */
+  clipHostIds: Set<string>;
   /** World-space base coordinates of engaged studs along `studPullDir` (empty when inferred without compiled studs). */
   engagedStudPoints: Vec3[];
   /** World-space target tip coordinates of engaged studs (stud top center for ref studs; receiving face for part's own studs). */
@@ -532,6 +541,95 @@ function findEngagedStuds(
     studPoints: best.points,
     studTips: best.tips,
   };
+}
+
+const CLIP_ENGAGE_MARGIN = 4.5;
+
+function isClipEngagingBox(clip: PlacementClip, box: PlacementAABB): boolean {
+  const cx = clip[0];
+  const cy = clip[1];
+  const cz = clip[2];
+  return (
+    cx >= box.min[0] - CLIP_ENGAGE_MARGIN &&
+    cx <= box.max[0] + CLIP_ENGAGE_MARGIN &&
+    cy >= box.min[1] - CLIP_ENGAGE_MARGIN &&
+    cy <= box.max[1] + CLIP_ENGAGE_MARGIN &&
+    cz >= box.min[2] - CLIP_ENGAGE_MARGIN &&
+    cz <= box.max[2] + CLIP_ENGAGE_MARGIN
+  );
+}
+
+function isClipEngagingPart(clip: PlacementClip, target: PlacementPartInput): boolean {
+  if (!isClipEngagingBox(clip, target.box)) return false;
+  if (target.subBoxes && target.subBoxes.length > 0) {
+    for (let i = 0; i < target.subBoxes.length; i++) {
+      if (isClipEngagingBox(clip, target.subBoxes[i])) return true;
+    }
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Resolves the physical pull-off direction for bar-clip and click-hinge-fork connections.
+ *
+ * Physically, clips must be snapped onto bars/fingers **towards the clip gap** (perpendicular
+ * to the bar axis, through the open mouth of the C-clip/fork), never slid sideways onto the bar:
+ * - When `part` carries the clip (with open-gap direction `G`) engaging an existing `ref`,
+ *   `part` moves along `+G` during insertion, so its pull-off direction is `-G`.
+ * - When an existing `ref` carries the clip (with open-gap direction `G`) gripping `part`,
+ *   `part` enters through `ref`'s open mouth along `-G`, so its pull-off direction is `+G`.
+ */
+function findEngagedClips(
+  part: PlacementPartInput,
+  touchingRefs: ReadonlyArray<PlacementPartInput>,
+): { pullDir: Vec3; hostIds: Set<string> } | null {
+  if (touchingRefs.length === 0) return null;
+
+  type Bucket = { dir: Vec3; count: number; hostIds: Set<string> };
+  const buckets = new Map<string, Bucket>();
+  const addVote = (rawDir: Vec3, hostId: string) => {
+    const dir = snapCardinalOrUnit(rawDir[0], rawDir[1], rawDir[2]);
+    const key = `${Math.round(dir[0] * 20)},${Math.round(dir[1] * 20)},${Math.round(dir[2] * 20)}`;
+    let b = buckets.get(key);
+    if (!b) {
+      b = { dir, count: 0, hostIds: new Set<string>() };
+      buckets.set(key, b);
+    }
+    b.count += 1;
+    b.hostIds.add(hostId);
+  };
+
+  // 1. `part`'s own clips engaging an existing ref: insert towards clip gap (+G) => pull off along -G
+  if (part.clips && part.clips.length > 0) {
+    for (let j = 0; j < part.clips.length; j++) {
+      const cl = part.clips[j];
+      for (let i = 0; i < touchingRefs.length; i++) {
+        if (isClipEngagingPart(cl, touchingRefs[i])) {
+          addVote([-cl[3], -cl[4], -cl[5]], touchingRefs[i].id);
+          break;
+        }
+      }
+    }
+  }
+
+  // 2. Existing ref's clips gripping `part`: enter through ref's open gap (-G) => pull off along +G
+  for (let i = 0; i < touchingRefs.length; i++) {
+    const ref = touchingRefs[i];
+    if (!ref.clips || ref.clips.length === 0) continue;
+    for (let j = 0; j < ref.clips.length; j++) {
+      const cl = ref.clips[j];
+      if (isClipEngagingPart(cl, part)) {
+        addVote([cl[3], cl[4], cl[5]], ref.id);
+      }
+    }
+  }
+
+  let best: Bucket | null = null;
+  for (const b of buckets.values()) {
+    if (!best || b.count > best.count) best = b;
+  }
+  return best ? { pullDir: best.dir, hostIds: best.hostIds } : null;
 }
 
 /**
@@ -875,10 +973,13 @@ function analyzeContacts(
   }
 
   const engaged = findEngagedStuds(part, touchingRefs);
+  const engagedClips = findEngagedClips(part, touchingRefs);
+  const clipPullDir: Vec3 | null = engagedClips ? engagedClips.pullDir : null;
+  const clipHostIds: Set<string> = engagedClips ? engagedClips.hostIds : new Set<string>();
   let studPullDir: Vec3 | null = engaged ? engaged.pullDir : null;
   const engagedStudPoints: Vec3[] = engaged ? engaged.studPoints : [];
   const engagedStudTips: Vec3[] = engaged ? engaged.studTips : [];
-  if (!studPullDir && !verticalCoaxial && !horizontalCoaxial) {
+  if (!studPullDir && !clipPullDir && !verticalCoaxial && !horizontalCoaxial) {
     studPullDir = findLocalUpStudDir(part, touchingRefs);
   }
 
@@ -895,6 +996,8 @@ function analyzeContacts(
     lateralCount,
     lateralNormal,
     studPullDir,
+    clipPullDir,
+    clipHostIds,
     engagedStudPoints,
     engagedStudTips,
     touchingRefs,
@@ -1274,6 +1377,7 @@ function resolveOffsetAlongAxis(
     engagedStudTips?: ReadonlyArray<Vec3>;
     coaxialAxis?: 0 | 1 | 2 | null;
     coaxialHostIds?: ReadonlySet<string>;
+    clipHostIds?: ReadonlySet<string>;
     /** Same-step sibling pieces (at their rendered positions) that the lifted piece must not hide from the camera. */
     visibleSiblings?: ReadonlyArray<PlacementPartInput & { baseBox?: PlacementAABB }>;
     coaxialSiblingIds?: ReadonlySet<string>;
@@ -1286,6 +1390,7 @@ function resolveOffsetAlongAxis(
   const engagedStudTips = options.engagedStudTips ?? [];
   const coaxialAxis = options.coaxialAxis ?? null;
   const coaxialHostIds = options.coaxialHostIds;
+  const clipHostIds = options.clipHostIds;
   const visibleSiblings = options.visibleSiblings ?? [];
   const camViewDir: Vec3 | null = camera ? cameraBasis(camera.az, camera.el).viewDir : null;
   const sibBaseOcc: number[] =
@@ -1314,6 +1419,9 @@ function resolveOffsetAlongAxis(
   };
 
   const isCoaxialHostAlongAxis = (obs: PlacementPartInput, axis: number): boolean => {
+    // A bar sitting inside a C-clip or click-hinge fork overlaps its clip host's AABB
+    // inside the open cavity; pulling out through the open clip gap is physically clear.
+    if (clipHostIds && clipHostIds.has(obs.id)) return true;
     if (coaxialAxis !== axis || !coaxialHostIds || !coaxialHostIds.has(obs.id)) return false;
     // Require deep coaxial shaft/hole overlap (> 6 LDU), OR a thin horizontal panel/pane
     // whose thickness is contained inside its host frame along the horizontal insertion axis
@@ -1747,6 +1855,15 @@ function chooseInsertionDirs(
     }
   }
 
+  // Physical clip / click-hinge-fork insertion direction: clips must snap towards
+  // the open clip gap (perpendicular to the gripped bar), never slid sideways onto the bar.
+  if (contacts.clipPullDir) {
+    return {
+      preferred: contacts.clipPullDir,
+      fallbacks: [],
+    };
+  }
+
   if (contacts.verticalCoaxial) {
     // An asymmetric headed shaft/towball/stop-axle can ONLY be inserted from its wide-head side
     // (withdrawn along `headedShaftDir`), never forced head-first backwards through a narrow hole.
@@ -1948,14 +2065,17 @@ function computeFirstStepOffsets(
       contacts.verticalCoaxial ||
       contacts.horizontalCoaxial ||
       contacts.studPullDir !== null ||
+      contacts.clipPullDir !== null ||
       contacts.lateralCount > 0;
     if (!hasPhysicalAttachment) continue;
 
     const isStudDrivenLateral = contacts.studPullDir !== null && Math.abs(contacts.studPullDir[1]) < 0.94;
+    const isClipDrivenLateral = contacts.clipPullDir !== null && Math.abs(contacts.clipPullDir[1]) < 0.94;
     const isLateral =
       isStudDrivenLateral ||
-      (contacts.lateralCount > 0 && !contacts.supportedFromBelow && !contacts.supportedFromAbove);
-    const isCoaxialOrLateral = isLateral || contacts.verticalCoaxial || contacts.horizontalCoaxial;
+      isClipDrivenLateral ||
+      (contacts.clipPullDir === null && contacts.lateralCount > 0 && !contacts.supportedFromBelow && !contacts.supportedFromAbove);
+    const isCoaxialOrLateral = isLateral || contacts.clipPullDir !== null || contacts.verticalCoaxial || contacts.horizontalCoaxial;
     const stepCap = isCoaxialOrLateral ? MAX_FIRST_STEP_LATERAL_OFFSETS : MAX_FIRST_STEP_OFFSETS;
     if (acceptedParts.length >= stepCap) continue;
     const { preferred, fallbacks, preferShortestDir } = chooseInsertionDirs(
@@ -1975,11 +2095,13 @@ function computeFirstStepOffsets(
         rgb: acceptedParts[idx].rgb,
       })),
     ];
-    const coaxialAxis: 0 | 1 | 2 | null = contacts.verticalCoaxial
-      ? 1
-      : contacts.horizontalCoaxial
-        ? contacts.horizontalCoaxialAxis
-        : null;
+    const coaxialAxis: 0 | 1 | 2 | null = contacts.clipPullDir !== null
+      ? null
+      : contacts.verticalCoaxial
+        ? 1
+        : contacts.horizontalCoaxial
+          ? contacts.horizontalCoaxialAxis
+          : null;
     if (isAmbiguousDepthThroughShaft(p, coaxialAxis, contacts.coaxialHostIds, seatedRefs)) {
       continue;
     }
@@ -1998,6 +2120,7 @@ function computeFirstStepOffsets(
         engagedStudTips: contacts.engagedStudTips,
         coaxialAxis,
         coaxialHostIds: contacts.coaxialHostIds,
+        clipHostIds: contacts.clipHostIds,
         visibleSiblings,
       },
     );
@@ -2366,11 +2489,13 @@ function computeSubsequentStepOffsets(
       if (hasDependentSibling || stackedOnSibling) continue;
     }
 
-    const partCoaxialAxis: 0 | 1 | 2 | null = contacts.verticalCoaxial
-      ? 1
-      : contacts.horizontalCoaxial
-        ? contacts.horizontalCoaxialAxis
-        : null;
+    const partCoaxialAxis: 0 | 1 | 2 | null = contacts.clipPullDir !== null
+      ? null
+      : contacts.verticalCoaxial
+        ? 1
+        : contacts.horizontalCoaxial
+          ? contacts.horizontalCoaxialAxis
+          : null;
     const hasOppositeCollar = (oppositeCoaxialPartners.get(part.id)?.size ?? 0) > 0;
     const hostPool = extraHosts ? [...prevParts, ...extraHosts] : prevParts;
     if (
@@ -2390,13 +2515,17 @@ function computeSubsequentStepOffsets(
 
     const isStudDrivenVertical = contacts.studPullDir !== null && Math.abs(contacts.studPullDir[1]) >= 0.94;
     const isStudDrivenLateral = contacts.studPullDir !== null && Math.abs(contacts.studPullDir[1]) < 0.94;
+    const isClipDrivenLateral = contacts.clipPullDir !== null && Math.abs(contacts.clipPullDir[1]) < 0.94;
     const isLateral =
       isStudDrivenLateral ||
+      isClipDrivenLateral ||
       (!isStudDrivenVertical &&
+        contacts.clipPullDir === null &&
         contacts.lateralCount > 0 &&
         !contacts.supportedFromBelow &&
         !contacts.supportedFromAbove);
-    const isCoaxialOrLateral = isLateral || contacts.verticalCoaxial || contacts.horizontalCoaxial;
+    const isPureClipSnap = contacts.clipPullDir !== null && contacts.studPullDir === null;
+    const isCoaxialOrLateral = isLateral || isPureClipSnap || contacts.verticalCoaxial || contacts.horizontalCoaxial;
 
     // 1. Lateral / horizontal insertion or coaxial through-hole/sleeve insertion (pins, axles, bushes, beams, SNOT)
     let nonColorScore = 0;
@@ -2564,11 +2693,13 @@ function computeSubsequentStepOffsets(
       : MAX_SUBSEQUENT_STEP_OFFSETS;
     if (accepted.length >= cap) continue;
 
-    const coaxialAxis: 0 | 1 | 2 | null = c.contacts.verticalCoaxial
-      ? 1
-      : c.contacts.horizontalCoaxial
-        ? c.contacts.horizontalCoaxialAxis
-        : null;
+    const coaxialAxis: 0 | 1 | 2 | null = c.contacts.clipPullDir !== null
+      ? null
+      : c.contacts.verticalCoaxial
+        ? 1
+        : c.contacts.horizontalCoaxial
+          ? c.contacts.horizontalCoaxialAxis
+          : null;
     const coaxialSiblingIds = new Set<string>();
     const oppPartners = oppositeCoaxialPartners.get(c.part.id);
     if (oppPartners) {
@@ -2653,6 +2784,7 @@ function computeSubsequentStepOffsets(
         engagedStudTips: c.contacts.engagedStudTips,
         coaxialAxis,
         coaxialHostIds: c.contacts.coaxialHostIds,
+        clipHostIds: c.contacts.clipHostIds,
         visibleSiblings,
         ...(coaxialSiblingIds.size > 0 ? { coaxialSiblingIds } : {}),
       },

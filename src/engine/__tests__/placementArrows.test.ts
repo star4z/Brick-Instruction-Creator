@@ -2932,4 +2932,68 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
     expect(s2!['flush_pin_2l']).toBeDefined();
     expect(s2!['flush_pin_2l'].z).toBeGreaterThan(20);
   });
+
+  it('inserts clips towards the clip gap from above instead of sliding sideways onto a horizontal bar', () => {
+    const BLACK: [number, number, number] = [27, 42, 52];
+    const GRAY: [number, number, number] = [108, 110, 104];
+
+    // Case 1: Existing pantograph arm has a horizontal bar along X at y=40;
+    // new collector piece has a clip on its underside with open gap pointing DOWN (0, -1, 0).
+    // Even though the clip wraps around the horizontal X bar (which would otherwise trigger
+    // horizontalCoaxial / lateralNormal sideways), it MUST pull straight UP (+Y) so the
+    // red arrow inserts straight DOWN (-Y) towards the clip gap!
+    const clipOnNewSteps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          makePart('roof', 0, 4, 0, 120, 8, 120, GRAY),
+          makePart('arm_bar', 0, 40, 0, 40, 8, 8, BLACK),
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          {
+            ...makePart('collector_clip', 0, 44, 0, 20, 16, 20, BLACK),
+            clips: [[0, 40, 0, 0, -1, 0]],
+          },
+        ],
+      },
+    ];
+    const offNew = computeAutoPlacementOffsetsForSequence(clipOnNewSteps).get('s2')?.['collector_clip'];
+    expect(offNew).toBeDefined();
+    expect(offNew!.y).toBeGreaterThan(10);
+    expect(offNew!.x).toBe(0);
+    expect(offNew!.z).toBe(0);
+
+    // Case 2: Existing upright arm has an upward-facing clip / click-hinge fork at y=40
+    // with open gap pointing UP (0, +1, 0); new pantograph bow bar enters from above (+Y -> -Y).
+    const clipOnRefSteps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          makePart('roof', 0, 4, 0, 120, 8, 120, GRAY),
+          {
+            ...makePart('upright_arm_fork', 0, 28, 0, 20, 36, 20, BLACK),
+            clips: [[0, 44, 0, 0, 1, 0]],
+          },
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          makePart('collector_bar', 0, 44, 0, 48, 8, 8, BLACK),
+        ],
+      },
+    ];
+    const offRef = computeAutoPlacementOffsetsForSequence(clipOnRefSteps).get('s2')?.['collector_bar'];
+    expect(offRef).toBeDefined();
+    expect(offRef!.y).toBeGreaterThan(10);
+    expect(offRef!.x).toBe(0);
+    expect(offRef!.z).toBe(0);
+  });
 });

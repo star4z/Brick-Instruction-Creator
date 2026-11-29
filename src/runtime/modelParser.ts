@@ -64,6 +64,9 @@ import {
 import {
   analyzeTiltedHingedAssemblies,
 } from '../engine/hingedAssembly';
+import {
+  detectArticulatedClipSubassembly,
+} from '../engine/articulatedSubassembly';
 import { analyzeSnotAppendages } from '../engine/snotAppendage';
 import { buildSmartAutoPageContext } from '../engine/pageLayout';
 import { COLORS, isBrickLinkTorsoAssemblyId, normId, resolveColorInfo } from './catalog';
@@ -740,6 +743,23 @@ function getPartWorldHeadedShaftDir(part: any) {
   return [wd[0] / len, wd[1] / len, wd[2] / len];
 }
 
+function buildArticulatedPartInputs(partList: any[], boxList: any[], roleList: any[]) {
+  return partList.map((p: any, i: number) => {
+    const def = resolvePart(p.p);
+    const compiled = (!p.children || p.children.length === 0) ? compileEmbeddedDat(p.p) : null;
+    return {
+      index: i,
+      partId: String(p.p || ''),
+      partName: def.name || '',
+      shape: def.shape,
+      role: roleList[i],
+      hasClip: Boolean(compiled?.clips && compiled.clips.length > 0),
+      hasClickHinge: Boolean(compiled?.hasClickHinge),
+      box: boxList[i],
+    };
+  });
+}
+
 function rotatePart180X(p: any) {
   const m = p.m || R_ID;
   const rotM = [
@@ -1023,6 +1043,11 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
   }
 
   const claddingFlags = canonicalParts.map((p: any, i: any) => isSidewaysCladdingPart(p, boxes[i]));
+  const localHingedPartSet = new Set<number>();
+  for (const asm of hingePlan.assemblies) {
+    for (const pi of asm.partIndices) localHingedPartSet.add(pi);
+  }
+  const articulatedInputs = buildArticulatedPartInputs(canonicalParts, boxes, roles);
   const layerY = canonicalParts.map((p: any, i: any) => computeBuildLayerY(p, boxes[i]));
   const { belowMap } = buildVerticalPrereqMap(boxes, adj, roles, claddingFlags, undefined, subBoxes, smoothTopFlags);
 
@@ -1891,8 +1916,10 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
     }
 
     const isSubExcluded = (idx: number) => localPartToDup.has(idx) || localPartToInlineSub.has(idx);
+    const isSubArticulatedExcluded = (idx: number) => isSubExcluded(idx) || localHingedPartSet.has(idx);
     const hangingIndices = placedBeforeStep.size > 0
-      ? detectHangingSubassembly(anchor, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags, { isExcluded: isSubExcluded })
+      ? (detectHangingSubassembly(anchor, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags, { isExcluded: isSubExcluded }) ||
+         detectArticulatedClipSubassembly(anchor, articulatedInputs, adj, placedBeforeStep, remaining, { isExcluded: isSubArticulatedExcluded }))
       : null;
     if (
       hangingIndices &&
@@ -1994,8 +2021,9 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
           if (localPartToInlineSub.has(i)) return false;
           if (
             placedBeforeStep.size > 0 &&
-            isHangingFromPlaced(i, boxes, adj, placedBeforeStep, roles, claddingFlags) &&
-            detectHangingSubassembly(i, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags, { isExcluded: isSubExcluded }) !== null
+            ((isHangingFromPlaced(i, boxes, adj, placedBeforeStep, roles, claddingFlags) &&
+              detectHangingSubassembly(i, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags, { isExcluded: isSubExcluded }) !== null) ||
+             detectArticulatedClipSubassembly(i, articulatedInputs, adj, placedBeforeStep, remaining, { isExcluded: isSubArticulatedExcluded }) !== null)
           ) return false;
           const isOverhangPartner = Boolean(overhangSupportPartners && overhangSupportPartners.has(i));
           if (Math.abs(layerY[i] - anchorY) > (isOverhangPartner ? 24.5 : 12)) return false;
@@ -2606,14 +2634,31 @@ function assignAutoPlacementOffsets(chapters: any) {
       out.push([wb[0], wb[1], wb[2], wn[0], wn[1], wn[2]]);
     }
   };
+  const computeLeafWorldClips = (leaf: any, out: any) => {
+    const compiled = compileEmbeddedDat(leaf.p);
+    if (!compiled || !compiled.clips || compiled.clips.length === 0 || compiled.clips.length > 64) return;
+    const m = leaf.m || R_ID;
+    const ox = leaf.x || 0, oy = leaf.y || 0, oz = leaf.z || 0;
+    for (let i = 0; i < compiled.clips.length; i++) {
+      const cl = compiled.clips[i];
+      const wc = xformPt([cl[0], cl[1], cl[2]], m, ox, oy, oz, 0);
+      const wg = xformNorm([cl[3], cl[4], cl[5]], m, 0);
+      out.push([wc[0], wc[1], wc[2], wg[0], wg[1], wg[2]]);
+    }
+  };
   const partToInput = (part: any) => {
     const cInfo = resolveColorInfo(part.c) || COLORS[71];
     const rgb = hexToRgb255(cInfo.hex || '#9ca3af', 0);
     const studs: any[] = [];
+    const clips: any[] = [];
     if (part.children && part.children.length > 0) {
-      for (const ch of part.children) computeLeafWorldStuds(ch, studs);
+      for (const ch of part.children) {
+        computeLeafWorldStuds(ch, studs);
+        computeLeafWorldClips(ch, clips);
+      }
     } else {
       computeLeafWorldStuds(part, studs);
+      computeLeafWorldClips(part, clips);
     }
     const localUp = (!part.children || part.children.length === 0)
       ? xformNorm([0, 1, 0], part.m || R_ID, 0)
@@ -2630,6 +2675,7 @@ function assignAutoPlacementOffsets(chapters: any) {
       sku: `${part.p}:${part.c}`,
       ...(localUp ? { localUp } : {}),
       ...(studs.length > 0 ? { studs } : {}),
+      ...(clips.length > 0 ? { clips } : {}),
       ...(headedShaftDir ? { headedShaftDir } : {}),
       ...(subBoxes && subBoxes.length > 1 ? { subBoxes } : {}),
       ...(smoothTop ? { smoothTop: true } : {}),
@@ -3022,6 +3068,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
   }
   const modelHorizSpan = isFinite(mMinX) ? Math.max(mMaxX - mMinX, mMaxZ - mMinZ) : 0;
   const adaptiveMaxSpread = modelHorizSpan >= 400 ? 120 : 160;
+  const allArticulatedInputs = buildArticulatedPartInputs(parts, boxes, roles);
 
   // Helper: zero-floating chassis-first step generation for any subset of world part indices
   const buildStepsForIndexList = (idxList: any, idPrefix: any, prePlacedSet = new Set<any>(), _maxSpread = adaptiveMaxSpread, initialCam = DEFAULT_STUDIO_CAMERA) => {
@@ -3249,7 +3296,8 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
 
       const isScopeExcluded = (idx: number) => scopePartToInlineSub.has(idx);
       const hangingIndices = placedBeforeStep.size > 0
-        ? detectHangingSubassembly(anchor, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags, { isExcluded: isScopeExcluded })
+        ? (detectHangingSubassembly(anchor, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags, { isExcluded: isScopeExcluded }) ||
+           detectArticulatedClipSubassembly(anchor, allArticulatedInputs, adj, placedBeforeStep, remaining, { isExcluded: isScopeExcluded }))
         : null;
       if (
         hangingIndices &&
@@ -3321,8 +3369,9 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             if (scopePartToInlineSub.has(i)) return false;
             if (
               placedBeforeStep.size > 0 &&
-              isHangingFromPlaced(i, boxes, adj, placedBeforeStep, roles, claddingFlags) &&
-              detectHangingSubassembly(i, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags, { isExcluded: isScopeExcluded }) !== null
+              ((isHangingFromPlaced(i, boxes, adj, placedBeforeStep, roles, claddingFlags) &&
+                detectHangingSubassembly(i, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags, { isExcluded: isScopeExcluded }) !== null) ||
+               detectArticulatedClipSubassembly(i, allArticulatedInputs, adj, placedBeforeStep, remaining, { isExcluded: isScopeExcluded }) !== null)
             ) return false;
             const isOverhangPartner = Boolean(overhangSupportPartners && overhangSupportPartners.has(i));
             if (!isOverhangPartner && isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, supportSet)) return false;
@@ -4471,9 +4520,12 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
     const secAdj = (hasHingeTilt || rawHingePlan.allBasePrereqPairs.length > 0) ? adj.map((a: any) => a.slice()) : adj;
     let secLayerY = hasHingeTilt ? layerY.slice() : layerY;
     let secDescriptors = hasHingeTilt ? allPartDescriptors.slice() : allPartDescriptors;
+    const secHingedPartSet = new Set<number>();
+    const secArticulatedInputs = hasHingeTilt ? allArticulatedInputs.slice() : allArticulatedInputs;
 
     if (hasHingeTilt) {
       for (const asm of hingeAssemblies) {
+        for (const gi of asm.globalPartIndices) secHingedPartSet.add(gi);
         for (const [li, xf] of asm.uprightTransforms.entries()) {
           const gi = localIdxToGlobal[li];
           const upPart = { ...parts[gi], x: xf.x, y: xf.y, z: xf.z, m: xf.m };
@@ -4482,6 +4534,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           secSubBoxes[gi] = computeWorldSubBoxes(upPart);
           secLayerY[gi] = computeBuildLayerY(upPart, secBoxes[gi]);
           secDescriptors[gi] = { ...allPartDescriptors[gi], box: secBoxes[gi], layerY: secLayerY[gi] };
+          secArticulatedInputs[gi] = { ...allArticulatedInputs[gi], box: secBoxes[gi] };
         }
       }
       const localUpParts = indices.map((gi: any) => secParts[gi]);
@@ -4887,8 +4940,10 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       // NORMAL STEP (non-duplicate-submodel bricks)
       const placedBeforeStep = new Set<any>(placed);
       const isSecExcluded = (idx: number) => partToDup.has(idx);
+      const isSecArticulatedExcluded = (idx: number) => partToDup.has(idx) || secHingedPartSet.has(idx);
       const hangingIndices = placedBeforeStep.size > 0
-        ? detectHangingSubassembly(anchor, secBoxes, secAdj, placedBeforeStep, remaining, roles, claddingFlags, { isExcluded: isSecExcluded })
+        ? (detectHangingSubassembly(anchor, secBoxes, secAdj, placedBeforeStep, remaining, roles, claddingFlags, { isExcluded: isSecExcluded }) ||
+           detectArticulatedClipSubassembly(anchor, secArticulatedInputs, secAdj, placedBeforeStep, remaining, { isExcluded: isSecArticulatedExcluded }))
         : null;
       if (
         hangingIndices &&
@@ -4989,8 +5044,9 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             if (partToDup.has(i)) return false;
             if (
               placedBeforeStep.size > 0 &&
-              isHangingFromPlaced(i, secBoxes, secAdj, placedBeforeStep, roles, claddingFlags) &&
-              detectHangingSubassembly(i, secBoxes, secAdj, placedBeforeStep, remaining, roles, claddingFlags, { isExcluded: isSecExcluded }) !== null
+              ((isHangingFromPlaced(i, secBoxes, secAdj, placedBeforeStep, roles, claddingFlags) &&
+                detectHangingSubassembly(i, secBoxes, secAdj, placedBeforeStep, remaining, roles, claddingFlags, { isExcluded: isSecExcluded }) !== null) ||
+               detectArticulatedClipSubassembly(i, secArticulatedInputs, secAdj, placedBeforeStep, remaining, { isExcluded: isSecArticulatedExcluded }) !== null)
             ) return false;
             const isOverhangPartner = Boolean(overhangSupportPartners && overhangSupportPartners.has(i));
             if (!isOverhangPartner && isCladdingWaitingForUpperSupport(i, claddingFlags, secBoxes, secAdj, supportSet)) return false;
