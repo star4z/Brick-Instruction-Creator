@@ -106,6 +106,8 @@ export interface InteractivePliEntry {
   colorHex?: string;
   /** Optional official length badge (`(4)` circle for axles/bars, `[5]` square for liftarms/beams). */
   lengthBadge?: { label: string; shape: 'circle' | 'square' } | null;
+  /** Optional equal-scale display pixel size so all parts in the PLI are 1:1 with each other. */
+  thumbPx?: number;
   /** True when this PLI entry represents a completed submodel being attached. */
   isSubmodel?: boolean;
   /** Projected orthographic frustum width in LDU for proportional PLI sizing. */
@@ -148,6 +150,8 @@ export interface InteractiveStepScene extends InteractiveSceneSpec {
   rotationCue?: string;
   rotationCueKind?: 'none' | 'yaw_90_cw' | 'yaw_90_ccw' | 'yaw_180' | 'flip_vertical';
   pli: InteractivePliEntry[];
+  /** Optional unified 1:1 Ruler Card SVG (parts + coaxial position) for this step. */
+  rulerCardSvg?: string;
   subLabel?: string;
   isSubmodelStep?: boolean;
   submodelThumbKey?: string;
@@ -2235,6 +2239,9 @@ ${staticFallbackHtml}
             }).join('') + '</div></div>';
           })()
         : '';
+      const rulerCardHtml = showPli && step.rulerCardSvg
+        ? '<div style="pointer-events:none;flex-shrink:0">' + step.rulerCardSvg + '</div>'
+        : '';
       const showRot = Boolean(step.rotationCue || (step.rotationCueKind && step.rotationCueKind !== 'none'));
       const metaInner =
         inlineCalloutHtml +
@@ -2246,6 +2253,7 @@ ${staticFallbackHtml}
           : '');
       stepHud.innerHTML =
         pliHtml +
+        rulerCardHtml +
         '<div class="step-header-card">' +
           '<div class="step-num-big">' + step.stepNum + '</div>' +
           (metaInner ? '<div class="step-meta">' + metaInner + '</div>' : '') +

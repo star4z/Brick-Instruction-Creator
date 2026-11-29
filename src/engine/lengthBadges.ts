@@ -466,45 +466,432 @@ export function detectCoaxialPositionCallout(
   return null;
 }
 
+export interface PartRulerRow {
+  kind: 'part';
+  badge: PartLengthBadge;
+  colorHex: string;
+}
+
+export interface CoaxialRulerRow {
+  kind: 'coaxial';
+  callout: CoaxialPositionCallout;
+  badge: PartLengthBadge;
+}
+
+export type RulerCardRow = PartRulerRow | CoaxialRulerRow;
+
+export interface RulerCardOptions {
+  bg?: string;
+  border?: string;
+  text?: string;
+  accent?: string;
+  maxWidthPx?: number;
+  borderRadiusPx?: number;
+  wordless?: boolean;
+}
+
+export interface RulerCardHeaderInfo {
+  badge: string;
+  detail: string;
+  isExact: boolean;
+}
+
 /**
- * Renders a cream `1:1` coaxial assembly-position callout card as inline SVG (matching 31172 p. 29).
+ * Formats the unified `1:1` Ruler Card header badge shared across part-length,
+ * coaxial-position, and minifigure 1:1 Ruler Cards.
+ */
+export function format1to1RulerHeader(
+  isExact: boolean,
+  wordless = false,
+  detailMm?: number,
+): RulerCardHeaderInfo {
+  const detail = !wordless && typeof detailMm === 'number' && Number.isFinite(detailMm) && detailMm > 0
+    ? `${Math.round(detailMm)} mm`
+    : '';
+  if (wordless) {
+    return { badge: isExact ? '1:1' : '≈1:1', detail: '', isExact };
+  }
+  return { badge: isExact ? '1:1' : '1:1 · Fit', detail, isExact };
+}
+
+/**
+ * Computes equal-scale (1:1 relative to each other) display pixel sizes for all parts
+ * in a step's Parts List (PLI) given each part's orthographic half-extent in LDU.
+ *
+ * Every part whose extent is within the readability floor shares the exact same
+ * `px / LDU` scale factor (`maxThumbPx / (2 * maxRefExtentLdu)`), matching official
+ * LEGO PLI relative proportions.
+ */
+export function computePliEqualScaleSizes(
+  extentsLdu: ReadonlyArray<number>,
+  maxThumbPx: number,
+  minThumbPx = Math.max(10, Math.round(maxThumbPx * 0.24)),
+  minRefExtentLdu = 24,
+): number[] {
+  if (!extentsLdu.length) return [];
+  const safeMaxPx = Math.max(12, maxThumbPx);
+  const safeMinPx = Math.max(8, Math.min(safeMaxPx, minThumbPx));
+  const cleanExtents = extentsLdu.map((e) => (Number.isFinite(e) && e > 0 ? e : minRefExtentLdu));
+  const maxRef = Math.max(minRefExtentLdu, ...cleanExtents);
+  return cleanExtents.map((ext) => {
+    const exactPx = safeMaxPx * (ext / maxRef);
+    return Math.round(Math.max(safeMinPx, Math.min(safeMaxPx, exactPx)));
+  });
+}
+
+/**
+ * Collects and deduplicates all `1:1` Ruler Card rows for a step (1+ measurable
+ * axles/bars/liftarms/Technic bricks plus any coaxial assembly-position callout).
+ *
+ * When a coaxial position callout is present, it replaces any duplicate plain-part
+ * row for the same axle/bar so the same element is never shown twice.
+ */
+export function collectStep1to1RulerRows(
+  pliItems: ReadonlyArray<{ badge: PartLengthBadge | null; colorHex: string }>,
+  coaxialCallout: CoaxialPositionCallout | null = null,
+  maxRows = 4,
+): RulerCardRow[] {
+  const rows: RulerCardRow[] = [];
+  const seen = new Set<string>();
+
+  let coaxRow: CoaxialRulerRow | null = null;
+  if (coaxialCallout) {
+    const coaxBadge: PartLengthBadge = {
+      lengthL: coaxialCallout.axleLengthL,
+      label: coaxialCallout.axleLabel || formatLengthNumeral(coaxialCallout.axleLengthL),
+      shape: 'circle',
+      kind: coaxialCallout.axleKind,
+      mm: coaxialCallout.axleLengthMm,
+    };
+    coaxRow = { kind: 'coaxial', callout: coaxialCallout, badge: coaxBadge };
+    const coaxKey = `${coaxBadge.kind}:${coaxBadge.lengthL}:${coaxialCallout.axleColorHex.toLowerCase()}`;
+    seen.add(coaxKey);
+  }
+
+  for (const item of pliItems) {
+    if (!item.badge) continue;
+    const hex = (item.colorHex || '#475569').toLowerCase();
+    const key = `${item.badge.kind}:${item.badge.lengthL}:${hex}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    rows.push({ kind: 'part', badge: item.badge, colorHex: item.colorHex || '#475569' });
+  }
+
+  if (coaxRow) {
+    rows.push(coaxRow);
+  }
+
+  rows.sort((a, b) => a.badge.mm - b.badge.mm);
+  if (rows.length <= maxRows) return rows;
+
+  // Always retain the coaxial row if present when truncating to maxRows
+  if (coaxRow) {
+    const withoutCoax = rows.filter((r) => r !== coaxRow).slice(0, Math.max(0, maxRows - 1));
+    return [...withoutCoax, coaxRow].sort((a, b) => a.badge.mm - b.badge.mm);
+  }
+  return rows.slice(0, maxRows);
+}
+
+interface ComputedRulerRowLayout {
+  row: RulerCardRow;
+  barW: number;
+  barH: number;
+  rowH: number;
+  cy: number;
+  collarW: number;
+  collarH: number;
+  collarCenterOffsetX: number;
+}
+
+export interface ComputedRulerCardLayout {
+  w: number;
+  h: number;
+  padX: number;
+  padY: number;
+  headerH: number;
+  radius: number;
+  badgeSz: number;
+  badgeGap: number;
+  fontPx: number;
+  isExact: boolean;
+  fitScale: number;
+  headerBadgeText: string;
+  rows: ComputedRulerRowLayout[];
+}
+
+/**
+ * Computes true-scale physical layout for the unified `1:1` Ruler Card.
+ * Uses the exact `pxPerMm` of the rendered page/PDF and only applies a uniform
+ * `fitScale < 1` (switching the header pill to `≈1:1` / `1:1 · Fit`) if the
+ * longest part physically exceeds `maxWidthPx`.
+ */
+export function computeRulerCardLayout(
+  rows: ReadonlyArray<RulerCardRow>,
+  pxPerMm = 3.78,
+  opts?: RulerCardOptions,
+): ComputedRulerCardLayout {
+  const safePxPerMm = Number.isFinite(pxPerMm) && pxPerMm > 0 ? pxPerMm : 3.78;
+  const padX = Math.max(7, Math.round(safePxPerMm * 2.4));
+  const padY = Math.max(5, Math.round(safePxPerMm * 1.8));
+  const badgeSz = Math.max(12, Math.min(18, Math.round(safePxPerMm * 4.4)));
+  const badgeGap = Math.max(4, Math.round(safePxPerMm * 1.4));
+  const fontPx = Math.max(8, Math.min(11, Math.round(safePxPerMm * 2.8)));
+  const headerH = Math.max(15, Math.round(fontPx * 1.75));
+  const radius = opts?.borderRadiusPx ?? Math.max(6, Math.round(safePxPerMm * 2.2));
+
+  const rawBars = rows.map((r) => Math.max(12, r.badge.mm * safePxPerMm));
+  const maxRawBar = Math.max(12, ...rawBars);
+
+  const chromeW = padX * 2 + badgeGap + Math.round(badgeSz * 1.38);
+  const maxWidthPx = opts?.maxWidthPx && opts.maxWidthPx > chromeW + 16 ? opts.maxWidthPx : Infinity;
+  const availBarW = maxWidthPx - chromeW;
+  const fitScale = maxRawBar > availBarW ? availBarW / maxRawBar : 1;
+  const isExact = fitScale >= 0.995;
+  const hdr = format1to1RulerHeader(isExact, Boolean(opts?.wordless));
+
+  const rowGap = Math.max(3, Math.round(safePxPerMm * 1.0));
+  let curY = padY + headerH + Math.max(3, Math.round(safePxPerMm * 1.0));
+  const computedRows: ComputedRulerRowLayout[] = [];
+  let maxRowContentW = 0;
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const effPxPerMm = safePxPerMm * fitScale;
+    const barW = Math.max(12, Math.round(row.badge.mm * effPxPerMm));
+    const isBeam = row.badge.kind === 'liftarm' || row.badge.kind === 'technic_brick';
+    const barH = isBeam
+      ? Math.max(8, Math.min(18, Math.round(7.8 * effPxPerMm)))
+      : Math.max(6, Math.min(13, Math.round(4.8 * effPxPerMm)));
+
+    let collarW = 0;
+    let collarH = 0;
+    let collarCenterOffsetX = 0;
+    if (row.kind === 'coaxial') {
+      collarW = Math.max(5, Math.round(row.callout.collarThicknessMm * effPxPerMm));
+      collarH = row.callout.collarKind === 'gear'
+        ? Math.max(14, Math.min(28, Math.round(barH * 2.4)))
+        : Math.max(11, Math.min(22, Math.round(barH * 1.85)));
+      const rawOffset = Math.round(row.callout.offsetFromEndMm * effPxPerMm);
+      collarCenterOffsetX = Math.max(
+        Math.ceil(collarW / 2) + 2,
+        Math.min(barW - Math.ceil(collarW / 2) - 2, rawOffset),
+      );
+    }
+
+    const rowH = Math.max(badgeSz + 2, barH + 2, collarH + 2);
+    const cy = curY + rowH / 2;
+    const badgeW = row.badge.label.length >= 3 ? Math.round(badgeSz * 1.38) : badgeSz;
+    maxRowContentW = Math.max(maxRowContentW, barW + badgeGap + badgeW);
+    computedRows.push({ row, barW, barH, rowH, cy, collarW, collarH, collarCenterOffsetX });
+    curY += rowH + (i < rows.length - 1 ? rowGap : 0);
+  }
+
+  const minHeaderW = Math.max(36, Math.round(hdr.badge.length * fontPx * 0.72 + fontPx * 1.6));
+  const w = Math.round(padX * 2 + Math.max(maxRowContentW, minHeaderW));
+  const h = Math.round(curY + padY);
+
+  return {
+    w,
+    h,
+    padX,
+    padY,
+    headerH,
+    radius,
+    badgeSz,
+    badgeGap,
+    fontPx,
+    isExact,
+    fitScale,
+    headerBadgeText: hdr.badge,
+    rows: computedRows,
+  };
+}
+
+/**
+ * Draws the shared `1:1` / `≈1:1` accent pill badge on a 2D Canvas (used by both
+ * part/coaxial Ruler Cards and Minifigure 1:1 Ruler Cards in PDF export).
+ */
+export function draw1to1RulerCardPillCanvas(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  badgeText: string,
+  fontPx: number,
+  accentHex = '#1a73e8',
+): { w: number; h: number } {
+  const safeFont = Math.max(8, fontPx);
+  ctx.save();
+  ctx.font = `800 ${safeFont}px system-ui, -apple-system, sans-serif`;
+  const textW = ctx.measureText(badgeText).width;
+  const padX = Math.max(5, Math.round(safeFont * 0.6));
+  const h = Math.max(13, Math.round(safeFont * 1.55));
+  const w = Math.ceil(textW + padX * 2);
+  ctx.fillStyle = accentHex;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, h / 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(badgeText, x + w / 2, y + h / 2 + 0.5);
+  ctx.restore();
+  return { w, h };
+}
+
+/**
+ * Renders the unified `1:1` Ruler Card as inline SVG (Live DOM preview).
+ * Handles single parts, multi-part comparison stacks, and coaxial assembly-position
+ * rows using the exact same silhouettes, length badges, and true-scale `pxPerMm`.
+ */
+export function build1to1RulerCardSvg(
+  rows: ReadonlyArray<RulerCardRow>,
+  pxPerMm = 3.78,
+  opts?: RulerCardOptions,
+): string {
+  if (!rows.length) return '';
+  const layout = computeRulerCardLayout(rows, pxPerMm, opts);
+  const bg = opts?.bg || '#fff5cc';
+  const border = opts?.border || '#1e293b';
+  const accent = opts?.accent || '#1a73e8';
+  const pillPadX = Math.max(5, Math.round(layout.fontPx * 0.6));
+  const pillH = Math.max(13, Math.round(layout.fontPx * 1.55));
+  const pillW = Math.max(26, Math.round(layout.headerBadgeText.length * layout.fontPx * 0.62 + pillPadX * 2));
+  const pillX = layout.padX;
+  const pillY = layout.padY;
+
+  const headerSvg =
+    `<rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="${(pillH / 2).toFixed(1)}" fill="${accent}"/>` +
+    `<text x="${(pillX + pillW / 2).toFixed(1)}" y="${(pillY + pillH / 2 + 0.5).toFixed(1)}" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-size="${layout.fontPx}" font-weight="800" font-family="system-ui,-apple-system,sans-serif">${escapeXml(layout.headerBadgeText)}</text>`;
+
+  const rowsSvg = layout.rows.map((r) => {
+    const sx = layout.padX;
+    const sy = Math.round(r.cy - r.barH / 2);
+    const colorHex = r.row.kind === 'coaxial' ? r.row.callout.axleColorHex : r.row.colorHex;
+    const silInner = build1to1SilhouetteSvg(r.row.badge, r.barW, r.barH, colorHex)
+      .replace(/^<svg[^>]*>/, '')
+      .replace(/<\/svg>$/, '');
+    let shapeSvg = `<g transform="translate(${sx},${sy})">${silInner}</g>`;
+
+    if (r.row.kind === 'coaxial') {
+      const colHex = r.row.callout.collarColorHex;
+      const colStroke = hexLuminance255(colHex) < 62 ? '#cbd5e1' : '#1e293b';
+      const cx = sx + r.collarCenterOffsetX;
+      const colX = cx - r.collarW / 2;
+      const colY = r.cy - r.collarH / 2;
+      const teethSvg = r.row.callout.collarKind === 'gear'
+        ? `<line x1="${colX.toFixed(1)}" y1="${(colY + 3).toFixed(1)}" x2="${(colX + r.collarW).toFixed(1)}" y2="${(colY + 3).toFixed(1)}" stroke="${colStroke}" stroke-width="0.8"/>` +
+          `<line x1="${colX.toFixed(1)}" y1="${r.cy.toFixed(1)}" x2="${(colX + r.collarW).toFixed(1)}" y2="${r.cy.toFixed(1)}" stroke="${colStroke}" stroke-width="0.8"/>` +
+          `<line x1="${colX.toFixed(1)}" y1="${(colY + r.collarH - 3).toFixed(1)}" x2="${(colX + r.collarW).toFixed(1)}" y2="${(colY + r.collarH - 3).toFixed(1)}" stroke="${colStroke}" stroke-width="0.8"/>`
+        : '';
+      shapeSvg += `<rect x="${colX.toFixed(1)}" y="${colY.toFixed(1)}" width="${r.collarW}" height="${r.collarH}" rx="2" fill="${colHex}" stroke="${colStroke}" stroke-width="1.1"/>${teethSvg}`;
+    }
+
+    const bx = sx + r.barW + layout.badgeGap;
+    const by = Math.round(r.cy - layout.badgeSz / 2);
+    const badgeInner = buildLengthBadgeSvg(r.row.badge, layout.badgeSz)
+      .replace(/^<svg[^>]*>/, '')
+      .replace(/<\/svg>$/, '');
+    const badgeSvg = `<g transform="translate(${bx},${by})">${badgeInner}</g>`;
+
+    return shapeSvg + badgeSvg;
+  }).join('');
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${layout.w}" height="${layout.h}" viewBox="0 0 ${layout.w} ${layout.h}" class="block shrink-0" aria-label="${escapeXml(layout.headerBadgeText)} actual size ruler card">` +
+    `<rect x="0.75" y="0.75" width="${layout.w - 1.5}" height="${layout.h - 1.5}" rx="${layout.radius}" fill="${bg}" stroke="${border}" stroke-width="1.5"/>` +
+    headerSvg +
+    rowsSvg +
+    `</svg>`;
+}
+
+/**
+ * Draws the unified `1:1` Ruler Card directly onto a 2D Canvas (PDF export parity).
+ */
+export function draw1to1RulerCardCanvas(
+  ctx: CanvasRenderingContext2D,
+  rows: ReadonlyArray<RulerCardRow>,
+  x: number,
+  y: number,
+  pxPerMm = 3.78,
+  opts?: RulerCardOptions,
+): { w: number; h: number } {
+  if (!rows.length) return { w: 0, h: 0 };
+  const layout = computeRulerCardLayout(rows, pxPerMm, opts);
+  const bg = opts?.bg || '#fff5cc';
+  const border = opts?.border || '#1e293b';
+  const accent = opts?.accent || '#1a73e8';
+
+  ctx.save();
+  ctx.fillStyle = bg;
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(x, y, layout.w, layout.h, layout.radius);
+  ctx.fill();
+  ctx.stroke();
+
+  draw1to1RulerCardPillCanvas(
+    ctx,
+    x + layout.padX,
+    y + layout.padY,
+    layout.headerBadgeText,
+    layout.fontPx,
+    accent,
+  );
+
+  for (const r of layout.rows) {
+    const sx = x + layout.padX;
+    const sy = y + Math.round(r.cy - r.barH / 2);
+    const colorHex = r.row.kind === 'coaxial' ? r.row.callout.axleColorHex : r.row.colorHex;
+    draw1to1SilhouetteCanvas(ctx, r.row.badge, sx, sy, r.barW, r.barH, colorHex);
+
+    if (r.row.kind === 'coaxial') {
+      const colHex = r.row.callout.collarColorHex;
+      const colStroke = hexLuminance255(colHex) < 62 ? '#cbd5e1' : '#1e293b';
+      const cx = sx + r.collarCenterOffsetX;
+      const colX = cx - r.collarW / 2;
+      const colY = y + r.cy - r.collarH / 2;
+      ctx.save();
+      ctx.fillStyle = colHex;
+      ctx.strokeStyle = colStroke;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.roundRect(colX, colY, r.collarW, r.collarH, 2);
+      ctx.fill();
+      ctx.stroke();
+      if (r.row.callout.collarKind === 'gear') {
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(colX, colY + 3); ctx.lineTo(colX + r.collarW, colY + 3);
+        ctx.moveTo(colX, y + r.cy); ctx.lineTo(colX + r.collarW, y + r.cy);
+        ctx.moveTo(colX, colY + r.collarH - 3); ctx.lineTo(colX + r.collarW, colY + r.collarH - 3);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    const badgeW = r.row.badge.label.length >= 3 ? layout.badgeSz * 1.38 : layout.badgeSz;
+    const bx = sx + r.barW + layout.badgeGap + badgeW / 2;
+    drawLengthBadgeCanvas(ctx, r.row.badge, bx, y + r.cy, layout.badgeSz);
+  }
+
+  ctx.restore();
+  return { w: layout.w, h: layout.h };
+}
+
+/**
+ * Renders a `1:1` coaxial assembly-position callout via the unified Ruler Card renderer.
  */
 export function buildCoaxialPositionCalloutSvg(
   callout: CoaxialPositionCallout,
   pxPerMm = 3.78,
-  opts?: { bg?: string; border?: string; text?: string },
+  opts?: RulerCardOptions,
 ): string {
-  const bg = opts?.bg || '#fff5cc';
-  const border = opts?.border || '#1e293b';
-  const text = opts?.text || '#0f172a';
-  const axleH = Math.max(38, Math.min(132, Math.round(callout.axleLengthMm * pxPerMm)));
-  const padX = 14;
-  const padTop = 10;
-  const padBot = 22;
-  const w = Math.max(52, padX * 2 + 26);
-  const h = axleH + padTop + padBot;
-  const cx = w / 2;
-  const axleW = 8;
-  const axleX = cx - axleW / 2;
-  const axleY = padTop;
-
-  const collarH = Math.max(7, Math.min(16, Math.round(callout.collarThicknessMm * pxPerMm)));
-  const collarW = callout.collarKind === 'gear' ? 24 : 18;
-  // Place collar near bottom end (LEGO convention: short protruding tip at bottom, long shaft upward)
-  const collarCy = axleY + axleH - Math.round(callout.positionRatio * axleH);
-  const collarY = Math.max(axleY + 3, Math.min(axleY + axleH - collarH - 3, collarCy - collarH / 2));
-
-  const axleStroke = hexLuminance255(callout.axleColorHex) < 62 ? '#cbd5e1' : '#1e293b';
-  const collarStroke = hexLuminance255(callout.collarColorHex) < 62 ? '#cbd5e1' : '#1e293b';
-  const teethSvg = callout.collarKind === 'gear'
-    ? `<line x1="${(cx - collarW / 2 + 4).toFixed(1)}" y1="${collarY.toFixed(1)}" x2="${(cx - collarW / 2 + 4).toFixed(1)}" y2="${(collarY + collarH).toFixed(1)}" stroke="${collarStroke}" stroke-width="0.8"/><line x1="${cx.toFixed(1)}" y1="${collarY.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(collarY + collarH).toFixed(1)}" stroke="${collarStroke}" stroke-width="0.8"/><line x1="${(cx + collarW / 2 - 4).toFixed(1)}" y1="${collarY.toFixed(1)}" x2="${(cx + collarW / 2 - 4).toFixed(1)}" y2="${(collarY + collarH).toFixed(1)}" stroke="${collarStroke}" stroke-width="0.8"/>`
-    : '';
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="block shrink-0" aria-label="1:1 coaxial assembly position"><rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="8" fill="${bg}" stroke="${border}" stroke-width="1.35"/><rect x="${axleX.toFixed(1)}" y="${axleY}" width="${axleW}" height="${axleH}" rx="1.5" fill="${callout.axleColorHex}" stroke="${axleStroke}" stroke-width="1"/><line x1="${(cx - 1.2).toFixed(1)}" y1="${axleY + 1}" x2="${(cx - 1.2).toFixed(1)}" y2="${axleY + axleH - 1}" stroke="${axleStroke}" stroke-opacity="0.55" stroke-width="0.7"/><line x1="${(cx + 1.2).toFixed(1)}" y1="${axleY + 1}" x2="${(cx + 1.2).toFixed(1)}" y2="${axleY + axleH - 1}" stroke="${axleStroke}" stroke-opacity="0.55" stroke-width="0.7"/><rect x="${(cx - collarW / 2).toFixed(1)}" y="${collarY.toFixed(1)}" width="${collarW}" height="${collarH}" rx="2" fill="${callout.collarColorHex}" stroke="${collarStroke}" stroke-width="1.1"/>${teethSvg}<text x="${cx}" y="${h - 7}" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-weight="800" font-size="11" fill="${text}">1:1</text></svg>`;
+  const rows = collectStep1to1RulerRows([], callout);
+  return build1to1RulerCardSvg(rows, pxPerMm, opts);
 }
 
 /**
- * Draws the cream `1:1` coaxial assembly-position callout card on a 2D Canvas (PDF export).
+ * Draws a `1:1` coaxial assembly-position callout on a 2D Canvas via the unified Ruler Card renderer.
  */
 export function drawCoaxialPositionCalloutCanvas(
   ctx: CanvasRenderingContext2D,
@@ -512,58 +899,10 @@ export function drawCoaxialPositionCalloutCanvas(
   x: number,
   y: number,
   pxPerMm: number,
-  opts?: { bg?: string; border?: string; text?: string },
+  opts?: RulerCardOptions,
 ): { w: number; h: number } {
-  const bg = opts?.bg || '#fff5cc';
-  const border = opts?.border || '#1e293b';
-  const text = opts?.text || '#0f172a';
-  const axleH = Math.max(44, Math.min(180, callout.axleLengthMm * pxPerMm));
-  const w = Math.max(58, Math.round(axleH * 0.52));
-  const padTop = Math.round(w * 0.18);
-  const padBot = Math.round(w * 0.36);
-  const h = axleH + padTop + padBot;
-  const cx = x + w / 2;
-  const axleW = Math.max(8, w * 0.14);
-  const axleY = y + padTop;
-  const collarH = Math.max(8, Math.min(20, callout.collarThicknessMm * pxPerMm));
-  const collarW = callout.collarKind === 'gear' ? w * 0.48 : w * 0.34;
-  const collarCy = axleY + axleH - callout.positionRatio * axleH;
-  const collarY = Math.max(axleY + 3, Math.min(axleY + axleH - collarH - 3, collarCy - collarH / 2));
-
-  const axleStroke = hexLuminance255(callout.axleColorHex) < 62 ? '#cbd5e1' : '#1e293b';
-  const collarStroke = hexLuminance255(callout.collarColorHex) < 62 ? '#cbd5e1' : '#1e293b';
-
-  ctx.save();
-  ctx.fillStyle = bg;
-  ctx.strokeStyle = border;
-  ctx.lineWidth = Math.max(1.2, w * 0.022);
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, Math.max(6, w * 0.14));
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = callout.axleColorHex;
-  ctx.strokeStyle = axleStroke;
-  ctx.lineWidth = Math.max(1, w * 0.016);
-  ctx.beginPath();
-  ctx.roundRect(cx - axleW / 2, axleY, axleW, axleH, 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = callout.collarColorHex;
-  ctx.strokeStyle = collarStroke;
-  ctx.beginPath();
-  ctx.roundRect(cx - collarW / 2, collarY, collarW, collarH, 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = text;
-  ctx.font = `800 ${Math.max(10, Math.round(w * 0.2))}px system-ui, -apple-system, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('1:1', cx, y + h - padBot * 0.48);
-  ctx.restore();
-  return { w, h };
+  const rows = collectStep1to1RulerRows([], callout);
+  return draw1to1RulerCardCanvas(ctx, rows, x, y, pxPerMm, opts);
 }
 
 export interface MultiPart1to1Item {
@@ -572,51 +911,17 @@ export interface MultiPart1to1Item {
 }
 
 /**
- * Renders a unified Technic-style `1:1` comparison strip stacking 1..4 color-matched
- * axles/bars/beams shortest-to-longest with left baselines flush (matching 42083 p. 37, 74, 130, 148).
+ * Renders a `1:1` comparison strip stacking 1..4 color-matched axles/bars/beams
+ * via the unified Ruler Card renderer.
  */
 export function buildMultiPart1to1CardSvg(
   items: ReadonlyArray<MultiPart1to1Item>,
   pxPerMm = 3.78,
-  opts?: { bg?: string; border?: string; text?: string },
+  opts?: RulerCardOptions,
 ): string {
   if (!items.length) return '';
-  const sorted = [...items].sort((a, b) => a.badge.lengthL - b.badge.lengthL).slice(0, 4);
-  const bg = opts?.bg || '#ffffff';
-  const border = opts?.border || '#475569';
-  const text = opts?.text || '#0f172a';
-  const rowH = 18;
-  const padX = 10;
-  const padY = 7;
-  const badgeSz = 14;
-  const labelW = 28;
-  const maxBarPx = Math.max(
-    36,
-    ...sorted.map((it) => Math.max(24, Math.min(220, Math.round(it.badge.lengthL * 8 * pxPerMm)))),
-  );
-  const w = padX * 2 + maxBarPx + badgeSz + 8 + labelW;
-  const h = padY * 2 + sorted.length * rowH;
-
-  const rowsSvg = sorted.map((it, idx) => {
-    const barW = Math.max(24, Math.min(220, Math.round(it.badge.lengthL * 8 * pxPerMm)));
-    const ry = padY + idx * rowH;
-    const cy = ry + rowH / 2;
-    const stroke = hexLuminance255(it.colorHex) < 62 ? '#cbd5e1' : '#1e293b';
-    const shapeSvg = it.badge.kind === 'liftarm'
-      ? `<rect x="${padX}" y="${cy - 4.5}" width="${barW}" height="9" rx="4.5" fill="${it.colorHex}" stroke="${stroke}" stroke-width="1"/>`
-      : `<rect x="${padX}" y="${cy - 3.5}" width="${barW}" height="7" rx="1.8" fill="${it.colorHex}" stroke="${stroke}" stroke-width="1"/><line x1="${padX + 2}" y1="${cy}" x2="${padX + barW - 2}" y2="${cy}" stroke="${stroke}" stroke-width="0.7" opacity="0.65"/>`;
-    const bx = padX + barW + 4;
-    const badgeSvg = it.badge.shape === 'circle'
-      ? `<circle cx="${bx + badgeSz / 2}" cy="${cy}" r="${badgeSz / 2}" fill="#0f172a"/><text x="${bx + badgeSz / 2}" y="${cy + 0.5}" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-size="8.5" font-weight="800" font-family="system-ui,sans-serif">${it.badge.label}</text>`
-      : `<rect x="${bx}" y="${cy - badgeSz / 2}" width="${badgeSz}" height="${badgeSz}" rx="2" fill="#0f172a"/><text x="${bx + badgeSz / 2}" y="${cy + 0.5}" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-size="8.5" font-weight="800" font-family="system-ui,sans-serif">${it.badge.label}</text>`;
-    return shapeSvg + badgeSvg;
-  }).join('');
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-label="1:1 length comparison">` +
-    `<rect x="0.75" y="0.75" width="${w - 1.5}" height="${h - 1.5}" rx="5" fill="${bg}" stroke="${border}" stroke-width="1.2"/>` +
-    rowsSvg +
-    `<text x="${w - padX - 2}" y="${h / 2 + 0.5}" text-anchor="end" dominant-baseline="central" fill="${text}" font-size="11" font-weight="800" font-family="system-ui,sans-serif">1:1</text>` +
-    `</svg>`;
+  const rows = collectStep1to1RulerRows(items, null);
+  return build1to1RulerCardSvg(rows, pxPerMm, opts);
 }
 
 /**
@@ -628,61 +933,11 @@ export function drawMultiPart1to1CardCanvas(
   x: number,
   y: number,
   pxPerMm = 3.78,
-  opts?: { bg?: string; border?: string; text?: string },
+  opts?: RulerCardOptions,
 ): { w: number; h: number } {
   if (!items.length) return { w: 0, h: 0 };
-  const sorted = [...items].sort((a, b) => a.badge.lengthL - b.badge.lengthL).slice(0, 4);
-  const bg = opts?.bg || '#ffffff';
-  const border = opts?.border || '#475569';
-  const text = opts?.text || '#0f172a';
-  const rowH = 18;
-  const padX = 10;
-  const padY = 7;
-  const badgeSz = 14;
-  const labelW = 28;
-  const maxBarPx = Math.max(
-    36,
-    ...sorted.map((it) => Math.max(24, Math.min(220, Math.round(it.badge.lengthL * 8 * pxPerMm)))),
-  );
-  const w = padX * 2 + maxBarPx + badgeSz + 8 + labelW;
-  const h = padY * 2 + sorted.length * rowH;
-
-  ctx.save();
-  ctx.fillStyle = bg;
-  ctx.strokeStyle = border;
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 5);
-  ctx.fill();
-  ctx.stroke();
-
-  for (let idx = 0; idx < sorted.length; idx++) {
-    const it = sorted[idx];
-    const barW = Math.max(24, Math.min(220, Math.round(it.badge.lengthL * 8 * pxPerMm)));
-    const cy = y + padY + idx * rowH + rowH / 2;
-    const stroke = hexLuminance255(it.colorHex) < 62 ? '#cbd5e1' : '#1e293b';
-    ctx.fillStyle = it.colorHex;
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    if (it.badge.kind === 'liftarm') {
-      ctx.roundRect(x + padX, cy - 4.5, barW, 9, 4.5);
-    } else {
-      ctx.roundRect(x + padX, cy - 3.5, barW, 7, 1.8);
-    }
-    ctx.fill();
-    ctx.stroke();
-
-    const bx = x + padX + barW + 4;
-    drawLengthBadgeCanvas(ctx, it.badge, bx + badgeSz / 2, cy, badgeSz);
-  }
-
-  ctx.fillStyle = text;
-  ctx.font = '800 11px system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('1:1', x + w - padX - 2, y + h / 2 + 0.5);
-  ctx.restore();
-  return { w, h };
+  const rows = collectStep1to1RulerRows(items, null);
+  return draw1to1RulerCardCanvas(ctx, rows, x, y, pxPerMm, opts);
 }
+
 

@@ -3552,6 +3552,7 @@ const {
   getLibrarySnapshot,
   getMinifigThumb,
   getPdfPaperPts,
+  getActualSizeGuide,
   getPliThumb,
   getPliThumbInfo,
   getPreviousPartsForStep,

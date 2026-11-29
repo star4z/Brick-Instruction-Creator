@@ -765,6 +765,72 @@ describe('Official Manual Craft Pass 2 — Substep Strips, Vertical Stacks, Cele
       expect(svg).toContain('#f97316');
     }
   });
+
+  it('unifies single-part, multi-part, and coaxial 1:1 displays into one true-scale Ruler Card', async () => {
+    const {
+      build1to1RulerCardSvg,
+      classifyPartLengthBadge,
+      collectStep1to1RulerRows,
+      computeRulerCardLayout,
+      detectCoaxialPositionCallout,
+    } = await import('../lengthBadges');
+
+    const bar4 = classifyPartLengthBadge('Bar 4L', '30374')!;
+    const liftarm5 = classifyPartLengthBadge('Technic Liftarm 1 x 5 Thick', '32316')!;
+
+    // Single measurable part produces a 1-row Ruler Card at exact physical mm scale
+    const singleRows = collectStep1to1RulerRows([{ badge: bar4, colorHex: '#facc15' }], null);
+    expect(singleRows).toHaveLength(1);
+    const pxPerMm = 2.5;
+    const singleLayout = computeRulerCardLayout(singleRows, pxPerMm);
+    expect(singleLayout.isExact).toBe(true);
+    expect(singleLayout.headerBadgeText).toBe('1:1');
+    expect(singleLayout.rows[0].barW).toBe(Math.round(32 * pxPerMm)); // 4L = 32 mm
+
+    // Coaxial position callout deduplicates against matching axle in PLI & renders inside the same card
+    const axle6 = classifyPartLengthBadge('Technic Axle 6', '3706')!;
+    const coax = detectCoaxialPositionCallout(
+      [{ id: 'g1', title: 'Technic Gear 16 Tooth', colorHex: '#9ca3af', box: { min: [-12, 24, -12], max: [12, 34, 12], center: [0, 29, 0] } }],
+      [{ id: 'a1', title: 'Technic Axle 6', colorHex: '#1b2a34', box: { min: [-4, 0, -4], max: [4, 120, 4], center: [0, 60, 0] } }],
+    );
+    expect(coax).not.toBeNull();
+    const combinedRows = collectStep1to1RulerRows(
+      [
+        { badge: axle6, colorHex: '#1b2a34' },
+        { badge: liftarm5, colorHex: '#dc2626' },
+      ],
+      coax,
+    );
+    // Matching 6L black axle is deduplicated into the coaxial row; liftarm 5 stays
+    expect(combinedRows).toHaveLength(2);
+    expect(combinedRows.map((r) => r.kind)).toEqual(['part', 'coaxial']);
+
+    const combinedSvg = build1to1RulerCardSvg(combinedRows, 2.5, { wordless: true });
+    expect(combinedSvg).toContain('>1:1<');
+    expect(combinedSvg).toContain('<circle'); // liftarm holes + circled axle badge
+    expect(combinedSvg).toContain('>5<');
+    expect(combinedSvg).toContain('>6<');
+
+    // Constraining maxWidthPx scales all rows uniformly and switches header to ≈1:1 (wordless) / 1:1 · Fit (labeled)
+    const clampedWordless = computeRulerCardLayout(combinedRows, 4.0, { maxWidthPx: 110, wordless: true });
+    expect(clampedWordless.isExact).toBe(false);
+    expect(clampedWordless.headerBadgeText).toBe('≈1:1');
+    expect(clampedWordless.fitScale).toBeLessThan(1);
+    const clampedLabeled = computeRulerCardLayout(combinedRows, 4.0, { maxWidthPx: 110, wordless: false });
+    expect(clampedLabeled.headerBadgeText).toBe('1:1 · Fit');
+  });
+
+  it('scales PLI thumbnails 1:1 relative to each other from exact orthographic half-extents', async () => {
+    const { computePliEqualScaleSizes } = await import('../lengthBadges');
+
+    // Part A (60 LDU) vs Part B (30 LDU) -> exact 2:1 display pixel ratio (identical px/LDU scale)
+    const sizes = computePliEqualScaleSizes([60, 30, 45], 60, 12);
+    expect(sizes).toEqual([60, 30, 45]);
+
+    // Tiny stud next to huge baseplate respects readability floor without distorting normal parts
+    const extreme = computePliEqualScaleSizes([200, 100, 10], 60, 12);
+    expect(extreme).toEqual([60, 30, 12]);
+  });
 });
 
 

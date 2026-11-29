@@ -17,6 +17,7 @@ import { formatMenuIconErrorBadge, getMenuIconErrorBadgeCount } from '../engine/
 import { closeSideMenuOverlayState, openSideMenuState, toggleSideMenuState } from '../engine/sideMenuState';
 import { resolvePageNavigationTarget } from '../engine/pageNavigation';
 import { MINIFIG_BUILD_CAMERA } from '../engine/minifigPose';
+import { build1to1RulerCardSvg, collectStep1to1RulerRows, detectCoaxialPositionCallout, shouldShowCoaxialPositionCallout } from '../engine/lengthBadges';
 import { computeAnimatedStepOffsets, filterAutoPartOffsets } from '../engine/placementArrows';
 import { normalizeMinifigStepStyle } from '../engine/minifigSteps';
 import { normalizeMinifigPlacementMode } from '../engine/minifigPlacement';
@@ -130,6 +131,7 @@ export function createEventWiring(deps: Record<string, any>) {
     getLibrarySnapshot,
     getMinifigThumb,
     getPdfPaperPts,
+    getActualSizeGuide,
     getPliThumb,
     getPliThumbInfo,
     getPreviousPartsForStep,
@@ -3842,6 +3844,7 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
           }
 
           let pliEntries: any[] = [];
+          let htmlRulerCardSvg: string | undefined;
           if (step.attachedSubmodel) {
             const attThumb = getSubmodelThumb(step.attachedSubmodel, 220, 165) || '';
             pliEntries = [{
@@ -3873,19 +3876,63 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
               const k = `${p.p}:${p.c}`;
               if (!pliMap.has(k)) {
                 const tInfo = getPliThumbInfo(p);
+                const guide = state.showSizeGuides ? getActualSizeGuide(p.p) : null;
+                const cInfo = resolveColorInfo(p.c) || COLORS[71];
                 pliMap.set(k, {
+                  part: p,
                   partId: p.p,
                   name: resolvePart(p.p).name,
-                  colorName: COLORS[p.c]?.name || '',
+                  colorName: cInfo?.name || COLORS[p.c]?.name || '',
+                  colorHex: cInfo?.hex || '#9ea3a8',
                   qty: 0,
                   thumb: tInfo.url,
                   projW: tInfo.projW,
                   projH: tInfo.projH,
+                  guide,
+                  lengthBadge: guide ? { label: guide.label, shape: guide.shape } : null,
                 });
               }
               pliMap.get(k).qty++;
             }
-            pliEntries = Array.from(pliMap.values());
+            const rawPliList = Array.from(pliMap.values());
+            pliEntries = rawPliList.map((e: any) => ({
+              partId: e.partId,
+              name: e.name,
+              colorName: e.colorName,
+              colorHex: e.colorHex,
+              qty: e.qty,
+              thumb: e.thumb,
+              projW: e.projW,
+              projH: e.projH,
+              lengthBadge: e.lengthBadge,
+            }));
+            if (state.showSizeGuides) {
+              const htmlCoax = shouldShowCoaxialPositionCallout(step, {
+                showSizeGuides: state.showSizeGuides,
+                isOfficialMfStyle: false,
+                calloutAsPages: Boolean(ov.calloutAsPages),
+              })
+                ? detectCoaxialPositionCallout(
+                    (step.parts || []).map((p: any) => ({ id: p.id, title: resolvePart(p.p).name, colorHex: (resolveColorInfo(p.c) || COLORS[71]).hex, box: computeWorldBox(p) })),
+                    (prev || []).map((p: any) => ({ id: p.id, title: resolvePart(p.p).name, colorHex: (resolveColorInfo(p.c) || COLORS[71]).hex, box: computeWorldBox(p) })),
+                  )
+                : null;
+              const htmlRulerRows = collectStep1to1RulerRows(
+                rawPliList.map((e: any) => ({ badge: e.guide, colorHex: e.colorHex })),
+                htmlCoax,
+              );
+              if (htmlRulerRows.length > 0) {
+                htmlRulerCardSvg = build1to1RulerCardSvg(htmlRulerRows, 96 / 25.4, {
+                  bg: theme.calloutBg,
+                  border: theme.calloutBorder,
+                  text: theme.text,
+                  accent: theme.accent,
+                  maxWidthPx: 260,
+                  borderRadiusPx: 8,
+                  wordless,
+                });
+              }
+            }
           }
           const isSubmodelStep = Boolean((step.isSubmodelStep || ch.kind === 'submodel') && !step.attachedSubmodel);
           const submodelThumbKey = isSubmodelStep ? ensureSubmodelThumb(ch) : undefined;
@@ -3945,6 +3992,7 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
             inlineCalloutThumbKey,
             inlineCalloutRepeat,
             pli: pliEntries,
+            ...(htmlRulerCardSvg ? { rulerCardSvg: htmlRulerCardSvg } : {}),
             previewUrl: allSteps.length <= 24
               ? renderFallbackPreview(prev, step.parts || [], cam.az, cam.el, ov.modelScale || 1.0, {
                   partOffsets: effOffsets,

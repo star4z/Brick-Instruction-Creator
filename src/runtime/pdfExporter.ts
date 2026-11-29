@@ -3,7 +3,7 @@
 // Compiled & bundled locally by Vite for GitHub Pages and Neocities deployment.
 
 import { MINIFIG_BUILD_CAMERA } from '../engine/minifigPose';
-import { detectCoaxialPositionCallout, draw1to1SilhouetteCanvas, drawCoaxialPositionCalloutCanvas, drawLengthBadgeCanvas, drawMultiPart1to1CardCanvas, shouldShowCoaxialPositionCallout } from '../engine/lengthBadges';
+import { collectStep1to1RulerRows, computeRulerCardLayout, detectCoaxialPositionCallout, draw1to1RulerCardCanvas, draw1to1RulerCardPillCanvas, drawLengthBadgeCanvas, shouldShowCoaxialPositionCallout } from '../engine/lengthBadges';
 import { drawProgressBarCanvas } from '../engine/buildRoadmap';
 import { computeAttachmentStarburstPlacement, detectConfusablePliColors, detectNonOrthogonalArticulationAngle, drawAttachmentStarburstCanvas, drawCalmCelebrationCanvas, drawCurvedMotionArrowCanvas, drawOrthogonalLeadersCanvas, routeOrthogonalLeaders } from '../engine/calloutCraft';
 import { detectRadialSymmetricCompletion } from '../engine/substepStrips';
@@ -1821,15 +1821,15 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
             const pliPadY = Math.round(typo.pt(3.5));
             const itemGap = Math.round(typo.pt(6));
             const qtyGap = Math.round(typo.pt(3));
+            const badgeSzBase = Math.max(11, Math.round(typo.pt(9.5)));
             ctx.font = themeCanvasFont(theme, 700, pliQtyPx);
             const measuredItems = pli.map((entry: any, pi: number) => {
               const dim = pliLayout.items[pi] || { width: pliThumbPx, height: pliThumbPx };
               const qtyLabel = `${entry.qty}×`;
               const qtyW = Math.ceil(ctx.measureText(qtyLabel).width);
               const guide = state.showSizeGuides ? getActualSizeGuide(entry.part.p) : null;
-              const guideH = guide ? Math.max(10, Math.round(typo.pt(10))) : 0;
-              const topW = dim.width + qtyGap + qtyW + (pdfConfusable.has(entry.part.c) ? 10 : 0);
-              const guideW = guide ? Math.min(54, Math.max(18, guide.lengthL * typo.pt(3.8))) + 16 : 0;
+              const badgeReserve = guide ? Math.round((guide.label.length >= 3 ? badgeSzBase * 1.38 : badgeSzBase) + 3) : 0;
+              const topW = dim.width + qtyGap + qtyW + badgeReserve + (pdfConfusable.has(entry.part.c) ? 10 : 0);
               return {
                 entry,
                 thumbUrl: thumbInfos[pi].url,
@@ -1838,9 +1838,8 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
                 qtyLabel,
                 qtyW,
                 guide,
-                guideH,
-                colW: Math.max(topW, guideW),
-                rowH: Math.max(dim.height, pliQtyPx + 2) + (guideH > 0 ? guideH + 3 : 0),
+                colW: topW,
+                rowH: Math.max(dim.height, pliQtyPx + 2, guide ? badgeSzBase + 2 : 0),
               };
             });
             const rawContentW = measuredItems.reduce((acc: number, it: any) => acc + it.colW, 0) + itemGap * Math.max(0, measuredItems.length - 1);
@@ -1865,16 +1864,23 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
               const tw = Math.max(6, Math.round(it.tw * fitFactor));
               const th = Math.max(6, Math.round(it.th * fitFactor));
               const colW = Math.round(it.colW * fitFactor);
-              const topAreaH = pliBoxH - pliPadY * 2 - (it.guide ? Math.round((it.guideH + 3) * fitFactor) : 0);
+              const topAreaH = pliBoxH - pliPadY * 2;
               const imgY = pliY + pliPadY + Math.max(0, Math.round((topAreaH - th) / 2));
               drawContain(ctx, im, cursorX, imgY, tw, th);
               const qtyX = cursorX + tw + Math.max(2, Math.round(qtyGap * fitFactor));
               const qtyY = pliY + pliPadY + Math.max(0, Math.round((topAreaH - effQtyPx) / 2));
               ctx.fillStyle = theme.text; ctx.font = themeCanvasFont(theme, 700, effQtyPx);
               ctx.fillText(it.qtyLabel, qtyX, qtyY);
+              let nextInlineX = qtyX + Math.round(it.qtyW * fitFactor);
+              if (it.guide) {
+                const bSz = Math.max(9, Math.round(badgeSzBase * fitFactor));
+                const bW = it.guide.label.length >= 3 ? bSz * 1.38 : bSz;
+                drawLengthBadgeCanvas(ctx, it.guide, nextInlineX + 3 + bW / 2, qtyY + effQtyPx * 0.5, bSz);
+                nextInlineX += Math.round(bW + 4);
+              }
               if (pdfConfusable.has(it.entry.part.c)) {
                 const cInfoPdf = resolveColorInfo(it.entry.part.c) || COLORS[71];
-                const dotX = qtyX + Math.round(it.qtyW * fitFactor) + 5;
+                const dotX = nextInlineX + 5;
                 const dotY = qtyY + Math.round(effQtyPx * 0.5);
                 ctx.save();
                 ctx.beginPath();
@@ -1886,38 +1892,59 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
                 ctx.stroke();
                 ctx.restore();
               }
-              if (it.guide) {
-                const gCol = (resolveColorInfo(it.entry.part.c) || COLORS[71]).hex;
-                const silW = Math.min(colW - 14, Math.max(14, it.guide.lengthL * typo.pt(3.8) * fitFactor));
-                const silH = Math.max(5, Math.round(typo.pt(it.guide.kind === 'liftarm' || it.guide.kind === 'technic_brick' ? 6.5 : 4.5) * fitFactor));
-                const gy = pliY + pliBoxH - pliPadY - silH;
-                draw1to1SilhouetteCanvas(ctx, it.guide, cursorX + 1, gy, silW, silH, gCol);
-                drawLengthBadgeCanvas(ctx, it.guide, cursorX + silW + 9, gy + silH / 2, Math.max(9, Math.round(typo.pt(9.5) * fitFactor)));
-              }
               cursorX += colW + Math.round(itemGap * fitFactor);
             }
-            if (state.showSizeGuides && pli.length >= 2) {
-              const seen1to1 = new Map<any, any>();
-              for (const entry of pli) {
-                const g = getActualSizeGuide(entry.part.p);
-                if (!g) continue;
-                const k = `${g.kind}:${g.lengthL}:${entry.part.c}`;
-                if (!seen1to1.has(k)) {
-                  seen1to1.set(k, { badge: g, colorHex: (resolveColorInfo(entry.part.c) || COLORS[71]).hex });
+            let extraRulerH = 0;
+            if (state.showSizeGuides && !isOfficialMfStyle) {
+              const prevForCoax = getPreviousPartsForStep(state.model, ch, step);
+              const pdfCoax = shouldShowCoaxialPositionCallout(step, {
+                showSizeGuides: state.showSizeGuides,
+                isOfficialMfStyle,
+                calloutAsPages: Boolean(ov.calloutAsPages),
+              })
+                ? detectCoaxialPositionCallout(
+                    (step.parts || []).map((p: any) => ({ id: p.id, title: resolvePart(p.p).name, colorHex: (resolveColorInfo(p.c) || COLORS[71]).hex, box: computeWorldBox(p) })),
+                    (prevForCoax || []).map((p: any) => ({ id: p.id, title: resolvePart(p.p).name, colorHex: (resolveColorInfo(p.c) || COLORS[71]).hex, box: computeWorldBox(p) })),
+                  )
+                : null;
+              const rulerRows = collectStep1to1RulerRows(
+                pli.map((entry: any) => ({
+                  badge: getActualSizeGuide(entry.part.p),
+                  colorHex: (resolveColorInfo(entry.part.c) || COLORS[71]).hex,
+                })),
+                pdfCoax,
+              );
+              if (rulerRows.length > 0) {
+                const pxPerMm = pxPerInch / 25.4;
+                const gapPx = Math.round(typo.pt(6));
+                const besideX = pliX + pliBoxW + gapPx;
+                const besideAvailW = sx + slotW - slotPadPx - besideX;
+                const cardOptsBase = {
+                  bg: theme.calloutBg,
+                  border: theme.calloutBorder,
+                  text: theme.text,
+                  accent: theme.accent,
+                  borderRadiusPx: Math.round(typo.pt(8)),
+                  wordless,
+                };
+                const naturalLayout = computeRulerCardLayout(rulerRows, pxPerMm, cardOptsBase);
+                if (besideAvailW >= naturalLayout.w) {
+                  const drawn = draw1to1RulerCardCanvas(ctx, rulerRows, besideX, pliY, pxPerMm, {
+                    ...cardOptsBase,
+                    maxWidthPx: besideAvailW,
+                  });
+                  extraRulerH = Math.max(0, drawn.h - pliBoxH);
+                } else {
+                  const fullAvailW = Math.max(88, slotW - slotPadPx * 2);
+                  const drawn = draw1to1RulerCardCanvas(ctx, rulerRows, pliX, pliY + pliBoxH + gapPx, pxPerMm, {
+                    ...cardOptsBase,
+                    maxWidthPx: fullAvailW,
+                  });
+                  extraRulerH = gapPx + drawn.h;
                 }
               }
-              if (seen1to1.size >= 2 && pliX + pliBoxW + 110 < sx + slotW - slotPadPx) {
-                drawMultiPart1to1CardCanvas(
-                  ctx,
-                  Array.from(seen1to1.values()),
-                  pliX + pliBoxW + Math.round(typo.pt(6)),
-                  pliY,
-                  Math.max(2.0, typo.pt(72 / 25.4)),
-                  { bg: theme.pliBg, border: theme.pliBorder, text: theme.text },
-                );
-              }
             }
-            actualPliH = pliBoxH * pliScaleFactor;
+            actualPliH = (pliBoxH + extraRulerH) * pliScaleFactor;
           }
         }
         ctx.restore();
@@ -2159,20 +2186,6 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
           drawContain(ctx, subImgPdf, pdfCallBox.x + cPad, imgTopY, Math.max(16, pdfCallBox.w - cPad * 2), imgAvailH);
           releaseTransientCanvas(subSnapPdf);
         }
-        if (shouldShowCoaxialPositionCallout(step, {
-          showSizeGuides: state.showSizeGuides,
-          isOfficialMfStyle,
-          calloutAsPages: Boolean(ov.calloutAsPages),
-        })) {
-          const pdfCoax = detectCoaxialPositionCallout(
-            (step.parts || []).map((p: any) => ({ id: p.id, title: resolvePart(p.p).name, colorHex: (resolveColorInfo(p.c) || COLORS[71]).hex, box: computeWorldBox(p) })),
-            (prev || []).map((p: any) => ({ id: p.id, title: resolvePart(p.p).name, colorHex: (resolveColorInfo(p.c) || COLORS[71]).hex, box: computeWorldBox(p) })),
-          );
-          if (pdfCoax) {
-            const pxMm = Math.max(2.6, typo.pt(3.1));
-            drawCoaxialPositionCalloutCanvas(ctx, pdfCoax, sx + slotW - slotPadPx - Math.round(typo.pt(68)), renderTopY + 6, pxMm, { bg: theme.calloutBg, border: theme.calloutBorder, text: theme.text });
-          }
-        }
         const pdfHasHinge = !isOfficialMfStyle && !step.isHingePoseStep && (Math.abs(ov.hingeAngleDeg || 0) >= 10 || (step.parts || []).some((p: any) => p.m && detectNonOrthogonalArticulationAngle(p.m) !== null));
         if (pdfHasHinge) {
           drawCurvedMotionArrowCanvas(ctx, sx + slotW - slotPadPx - 20, renderTopY + 22, Math.max(14, Math.round(typo.pt(14))), 'cw');
@@ -2208,7 +2221,8 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
       releaseTransientCanvas(renderedStepSnap);
 
       if (mf1CardInfo) {
-        const { mf1, cardPad, headerH, mfHeaderLabel, cardW, cardH, cardX, cardY, cardRadius } = mf1CardInfo;
+        const { mf1, cardPad, headerH, cardW, cardH, cardX, cardY, cardRadius } = mf1CardInfo;
+        const mf1Hdr = formatMinifig1to1Header(mf1.heightMm, mf1.isExact, wordless);
         drawRRect(cardX, cardY, cardW, cardH, cardRadius);
         ctx.fillStyle = theme.calloutBg;
         ctx.fill();
@@ -2219,9 +2233,27 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
         ctx.save();
         drawRRect(cardX, cardY, cardW, cardH, cardRadius);
         ctx.clip();
-        ctx.fillStyle = theme.accent;
-        ctx.font = themeCanvasFont(theme, 800, st.mf1to1Font);
-        drawTruncatedText(mfHeaderLabel, cardX + cardPad, cardY + Math.round(cardPad * 0.7), Math.max(0, cardW - cardPad * 2));
+        const pill = draw1to1RulerCardPillCanvas(
+          ctx,
+          cardX + cardPad,
+          cardY + Math.round(cardPad * 0.55),
+          mf1Hdr.badge,
+          st.mf1to1Font,
+          theme.accent,
+        );
+        if (mf1Hdr.detail) {
+          ctx.fillStyle = theme.text;
+          ctx.globalAlpha = 0.75;
+          ctx.font = themeCanvasFont(theme, 800, st.mf1to1Font);
+          ctx.textBaseline = 'top';
+          drawTruncatedText(
+            mf1Hdr.detail,
+            cardX + cardPad + pill.w + Math.round(typo.pt(4)),
+            cardY + Math.round(cardPad * 0.55 + (pill.h - st.mf1to1Font) * 0.5),
+            Math.max(0, cardW - cardPad * 2 - pill.w - Math.round(typo.pt(4))),
+          );
+          ctx.globalAlpha = 1;
+        }
         const mf1Img: any = await resolveRenderDrawable(mf1);
         const imgX = cardX + Math.round((cardW - 10 - mf1.displayPxW) / 2);
         const imgY = cardY + headerH + Math.round((cardH - headerH - cardPad - mf1.displayPxH) / 2);

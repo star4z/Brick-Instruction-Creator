@@ -4,7 +4,7 @@
 
 import { computePageNavigationState } from '../engine/pageNavigation';
 import { MINIFIG_BUILD_CAMERA } from '../engine/minifigPose';
-import { build1to1SilhouetteSvg, buildCoaxialPositionCalloutSvg, buildLengthBadgeSvg, buildMultiPart1to1CardSvg, detectCoaxialPositionCallout, shouldShowCoaxialPositionCallout } from '../engine/lengthBadges';
+import { build1to1RulerCardSvg, buildLengthBadgeSvg, collectStep1to1RulerRows, detectCoaxialPositionCallout, shouldShowCoaxialPositionCallout } from '../engine/lengthBadges';
 import { buildProgressBarHtml, classifyLooseUnbaggedParts } from '../engine/buildRoadmap';
 import { buildAttachmentStarburstSvg, buildCalmCelebrationSvg, buildCurvedMotionArrowSvg, buildOrthogonalLeadersSvg, computeAttachmentStarburstPlacement, detectConfusablePliColors, detectNonOrthogonalArticulationAngle, routeOrthogonalLeaders, shouldShowGhostSubmodelPreview } from '../engine/calloutCraft';
 import { detectRadialSymmetricCompletion } from '../engine/substepStrips';
@@ -2004,30 +2004,14 @@ function renderAll(renderOpts: any = {}) {
                     const confusableBadge = isConfusable
                       ? `<span class="inline-flex items-center rounded-full border border-black/25 bg-white/90 text-[#0f172a] font-mono font-bold" style="gap:2px;font-size:${Math.max(7, Math.round(st.pliGuideFont * 0.85))}px;padding:0 3px" title="${escHtml(cInfoPli.name || `Color ${item.part.c}`)}"><span class="inline-block rounded-full border border-black/30" style="width:6px;height:6px;background:${escHtml(cInfoPli.hex)}"></span>${item.part.c}</span>`
                       : '';
-                    return `<button type="button" data-pli-ids="${item.ids.join(',')}" data-step="${step.id}" class="pli-chip flex flex-col items-center rounded-lg transition ${isPartsMode ? 'cursor-pointer' : ''} ${anySel ? 'ring-2 ring-[var(--primary)] bg-[var(--primary-soft)]' : ''}" style="padding:${Math.round(typo.pt(1.5))}px ${Math.round(typo.pt(2))}px" title="${escHtml(resolvePart(item.part.p).name)}">
-                      <div class="flex items-center font-bold" style="gap:${Math.round(typo.pt(2.5))}px;font-size:${pliQtyPx}px">
-                        <img src="${thumb}" style="width:${itemDim.width}px;height:${itemDim.height}px" class="shrink-0 object-contain pointer-events-none" />
-                        <span>${item.qty}×</span>
-                        ${confusableBadge}
-                      </div>
-                      ${state.showSizeGuides && item.guide ? (() => {
-                        const guideColor = cInfoPli.hex;
-                        const silW = Math.min(48, Math.max(18, Math.round(item.guide.lengthL * typo.pt(4.2))));
-                        const silH = Math.max(8, Math.round(typo.pt(item.guide.kind === 'liftarm' || item.guide.kind === 'technic_brick' ? 8.5 : 5.5)));
-                        const silSvg = build1to1SilhouetteSvg(item.guide, silW, silH, guideColor);
-                        const badgeSvg = buildLengthBadgeSvg(item.guide, guideRingPx);
-                        return wordless
-                          ? `<div class="flex items-center font-extrabold rounded-full bg-black/8 dark:bg-white/15" style="gap:${Math.round(typo.pt(3))}px;font-size:${st.pliGuideFont}px;padding:${Math.round(typo.pt(1.2))}px ${Math.round(typo.pt(4))}px">
-                              ${silSvg}
-                              ${badgeSvg}
-                              <span>1:1</span>
-                            </div>`
-                          : `<div class="flex items-center font-extrabold rounded-full bg-black/8 dark:bg-white/15" style="gap:${Math.round(typo.pt(3))}px;font-size:${st.pliGuideFont}px;padding:${Math.round(typo.pt(1.2))}px ${Math.round(typo.pt(4))}px">
-                              ${silSvg}
-                              ${badgeSvg}
-                              <span>1:1 ${item.guide.label || item.guide.lengthL}L</span>
-                            </div>`;
-                      })() : ''}
+                    const lengthBadgeInline = state.showSizeGuides && item.guide
+                      ? buildLengthBadgeSvg(item.guide, guideRingPx)
+                      : '';
+                    return `<button type="button" data-pli-ids="${item.ids.join(',')}" data-step="${step.id}" class="pli-chip flex items-center rounded-lg transition ${isPartsMode ? 'cursor-pointer' : ''} ${anySel ? 'ring-2 ring-[var(--primary)] bg-[var(--primary-soft)]' : ''}" style="gap:${Math.round(typo.pt(2.5))}px;padding:${Math.round(typo.pt(1.5))}px ${Math.round(typo.pt(2))}px;font-size:${pliQtyPx}px" title="${escHtml(resolvePart(item.part.p).name)}">
+                      <img src="${thumb}" style="width:${itemDim.width}px;height:${itemDim.height}px" class="shrink-0 object-contain pointer-events-none" />
+                      <span class="font-bold">${item.qty}×</span>
+                      ${lengthBadgeInline}
+                      ${confusableBadge}
                     </button>`;
                   }).join('')}
                 </div>`;
@@ -2055,6 +2039,16 @@ function renderAll(renderOpts: any = {}) {
             const headerBadgesInnerHtml = staticHeaderBadgesHtml;
             const stackHeaderBadges = hasHeaderBadges && (isTightSlot || estSlotW < typo.pt(250));
             const rotInitPos = { leftPct: 80, topPct: 4 };
+            const coaxialCallout = shouldShowCoaxialPositionCallout(step, {
+              showSizeGuides: state.showSizeGuides,
+              isOfficialMfStyle,
+              calloutAsPages: Boolean(ov.calloutAsPages),
+            })
+              ? detectCoaxialPositionCallout(
+                  (step.parts || []).map((p: any) => ({ id: p.id, title: resolvePart(p.p).name, colorHex: (resolveColorInfo(p.c) || COLORS[71]).hex, box: computeWorldBox(p) })),
+                  (prev || []).map((p: any) => ({ id: p.id, title: resolvePart(p.p).name, colorHex: (resolveColorInfo(p.c) || COLORS[71]).hex, box: computeWorldBox(p) })),
+                )
+              : null;
 
             return `
               <div data-step="${step.id}" class="step-slot absolute flex flex-col min-h-0 overflow-hidden transition ${isArrangeMode && slots.length > 1 ? 'cursor-pointer' : ''}" style="left:${slotLeftPct.toFixed(4)}%;top:${slotTopPct.toFixed(4)}%;width:${slotWidthPct.toFixed(4)}%;height:${slotHeightPct.toFixed(4)}%;border-radius:${typo.borderRadius}px;padding:${slotPadPx}px;border:${slotBorderStyle};background:${slotBgStyle}">
@@ -2077,20 +2071,27 @@ function renderAll(renderOpts: any = {}) {
                 </div>`;
                   }
                   const stepNumW = theme.stepNumWeight || state.stepNumWeight || 800;
-                  const multi1to1StripHtml = (() => {
-                    if (!state.showSizeGuides || isOfficialMfStyle || !Array.isArray(pli) || pli.length < 2) return '';
-                    const seen = new Map<any, any>();
-                    for (const item of pli) {
-                      const guide = getActualSizeGuide(item.p);
-                      if (!guide) continue;
-                      const key = `${guide.kind}:${guide.lengthL}:${item.c}`;
-                      if (!seen.has(key)) {
-                        seen.set(key, { badge: guide, colorHex: (resolveColorInfo(item.c) || COLORS[71]).hex });
-                      }
-                    }
-                    if (seen.size < 2) return '';
-                    const pxPerMm = Math.max(2.0, dims.pxPerInch / 25.4);
-                    return `<div class="shrink-0 self-start pointer-events-none">${buildMultiPart1to1CardSvg(Array.from(seen.values()), pxPerMm, { bg: theme.pliBg, border: theme.pliBorder, text: theme.text })}</div>`;
+                  const rulerCardHtml = (() => {
+                    if (!state.showSizeGuides || isOfficialMfStyle) return '';
+                    const rulerRows = collectStep1to1RulerRows(
+                      (Array.isArray(pli) ? pli : []).map((item: any) => ({
+                        badge: item.guide || getActualSizeGuide(item.part.p),
+                        colorHex: (resolveColorInfo(item.part.c) || COLORS[71]).hex,
+                      })),
+                      coaxialCallout,
+                    );
+                    if (!rulerRows.length) return '';
+                    const pxPerMm = dims.pxPerInch / 25.4;
+                    const maxCardW = Math.max(88, Math.round(estSlotW - slotPadPx * 2));
+                    return `<div class="shrink-0 self-start pointer-events-none shadow-xs">${build1to1RulerCardSvg(rulerRows, pxPerMm, {
+                      bg: theme.calloutBg,
+                      border: theme.calloutBorder,
+                      text: theme.text,
+                      accent: theme.accent,
+                      maxWidthPx: maxCardW,
+                      borderRadiusPx: Math.round(typo.pt(8)),
+                      wordless,
+                    })}</div>`;
                   })();
                   if (useOverlayPli) {
                     return `
@@ -2099,7 +2100,7 @@ function renderAll(renderOpts: any = {}) {
                     <span class="leading-none shrink-0" style="font-size:${stepNumPx}px;font-weight:${stepNumW}">${step.num}</span>
                     ${pinBadgeHtml}
                     ${pliBoxHtml}
-                    ${multi1to1StripHtml}
+                    ${rulerCardHtml}
                   </div>
                   <div data-step-badges="${step.id}" class="${hasHeaderBadges ? 'flex' : 'hidden'} items-center shrink-0 flex-wrap justify-end max-w-[55%] pointer-events-auto" style="gap:${Math.round(typo.pt(4))}px">${headerBadgesInnerHtml}</div>
                 </div>`;
@@ -2113,31 +2114,21 @@ function renderAll(renderOpts: any = {}) {
                     </div>
                     <div data-step-badges="${step.id}" class="${hasHeaderBadges ? 'flex' : 'hidden'} items-center min-w-0 max-w-[82%] justify-end" style="gap:${Math.round(typo.pt(4))}px">${headerBadgesInnerHtml}</div>
                   </div>
-                  ${pliBoxHtml ? `<div class="min-w-0 max-w-full flex items-start flex-wrap" style="gap:${Math.round(typo.pt(6))}px">${pliBoxHtml}${multi1to1StripHtml}</div>` : ''}
+                  ${(pliBoxHtml || rulerCardHtml) ? `<div class="min-w-0 max-w-full flex items-start flex-wrap" style="gap:${Math.round(typo.pt(6))}px">${pliBoxHtml}${rulerCardHtml}</div>` : ''}
                 </div>` : `
                 <div class="relative z-10 shrink-0 flex items-start justify-between min-w-0" style="gap:${Math.round(typo.pt(5))}px">
                   <div class="flex items-start flex-wrap min-w-0 flex-1" style="gap:${Math.round(typo.pt(6))}px">
                     <span class="leading-none shrink-0" style="font-size:${stepNumPx}px;font-weight:${stepNumW}">${step.num}</span>
                     ${pinBadgeHtml}
                     ${pliBoxHtml}
-                    ${multi1to1StripHtml}
+                    ${rulerCardHtml}
                   </div>
                   <div data-step-badges="${step.id}" class="${hasHeaderBadges ? 'flex' : 'hidden'} items-center shrink-0 flex-wrap justify-end max-w-[55%]" style="gap:${Math.round(typo.pt(4))}px">${headerBadgesInnerHtml}</div>
                 </div>`;
                 })()}
 
-                <!-- Step Visual Area (Callout + Orthogonal Leaders + 3D Render + Coaxial 1:1 + Regional Locator + Starburst — STRICT min-h-0 so NEVER clipped!) -->
+                <!-- Step Visual Area (Callout + Orthogonal Leaders + 3D Render + Minifig 1:1 Ruler Card + Regional Locator + Starburst — STRICT min-h-0 so NEVER clipped!) -->
                 ${(() => {
-                  const coaxialCallout = shouldShowCoaxialPositionCallout(step, {
-                    showSizeGuides: state.showSizeGuides,
-                    isOfficialMfStyle,
-                    calloutAsPages: Boolean(ov.calloutAsPages),
-                  })
-                    ? detectCoaxialPositionCallout(
-                        (step.parts || []).map((p: any) => ({ id: p.id, title: resolvePart(p.p).name, colorHex: (resolveColorInfo(p.c) || COLORS[71]).hex, box: computeWorldBox(p) })),
-                        (prev || []).map((p: any) => ({ id: p.id, title: resolvePart(p.p).name, colorHex: (resolveColorInfo(p.c) || COLORS[71]).hex, box: computeWorldBox(p) })),
-                      )
-                    : null;
                   const radialRing = (!isOfficialMfStyle && (step.parts || []).length >= 3)
                     ? detectRadialSymmetricCompletion(
                         (step.parts || []).map((p: any) => ({ id: p.id, partId: p.p, colorId: p.c, center: computeWorldBox(p).center })),
@@ -2242,8 +2233,6 @@ function renderAll(renderOpts: any = {}) {
                     <span data-rot-cue-host="${step.id}" class="${rotBadgeHtml ? 'inline-flex' : 'hidden'} items-center absolute z-10 pointer-events-none" style="left:${rotInitPos.leftPct.toFixed(3)}%;top:${rotInitPos.topPct.toFixed(3)}%">${rotBadgeHtml}</span>
                     ${step.isSubmodelFinal ? `<span data-submodel-final-pill="${step.id}" class="absolute rounded-full font-black text-white shadow-md pointer-events-none" style="bottom:${Math.round(typo.pt(5))}px;right:${Math.round(typo.pt(5))}px;padding:${Math.round(typo.pt(3))}px ${Math.round(typo.pt(9))}px;font-size:${st.subFinalFont}px;background:${theme.accent}">×${step.submodelRepeat || 2}</span>` : ''}
                   </div>
-
-                  ${coaxialCallout ? `<div class="shrink-0 z-10 pointer-events-none shadow-xs">${buildCoaxialPositionCalloutSvg(coaxialCallout, Math.max(2.2, typo.pt(2.8)), { bg: theme.calloutBg, border: theme.calloutBorder, text: theme.text })}</div>` : ''}
 
                   ${mf1to1 ? (() => {
                     const mf1Hdr = formatMinifig1to1Header(mf1to1.heightMm, mf1to1.isExact, wordless);
