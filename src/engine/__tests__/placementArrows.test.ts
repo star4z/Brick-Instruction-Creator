@@ -2171,6 +2171,64 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
     expect(directSkipped?.['camo_1x4']).toBeUndefined();
     expect(directSkipped?.['side_pin']).toBeDefined();
   });
+
+  it('gives clean opposing coaxial arrows when a deferred headless vertical axle and its underside retaining bush are installed together in Step 2', () => {
+    const YELLOW: [number, number, number] = [242, 205, 55];
+    const steps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          // Horizontal liftarm host at y = [60..70]
+          makePart('liftarm', 0, 60, 0, 80, 10, 16, BLACK),
+          // Upward-headed towball-axle at x = 0, y = [40..90]
+          {
+            ...makePart('towball', 0, 40, 0, 12, 50, 12, DARK_GRAY),
+            headedShaftDir: [0, 1, 0],
+          },
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          // Deferred headless vertical 5L axle at x = -30, y = [0..100]
+          makePart('yellow_axle', -30, 0, 0, 8, 100, 8, YELLOW),
+          // Underside retaining bush spaced partway down the axle at x = -30, y = [20..40]
+          makePart('black_bush', -30, 20, 0, 16, 20, 16, BLACK),
+          // Underside half-bush on the towball shaft at x = 0, y = [50..60]
+          makePart('half_bush', 0, 50, 0, 16, 10, 16, DARK_GRAY),
+        ],
+      },
+    ];
+
+    const s2 = computeAutoPlacementOffsetsForSequence(steps).get('s2');
+    expect(s2).toBeDefined();
+    // Yellow axle withdraws UPWARD (+Y, ↓ arrow from above into liftarm)
+    expect(s2!['yellow_axle']).toBeDefined();
+    expect(s2!['yellow_axle'].y).toBeGreaterThan(20);
+    expect(s2!['yellow_axle'].x).toBe(0);
+    expect(s2!['yellow_axle'].z).toBe(0);
+    // Black bush withdraws DOWNWARD (-Y, ↑ arrow from below)
+    expect(s2!['black_bush']).toBeDefined();
+    expect(s2!['black_bush'].y).toBeLessThan(-10);
+    expect(s2!['black_bush'].x).toBe(0);
+    expect(s2!['black_bush'].z).toBe(0);
+    // And verify the same opposing arrows when the retaining bush sits flush under the liftarm (y = [40..60])
+    const flushSteps: PlacementStepInput[] = [
+      steps[0],
+      {
+        ...steps[1],
+        parts: [
+          makePart('yellow_axle', -30, 0, 0, 8, 100, 8, YELLOW),
+          makePart('black_bush', -30, 40, 0, 16, 20, 16, BLACK),
+        ],
+      },
+    ];
+    const s2Flush = computeAutoPlacementOffsetsForSequence(flushSteps).get('s2');
+    expect(s2Flush?.['yellow_axle']?.y).toBeGreaterThan(20);
+    expect(s2Flush?.['black_bush']?.y).toBeLessThan(-10);
+  });
 });
 
 

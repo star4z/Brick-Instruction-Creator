@@ -8,6 +8,7 @@ import {
   isLooseHoleBearing,
   isStrictDeckUndersidePart,
   isTechnicMechanismPart,
+  planTwoSidedMechanismSteps,
   type UndersidePartInput,
 } from '../undersideAssembly';
 
@@ -554,7 +555,82 @@ describe('undersideAssembly — general deck-first & upside-down underside physi
     expect(plan.subassemblies[0].partIndices).not.toContain(invSlopeL);
     expect(plan.subassemblies[0].partIndices).not.toContain(invSlopeR);
   });
+
+  it('defers unretained headless vertical through-axles out of Step 1 into the retaining-collar step', () => {
+    // 0: horizontal liftarm host (y = 60..70)
+    // 1: upward-headed towball-axle (y = 40..90, head on top -> rests stably on liftarm by gravity)
+    // 2: headless 5L vertical axle (y = 0..100, no head -> would fall straight out if placed in Step 1)
+    // 3: black Technic bush on headless axle below liftarm (y = 20..40, spaced below liftarm)
+    // 4: gray half-bush on towball shaft below liftarm (y = 50..60)
+    const boxes: WorldBox[] = [
+      makeBox(-40, 60, -8, 40, 70, 8),
+      makeBox(-6, 40, -6, 6, 90, 6),
+      makeBox(-34, 0, -4, -26, 100, 4),
+      makeBox(-38, 20, -8, -22, 40, 8),
+      makeBox(-8, 50, -8, 8, 60, 8),
+    ];
+    const adj: number[][] = [
+      [1, 2, 4],
+      [0, 4],
+      [0, 3],
+      [2],
+      [0, 1],
+    ];
+    const roles = ['structural', 'axle', 'axle', 'structural', 'structural'];
+    const headedShaftDirs: Array<readonly [number, number, number] | null> = [
+      null,
+      [0, 1, 0],
+      null,
+      null,
+      null,
+    ];
+
+    const batches = planTwoSidedMechanismSteps(boxes, adj, roles, headedShaftDirs);
+    expect(batches).not.toBeNull();
+    expect(batches).toHaveLength(2);
+    // Step 1: ONLY the host beam + gravity-stable headed towball-axle (no loose headless vertical axle!)
+    expect(batches![0]).toEqual([0, 1]);
+    // Step 2: deferred headless vertical axle + its retaining bush + towball half-bush
+    expect(batches![1]).toEqual([2, 3, 4]);
+  });
+
+  it('keeps a headless vertical axle in Step 1 if it has an upper retaining part above the host beam', () => {
+    // Same as above, plus 5: upper collar/beam resting above host beam on the axle (y = 70..86)
+    const boxes: WorldBox[] = [
+      makeBox(-40, 60, -8, 40, 70, 8),
+      makeBox(-6, 40, -6, 6, 90, 6),
+      makeBox(-34, 0, -4, -26, 100, 4),
+      makeBox(-38, 20, -8, -22, 40, 8),
+      makeBox(-8, 50, -8, 8, 60, 8),
+      makeBox(-38, 70, -8, -22, 86, 8),
+    ];
+    const adj: number[][] = [
+      [1, 2, 4, 5],
+      [0, 4],
+      [0, 3, 5],
+      [2],
+      [0, 1],
+      [0, 2],
+    ];
+    const roles = ['structural', 'axle', 'axle', 'structural', 'structural', 'structural'];
+    const headedShaftDirs: Array<readonly [number, number, number] | null> = [
+      null,
+      [0, 1, 0],
+      null,
+      null,
+      null,
+      null,
+    ];
+
+    const batches = planTwoSidedMechanismSteps(boxes, adj, roles, headedShaftDirs);
+    expect(batches).not.toBeNull();
+    expect(batches).toHaveLength(2);
+    // Upper retainer present -> axle stays in Step 1 with its upper retainer
+    expect(batches![0]).toEqual([0, 1, 2, 5]);
+    expect(batches![1]).toEqual([3, 4]);
+  });
 });
+
 
 
 

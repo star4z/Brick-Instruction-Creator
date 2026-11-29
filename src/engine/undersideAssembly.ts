@@ -624,3 +624,143 @@ export function isStrictDeckUndersidePart(
   return placedNeighborCount > 0 && (maxCoverRatio >= 0.5 || totalCoverArea / area >= 0.65);
 }
 
+/**
+ * Gravity-stable two-sided headed-shaft mechanism step planner.
+ *
+ * When a compact standalone Technic sub-assembly (`3..16` parts) contains an upward-headed
+ * vertical shaft (e.g. towball-axle or stop-axle whose wide head rests on top of a host
+ * horizontal beam by gravity) AND underside retaining collars/bushes below that host beam:
+ * - Step 1 places the host beam and gravity-stable top parts (headed shafts that rest on
+ *   top of the beam and cannot fall through).
+ * - Unretained headless vertical through-axles (plain straight axles with no top head/stop
+ *   and no upper retaining part above the host beam, whose retaining collar sits underneath)
+ *   are deferred out of Step 1 into the retaining-collar step so a loose vertical axle is
+ *   never inserted alone in Step 1 where gravity would pull it straight out the bottom.
+ */
+export function planTwoSidedMechanismSteps(
+  boxes: readonly WorldBox[],
+  adj: readonly (readonly number[])[],
+  roles: readonly string[],
+  headedShaftDirs: readonly (readonly [number, number, number] | null)[],
+): number[][] | null {
+  const n = boxes.length;
+  if (n < 3 || n > 16) return null;
+
+  const upHeadedShafts: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const hd = headedShaftDirs[i];
+    if (hd && hd[1] > 0.85) upHeadedShafts.push(i);
+  }
+  if (upHeadedShafts.length === 0) return null;
+
+  let hostIdx = -1;
+  let bestHostScore = -Infinity;
+  for (const sh of upHeadedShafts) {
+    const bs = boxes[sh];
+    for (const nb of adj[sh] ?? []) {
+      if (roles[nb] === 'axle' || roles[nb] === 'pin') continue;
+      const bh = boxes[nb];
+      const hx = bh.max[0] - bh.min[0];
+      const hy = bh.max[1] - bh.min[1];
+      const hz = bh.max[2] - bh.min[2];
+      // Must be a horizontal beam/plate that the headed shaft passes through
+      if (Math.max(hx, hz) < 28 || hy > 28) continue;
+      if (bs.max[1] <= bh.max[1] + 2.0) continue;
+      const sc = (adj[nb]?.length || 0) * 10 + Math.max(hx, hz);
+      if (sc > bestHostScore) {
+        bestHostScore = sc;
+        hostIdx = nb;
+      }
+    }
+  }
+  if (hostIdx < 0) return null;
+
+  const hostMinY = boxes[hostIdx].min[1];
+  const hostMaxY = boxes[hostIdx].max[1];
+  const hostCenterY = boxes[hostIdx].center[1];
+  const topSet = new Set<number>();
+  const underSet = new Set<number>();
+  for (let i = 0; i < n; i++) {
+    if (
+      i !== hostIdx &&
+      boxes[i].max[1] <= hostMinY + 4.5 &&
+      boxes[i].center[1] < hostCenterY - 2.0
+    ) {
+      underSet.add(i);
+    } else {
+      topSet.add(i);
+    }
+  }
+
+  // Defer unretained headless vertical through-axles out of Step 1 into the underside
+  // retaining-collar step so they are never inserted alone vertically where gravity
+  // pulls them straight out through the host beam.
+  for (const i of Array.from(topSet)) {
+    if (i === hostIdx) continue;
+    if (roles[i] !== 'axle') continue;
+    if (headedShaftDirs[i]) continue;
+    const b = boxes[i];
+    const dx = b.max[0] - b.min[0];
+    const dy = b.max[1] - b.min[1];
+    const dz = b.max[2] - b.min[2];
+    if (dy <= Math.max(dx, dz) * 1.3) continue;
+    if (b.min[1] >= hostMinY - 4.0) continue;
+    const neighbors = adj[i] ?? [];
+    const hasUnderRetainer = neighbors.some((nb) => underSet.has(nb));
+    if (!hasUnderRetainer) continue;
+    const hasUpperRetainer = neighbors.some(
+      (nb) => nb !== hostIdx && !underSet.has(nb) && boxes[nb].min[1] >= hostMaxY - 4.5,
+    );
+    if (hasUpperRetainer) continue;
+    topSet.delete(i);
+    underSet.add(i);
+  }
+
+  if (underSet.size === 0 || topSet.size < 2) return null;
+
+  // Verify every underside/deferred part connects to `topSet` (directly or through
+  // a deferred axle that connects directly to `topSet`).
+  const reached = new Set<number>();
+  const queue: number[] = [];
+  for (const u of underSet) {
+    if ((adj[u] ?? []).some((nb) => topSet.has(nb))) {
+      reached.add(u);
+      queue.push(u);
+    }
+  }
+  let head = 0;
+  while (head < queue.length) {
+    const cur = queue[head++];
+    for (const nb of adj[cur] ?? []) {
+      if (underSet.has(nb) && !reached.has(nb)) {
+        reached.add(nb);
+        queue.push(nb);
+      }
+    }
+  }
+  if (reached.size !== underSet.size) return null;
+
+  const topParts = Array.from(topSet).sort((a, b) => a - b);
+  const underParts = Array.from(underSet).sort((a, b) => a - b);
+
+  if (topParts.length <= 5) {
+    return [topParts, underParts];
+  }
+
+  // Step 1: primary host beam + shafts/axles directly piercing it; Step 2: remaining top beams/axles
+  const hostAdj = new Set<number>(adj[hostIdx] ?? []);
+  const step1Top = [
+    hostIdx,
+    ...topParts.filter(
+      (i) =>
+        i !== hostIdx &&
+        hostAdj.has(i) &&
+        (roles[i] === 'axle' || roles[i] === 'pin' || upHeadedShafts.includes(i)),
+    ),
+  ];
+  const step1Set = new Set<number>(step1Top);
+  const step2Top = topParts.filter((i) => !step1Set.has(i));
+  return step2Top.length > 0 ? [step1Top, step2Top, underParts] : [step1Top, underParts];
+}
+
+

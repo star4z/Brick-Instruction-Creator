@@ -52,6 +52,7 @@ import {
   collectCapInnerAttachments,
   isLooseHoleBearing,
   isStrictDeckUndersidePart,
+  planTwoSidedMechanismSteps,
 } from '../engine/undersideAssembly';
 import {
   analyzeTiltedHingedAssemblies,
@@ -1509,83 +1510,36 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
   // When a compact standalone Technic sub-assembly (`3..16` parts) contains an upward-headed
   // vertical shaft (e.g. towball-axle or stop-axle whose wide head rests on top of a host
   // beam by gravity) AND underside retaining collars/bushes below that host beam, assemble
-  // the host beam + top-inserted shafts upright first, then flip over (`forceSide: 'bottom'`)
-  // so the headed shaft rests on the table while the retaining bushes drop cleanly onto the shafts.
+  // the host beam + gravity-stable headed shafts first, and defer unretained headless vertical
+  // through-axles to the retaining-collar step so they are never left dangling to fall out.
   if (!undersidePlan.hasSuspendedUnderside && placed.size === 0 && n >= 3 && n <= 16) {
-    const upHeadedShafts: any[] = [];
-    for (let i = 0; i < n; i++) {
-      const hd = getPartWorldHeadedShaftDir(canonicalParts[i]);
-      if (hd && hd[1] > 0.85) upHeadedShafts.push(i);
-    }
-    if (upHeadedShafts.length > 0) {
-      let hostIdx = -1;
-      let bestHostScore = -Infinity;
-      for (const sh of upHeadedShafts) {
-        const bs = boxes[sh];
-        for (const nb of adj[sh] || []) {
-          if (roles[nb] === 'axle' || roles[nb] === 'pin') continue;
-          const bh = boxes[nb];
-          const hx = bh.max[0] - bh.min[0];
-          const hy = bh.max[1] - bh.min[1];
-          const hz = bh.max[2] - bh.min[2];
-          // Must be a horizontal beam/plate that the headed shaft passes through
-          if (Math.max(hx, hz) < 28 || hy > 28) continue;
-          if (bs.max[1] <= bh.max[1] + 2.0) continue;
-          const sc = (adj[nb]?.length || 0) * 10 + Math.max(hx, hz);
-          if (sc > bestHostScore) { bestHostScore = sc; hostIdx = nb; }
+    const headedShaftDirs = canonicalParts.map((p: any) => {
+      const hd = getPartWorldHeadedShaftDir(p);
+      return hd ? ([hd[0], hd[1], hd[2]] as const) : null;
+    });
+    const mechBatches = planTwoSidedMechanismSteps(boxes, adj, roles, headedShaftDirs);
+    if (mechBatches) {
+      for (const idxs of mechBatches) {
+        if (idxs.length === 0) continue;
+        for (const i of idxs) { remaining.delete(i); placed.add(i); }
+        const stepBoxes = idxs.map((i: any) => boxes[i]);
+        for (const b of stepBoxes) {
+          builtBounds = expandBoundsWithBox(builtBounds, b);
+          builtBoxes.push(b);
         }
-      }
-      if (hostIdx >= 0) {
-        const hostMinY = boxes[hostIdx].min[1];
-        const topParts: any[] = [];
-        const underParts: any[] = [];
-        for (let i = 0; i < n; i++) {
-          if (i !== hostIdx && boxes[i].max[1] <= hostMinY + 4.5 && boxes[i].center[1] < boxes[hostIdx].center[1] - 2.0) {
-            underParts.push(i);
-          } else {
-            topParts.push(i);
-          }
-        }
-        const topSet = new Set<any>(topParts);
-        const allUnderConnected =
-          underParts.length > 0 &&
-          underParts.every((u: any) => (adj[u] || []).some((nb: any) => topSet.has(nb)));
-        if (allUnderConnected && topParts.length >= 2) {
-          const emitMechStep = (idxs: any, keepUpright = false) => {
-            if (idxs.length === 0) return;
-            for (const i of idxs) { remaining.delete(i); placed.add(i); }
-            const stepBoxes = idxs.map((i: any) => boxes[i]);
-            for (const b of stepBoxes) {
-              builtBounds = expandBoundsWithBox(builtBounds, b);
-              builtBoxes.push(b);
-            }
-            sNum++;
-            steps.push({
-              id: `${groupId}_s${sNum}`,
-              num: sNum,
-              side: 'top',
-              corner: activeCam.corner,
-              az: activeCam.az,
-              el: 30,
-              cue: 'none',
-              ...(keepUpright ? { keepUpright: true } : {}),
-              parts: idxs.map((i: any) => canonicalParts[i]),
-              isSubmodelStep: true,
-            });
-          };
-          if (topParts.length <= 5) {
-            emitMechStep(topParts, true);
-          } else {
-            // Step 1: primary host beam + shafts/axles directly piercing it; Step 2: remaining top beams/axles
-            const hostAdj = new Set<any>(adj[hostIdx] || []);
-            const step1Top = [hostIdx, ...topParts.filter((i: any) => i !== hostIdx && hostAdj.has(i) && (roles[i] === 'axle' || roles[i] === 'pin' || upHeadedShafts.includes(i)))];
-            const step1Set = new Set<any>(step1Top);
-            const step2Top = topParts.filter((i: any) => !step1Set.has(i));
-            emitMechStep(step1Top, true);
-            emitMechStep(step2Top, true);
-          }
-          emitMechStep(underParts, true);
-        }
+        sNum++;
+        steps.push({
+          id: `${groupId}_s${sNum}`,
+          num: sNum,
+          side: 'top',
+          corner: activeCam.corner,
+          az: activeCam.az,
+          el: 30,
+          cue: 'none',
+          keepUpright: true,
+          parts: idxs.map((i: any) => canonicalParts[i]),
+          isSubmodelStep: true,
+        });
       }
     }
   }

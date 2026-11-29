@@ -2020,6 +2020,95 @@ function computeSubsequentStepOffsets(
     contactsById.set(part.id, analyzeContacts(part, refPool));
   }
 
+  // Detect same-step vertical through-shaft + opposite-side retaining collar pairs
+  // (e.g. a headless vertical axle inserting from +Y through a prevParts host beam while
+  // its retaining bush/collar threads on from -Y in the same step). Both move in opposite
+  // directions along Y, so neither forms a floating cluster and both get clean opposing arrows.
+  const oppositeCoaxialPartners = new Map<string, Set<string>>();
+  const oppositeCoaxialCollarIds = new Set<string>();
+  const linkOppositeCoaxial = (aId: string, bId: string) => {
+    let sa = oppositeCoaxialPartners.get(aId);
+    if (!sa) {
+      sa = new Set<string>();
+      oppositeCoaxialPartners.set(aId, sa);
+    }
+    sa.add(bId);
+    let sb = oppositeCoaxialPartners.get(bId);
+    if (!sb) {
+      sb = new Set<string>();
+      oppositeCoaxialPartners.set(bId, sb);
+    }
+    sb.add(aId);
+  };
+  if (step.parts.length >= 2) {
+    for (const shaft of step.parts) {
+      const sc = contactsById.get(shaft.id)!;
+      if (
+        !sc.verticalCoaxial ||
+        sc.verticalCoaxialTopBlocked ||
+        sc.verticalCoaxialBotBlocked ||
+        sc.coaxialHostIds.size === 0
+      ) {
+        continue;
+      }
+      const ss = boxSize(shaft.box);
+      if (ss[1] <= Math.max(ss[0], ss[2]) * 1.3) continue;
+      const hostParts = prevParts.filter((p) => sc.coaxialHostIds.has(p.id));
+      if (hostParts.length === 0) continue;
+      let hostMinY = Infinity;
+      let hostMaxY = -Infinity;
+      for (const h of hostParts) {
+        if (h.box.min[1] < hostMinY) hostMinY = h.box.min[1];
+        if (h.box.max[1] > hostMaxY) hostMaxY = h.box.max[1];
+      }
+      const shaftPullSign =
+        shaft.headedShaftDir && Math.abs(shaft.headedShaftDir[1]) >= 0.85
+          ? shaft.headedShaftDir[1] >= 0
+            ? 1
+            : -1
+          : isBottomView
+            ? -1
+            : 1;
+      for (const collar of step.parts) {
+        if (collar.id === shaft.id) continue;
+        const cs = boxSize(collar.box);
+        if (cs[1] >= ss[1] * 0.7) continue;
+        if (
+          Math.abs(collar.box.center[0] - shaft.box.center[0]) > 6 ||
+          Math.abs(collar.box.center[2] - shaft.box.center[2]) > 6
+        ) {
+          continue;
+        }
+        if (overlap1D(collar.box.min[1], collar.box.max[1], shaft.box.min[1], shaft.box.max[1]) <= 3.0) {
+          continue;
+        }
+        const isOppositeSide =
+          shaftPullSign > 0
+            ? collar.box.max[1] <= hostMinY + CONTACT_EPS
+            : collar.box.min[1] >= hostMaxY - CONTACT_EPS;
+        if (!isOppositeSide) continue;
+
+        linkOppositeCoaxial(shaft.id, collar.id);
+        oppositeCoaxialCollarIds.add(collar.id);
+        const cc = contactsById.get(collar.id)!;
+        cc.verticalCoaxial = true;
+        if (shaftPullSign > 0) {
+          cc.verticalCoaxialTopBlocked = true;
+          cc.verticalCoaxialBotBlocked = false;
+        } else {
+          cc.verticalCoaxialBotBlocked = true;
+          cc.verticalCoaxialTopBlocked = false;
+        }
+        for (const h of hostParts) {
+          cc.coaxialHostIds.add(h.id);
+          if (!cc.touchingRefs.some((r) => r.id === h.id)) {
+            cc.touchingRefs.push(h);
+          }
+        }
+      }
+    }
+  }
+
   const candidates: NoticeabilityCandidate[] = [];
 
   for (const part of step.parts) {
@@ -2048,6 +2137,7 @@ function computeSubsequentStepOffsets(
       let stackedOnSibling = false;
       for (const sib of step.parts) {
         if (sib.id === part.id) continue;
+        if (oppositeCoaxialPartners.get(part.id)?.has(sib.id)) continue;
         if (!boxesWithinMargin(part.box, sib.box, CONTACT_EPS)) continue;
         const sibContacts = contactsById.get(sib.id)!;
         if (sibContacts.touchingRefs.length === 0) {
@@ -2151,10 +2241,12 @@ function computeSubsequentStepOffsets(
 
   if (candidates.length === 0) return {};
 
-  // Sort highest noticeability need first (mandatory lateral/coaxial insertions lead)
+  // Sort highest noticeability need first (mandatory lateral/coaxial insertions lead;
+  // through-shafts resolve before their opposite-side retaining collars)
   candidates.sort(
     (a, b) =>
       (b.isCoaxialOrLateral ? 1 : 0) - (a.isCoaxialOrLateral ? 1 : 0) ||
+      (oppositeCoaxialCollarIds.has(a.part.id) ? 1 : 0) - (oppositeCoaxialCollarIds.has(b.part.id) ? 1 : 0) ||
       b.score - a.score,
   );
 
@@ -2179,6 +2271,10 @@ function computeSubsequentStepOffsets(
         ? c.contacts.horizontalCoaxialAxis
         : null;
     const coaxialSiblingIds = new Set<string>();
+    const oppPartners = oppositeCoaxialPartners.get(c.part.id);
+    if (oppPartners) {
+      for (const pid of oppPartners) coaxialSiblingIds.add(pid);
+    }
     if (coaxialAxis !== null && c.contacts.coaxialHostIds.size > 0) {
       for (const other of candidates) {
         if (other.part.id === c.part.id) continue;
@@ -2205,7 +2301,9 @@ function computeSubsequentStepOffsets(
 
     const extraHostIds = new Set((c.extraHosts ?? []).map((h) => h.id));
     const baseObstacles = c.extraHosts ? [...prevParts, ...c.extraHosts] : prevParts;
-    const otherSiblings = step.parts.filter((p) => p.id !== c.part.id && !extraHostIds.has(p.id));
+    const otherSiblings = step.parts.filter(
+      (p) => p.id !== c.part.id && !extraHostIds.has(p.id) && !(oppPartners?.has(p.id) && Boolean(out[p.id])),
+    );
     const visibleSiblings: PlacementPartInput[] = [
       ...otherSiblings.filter((p) => !out[p.id]),
       ...accepted.map((acc) => ({
