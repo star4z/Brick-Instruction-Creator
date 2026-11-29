@@ -1469,7 +1469,203 @@ describe('Large & Elongated Model Subdivision Analyzer', () => {
       expect(second.proposals.map((p) => p.id)).toEqual(first.proposals.map((p) => p.id));
       expect(second.proposals.map((p) => p.sections.length)).toEqual(first.proposals.map((p) => p.sections.length));
     });
+
+    it('keeps a smooth pinhole cap tile clutched onto a stud-bearing axle collar as a strong stud edge while keeping tile-under-collar weak', () => {
+      const mk = (
+        index: number,
+        partId: string,
+        partName: string,
+        min: [number, number, number],
+        max: [number, number, number],
+      ): SubdivisionPartInput => {
+        const box = { min, max, center: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2] as [number, number, number] };
+        return {
+          index,
+          id: `p_${index}`,
+          partId,
+          partName,
+          colorId: 0,
+          box,
+          ...classifySubdivisionPartFlags(partId, partName, box),
+        };
+      };
+
+      const floorTile = mk(0, '15535', 'Round Tile 2x2 w/ Hole', [-20, 89, -20], [20, 97, 20]);
+      const plateBot = mk(1, '4032a', 'Plate 2 x 2 Round with Axlehole', [-20, 98, -20], [20, 110, 20]);
+      const plateMid = mk(2, '4032a', 'Plate 2 x 2 Round with Axlehole', [-20, 106, -20], [20, 118, 20]);
+      const capTile = mk(3, '15535', 'Round Tile 2x2 w/ Hole', [-20, 114, -20], [20, 122, 20]);
+      const upperDisc = mk(4, '60474', 'Plate 4 x 4 Round with Hole', [-40, 121, -40], [40, 133, 40]);
+
+      // Collar resting on smooth floor tile -> WEAK
+      expect(classifyConnectionEdge(floorTile, plateBot)).toMatchObject({ kind: 'tile_rest', strength: 'weak' });
+      // Collar stacked on collar -> STRONG
+      expect(classifyConnectionEdge(plateBot, plateMid)).toMatchObject({ kind: 'stud', strength: 'strong' });
+      // Cap tile clutched onto top studs of collar -> STRONG
+      expect(classifyConnectionEdge(plateMid, capTile)).toMatchObject({ kind: 'stud', strength: 'strong' });
+      // Upper 4x4 disc resting on top of smooth cap tile -> WEAK
+      expect(classifyConnectionEdge(capTile, upperDisc)).toMatchObject({ kind: 'tile_rest', strength: 'weak' });
+    });
+
+    it('assigns bucket-seated 2-plate + 1-tile collar stacks to their respective host modules before pairing', () => {
+      const parts: SubdivisionPartInput[] = [];
+      const adj: number[][] = [];
+      const addPart = (
+        id: string,
+        partId: string,
+        partName: string,
+        min: [number, number, number],
+        max: [number, number, number],
+      ): number => {
+        const index = parts.length;
+        parts.push({
+          index,
+          id,
+          partId,
+          partName,
+          colorId: 0,
+          box: {
+            min,
+            max,
+            center: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2],
+          },
+        });
+        adj.push([]);
+        return index;
+      };
+      const link = (a: number, b: number) => {
+        if (!adj[a].includes(b)) adj[a].push(b);
+        if (!adj[b].includes(a)) adj[b].push(a);
+      };
+
+      // Two rigid major modules: Front (x < -40) and Rear (x > +40)
+      const buildBody = (tag: string, sign: -1 | 1) => {
+        const ids: number[] = [];
+        const bases: number[] = [];
+        for (let k = 0; k < 5; k++) {
+          const x0 = sign < 0 ? -440 + k * 80 : 40 + k * 80;
+          const base = addPart(`${tag}_base_${k}`, '3020', 'Plate 2x4', [x0, 72, -30], [x0 + 80, 80, 30]);
+          bases.push(base);
+          ids.push(base);
+        }
+        for (let k = 0; k < 4; k++) {
+          const x0 = sign < 0 ? -400 + k * 80 : 80 + k * 80;
+          const wall = addPart(`${tag}_wall_${k}`, '3001', 'Brick 2x4', [x0, 80, -30], [x0 + 80, 104, 30]);
+          link(bases[k], wall);
+          link(bases[k + 1], wall);
+          ids.push(wall);
+        }
+        return { ids, seamAnchor: sign < 0 ? bases[bases.length - 1] : bases[0] };
+      };
+
+      const front = buildBody('front', -1);
+      const rear = buildBody('rear', 1);
+
+      // Vertical end-wall pillars on each host body so upper buckets are stud-connected to their host
+      const buildEndPillar = (tag: string, hostAnchor: number, hostSign: -1 | 1, topY: number) => {
+        let prev = hostAnchor;
+        const x0 = hostSign < 0 ? -120 : 40;
+        const x1 = hostSign < 0 ? -40 : 120;
+        for (let y = 80; y < topY; y += 24) {
+          const b = addPart(`${tag}_pil_${y}`, '3001', 'Brick 2x4', [x0, y, -30], [x1, Math.min(y + 24, topY), 30]);
+          link(prev, b);
+          prev = b;
+        }
+        return prev;
+      };
+      const frontMidPillar = buildEndPillar('front_mid', front.seamAnchor, -1, 169);
+      const rearMidPillar = buildEndPillar('rear_mid', rear.seamAnchor, 1, 121);
+
+      // Helper to build a bucket (4x4 round plate + 2x2 round floor tile + curved bucket wall)
+      // attached to a host body, plus a 3-piece collar stack (2x 4032a + 1x 15535) seated inside it
+      const buildBucketAndStack = (
+        tag: string,
+        hostAnchor: number,
+        hostSign: -1 | 1,
+        baseY: number,
+      ) => {
+        const disc = addPart(`${tag}_disc`, '60474', 'Plate 4 x 4 Round with Hole', [-40, baseY, -40], [40, baseY + 12, 40]);
+        const floorTile = addPart(`${tag}_ftile`, '15535', 'Round Tile 2x2 w/ Hole', [-20, baseY + 8, -20], [20, baseY + 16, 20]);
+        const wall = addPart(
+          `${tag}_wall`,
+          '85080',
+          'Brick Round Corner 2x2 Macaroni',
+          hostSign < 0 ? [-40, baseY + 8, -30] : [16, baseY + 8, -30],
+          hostSign < 0 ? [-16, baseY + 40, 30] : [40, baseY + 40, 30],
+        );
+        const bridge = addPart(
+          `${tag}_br`,
+          '3020',
+          'Plate 2x4',
+          hostSign < 0 ? [-80, baseY - 8, -20] : [20, baseY - 8, -20],
+          hostSign < 0 ? [-20, baseY, 20] : [80, baseY, 20],
+        );
+        link(hostAnchor, bridge);
+        link(bridge, disc);
+        link(disc, floorTile);
+        link(disc, wall);
+
+        // Seated 3-piece stack: 2x 4032a round plates + 1x 15535 round tile on top
+        const p1 = addPart(`${tag}_p1`, '4032a', 'Plate 2 x 2 Round with Axlehole', [-20, baseY + 17, -20], [20, baseY + 29, 20]);
+        const p2 = addPart(`${tag}_p2`, '4032a', 'Plate 2 x 2 Round with Axlehole', [-20, baseY + 25, -20], [20, baseY + 37, 20]);
+        const topTile = addPart(`${tag}_ttile`, '15535', 'Round Tile 2x2 w/ Hole', [-20, baseY + 33, -20], [20, baseY + 41, 20]);
+        link(floorTile, p1);
+        link(p1, p2);
+        link(p2, topTile);
+        return { bucket: [disc, floorTile, wall, bridge], stack: [p1, p2, topTile], disc, floorTile, p1, p2, topTile };
+      };
+
+      // Interleaved buckets along X=0:
+      // Bucket 1 (Front lower, y=88..129) -> Bucket 2 (Rear middle, y=129..170) -> Bucket 3 (Front upper, y=177..218)
+      const b1 = buildBucketAndStack('b1_front_low', front.seamAnchor, -1, 88);
+      const b2 = buildBucketAndStack('b2_rear_mid', rearMidPillar, 1, 129);
+      const b3 = buildBucketAndStack('b3_front_high', frontMidPillar, -1, 177);
+
+      // Vertical Technic Axle 8L threading all 3 buckets and all 3 stacks + a bottom wheel assembly
+      const rod = addPart('axle_8l', '3707', 'Technic Axle 8L', [-4, 40, -4], [4, 220, 4]);
+      const bogieHolder = addPart('bogie_holder', '4025', 'Train Bogie Plate', [-30, 32, -20], [30, 52, 20]);
+      const bw1 = addPart('bw1', '55423', 'Train Wheel RC', [-30, 0, -24], [-10, 32, -16]);
+      const bw2 = addPart('bw2', '55423', 'Train Wheel RC', [10, 0, 16], [30, 32, 24]);
+      link(bogieHolder, bw1);
+      link(bogieHolder, bw2);
+      link(rod, bogieHolder);
+      for (const b of [b1, b2, b3]) {
+        link(rod, b.disc);
+        link(rod, b.floorTile);
+        link(rod, b.p1);
+        link(rod, b.p2);
+        link(rod, b.topTile);
+      }
+
+      const { proposals } = analyzeModelSubdivisions(parts, adj);
+      const top = proposals[0];
+      expect(top.strategy).toBe('structural_modules');
+
+      const frontSec = top.sections.find((s) => s.role === 'module' && s.partIndices.includes(front.seamAnchor))!;
+      const rearSec = top.sections.find((s) => s.role === 'module' && s.partIndices.includes(rear.seamAnchor))!;
+      const joinSec = top.sections.find((s) => s.role === 'join')!;
+
+      expect(frontSec).toBeDefined();
+      expect(rearSec).toBeDefined();
+      expect(joinSec).toBeDefined();
+
+      // Front module gets BOTH of its intact 3-piece stacks (lower + upper buckets)!
+      for (const idx of [...b1.stack, ...b3.stack]) {
+        expect(frontSec.partIndices).toContain(idx);
+        expect(joinSec.partIndices).not.toContain(idx);
+      }
+      // Rear module gets its intact 3-piece stack (middle bucket)!
+      for (const idx of b2.stack) {
+        expect(rearSec.partIndices).toContain(idx);
+        expect(joinSec.partIndices).not.toContain(idx);
+      }
+      // Join section has ZERO floating collars — only the vertical axle + intact bottom wheel assembly!
+      expect(joinSec.articulatedJoin!.floatingCollarIndices).toEqual([]);
+      expect(joinSec.articulatedJoin!.pivotRodIndices).toEqual([rod]);
+      expect(new Set(joinSec.articulatedJoin!.bogiePartIndices)).toEqual(new Set([bogieHolder, bw1, bw2]));
+      expect(verifyProposalZeroFloating(top, adj).valid).toBe(true);
+    });
   });
 });
+
 
 

@@ -1370,10 +1370,15 @@ export function classifyConnectionEdge(
       }
     }
 
-    // Compact circular cross-axle collar resting against a pinhole coupler plate/beam does not stud-weld
+    // Compact circular cross-axle collar resting on/under a structural pinhole coupler plate/beam
+    // does not stud-weld, EXCEPT when a stud-bearing collar (e.g. 4032 round plate) is capped by
+    // a smooth pinhole tile (e.g. 15535) clutched onto its top studs — that cap tile is rigidly
+    // attached to the collar stack.
+    const studBearingPinhole = lower.isInverted && upper.isInverted ? upper : lower;
+    const otherPinhole = studBearingPinhole === lower ? upper : lower;
     if (
-      (a.isAxleCollar && b.isPinholeCoupler) ||
-      (b.isAxleCollar && a.isPinholeCoupler)
+      (studBearingPinhole.isPinholeCoupler && otherPinhole.isAxleCollar) ||
+      (studBearingPinhole.isAxleCollar && otherPinhole.isPinholeCoupler && !otherPinhole.isTile)
     ) {
       return { kind: 'tile_rest', strength: 'weak', contactArea, lowerIdx: lower.index, upperIdx: upper.index };
     }
@@ -1914,6 +1919,28 @@ function autoNameEndAssembly(indices: number[], allParts: SubdivisionPartInput[]
   return 'Center End Assembly';
 }
 
+function isCoaxialCollarStack(
+  comp: number[],
+  joinRods: number[],
+  allParts: SubdivisionPartInput[],
+): boolean {
+  if (comp.length === 0 || joinRods.length === 0) return false;
+  let hasAxleCollar = false;
+  for (const idx of comp) {
+    const p = allParts[idx];
+    const isCollarOrCapTile = Boolean(p.isAxleCollar || (p.isTile && p.isPinholeCoupler));
+    if (!isCollarOrCapTile) return false;
+    if (p.isAxleCollar) hasAxleCollar = true;
+    const coaxialWithRod = joinRods.some((rIdx) => {
+      const rod = allParts[rIdx];
+      const dXZ = Math.hypot(p.box.center[0] - rod.box.center[0], p.box.center[2] - rod.box.center[2]);
+      return dXZ <= 12 && p.box.max[1] >= rod.box.min[1] - 4 && p.box.min[1] <= rod.box.max[1] + 4;
+    });
+    if (!coaxialWithRod) return false;
+  }
+  return hasAxleCollar;
+}
+
 function analyzeArticulatedJoinParts(
   joinAll: number[],
   allParts: SubdivisionPartInput[],
@@ -1949,19 +1976,10 @@ function analyzeArticulatedJoinParts(
     const joinSubComps = getConnectedComponents(remainingJoinArr, studAdjacency);
     const subCompAssigned = new Set<number>();
 
-    // Collect compact circular cross-axle collars coaxial with the rod
+    // Collect compact circular cross-axle collar stacks (including any top pinhole cap tile) coaxial with the rod
     for (let ci = 0; ci < joinSubComps.length; ci++) {
       const comp = joinSubComps[ci];
-      const allCoaxialCrossCollars = comp.every((idx) => {
-        const p = allParts[idx];
-        if (!p.isAxleCollar) return false;
-        return joinRods.some((rIdx) => {
-          const rod = allParts[rIdx];
-          const dXZ = Math.hypot(p.box.center[0] - rod.box.center[0], p.box.center[2] - rod.box.center[2]);
-          return dXZ <= 12 && p.box.max[1] >= rod.box.min[1] - 4 && p.box.min[1] <= rod.box.max[1] + 4;
-        });
-      });
-      if (allCoaxialCrossCollars) {
+      if (isCoaxialCollarStack(comp, joinRods, allParts)) {
         collars.push(...comp);
         subCompAssigned.add(ci);
       }
@@ -2003,6 +2021,127 @@ function analyzeArticulatedJoinParts(
   }
 
   return { rods, collars, endAsm, finish, attachSide };
+}
+
+/**
+ * Reassigns coaxial collar stacks (e.g. stacked round plates + top round tile) from an articulated
+ * joint hub back into their host body module when each stack physically rests inside a pocket/bucket
+ * belonging to a single module (or when multiple stacks along the same pivot rod are interleaved
+ * across different host modules). Physically, such stacks must be placed in their respective
+ * buckets/pockets before the major assemblies are slid together and locked by the vertical axle.
+ */
+function reassignPocketSeatedCollarStacks(
+  bodies: number[][],
+  joints: number[][],
+  allParts: SubdivisionPartInput[],
+  adjacency: number[][],
+  studAdjacency: number[][],
+): void {
+  if (bodies.length < 2 || joints.length === 0) return;
+
+  for (let ji = 0; ji < joints.length; ji++) {
+    const jIndices = joints[ji];
+    const joinRods = jIndices.filter((i) => isVerticalPivotRod(allParts[i]));
+    if (joinRods.length === 0) continue;
+
+    const rodSet = new Set<number>(joinRods);
+    const remaining = jIndices.filter((i) => !rodSet.has(i));
+    const studComps = getConnectedComponents(remaining, studAdjacency);
+    const collarStacks = studComps.filter((comp) => isCoaxialCollarStack(comp, joinRods, allParts));
+    if (collarStacks.length === 0) continue;
+
+    const bodySets = bodies.map((b) => new Set<number>(b));
+
+    const candidates = collarStacks.map((comp) => {
+      let cMinX = Infinity, cMaxX = -Infinity;
+      let cMinY = Infinity, cMaxY = -Infinity;
+      let cMinZ = Infinity, cMaxZ = -Infinity;
+      for (const idx of comp) {
+        const b = allParts[idx].box;
+        if (b.min[0] < cMinX) cMinX = b.min[0];
+        if (b.max[0] > cMaxX) cMaxX = b.max[0];
+        if (b.min[1] < cMinY) cMinY = b.min[1];
+        if (b.max[1] > cMaxY) cMaxY = b.max[1];
+        if (b.min[2] < cMinZ) cMinZ = b.min[2];
+        if (b.max[2] > cMaxZ) cMaxZ = b.max[2];
+      }
+
+      const floorHostBodies = new Set<number>();
+      const cradlingBodies = new Set<number>();
+
+      for (let bIdx = 0; bIdx < bodies.length; bIdx++) {
+        const bIndices = bodies[bIdx];
+        const bSet = bodySets[bIdx];
+        const touchesBody = comp.some((idx) => (adjacency[idx] ?? []).some((nb) => bSet.has(nb)));
+
+        let supportsFloor = false;
+        let cradlesLaterally = false;
+        for (const pIdx of bIndices) {
+          const pb = allParts[pIdx].box;
+          const ovX = Math.min(pb.max[0], cMaxX) - Math.max(pb.min[0], cMinX);
+          const ovZ = Math.min(pb.max[2], cMaxZ) - Math.max(pb.min[2], cMinZ);
+          if (
+            !supportsFloor &&
+            touchesBody &&
+            ovX >= 8 &&
+            ovZ >= 8 &&
+            pb.max[1] >= cMinY - 4.5 &&
+            pb.max[1] <= cMinY + 4.5 &&
+            pb.center[1] < cMinY
+          ) {
+            supportsFloor = true;
+          }
+
+          if (!cradlesLaterally) {
+            const ovY = Math.min(pb.max[1], cMaxY) - Math.max(pb.min[1], cMinY);
+            if (
+              ovY >= 6 &&
+              pb.min[0] <= cMaxX + 16 &&
+              pb.max[0] >= cMinX - 16 &&
+              pb.min[2] <= cMaxZ + 16 &&
+              pb.max[2] >= cMinZ - 16
+            ) {
+              cradlesLaterally = true;
+            }
+          }
+        }
+        if (supportsFloor) floorHostBodies.add(bIdx);
+        if (cradlesLaterally) cradlingBodies.add(bIdx);
+      }
+
+      const hostBodyIdx = floorHostBodies.size === 1 ? Array.from(floorHostBodies)[0] : -1;
+      const isExclusivelyPocketed =
+        hostBodyIdx >= 0 && cradlingBodies.size === 1 && cradlingBodies.has(hostBodyIdx);
+
+      return { comp, hostBodyIdx, isExclusivelyPocketed };
+    });
+
+    const distinctHostBodies = new Set<number>(
+      candidates.filter((c) => c.hostBodyIdx >= 0).map((c) => c.hostBodyIdx),
+    );
+    const hasInterleavedHosts = distinctHostBodies.size >= 2;
+
+    const toMove = candidates.filter(
+      (c) => c.hostBodyIdx >= 0 && (c.isExclusivelyPocketed || hasInterleavedHosts),
+    );
+    if (toMove.length === 0) continue;
+
+    const movedSet = new Set<number>();
+    for (const item of toMove) {
+      for (const idx of item.comp) movedSet.add(idx);
+    }
+
+    const nextJoint = jIndices.filter((idx) => !movedSet.has(idx));
+    if (nextJoint.length > 0 && !isConnectedSubgraph(nextJoint, adjacency)) {
+      continue;
+    }
+
+    // Commit reassignment atomically after verifying connectivity
+    for (const item of toMove) {
+      bodies[item.hostBodyIdx].push(...item.comp);
+    }
+    joints[ji] = nextJoint;
+  }
 }
 
 /**
@@ -2395,8 +2534,11 @@ export function buildLongitudinalHalvesProposal(
         isConnectedSubgraph(h1, adjacency) &&
         isConnectedSubgraph(joinAll, adjacency)
       ) {
-        const analyzed = analyzeArticulatedJoinParts(joinAll, allParts, adjacency, studAdjacency);
-        cleanSegments = [h0, h1];
+        const bodiesMut = [h0, h1];
+        const jointsMut = [joinAll];
+        reassignPocketSeatedCollarStacks(bodiesMut, jointsMut, allParts, adjacency, studAdjacency);
+        const analyzed = analyzeArticulatedJoinParts(jointsMut[0], allParts, adjacency, studAdjacency);
+        cleanSegments = [bodiesMut[0], bodiesMut[1]];
         pivotRodIndices = analyzed.rods;
         floatingCollarIndices = analyzed.collars;
         endAssemblyIndices = analyzed.endAsm;
@@ -3263,6 +3405,10 @@ export function buildStructuralModulesProposal(
         const orderedJoints = [...jointBuckets]
           .sort((a, b) => a.centerP - b.centerP)
           .map((j) => j.indices);
+        reassignPocketSeatedCollarStacks(orderedBodies, orderedJoints, allParts, adjacency, typed.strongAdj);
+        for (let ji = orderedJoints.length - 1; ji >= 0; ji--) {
+          if (orderedJoints[ji].length === 0) orderedJoints.splice(ji, 1);
+        }
 
         // Pair detachable tile-majority caps (e.g., removable roofs) with their parent body module
         const capsByBody: typeof capBuckets[] = orderedBodies.map(() => []);
