@@ -53,6 +53,8 @@ import {
   analyzeUndersideAssembly,
   buildInvertedVerticalPrereqMap,
   collectCapInnerAttachments,
+  detectHangingSubassembly,
+  isHangingFromPlaced,
   isLooseHoleBearing,
   isStrictDeckUndersidePart,
   planTwoSidedMechanismSteps,
@@ -1873,10 +1875,83 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
       continue;
     }
 
+    const isSubExcluded = (idx: number) => localPartToDup.has(idx) || localPartToInlineSub.has(idx);
+    const hangingIndices = placedBeforeStep.size > 0
+      ? detectHangingSubassembly(anchor, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags, { isExcluded: isSubExcluded })
+      : null;
+    if (
+      hangingIndices &&
+      !verticalSandwichGuards.isGroupBlocked(hangingIndices, placedBeforeStep, remaining)
+    ) {
+      for (const pi of hangingIndices) { remaining.delete(pi); placed.add(pi); }
+      const hangParts = hangingIndices.map((i: any) => canonicalParts[i]);
+      const hangBoxes = hangingIndices.map((i: any) => boxes[i]);
+      const camChoice = chooseStickyStepCamera(hangBoxes, builtBoxes, builtBounds, activeCam);
+      activeCam = { side: camChoice.side, corner: camChoice.corner, az: camChoice.az, el: camChoice.el };
+      for (const b of hangBoxes) {
+        builtBounds = expandBoundsWithBox(builtBounds, b);
+        builtBoxes.push(b);
+      }
+      sNum++;
+      const hangSubId = `${groupId}_hang_${sNum}`;
+      const hangCanonical = normalizeCanonicalSubParts(hangParts, hangSubId);
+      const hangNested: any[] = [];
+      const hangSteps = buildLocalSubmodelSteps(hangCanonical, hangSubId, 1, hangNested);
+      const isInlineHang = !Array.isArray(outPrebuiltSubChapters) || shouldInlineSimpleSubmodel(hangSteps, hangCanonical, hangNested);
+      const hangName = 'Sub-Assembly';
+      if (!isInlineHang) {
+        outPrebuiltSubChapters.push({
+          id: hangSubId,
+          name: hangName,
+          repeatCount: 1,
+          pieceCount: hangCanonical.length,
+          canonicalParts: hangCanonical,
+          steps: hangSteps,
+          nestedSubChapters: hangNested,
+        });
+      }
+      steps.push({
+        id: `${groupId}_s${sNum}`,
+        num: sNum,
+        side: camChoice.side,
+        corner: camChoice.corner,
+        az: camChoice.az,
+        el: camChoice.el,
+        cue: sNum === 1 ? 'none' : camChoice.cue,
+        parts: hangParts,
+        ...(isInlineHang
+          ? {
+              subassembly: {
+                name: hangName,
+                repeatCount: 1,
+                direction: 'horizontal',
+                asPages: false,
+                buildParts: hangCanonical,
+                ...(typeof hangSteps[0]?.az === 'number' ? { az: hangSteps[0].az } : {}),
+                ...(typeof hangSteps[0]?.el === 'number' ? { el: hangSteps[0].el } : {}),
+                ...(hangSteps[0]?.side ? { side: hangSteps[0].side } : {}),
+              },
+            }
+          : {
+              attachedSubmodel: {
+                id: `${hangSubId}_c0`,
+                subChapterId: hangSubId,
+                name: hangName,
+                repeatCount: 1,
+                totalRepeatCount: 1,
+                attachVerb: 'Attach',
+                canonicalParts: hangCanonical,
+              },
+            }),
+        isSubmodelStep: true,
+      });
+      flushReadyHingePoses();
+      continue;
+    }
+
     const anchorY = layerY[anchor];
     const anchorConnectedToPrev = placedBeforeStep.size > 0 && adj[anchor].some((nb: any) => placedBeforeStep.has(nb));
     const anchorIsStrictUnderside = placedBeforeStep.size > 0 && isStrictDeckUndersidePart(anchor, boxes, adj, placedBeforeStep);
-    const isSubExcluded = (idx: number) => localPartToDup.has(idx) || localPartToInlineSub.has(idx);
     const overhangSupportPartners = placedBeforeStep.size > 0 && !anchorIsStrictUnderside
       ? findOverhangSupportPartners(anchor, placedBeforeStep, remaining, boxes, adj, roles, claddingFlags, belowMap, isSubExcluded)
       : undefined;
@@ -1896,6 +1971,11 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
           if (placedInStep.has(i)) return false;
           if (localPartToDup.has(i)) return false;
           if (localPartToInlineSub.has(i)) return false;
+          if (
+            placedBeforeStep.size > 0 &&
+            isHangingFromPlaced(i, boxes, adj, placedBeforeStep, roles, claddingFlags) &&
+            detectHangingSubassembly(i, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags, { isExcluded: isSubExcluded }) !== null
+          ) return false;
           const isOverhangPartner = Boolean(overhangSupportPartners && overhangSupportPartners.has(i));
           if (Math.abs(layerY[i] - anchorY) > (isOverhangPartner ? 24.5 : 12)) return false;
           if (!isOverhangPartner && isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, supportSet)) return false;
@@ -3134,10 +3214,54 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         continue;
       }
 
+      const isScopeExcluded = (idx: number) => scopePartToInlineSub.has(idx);
+      const hangingIndices = placedBeforeStep.size > 0
+        ? detectHangingSubassembly(anchor, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags, { isExcluded: isScopeExcluded })
+        : null;
+      if (
+        hangingIndices &&
+        !verticalSandwichGuards.isGroupBlocked(hangingIndices, placedBeforeStep, remaining)
+      ) {
+        for (const pi of hangingIndices) { remaining.delete(pi); placed.add(pi); }
+        const hangParts = hangingIndices.map((i: any) => parts[i]);
+        const hangBoxes = hangingIndices.map((i: any) => boxes[i]);
+        const camChoice = chooseStickyStepCamera(hangBoxes, builtBoxes, builtBounds, activeCam);
+        activeCam = { side: camChoice.side, corner: camChoice.corner, az: camChoice.az, el: camChoice.el };
+        for (const b of hangBoxes) {
+          builtBounds = expandBoundsWithBox(builtBounds, b);
+          builtBoxes.push(b);
+        }
+        localStepCount++;
+        globalStep++;
+        const hangSubId = `${idPrefix}_hang_${globalStep}`;
+        const hangCanonical = normalizeCanonicalSubParts(hangParts, hangSubId);
+        const hangSteps = buildLocalSubmodelSteps(hangCanonical, hangSubId, 1);
+        outSteps.push({
+          id: `${idPrefix}_s${globalStep}`,
+          num: globalStep,
+          side: camChoice.side,
+          corner: camChoice.corner,
+          az: camChoice.az,
+          el: camChoice.el,
+          cue: localStepCount === 1 && prePlacedSet.size === 0 ? 'none' : camChoice.cue,
+          parts: hangParts,
+          subassembly: {
+            name: 'Sub-Assembly',
+            repeatCount: 1,
+            direction: 'horizontal',
+            asPages: false,
+            buildParts: hangCanonical,
+            ...(typeof hangSteps[0]?.az === 'number' ? { az: hangSteps[0].az } : {}),
+            ...(typeof hangSteps[0]?.el === 'number' ? { el: hangSteps[0].el } : {}),
+            ...(hangSteps[0]?.side ? { side: hangSteps[0].side } : {}),
+          },
+        });
+        continue;
+      }
+
       const anchorY = scopeLayerY[anchor];
       const anchorConnectedToPrev = placedBeforeStep.size > 0 && adj[anchor].some((nb: any) => placedBeforeStep.has(nb));
       const anchorIsStrictUnderside = placedBeforeStep.size > 0 && isStrictDeckUndersidePart(anchor, boxes, adj, placedBeforeStep);
-      const isScopeExcluded = (idx: number) => scopePartToInlineSub.has(idx);
       const overhangSupportPartners = placedBeforeStep.size > 0 && !anchorIsStrictUnderside
         ? findOverhangSupportPartners(anchor, placedBeforeStep, remaining, boxes, adj, roles, claddingFlags, belowMap, isScopeExcluded)
         : undefined;
@@ -3156,6 +3280,11 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           return Array.from<any>(remaining).filter((i: any) => {
             if (placedInStep.has(i)) return false;
             if (scopePartToInlineSub.has(i)) return false;
+            if (
+              placedBeforeStep.size > 0 &&
+              isHangingFromPlaced(i, boxes, adj, placedBeforeStep, roles, claddingFlags) &&
+              detectHangingSubassembly(i, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags, { isExcluded: isScopeExcluded }) !== null
+            ) return false;
             const isOverhangPartner = Boolean(overhangSupportPartners && overhangSupportPartners.has(i));
             if (!isOverhangPartner && isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, supportSet)) return false;
             if (!isOverhangPartner && snotAppendages.isWaitingForAnchors(i, supportSet, remaining)) return false;
@@ -4705,10 +4834,83 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
 
       // NORMAL STEP (non-duplicate-submodel bricks)
       const placedBeforeStep = new Set<any>(placed);
+      const isSecExcluded = (idx: number) => partToDup.has(idx);
+      const hangingIndices = placedBeforeStep.size > 0
+        ? detectHangingSubassembly(anchor, secBoxes, secAdj, placedBeforeStep, remaining, roles, claddingFlags, { isExcluded: isSecExcluded })
+        : null;
+      if (
+        hangingIndices &&
+        !verticalSandwichGuards.isGroupBlocked(hangingIndices, placedBeforeStep, remaining)
+      ) {
+        flushReadyEnclosedMinifigs(hangingIndices);
+        const hangParts = hangingIndices.map((i: any) => secParts[i]);
+        const hangBoxes = hangingIndices.map((i: any) => secBoxes[i]);
+        const hangSubId = `ac${secIdx + 1}_hang_${globalStep + 1}`;
+        const hangCanonical = normalizeCanonicalSubParts(hangParts, hangSubId);
+        const hangNested: any[] = [];
+        const hangSteps = buildLocalSubmodelSteps(hangCanonical, hangSubId, 1, hangNested);
+        const hangName = 'Sub-Assembly';
+        const isInlineHang = shouldInlineSimpleSubmodel(hangSteps, hangCanonical, hangNested);
+        if (!isInlineHang) {
+          flushMainSteps();
+          emitSubmodelWithNested({
+            id: hangSubId,
+            name: hangName,
+            repeatCount: 1,
+            canonicalParts: hangCanonical,
+            steps: hangSteps,
+            nestedSubChapters: hangNested,
+          });
+        }
+        for (const pi of hangingIndices) { remaining.delete(pi); placed.add(pi); }
+        const camChoice = chooseStickyStepCamera(hangBoxes, builtBoxes, builtBounds, activeCam);
+        activeCam = { side: camChoice.side, corner: camChoice.corner, az: camChoice.az, el: camChoice.el };
+        for (const b of hangBoxes) {
+          builtBounds = expandBoundsWithBox(builtBounds, b);
+          builtBoxes.push(b);
+        }
+        emittedInSection++;
+        globalStep++;
+        curSteps.push({
+          id: `ac${secIdx + 1}_s${globalStep}`,
+          num: globalStep,
+          side: camChoice.side,
+          corner: camChoice.corner,
+          az: camChoice.az,
+          el: camChoice.el,
+          cue: emittedInSection === 1 ? 'none' : camChoice.cue,
+          parts: hangParts,
+          ...(isInlineHang
+            ? {
+                subassembly: {
+                  name: hangName,
+                  repeatCount: 1,
+                  direction: 'horizontal',
+                  asPages: false,
+                  buildParts: hangCanonical,
+                  ...(typeof hangSteps[0]?.az === 'number' ? { az: hangSteps[0].az } : {}),
+                  ...(typeof hangSteps[0]?.el === 'number' ? { el: hangSteps[0].el } : {}),
+                  ...(hangSteps[0]?.side ? { side: hangSteps[0].side } : {}),
+                },
+              }
+            : {
+                attachedSubmodel: {
+                  id: hangSubId,
+                  name: hangName,
+                  repeatCount: 1,
+                  totalRepeatCount: 1,
+                  canonicalParts: hangCanonical,
+                },
+              }),
+        });
+        flushReadyHingePoses();
+        flushReadyEnclosedMinifigs();
+        continue;
+      }
+
       const anchorY = secLayerY[anchor];
       const anchorConnectedToPrev = placedBeforeStep.size > 0 && secAdj[anchor].some((nb: any) => placedBeforeStep.has(nb));
       const anchorIsStrictUnderside = placedBeforeStep.size > 0 && isStrictDeckUndersidePart(anchor, secBoxes, secAdj, placedBeforeStep);
-      const isSecExcluded = (idx: number) => partToDup.has(idx);
       const overhangSupportPartners = placedBeforeStep.size > 0 && !anchorIsStrictUnderside
         ? findOverhangSupportPartners(anchor, placedBeforeStep, remaining, secBoxes, secAdj, roles, claddingFlags, belowMap, isSecExcluded)
         : undefined;
@@ -4727,6 +4929,11 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           return Array.from<any>(remaining).filter((i: any) => {
             if (placedInStep.has(i)) return false;
             if (partToDup.has(i)) return false;
+            if (
+              placedBeforeStep.size > 0 &&
+              isHangingFromPlaced(i, secBoxes, secAdj, placedBeforeStep, roles, claddingFlags) &&
+              detectHangingSubassembly(i, secBoxes, secAdj, placedBeforeStep, remaining, roles, claddingFlags, { isExcluded: isSecExcluded }) !== null
+            ) return false;
             const isOverhangPartner = Boolean(overhangSupportPartners && overhangSupportPartners.has(i));
             if (!isOverhangPartner && isCladdingWaitingForUpperSupport(i, claddingFlags, secBoxes, secAdj, supportSet)) return false;
             if (!isOverhangPartner && secSnotAppendages.isWaitingForAnchors(i, supportSet, remaining)) return false;

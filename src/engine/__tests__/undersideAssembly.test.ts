@@ -5,6 +5,8 @@ import {
   analyzeUndersideAssembly,
   buildInvertedVerticalPrereqMap,
   collectCapInnerAttachments,
+  detectHangingSubassembly,
+  isHangingFromPlaced,
   isLooseHoleBearing,
   isStrictDeckUndersidePart,
   isTechnicMechanismPart,
@@ -630,6 +632,172 @@ describe('undersideAssembly — general deck-first & upside-down underside physi
     expect(batches![1]).toEqual([3, 4]);
   });
 });
+
+describe('Hanging brick & non-anchoring upper stack submodel extraction', () => {
+  it('extracts a cantilevered hanging plate plus non-anchoring bricks stacked on its exposed studs', () => {
+    // 0: Already-placed grey deck floor plate (x=-40..40, y=8..16, z=-80..0)
+    // 1: Hanging black round plate tucked 1 stud under the front of deck 0 (x=-40..40, y=0..8, z=-20..60)
+    //    -> 25% covered from above by deck 0, 75% protruding forward with exposed top studs
+    // 2: Left curved brick resting ONLY on top of hanging plate 1 (x=-40..-20, y=8..32, z=20..60)
+    // 3: Right curved brick resting ONLY on top of hanging plate 1 (x=20..40, y=8..32, z=20..60)
+    // 4: Top round plate resting on deck 0 (x=-20..20, y=16..24, z=-40..0) -> touches placed deck 0!
+    const boxes: WorldBox[] = [
+      makeBox(-40, 8, -80, 40, 16, 0),
+      makeBox(-40, 0, -20, 40, 8, 60),
+      makeBox(-40, 8, 20, -20, 32, 60),
+      makeBox(20, 8, 20, 40, 32, 60),
+      makeBox(-20, 16, -40, 20, 24, 0),
+    ];
+    const adj: number[][] = Array.from({ length: boxes.length }, () => []);
+    link(adj, 0, 1);
+    link(adj, 1, 2);
+    link(adj, 1, 3);
+    link(adj, 0, 4);
+
+    const placed = new Set<number>([0]);
+    const remaining = new Set<number>([1, 2, 3, 4]);
+    const roles = boxes.map(() => 'structural');
+    const cladding = boxes.map(() => false);
+
+    expect(isHangingFromPlaced(1, boxes, adj, placed, roles, cladding)).toBe(true);
+    expect(isHangingFromPlaced(4, boxes, adj, placed, roles, cladding)).toBe(false);
+
+    const sub = detectHangingSubassembly(1, boxes, adj, placed, remaining, roles, cladding);
+    expect(sub).toEqual([1, 2, 3]);
+  });
+
+  it('includes transitive multi-layer non-anchoring parts above a hanging brick and stops before an anchoring cap', () => {
+    // 0: Already-placed deck floor (x=-40..40, y=8..16, z=-80..0)
+    // 1: Hanging plate under front of deck 0 (x=-40..40, y=0..8, z=-20..60)
+    // 2: Non-anchoring lower brick on 1 (x=-20..20, y=8..32, z=20..60)
+    // 3: Non-anchoring upper tile/plate on 2 (x=-20..20, y=32..40, z=40..60)
+    // 4: Unplaced grounded wall brick on deck 0 (x=-20..20, y=16..40, z=-40..0)
+    // 5: Anchoring roof plate bridging 2 (hanging stack) and 4 (grounded wall) (x=-20..20, y=40..48, z=-20..40)
+    const boxes: WorldBox[] = [
+      makeBox(-40, 8, -80, 40, 16, 0),
+      makeBox(-40, 0, -20, 40, 8, 60),
+      makeBox(-20, 8, 20, 20, 32, 60),
+      makeBox(-20, 32, 40, 20, 40, 60),
+      makeBox(-20, 16, -40, 20, 40, 0),
+      makeBox(-20, 40, -20, 20, 48, 40),
+    ];
+    const adj: number[][] = Array.from({ length: boxes.length }, () => []);
+    link(adj, 0, 1);
+    link(adj, 1, 2);
+    link(adj, 2, 3);
+    link(adj, 0, 4);
+    link(adj, 2, 5);
+    link(adj, 4, 5);
+
+    const placed = new Set<number>([0]);
+    const remaining = new Set<number>([1, 2, 3, 4, 5]);
+    const sub = detectHangingSubassembly(1, boxes, adj, placed, remaining);
+    // Includes hanging plate 1 + non-anchoring stack 2, 3; excludes grounded wall 4 and anchoring roof 5!
+    expect(sub).toEqual([1, 2, 3]);
+  });
+
+  it('does NOT extract a submodel when the only piece on top anchors the hanging brick to a non-hanging part', () => {
+    // 0: Already-placed deck plate (x=-40..40, y=8..16, z=-80..0)
+    // 1: Hanging plate under front of 0 (x=-40..40, y=0..8, z=-20..40)
+    // 2: Anchoring plate sitting on BOTH hanging plate 1 AND placed deck 0 (x=-20..20, y=16..24, z=-20..40)
+    const boxes: WorldBox[] = [
+      makeBox(-40, 8, -80, 40, 16, 0),
+      makeBox(-40, 0, -20, 40, 8, 40),
+      makeBox(-20, 16, -20, 20, 24, 40),
+    ];
+    const adj: number[][] = Array.from({ length: boxes.length }, () => []);
+    link(adj, 0, 1);
+    link(adj, 1, 2);
+    link(adj, 0, 2);
+
+    const placed = new Set<number>([0]);
+    const remaining = new Set<number>([1, 2]);
+    expect(detectHangingSubassembly(1, boxes, adj, placed, remaining)).toBeNull();
+  });
+
+  it('pulls in a peer hanging brick when a non-anchoring upper plate bridges two hanging bricks', () => {
+    // 0: Already-placed deck (x=-60..60, y=8..16, z=-80..0)
+    // 1: Left hanging plate under 0 (x=-60..-20, y=0..8, z=-20..40)
+    // 2: Right hanging plate under 0 (x=20..60, y=0..8, z=-20..40)
+    // 3: Bridging plate sitting ONLY on hanging plates 1 and 2 (x=-60..60, y=8..16, z=20..40)
+    const boxes: WorldBox[] = [
+      makeBox(-60, 8, -80, 60, 16, 0),
+      makeBox(-60, 0, -20, -20, 8, 40),
+      makeBox(20, 0, -20, 60, 8, 40),
+      makeBox(-60, 8, 20, 60, 16, 40),
+    ];
+    const adj: number[][] = Array.from({ length: boxes.length }, () => []);
+    link(adj, 0, 1);
+    link(adj, 0, 2);
+    link(adj, 1, 3);
+    link(adj, 2, 3);
+
+    const placed = new Set<number>([0]);
+    const remaining = new Set<number>([1, 2, 3]);
+    expect(detectHangingSubassembly(1, boxes, adj, placed, remaining)).toEqual([1, 2, 3]);
+  });
+
+  it('rejects upper parts blocked from below by an already-placed part (preserving collision-free upward attachment)', () => {
+    // 0: Already-placed upper deck (x=-40..40, y=8..16, z=-80..0)
+    // 1: Already-placed lower bumper directly beneath z=20..60 (x=-40..40, y=-16..-8, z=20..60)
+    // 2: Hanging plate under 0 (x=-40..40, y=0..8, z=-20..60)
+    // 3: Brick on top of 2 above bumper 1 (x=-20..20, y=8..24, z=20..60)
+    const boxes: WorldBox[] = [
+      makeBox(-40, 8, -80, 40, 16, 0),
+      makeBox(-40, -16, 20, 40, -8, 60),
+      makeBox(-40, 0, -20, 40, 8, 60),
+      makeBox(-20, 8, 20, 20, 24, 60),
+    ];
+    const adj: number[][] = Array.from({ length: boxes.length }, () => []);
+    link(adj, 0, 2);
+    link(adj, 2, 3);
+
+    const placed = new Set<number>([0, 1]);
+    const remaining = new Set<number>([2, 3]);
+    expect(detectHangingSubassembly(2, boxes, adj, placed, remaining)).toBeNull();
+  });
+
+  it('includes a sideways SNOT tile attached purely to a non-anchoring brick on top of a hanging plate', () => {
+    // 0: Placed deck (x=-40..40, y=8..16, z=-80..0)
+    // 1: Hanging plate (x=-40..40, y=0..8, z=-20..40)
+    // 2: SNOT brick on 1 (x=-20..20, y=8..32, z=20..40)
+    // 3: Front tile clipped to +Z face of 2 (x=-20..20, y=8..32, z=40..48)
+    const boxes: WorldBox[] = [
+      makeBox(-40, 8, -80, 40, 16, 0),
+      makeBox(-40, 0, -20, 40, 8, 40),
+      makeBox(-20, 8, 20, 20, 32, 40),
+      makeBox(-20, 8, 40, 20, 32, 48),
+    ];
+    const adj: number[][] = Array.from({ length: boxes.length }, () => []);
+    link(adj, 0, 1);
+    link(adj, 1, 2);
+    link(adj, 2, 3);
+
+    const placed = new Set<number>([0]);
+    const remaining = new Set<number>([1, 2, 3]);
+    expect(detectHangingSubassembly(1, boxes, adj, placed, remaining)).toEqual([1, 2, 3]);
+  });
+
+  it('returns null for a hanging brick with no upper parts and respects excluded indices', () => {
+    const boxes: WorldBox[] = [
+      makeBox(-40, 8, -80, 40, 16, 0),
+      makeBox(-40, 0, -20, 40, 8, 40),
+      makeBox(-20, 8, 20, 20, 24, 40),
+    ];
+    const adj: number[][] = [[1], [0, 2], [1]];
+    const placed = new Set<number>([0]);
+
+    // No upper part remaining -> null
+    expect(detectHangingSubassembly(1, boxes, adj, placed, new Set<number>([1]))).toBeNull();
+    // Upper part excluded by another submodel -> null
+    expect(
+      detectHangingSubassembly(1, boxes, adj, placed, new Set<number>([1, 2]), null, null, {
+        isExcluded: (idx) => idx === 2,
+      }),
+    ).toBeNull();
+  });
+});
+
 
 
 

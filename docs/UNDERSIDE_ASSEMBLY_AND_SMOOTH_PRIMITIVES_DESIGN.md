@@ -78,3 +78,26 @@ Implemented in `analyzeUndersideAssembly`, `buildInvertedVerticalPrereqMap`, and
 - Replaced theme-specific `'Middle Bogie'` / `'Center Joint & Bogie'` labels in `autoNameEndAssembly` and join section naming with general mechanical labels **`Center Wheel Assembly`** and **`Center Joint & Wheels`** so wheeled articulated models of any theme (vehicles, rovers, trailers, trains) receive accurate domain-neutral names.
 - Submodel names authored directly inside imported `.io`/`.mpd` files (such as user-named minifigure submodels) continue to be preserved verbatim from the source file.
 
+---
+
+## 5. Hanging Brick & Non-Anchoring Upper Stack Submodel Extraction (`src/engine/undersideAssembly.ts`, `src/runtime/modelParser.ts`)
+
+### Problem
+When a brick or plate hangs underneath an already-built upper surface (`placedBeforeStep`) with exposed protruding top studs (for example, a circular plate cantilevered beneath the front edge of a deck), attaching the hanging brick first and then pressing non-anchoring bricks downward onto its exposed top studs applies downward force directly to the cantilevered clutch joint and pries the hanging brick off.
+
+### General Physical Rule
+Implemented in `isHangingFromPlaced` and `detectHangingSubassembly` (`src/engine/undersideAssembly.ts`), wired into all three step-generation loops in `src/runtime/modelParser.ts`:
+
+1. **Hanging Detection (`isHangingFromPlaced`)**:
+   - A remaining structural part `h` is hanging when it connects to `placedBeforeStep` **exclusively from above** (every placed neighbor sits strictly above `h`, with at least one horizontal clutch overlap within `8 LDU` vertically, and zero lower or same-layer support in `placedBeforeStep`). Unlike `isStrictDeckUndersidePart`, no `>= 50%` top coverage threshold is required, so partially tucked protruding plates with exposed top studs are caught.
+2. **Non-Anchoring Upper Stack Expansion (`detectHangingSubassembly`)**:
+   - Starting from `h`, expands bottom-up (ascending `minY`) to collect all unplaced parts stacked on top of `h` (plus purely sideways attachments to those parts, and any peer hanging bricks bridged exclusively by them) that are **non-anchoring**:
+     - Zero direct neighbors in `placedBeforeStep`.
+     - Zero lower (or anchored lateral) neighbors outside the hanging cluster (so any piece spanning from the hanging stack onto a non-hanging part or grounded wall is recognized as an **anchoring** piece and stays out of the submodel to lock the hanging assembly to the main body afterward).
+     - Collision-free upward `+Y` clearance (no already-placed part directly beneath the candidate's XZ footprint).
+     - Respects `verticalSandwichGuards.isGroupBlocked` and existing duplicate/inline submodel exclusions.
+3. **Submodel Emission**:
+   - When at least one non-anchoring upper part is collected (`cluster.size >= 2`), the hanging brick and its non-anchoring upper stack are built upright on the table via `buildLocalSubmodelSteps` and attached to the main model as a single unit: compact 1-step assemblies (`shouldInlineSimpleSubmodel`) render as an inline submodel callout box (`step.subassembly`), while larger multi-step assemblies emit a dedicated sub-chapter inline immediately before the attachment step (`attachedSubmodel`).
+   - `getEligibleCandidates` also excludes hanging-submodel roots from being merged into unrelated steps so they always trigger their own submodel step cleanly.
+
+

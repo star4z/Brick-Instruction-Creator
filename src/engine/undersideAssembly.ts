@@ -763,4 +763,230 @@ export function planTwoSidedMechanismSteps(
   return step2Top.length > 0 ? [step1Top, step2Top, underParts] : [step1Top, underParts];
 }
 
+/**
+ * Returns true when part `idx` connects to `placedSet` ONLY from above — i.e., it hangs
+ * underneath already-placed overhead bricks with zero lower or same-layer support in
+ * `placedSet`.
+ *
+ * Unlike `isStrictDeckUndersidePart` (which requires >= 50% horizontal coverage to detect
+ * hidden underside deck plates), a hanging brick may protrude outward beyond its upper host
+ * with exposed top studs (e.g., a cantilevered plate tucked under a floor edge). Pressing
+ * non-anchoring bricks downward onto those exposed top studs after the hanging brick is
+ * already attached would pry the hanging brick off its upper host.
+ */
+export function isHangingFromPlaced(
+  idx: number,
+  boxes: readonly WorldBox[],
+  adj: readonly (readonly number[])[],
+  placedSet: ReadonlySet<number>,
+  roles?: readonly string[] | null,
+  claddingFlags?: readonly boolean[] | null,
+): boolean {
+  const b = boxes[idx];
+  if (!b || placedSet.size === 0) return false;
+  if (roles) {
+    const r = roles[idx];
+    if (r === 'wheel' || r === 'pin' || r === 'axle' || r === 'figure') return false;
+  }
+  if (claddingFlags?.[idx]) return false;
+
+  let hasUpperClutch = false;
+  for (const nb of adj[idx] ?? []) {
+    if (!placedSet.has(nb)) continue;
+    const bn = boxes[nb];
+    if (!bn) continue;
+    // Any placed neighbor below or at the same vertical band means `idx` is not purely hanging.
+    if (bn.min[1] < b.max[1] - 4.5 || bn.center[1] <= b.center[1] + 2.0) {
+      return false;
+    }
+    if (bn.min[1] <= b.max[1] + 8.0) {
+      const ovX = Math.min(b.max[0], bn.max[0]) - Math.max(b.min[0], bn.min[0]);
+      const ovZ = Math.min(b.max[2], bn.max[2]) - Math.max(b.min[2], bn.min[2]);
+      if (ovX > 2.0 && ovZ > 2.0) {
+        hasUpperClutch = true;
+      }
+    }
+  }
+  return hasUpperClutch;
+}
+
+export interface HangingSubassemblyOptions {
+  /** Predicate returning true for indices already claimed by another submodel/inline cluster. */
+  isExcluded?: (idx: number) => boolean;
+  /** Maximum number of parts to extract into a single hanging submodel (default 24). */
+  maxParts?: number;
+}
+
+/**
+ * Given a hanging `anchor` part about to be attached underneath `placedSet`, collects
+ * `anchor` together with all unplaced **non-anchoring** parts stacked above it (and any
+ * peer hanging parts bridged exclusively by those upper parts) so the entire cluster can
+ * be built upright on the table as a standalone submodel first and then attached upward
+ * onto `placedSet` as a single rigid unit.
+ *
+ * A part sitting above the hanging cluster is **anchoring** (and therefore left out of
+ * the submodel for later placement on the main model) if it:
+ * - connects directly to any part in `placedSet`, OR
+ * - rests on (or connects laterally to) any non-hanging unplaced part outside the cluster, OR
+ * - has an already-placed part directly beneath its XZ footprint (which would collide with
+ *   upward `+Y` attachment of the pre-built submodel).
+ *
+ * Returns sorted part indices (`length >= 2`) when at least one non-anchoring upper part
+ * exists, or `null` if `anchor` is not hanging or has no non-anchoring upper parts.
+ */
+export function detectHangingSubassembly(
+  anchor: number,
+  boxes: readonly WorldBox[],
+  adj: readonly (readonly number[])[],
+  placedSet: ReadonlySet<number>,
+  remainingSet: ReadonlySet<number>,
+  roles?: readonly string[] | null,
+  claddingFlags?: readonly boolean[] | null,
+  options?: HangingSubassemblyOptions,
+): number[] | null {
+  if (!remainingSet.has(anchor) || placedSet.size === 0) return null;
+  if (options?.isExcluded?.(anchor)) return null;
+  if (!isHangingFromPlaced(anchor, boxes, adj, placedSet, roles, claddingFlags)) return null;
+
+  const anchorBox = boxes[anchor];
+  if (!anchorBox) return null;
+  const maxParts = Math.max(2, options?.maxParts ?? 24);
+
+  const isEligible = (p: number): boolean => {
+    if (!remainingSet.has(p)) return false;
+    if (options?.isExcluded?.(p)) return false;
+    if (roles && roles[p] === 'figure') return false;
+    return Boolean(boxes[p]);
+  };
+
+  const isStrictlyBelow = (lowIdx: number, highIdx: number): boolean => {
+    const bl = boxes[lowIdx];
+    const bh = boxes[highIdx];
+    if (!bl || !bh) return false;
+    if (bl.max[1] > bh.min[1] + 4.5 || bl.center[1] >= bh.center[1] - 2.0) return false;
+    const ovX = Math.min(bl.max[0], bh.max[0]) - Math.max(bl.min[0], bh.min[0]);
+    const ovZ = Math.min(bl.max[2], bh.max[2]) - Math.max(bl.min[2], bh.min[2]);
+    return ovX > 2.0 && ovZ > 2.0;
+  };
+
+  const placedArr = Array.from(placedSet);
+  const placedBelowCache = new Map<number, boolean>();
+  const hasPlacedBelow = (p: number): boolean => {
+    const cached = placedBelowCache.get(p);
+    if (cached !== undefined) return cached;
+    const bp = boxes[p];
+    let blocked = false;
+    for (const q of placedArr) {
+      const bq = boxes[q];
+      if (!bq || bq.max[1] > bp.min[1] + 4.5) continue;
+      const ovX = Math.min(bp.max[0], bq.max[0]) - Math.max(bp.min[0], bq.min[0]);
+      const ovZ = Math.min(bp.max[2], bq.max[2]) - Math.max(bp.min[2], bq.min[2]);
+      if (ovX > 2.0 && ovZ > 2.0) {
+        blocked = true;
+        break;
+      }
+    }
+    placedBelowCache.set(p, blocked);
+    return blocked;
+  };
+
+  const hangingPeerCache = new Map<number, boolean>();
+  const isHangingPeer = (w: number): boolean => {
+    const cached = hangingPeerCache.get(w);
+    if (cached !== undefined) return cached;
+    const ok =
+      isEligible(w) &&
+      isHangingFromPlaced(w, boxes, adj, placedSet, roles, claddingFlags) &&
+      !hasPlacedBelow(w);
+    hangingPeerCache.set(w, ok);
+    return ok;
+  };
+
+  const cluster = new Set<number>([anchor]);
+  const hangingRoots = new Set<number>([anchor]);
+  const anchorMinY = anchorBox.min[1];
+
+  const sortedCandidates = Array.from(remainingSet)
+    .filter((p) => p !== anchor && isEligible(p))
+    .sort((a, b) => boxes[a].min[1] - boxes[b].min[1] || a - b);
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const p of sortedCandidates) {
+      if (cluster.has(p)) continue;
+      const bp = boxes[p];
+      if (bp.min[1] < anchorMinY - 2.0) continue;
+
+      const nbs = adj[p] ?? [];
+      // Any direct contact with already-placed parts means `p` anchors to the main body.
+      if (nbs.some((nb) => placedSet.has(nb))) continue;
+      // Cannot include `p` if an already-placed part sits directly below `p` (blocks upward insertion).
+      if (hasPlacedBelow(p)) continue;
+
+      const sitsOnCluster = nbs.some((nb) => cluster.has(nb) && isStrictlyBelow(nb, p));
+      const touchesClusterSide =
+        !sitsOnCluster && nbs.some((nb) => cluster.has(nb) && !isStrictlyBelow(p, nb));
+      if (!sitsOnCluster && !touchesClusterSide) continue;
+
+      const peerHangingToPull: number[] = [];
+      let anchorsToNonHanging = false;
+      for (const nb of nbs) {
+        if (!remainingSet.has(nb) || cluster.has(nb)) continue;
+        // Neighbors strictly above `p` do not disqualify `p` (they may be added later or anchor above `p`).
+        if (isStrictlyBelow(p, nb)) continue;
+        // Lower neighbor outside `cluster`
+        if (isStrictlyBelow(nb, p)) {
+          if (isHangingPeer(nb)) {
+            peerHangingToPull.push(nb);
+          } else {
+            anchorsToNonHanging = true;
+            break;
+          }
+          continue;
+        }
+        // Same-layer / lateral neighbor outside `cluster`
+        if (touchesClusterSide) {
+          // Sideways-only attachments must not bridge to any outside lateral/lower neighbor.
+          anchorsToNonHanging = true;
+          break;
+        }
+        const nbNbs = adj[nb] ?? [];
+        const nbAnchoredOutside =
+          nbNbs.some((w) => placedSet.has(w)) ||
+          nbNbs.some(
+            (w) =>
+              remainingSet.has(w) &&
+              !cluster.has(w) &&
+              isStrictlyBelow(w, nb) &&
+              !isHangingPeer(w),
+          );
+        if (nbAnchoredOutside) {
+          anchorsToNonHanging = true;
+          break;
+        }
+      }
+      if (anchorsToNonHanging) continue;
+
+      if (cluster.size + 1 + peerHangingToPull.length > maxParts) continue;
+      cluster.add(p);
+      for (const peer of peerHangingToPull) {
+        cluster.add(peer);
+        hangingRoots.add(peer);
+      }
+      changed = true;
+    }
+  }
+
+  // Must include at least one actual non-anchoring upper part above the hanging root(s).
+  let upperCount = 0;
+  for (const m of cluster) {
+    if (!hangingRoots.has(m)) upperCount++;
+  }
+  if (cluster.size < 2 || upperCount === 0) return null;
+
+  return Array.from(cluster).sort((a, b) => a - b);
+}
+
+
 
