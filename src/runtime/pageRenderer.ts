@@ -4,7 +4,7 @@
 
 import { computePageNavigationState } from '../engine/pageNavigation';
 import { MINIFIG_BUILD_CAMERA } from '../engine/minifigPose';
-import { build1to1SilhouetteSvg, buildCoaxialPositionCalloutSvg, buildLengthBadgeSvg, buildMultiPart1to1CardSvg, detectCoaxialPositionCallout } from '../engine/lengthBadges';
+import { build1to1SilhouetteSvg, buildCoaxialPositionCalloutSvg, buildLengthBadgeSvg, buildMultiPart1to1CardSvg, detectCoaxialPositionCallout, shouldShowCoaxialPositionCallout } from '../engine/lengthBadges';
 import { buildProgressBarHtml, classifyLooseUnbaggedParts } from '../engine/buildRoadmap';
 import { buildAttachmentStarburstSvg, buildCalmCelebrationSvg, buildCurvedMotionArrowSvg, buildOrthogonalLeadersSvg, computeAttachmentStarburstPlacement, detectConfusablePliColors, detectNonOrthogonalArticulationAngle, routeOrthogonalLeaders, shouldShowGhostSubmodelPreview } from '../engine/calloutCraft';
 import { detectRadialSymmetricCompletion } from '../engine/substepStrips';
@@ -2125,7 +2125,11 @@ function renderAll(renderOpts: any = {}) {
 
                 <!-- Step Visual Area (Callout + Orthogonal Leaders + 3D Render + Coaxial 1:1 + Regional Locator + Starburst — STRICT min-h-0 so NEVER clipped!) -->
                 ${(() => {
-                  const coaxialCallout = (state.showSizeGuides && !isOfficialMfStyle)
+                  const coaxialCallout = shouldShowCoaxialPositionCallout(step, {
+                    showSizeGuides: state.showSizeGuides,
+                    isOfficialMfStyle,
+                    calloutAsPages: Boolean(ov.calloutAsPages),
+                  })
                     ? detectCoaxialPositionCallout(
                         (step.parts || []).map((p: any) => ({ id: p.id, title: resolvePart(p.p).name, colorHex: (resolveColorInfo(p.c) || COLORS[71]).hex, box: computeWorldBox(p) })),
                         (prev || []).map((p: any) => ({ id: p.id, title: resolvePart(p.p).name, colorHex: (resolveColorInfo(p.c) || COLORS[71]).hex, box: computeWorldBox(p) })),

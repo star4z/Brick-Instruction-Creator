@@ -3,7 +3,7 @@
 // Compiled & bundled locally by Vite for GitHub Pages and Neocities deployment.
 
 import { MINIFIG_BUILD_CAMERA } from '../engine/minifigPose';
-import { detectCoaxialPositionCallout, draw1to1SilhouetteCanvas, drawCoaxialPositionCalloutCanvas, drawLengthBadgeCanvas, drawMultiPart1to1CardCanvas } from '../engine/lengthBadges';
+import { detectCoaxialPositionCallout, draw1to1SilhouetteCanvas, drawCoaxialPositionCalloutCanvas, drawLengthBadgeCanvas, drawMultiPart1to1CardCanvas, shouldShowCoaxialPositionCallout } from '../engine/lengthBadges';
 import { drawProgressBarCanvas } from '../engine/buildRoadmap';
 import { computeAttachmentStarburstPlacement, detectConfusablePliColors, detectNonOrthogonalArticulationAngle, drawAttachmentStarburstCanvas, drawCalmCelebrationCanvas, drawCurvedMotionArrowCanvas, drawOrthogonalLeadersCanvas, routeOrthogonalLeaders } from '../engine/calloutCraft';
 import { detectRadialSymmetricCompletion } from '../engine/substepStrips';
@@ -2021,7 +2021,11 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
           const imgAvailH = Math.max(16, pdfCallBox.y + pdfCallBox.h - cPad - imgTopY);
           drawContain(ctx, subImgPdf, pdfCallBox.x + cPad, imgTopY, Math.max(16, pdfCallBox.w - cPad * 2), imgAvailH);
         }
-        if (state.showSizeGuides && !isOfficialMfStyle) {
+        if (shouldShowCoaxialPositionCallout(step, {
+          showSizeGuides: state.showSizeGuides,
+          isOfficialMfStyle,
+          calloutAsPages: Boolean(ov.calloutAsPages),
+        })) {
           const pdfCoax = detectCoaxialPositionCallout(
             (step.parts || []).map((p: any) => ({ id: p.id, title: resolvePart(p.p).name, colorHex: (resolveColorInfo(p.c) || COLORS[71]).hex, box: computeWorldBox(p) })),
             (prev || []).map((p: any) => ({ id: p.id, title: resolvePart(p.p).name, colorHex: (resolveColorInfo(p.c) || COLORS[71]).hex, box: computeWorldBox(p) })),

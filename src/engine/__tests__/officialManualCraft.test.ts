@@ -5,6 +5,7 @@ import {
   buildLengthBadgeSvg,
   classifyPartLengthBadge,
   detectCoaxialPositionCallout,
+  shouldShowCoaxialPositionCallout,
 } from '../lengthBadges';
 import {
   buildAttachmentStarburstSvg,
@@ -97,6 +98,20 @@ describe('Official Manual Craft — Length Badges & 1:1 Coaxial Callouts', () =>
     const svg = buildCoaxialPositionCalloutSvg(callout!);
     expect(svg).toContain('1:1');
     expect(svg).toContain('#fff5cc');
+  });
+
+  it('suppresses 1:1 coaxial assembly callouts on pre-built submodel, minifigure, pose, and separate-page callout attachment steps', () => {
+    expect(shouldShowCoaxialPositionCallout({}, { showSizeGuides: true })).toBe(true);
+    expect(shouldShowCoaxialPositionCallout({ subassembly: { name: 'Inline' } }, { showSizeGuides: true, calloutAsPages: false })).toBe(true);
+
+    // Submodel was already constructed in its own submodel steps — do not repeat its 1:1 coaxial diagram on the attachment step
+    expect(shouldShowCoaxialPositionCallout({ attachedSubmodel: { id: 'sub_1', name: 'Coupler' } }, { showSizeGuides: true })).toBe(false);
+    expect(shouldShowCoaxialPositionCallout({ attachedMinifig: { id: 'mf_1' } }, { showSizeGuides: true })).toBe(false);
+    expect(shouldShowCoaxialPositionCallout({ minifigPrep: { id: 'mf_1' } }, { showSizeGuides: true })).toBe(false);
+    expect(shouldShowCoaxialPositionCallout({ isHingePoseStep: true }, { showSizeGuides: true })).toBe(false);
+    expect(shouldShowCoaxialPositionCallout({ subassembly: { name: 'Separate' } }, { showSizeGuides: true, calloutAsPages: true })).toBe(false);
+    expect(shouldShowCoaxialPositionCallout({}, { showSizeGuides: false })).toBe(false);
+    expect(shouldShowCoaxialPositionCallout({}, { showSizeGuides: true, isOfficialMfStyle: true })).toBe(false);
   });
 });
 

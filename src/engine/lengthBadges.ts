@@ -348,6 +348,36 @@ export function draw1to1SilhouetteCanvas(
   ctx.restore();
 }
 
+export interface CoaxialCalloutStepContext {
+  attachedSubmodel?: unknown;
+  attachedMinifig?: unknown;
+  minifigPrep?: unknown;
+  isHingePoseStep?: boolean;
+  subassembly?: unknown;
+}
+
+/**
+ * Returns true when a step is assembling loose parts onto an axle/bar and may show a
+ * 1:1 coaxial assembly-position callout. Returns false when the step only attaches or
+ * poses an already-constructed submodel, minifigure, or full-page callout whose
+ * coaxial assembly was already shown during its own build step(s).
+ */
+export function shouldShowCoaxialPositionCallout(
+  step: CoaxialCalloutStepContext | null | undefined,
+  opts?: { showSizeGuides?: boolean; isOfficialMfStyle?: boolean; calloutAsPages?: boolean },
+): boolean {
+  if (!step) return false;
+  if (opts?.showSizeGuides === false) return false;
+  if (opts?.isOfficialMfStyle) return false;
+  if (step.attachedSubmodel || step.attachedMinifig || step.minifigPrep || step.isHingePoseStep) {
+    return false;
+  }
+  if (step.subassembly && opts?.calloutAsPages) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * Pure geometric detector for 1:1 Coaxial Assembly-Position Callouts:
  * detects when a step mounts a gear, bush, or collar partway along a Technic axle or bar
