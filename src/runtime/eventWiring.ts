@@ -70,6 +70,7 @@ export function createEventWiring(deps: Record<string, any>) {
     applyMinifigStyleChange,
     applyMinifigPlacementChange,
     applyWordlessMode,
+    assignAutoPlacementOffsets,
     autoFetchMissingPartsForIds,
     buildBiwProjectPayload,
     buildManualFromParsed,
@@ -4356,6 +4357,7 @@ async function handleIncomingProjectFile(f: any) {
     if (texKeysToDecode.size > 0) {
       await textureStore.predecodeKeys(texKeysToDecode);
     }
+    assignAutoPlacementOffsets(state.model.chapters);
 
     state.pageIdx = 0; state.undoStack = []; state.redoStack = [];
     state.seenDiagnosticKeys = new Set<any>();

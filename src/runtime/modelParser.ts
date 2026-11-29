@@ -5092,6 +5092,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
     prepareSubdivisionData,
     getActivePageLayoutAspect,
     optimizeManualStepCameras,
+    assignAutoPlacementOffsets,
     buildManualFromParsed,
   };
 }

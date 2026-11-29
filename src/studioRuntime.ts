@@ -1504,6 +1504,7 @@ const {
   prepareSubdivisionData,
   getActivePageLayoutAspect,
   optimizeManualStepCameras,
+  assignAutoPlacementOffsets,
   buildManualFromParsed,
 } = createModelParser({
   clearMinifigDiagramCaches,
@@ -3195,6 +3196,7 @@ const libStorage = createLibraryAndStorage({
   adoptLegacyStyleOptions,
   applyActiveThemeStyleToState,
   applySuggestedPageSize,
+  assignAutoPlacementOffsets,
   bindPageSizeWarningStepLinks,
   buildManualFromParsed,
   buildMeshBuffers,
@@ -3426,6 +3428,7 @@ const {
   applyMinifigStyleChange,
   applyMinifigPlacementChange,
   applyWordlessMode,
+  assignAutoPlacementOffsets,
   autoFetchMissingPartsForIds,
   buildBiwProjectPayload,
   buildManualFromParsed,

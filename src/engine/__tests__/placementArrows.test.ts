@@ -2535,12 +2535,122 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
     const s2 = computeAutoPlacementOffsetsForSequence(steps).get('s2');
     expect(s2).toBeUndefined();
   });
+
+  it('does not offset pieces inside a contiguous coplanar cluster of 3+ identical plates (even when tiny or same-color)', () => {
+    const WHITE: [number, number, number] = [255, 255, 255];
+    const DARK_GRAY: [number, number, number] = [108, 110, 104];
+    const LIGHT_GRAY: [number, number, number] = [160, 165, 169];
+    // Build a base deck with >= 4 prior parts so color-camouflage & tiny-piece triggers are active
+    const baseSteps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          makePart('base_plate', 0, 6, 0, 120, 12, 240, LIGHT_GRAY),
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          makePart('left_wall_1', -50, 20, -60, 20, 24, 80, LIGHT_GRAY),
+          makePart('left_wall_2', -50, 20, 20, 20, 24, 80, LIGHT_GRAY),
+          makePart('center_4x4', 0, 14, 0, 80, 12, 80, DARK_GRAY),
+          makePart('front_1x4', 0, 14, 50, 80, 12, 20, DARK_GRAY),
+        ],
+      },
+    ];
+
+    // 8× high-contrast white 1×2 rounded plates arranged in a contiguous 4×4 grid stay completely seated
+    const whiteGridParts: PlacementPartInput[] = [];
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 2; col++) {
+        whiteGridParts.push({
+          ...makePart(`pw_${row}_${col}`, col === 0 ? -20 : 20, 22, -30 + row * 20, 40, 12, 20, WHITE),
+          sku: '35480:15',
+        });
+      }
+    }
+    expect(
+      computeAutoPlacementOffsetsForSequence([
+        ...baseSteps,
+        { id: 's3_white_grid', camera: { az: 38, el: 30, side: 'top' }, parts: whiteGridParts },
+      ]).get('s3_white_grid'),
+    ).toBeUndefined();
+
+    // Even when same-color camouflaged against the dark gray plate, interior middle-row pieces
+    // (row 1 and row 2) are NEVER lifted out of the middle of their seated siblings.
+    const darkGridParts: PlacementPartInput[] = [];
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 2; col++) {
+        darkGridParts.push({
+          ...makePart(`pd_${row}_${col}`, col === 0 ? -20 : 20, 22, -30 + row * 20, 40, 12, 20, DARK_GRAY),
+          sku: '35480:72',
+        });
+      }
+    }
+    const darkGridRes = computeAutoPlacementOffsetsForSequence([
+      ...baseSteps,
+      { id: 's3_dark_grid', camera: { az: 38, el: 30, side: 'top' }, parts: darkGridParts },
+    ]).get('s3_dark_grid');
+    expect(darkGridRes?.['pd_1_0']).toBeUndefined();
+    expect(darkGridRes?.['pd_1_1']).toBeUndefined();
+    expect(darkGridRes?.['pd_2_0']).toBeUndefined();
+    expect(darkGridRes?.['pd_2_1']).toBeUndefined();
+
+    // 4× tiny 1×1 plates forming a contiguous 2×2 patch stay cleanly seated...
+    const patch1x1: PlacementPartInput[] = [
+      { ...makePart('t0', -10, 22, -10, 20, 12, 20, WHITE), sku: '3024:15' },
+      { ...makePart('t1', 10, 22, -10, 20, 12, 20, WHITE), sku: '3024:15' },
+      { ...makePart('t2', -10, 22, 10, 20, 12, 20, WHITE), sku: '3024:15' },
+      { ...makePart('t3', 10, 22, 10, 20, 12, 20, WHITE), sku: '3024:15' },
+    ];
+    expect(
+      computeAutoPlacementOffsetsForSequence([
+        ...baseSteps,
+        { id: 's3_patch', camera: { az: 38, el: 30, side: 'top' }, parts: patch1x1 },
+      ]).get('s3_patch'),
+    ).toBeUndefined();
+
+    // ...whereas isolated 1×1 plates placed at separate corners still receive placement arrows.
+    const isolated1x1: PlacementPartInput[] = [
+      { ...makePart('iso0', -30, 22, -30, 20, 12, 20, WHITE), sku: '3024:15' },
+      { ...makePart('iso1', 30, 22, 30, 20, 12, 20, WHITE), sku: '3024:15' },
+    ];
+    const isoRes = computeAutoPlacementOffsetsForSequence([
+      ...baseSteps,
+      { id: 's3_iso', camera: { az: 38, el: 30, side: 'top' }, parts: isolated1x1 },
+    ]).get('s3_iso');
+    expect(Object.keys(isoRes ?? {}).length).toBeGreaterThan(0);
+  });
+
+  it('keeps an interior tiny/same-color piece seated when flanked on opposite sides by coplanar same-step siblings', () => {
+    const WHITE: [number, number, number] = [255, 255, 255];
+    const DARK_GRAY: [number, number, number] = [108, 110, 104];
+    const LIGHT_GRAY: [number, number, number] = [160, 165, 169];
+    const steps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          makePart('base_plate', 0, 6, 0, 120, 12, 240, LIGHT_GRAY),
+          makePart('w1', -50, 20, -60, 20, 24, 80, LIGHT_GRAY),
+          makePart('w2', -50, 20, 20, 20, 24, 80, LIGHT_GRAY),
+          makePart('pad', 0, 14, 0, 80, 12, 80, DARK_GRAY),
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          // Middle 1×1 plate (would otherwise trigger isTinyPiece) flanked on -X and +X by 1×2 plates
+          { ...makePart('left_flank', -30, 22, 0, 40, 12, 20, WHITE), sku: '3023:15' },
+          { ...makePart('mid_1x1', 0, 22, 0, 20, 12, 20, DARK_GRAY), sku: '3024:72' },
+          { ...makePart('right_flank', 30, 22, 0, 40, 12, 20, WHITE), sku: '3023:15' },
+        ],
+      },
+    ];
+    const s2 = computeAutoPlacementOffsetsForSequence(steps).get('s2');
+    expect(s2?.['mid_1x1']).toBeUndefined();
+  });
 });
-
-
-
-
-
-
-
-

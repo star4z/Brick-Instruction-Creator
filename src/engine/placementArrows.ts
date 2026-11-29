@@ -2027,6 +2027,122 @@ interface NoticeabilityCandidate {
  * - Rejects any offset whose swept withdrawal corridor passes through a sibling
  *   piece or non-coaxial obstacle.
  */
+interface CoplanarSiblingInfo {
+  sameSkuClusterSize: Map<string, number>;
+  interiorSiblingIds: Set<string>;
+}
+
+function isSamePieceKind(a: PlacementPartInput, b: PlacementPartInput): boolean {
+  if (a.sku && b.sku) return a.sku === b.sku;
+  if (perceptualRgbDistance(a.rgb, b.rgb) >= 10) return false;
+  const sa = boxSize(a.box);
+  const sb = boxSize(b.box);
+  return (
+    Math.abs(sa[1] - sb[1]) <= 2 &&
+    Math.abs(Math.max(sa[0], sa[2]) - Math.max(sb[0], sb[2])) <= 2 &&
+    Math.abs(Math.min(sa[0], sa[2]) - Math.min(sb[0], sb[2])) <= 2
+  );
+}
+
+/**
+ * Analyzes horizontal coplanar adjacency among parts added in the same step:
+ *   - `sameSkuClusterSize`: size of each part's connected component of coplanar
+ *     horizontally touching identical siblings (e.g. an 8-piece grid of 1×2 plates).
+ *   - `interiorSiblingIds`: parts flanked on opposite horizontal sides (`-X`/`+X`
+ *     or `-Z`/`+Z`) or surrounded on ≥ 3 cardinal sides by coplanar same-step siblings.
+ */
+function analyzeCoplanarSiblingClusters(
+  parts: ReadonlyArray<PlacementPartInput>,
+): CoplanarSiblingInfo {
+  const sameSkuClusterSize = new Map<string, number>();
+  const interiorSiblingIds = new Set<string>();
+  const n = parts.length;
+  if (n < 2) return { sameSkuClusterSize, interiorSiblingIds };
+
+  const sameAdj: number[][] = Array.from({ length: n }, () => []);
+  // Bitmask per part: 1 = -X, 2 = +X, 4 = -Z, 8 = +Z
+  const touchedSides = new Uint8Array(n);
+
+  for (let i = 0; i < n; i++) {
+    const a = parts[i];
+    const ab = a.box;
+    for (let j = i + 1; j < n; j++) {
+      const b = parts[j];
+      const bb = b.box;
+      const ovY = overlap1D(ab.min[1], ab.max[1], bb.min[1], bb.max[1]);
+      if (ovY <= 3) continue;
+      const coplanarY =
+        Math.abs(ab.min[1] - bb.min[1]) <= 2.5 ||
+        Math.abs(ab.max[1] - bb.max[1]) <= 2.5;
+      if (!coplanarY) continue;
+
+      const ovX = overlap1D(ab.min[0], ab.max[0], bb.min[0], bb.max[0]);
+      const ovZ = overlap1D(ab.min[2], ab.max[2], bb.min[2], bb.max[2]);
+      const aTouchesNegX = ovZ >= 6 && Math.abs(ab.min[0] - bb.max[0]) <= CONTACT_EPS;
+      const aTouchesPosX = ovZ >= 6 && Math.abs(bb.min[0] - ab.max[0]) <= CONTACT_EPS;
+      const aTouchesNegZ = ovX >= 6 && Math.abs(ab.min[2] - bb.max[2]) <= CONTACT_EPS;
+      const aTouchesPosZ = ovX >= 6 && Math.abs(bb.min[2] - ab.max[2]) <= CONTACT_EPS;
+
+      if (!(aTouchesNegX || aTouchesPosX || aTouchesNegZ || aTouchesPosZ)) continue;
+
+      if (aTouchesNegX) {
+        touchedSides[i] |= 1;
+        touchedSides[j] |= 2;
+      }
+      if (aTouchesPosX) {
+        touchedSides[i] |= 2;
+        touchedSides[j] |= 1;
+      }
+      if (aTouchesNegZ) {
+        touchedSides[i] |= 4;
+        touchedSides[j] |= 8;
+      }
+      if (aTouchesPosZ) {
+        touchedSides[i] |= 8;
+        touchedSides[j] |= 4;
+      }
+
+      if (isSamePieceKind(a, b)) {
+        sameAdj[i].push(j);
+        sameAdj[j].push(i);
+      }
+    }
+  }
+
+  for (let i = 0; i < n; i++) {
+    const mask = touchedSides[i];
+    const flankedX = (mask & 3) === 3;
+    const flankedZ = (mask & 12) === 12;
+    const sideCount = (mask & 1 ? 1 : 0) + (mask & 2 ? 1 : 0) + (mask & 4 ? 1 : 0) + (mask & 8 ? 1 : 0);
+    if (flankedX || flankedZ || sideCount >= 3) {
+      interiorSiblingIds.add(parts[i].id);
+    }
+  }
+
+  const visited = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (visited[i]) continue;
+    const comp: number[] = [];
+    const stack = [i];
+    visited[i] = 1;
+    while (stack.length > 0) {
+      const u = stack.pop()!;
+      comp.push(u);
+      for (const v of sameAdj[u]) {
+        if (!visited[v]) {
+          visited[v] = 1;
+          stack.push(v);
+        }
+      }
+    }
+    for (const u of comp) {
+      sameSkuClusterSize.set(parts[u].id, comp.length);
+    }
+  }
+
+  return { sameSkuClusterSize, interiorSiblingIds };
+}
+
 function computeSubsequentStepOffsets(
   step: PlacementStepInput,
   prevParts: ReadonlyArray<PlacementPartInput>,
@@ -2038,6 +2154,7 @@ function computeSubsequentStepOffsets(
   const cameraSide = step.camera.side === 'bottom' ? 'bottom' : 'top';
   const isBottomView = cameraSide === 'bottom';
   const builtDiag = Math.max(20, boxDiag(builtBounds));
+  const coplanarInfo = analyzeCoplanarSiblingClusters(step.parts);
 
   // Defense-in-depth for steps (e.g. imported manual steps) where a horizontal pin/axle
   // is present in the same step as the brick it embeds into: keep the host brick grounded
@@ -2311,6 +2428,15 @@ function computeSubsequentStepOffsets(
     const isTinyPiece = maxHoriz <= 24 && height <= 18 && vol <= 8500;
     if (prevParts.length >= 4 && isTinyPiece && relDiag < 0.22) {
       nonColorScore += 1.6 + Math.max(0, 0.22 - relDiag) * 4.0;
+    }
+
+    // Never lift an interior non-coaxial piece out of the middle of coplanar same-step
+    // siblings (flanked on opposite sides or surrounded on >= 3 sides), and never offset
+    // pieces in a contrasting contiguous cluster of 3+ identical upright pieces — the
+    // cluster's combined footprint is already visually clear without arrow clutter.
+    if (!isCoaxialOrLateral && occlusion < 0.55) {
+      if (coplanarInfo.interiorSiblingIds.has(part.id)) continue;
+      if (colorScore === 0 && (coplanarInfo.sameSkuClusterSize.get(part.id) ?? 1) >= 3) continue;
     }
 
     const score = nonColorScore + colorScore;

@@ -66,6 +66,7 @@ export function createLibraryAndStorage(deps: Record<string, any>) {
     adoptLegacyStyleOptions,
     applyActiveThemeStyleToState,
     applySuggestedPageSize,
+    assignAutoPlacementOffsets,
     bindPageSizeWarningStepLinks,
     buildManualFromParsed,
     buildMeshBuffers,
@@ -3811,6 +3812,7 @@ async function restoreLastSessionOnStart() {
       if (texKeysToDecode.size > 0) {
         await textureStore.predecodeKeys(texKeysToDecode);
       }
+      assignAutoPlacementOffsets(savedBiw.chapters);
       const meta = savedBiw._sessionMeta || {};
       state.model = {
         title: savedBiw.title || 'Untitled Manual',
