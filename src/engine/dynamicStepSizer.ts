@@ -53,6 +53,13 @@ export interface DynamicStepSelectionOptions {
    * does not awkwardly overhang `anchor`.
    */
   coPlanarFloorPartners?: ReadonlySet<number>;
+  /**
+   * Optional set of unplaced, ungrounded lower structural support pieces sitting
+   * directly underneath an overhanging `anchor` on Steps 2+ so the bridging piece
+   * and its lower support are combined into the same step instead of leaving an
+   * overhang on Step N and tucking a lower plate underneath on Step N+1.
+   */
+  overhangSupportPartners?: ReadonlySet<number>;
 }
 
 export const STEP_COGNITIVE_BUDGET = 8.0;
@@ -589,6 +596,115 @@ export function findCoPlanarFloorFoundation(
 }
 
 /**
+ * Identifies unplaced, ungrounded lower structural support pieces sitting
+ * directly underneath an overhanging `anchor` on Steps 2+ so the bridging piece
+ * and its lower support are combined into the same step instead of leaving an
+ * overhang on Step N and forcing a lower plate to be tucked underneath on
+ * Step N+1.
+ *
+ * Guards against pulling genuine hidden underside attachments (such as bogie
+ * turntables or underside reinforcement tucked strictly beneath a deck):
+ * - Only considers structural pieces (not wheels, pins, figures, wheel holders,
+ *   or cladding) with compact height (<= 24 LDU) and no unplaced lower prereqs.
+ * - Requires the lower piece to be disconnected from `placedBeforeStep` (if it
+ *   already touched `placedBeforeStep`, normal bottom-up ordering places it
+ *   before `anchor` anyway).
+ * - Requires the lower piece to extend visibly beyond `anchor` and
+ *   `placedBeforeStep` (< 60% covered by `anchor`, < 65% total overhead cover)
+ *   so hidden underside attachments remain deferred to flipped underside steps.
+ */
+export function findOverhangSupportPartners(
+  anchor: number,
+  placedBeforeStep: ReadonlySet<number>,
+  scopeRemaining: ReadonlySet<number>,
+  boxes: readonly WorldBox[],
+  adjacency: readonly (readonly number[])[],
+  roles: readonly string[],
+  claddingFlags: readonly boolean[],
+  belowMap: readonly (readonly number[])[],
+  isExcluded?: (idx: number) => boolean,
+): Set<number> {
+  const partners = new Set<number>();
+  if (placedBeforeStep.size === 0) return partners;
+  const ba = boxes[anchor];
+  if (!ba) return partners;
+  const anchorRole = roles[anchor];
+  if (
+    anchorRole === 'wheel' ||
+    anchorRole === 'pin' ||
+    anchorRole === 'figure' ||
+    anchorRole === 'wheel_holder' ||
+    claddingFlags[anchor]
+  ) {
+    return partners;
+  }
+  if (!(adjacency[anchor] ?? []).some((nb) => placedBeforeStep.has(nb))) {
+    return partners;
+  }
+
+  for (const q of adjacency[anchor] ?? []) {
+    if (q === anchor || !scopeRemaining.has(q) || placedBeforeStep.has(q)) continue;
+    if (isExcluded?.(q)) continue;
+    const qr = roles[q];
+    if (
+      qr === 'wheel' ||
+      qr === 'pin' ||
+      qr === 'figure' ||
+      qr === 'wheel_holder' ||
+      claddingFlags[q]
+    ) {
+      continue;
+    }
+    const bq = boxes[q];
+    if (!bq) continue;
+    // Compact plate or single-brick height only; never pull in tall walls/panels
+    if (bq.max[1] - bq.min[1] > 24.5) continue;
+    // Must sit directly underneath anchor
+    if (bq.max[1] < ba.min[1] - 4.5 || bq.max[1] > ba.min[1] + 4.5) continue;
+    if (bq.center[1] >= ba.center[1] - 2.0) continue;
+
+    const ovX = Math.min(ba.max[0], bq.max[0]) - Math.max(ba.min[0], bq.min[0]);
+    const ovZ = Math.min(ba.max[2], bq.max[2]) - Math.max(ba.min[2], bq.min[2]);
+    if (ovX < 3.0 || ovZ < 3.0) continue;
+
+    // Must NOT already touch placedBeforeStep (grounded lower supports are placed before anchor)
+    if ((adjacency[q] ?? []).some((nb) => placedBeforeStep.has(nb))) continue;
+
+    // Must have no unplaced non-excluded lower prerequisites in scopeRemaining
+    if (
+      (belowMap[q] ?? []).some(
+        (u) => scopeRemaining.has(u) && !placedBeforeStep.has(u) && !isExcluded?.(u),
+      )
+    ) {
+      continue;
+    }
+
+    // Must extend visibly beyond anchor & placedBeforeStep (not a hidden underside attachment)
+    const qArea = Math.max(1, (bq.max[0] - bq.min[0]) * (bq.max[2] - bq.min[2]));
+    const anchorCoverArea = ovX * ovZ;
+    if (anchorCoverArea / qArea >= 0.6) continue;
+
+    let totalCoverArea = anchorCoverArea;
+    for (const pIdx of placedBeforeStep) {
+      const bp = boxes[pIdx];
+      if (!bp) continue;
+      if (bp.min[1] < bq.max[1] - 4.5 || bp.min[1] > bq.max[1] + 24) continue;
+      if (bp.center[1] <= bq.center[1] + 2.0) continue;
+      const pOvX = Math.min(bp.max[0], bq.max[0]) - Math.max(bp.min[0], bq.min[0]);
+      const pOvZ = Math.min(bp.max[2], bq.max[2]) - Math.max(bp.min[2], bq.min[2]);
+      if (pOvX > 2 && pOvZ > 2) {
+        totalCoverArea += pOvX * pOvZ;
+      }
+    }
+    if (totalCoverArea / qArea >= 0.65) continue;
+
+    partners.add(q);
+  }
+
+  return partners;
+}
+
+/**
  * Returns true when placing `idx` right now would leave it significantly overhanging
  * (< 50% of its horizontal footprint supported by `placedBeforeStep`, and < 65% of
  * its total underlying support placed) WHILE unplaced lower support parts still exist
@@ -706,6 +822,7 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
     totalPartsInScope,
     isSubmodel = false,
     coPlanarFloorPartners,
+    overhangSupportPartners,
   } = options;
 
   const anchorPart = parts[anchor];
@@ -806,6 +923,8 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
         ? (alreadyScattered ? 'scattered' : classifySameSkuPattern(cand.box, existingOfSku!, modelBounds))
         : null;
       const isCoPlanarPartner = Boolean(coPlanarFloorPartners && coPlanarFloorPartners.has(idx));
+      const isOverhangPartner = Boolean(overhangSupportPartners && overhangSupportPartners.has(idx));
+      const isStructuralPartner = isCoPlanarPartner || isOverhangPartner;
 
       // When Step 1 is laying out a co-planar floor foundation, keep it flat on the floor
       // plane so upper bridging plates drop cleanly on top in Step 2 instead of covering
@@ -814,15 +933,16 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
         continue;
       }
 
-      // When splitting a very large uniform run, keep the chunk purely homogeneous.
-      if (splittingLargeRun && (!isSameSku || cand.sku !== anchorPart.sku || pattern !== 'structured')) {
+      // When splitting a very large uniform run, keep the chunk purely homogeneous
+      // (unless pulling a direct overhang-support partner for the anchor).
+      if (splittingLargeRun && !isOverhangPartner && (!isSameSku || cand.sku !== anchorPart.sku || pattern !== 'structured')) {
         continue;
       }
 
       // Opposite-wall spatial guard (allow compact structured pair only for same-SKU structured patterns,
-      // and allow Step 1 co-planar floor partners that sit directly under the same bridging plate).
+      // and allow structural floor/overhang-support partners directly coupled to the anchor).
       const allowCompactPair = isSameSku && pattern === 'structured';
-      if (!isCoPlanarPartner && areOnOppositeWalls(anchorPart.box, cand.box, refBounds, allowCompactPair)) {
+      if (!isStructuralPartner && areOnOppositeWalls(anchorPart.box, cand.box, refBounds, allowCompactPair)) {
         continue;
       }
 
@@ -843,7 +963,7 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
         cand.box.max[2] - cand.box.min[2],
       );
       const effectiveFootprintLimit = Math.max(footprintLimit, candSelfSpan + 80);
-      if (!isCoPlanarPartner && nextSpan > effectiveFootprintLimit) continue;
+      if (!isStructuralPartner && nextSpan > effectiveFootprintLimit) continue;
 
       const distToCluster = Math.hypot(
         cand.box.center[0] - stepBounds.center[0],
@@ -853,11 +973,16 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
       const maxCandDist = isSameSku && pattern === 'structured'
         ? Math.max(baseMaxSpread * 1.45, COMPACT_PAIR_MAX_DIST_LDU)
         : baseMaxSpread;
-      if (!isCoPlanarPartner && distToCluster > maxCandDist) continue;
+      if (!isStructuralPartner && distToCluster > maxCandDist) continue;
 
       // Cognitive cost calculation
       let cost: number;
-      if (isSameSku) {
+      if (isOverhangPartner) {
+        // Direct overhang-support partner physically clutches under anchor; keep cost low
+        // so it always pairs with anchor in the same step.
+        if (!isSameSku && skuCounts.size >= maxUnique) continue;
+        cost = isSameSku ? 0.45 : 1.0;
+      } else if (isSameSku) {
         if (pattern === 'structured') {
           if (
             anchorRunTarget !== null &&
@@ -892,8 +1017,8 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
 
       if (spentBudget + cost > budget + 1e-6) continue;
 
-      // Priority scoring: strongly favor structured identical pieces first, then
-      // scattered identical pieces, then same shape, then compact camera-side neighbors.
+      // Priority scoring: strongly favor overhang-support partners & structured identical pieces first,
+      // then scattered identical pieces, then same shape, then compact camera-side neighbors.
       let score = 0;
       if (isSameSku && pattern === 'structured') {
         score += 170;
@@ -906,6 +1031,7 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
       }
       if (cand.role === anchorPart.role) score += 15;
       if (isCoPlanarPartner) score += 40;
+      if (isOverhangPartner) score += 220;
 
       // Prefer extending closely from the existing cluster and same exact height
       let nearestDist = Infinity;

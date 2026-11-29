@@ -30,6 +30,7 @@ import {
   createGroundedPrereqChecker,
   expandBoundsWithBox,
   findCoPlanarFloorFoundation,
+  findOverhangSupportPartners,
   hasAvoidableOverhang,
   isCandidateConnectedForStep,
   selectDynamicStepIndices,
@@ -1233,10 +1234,14 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
         }
         const skuCountsInBand = new Map<any, any>();
         const avoidableOverhangSet = new Set<any>();
+        const isDeckExcluded = (idx: number) => strictUnderInDeck.has(idx);
         for (const idx of frontier) {
           const sku = subDescriptors[idx].sku;
           skuCountsInBand.set(sku, (skuCountsInBand.get(sku) || 0) + 1);
-          if (hasAvoidableOverhang(idx, boxes, adj, placedBeforeStep, deckRem, roles, claddingFlags)) {
+          if (
+            hasAvoidableOverhang(idx, boxes, adj, placedBeforeStep, deckRem, roles, claddingFlags) ||
+            findOverhangSupportPartners(idx, placedBeforeStep, deckRem, boxes, adj, roles, claddingFlags, belowMap, isDeckExcluded).size > 0
+          ) {
             avoidableOverhangSet.add(idx);
           }
         }
@@ -1246,7 +1251,14 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
       const anchor = frontier[0];
       const anchorY = layerY[anchor];
       const anchorConnectedToPrev = placedBeforeStep.size > 0 && adj[anchor].some((nb: any) => placedBeforeStep.has(nb));
-      const anchorHasAvoidableOverhang = placedBeforeStep.size > 0 && hasAvoidableOverhang(anchor, boxes, adj, placedBeforeStep, deckRem, roles, claddingFlags);
+      const isDeckExcluded = (idx: number) => strictUnderInDeck.has(idx);
+      const overhangSupportPartners = placedBeforeStep.size > 0
+        ? findOverhangSupportPartners(anchor, placedBeforeStep, deckRem, boxes, adj, roles, claddingFlags, belowMap, isDeckExcluded)
+        : undefined;
+      const anchorHasAvoidableOverhang = placedBeforeStep.size > 0 && (
+        hasAvoidableOverhang(anchor, boxes, adj, placedBeforeStep, deckRem, roles, claddingFlags) ||
+        Boolean(overhangSupportPartners && overhangSupportPartners.size > 0)
+      );
       const coPlanarFloorPartners = placedBeforeStep.size === 0
         ? findCoPlanarFloorFoundation(anchor, deckRem, boxes, adj, roles, claddingFlags, belowMap)
         : undefined;
@@ -1256,10 +1268,16 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
         getEligibleCandidates: (placedInStep: any) =>
           Array.from<any>(deckRem).filter((i: any) => {
             if (placedInStep.has(i)) return false;
-            if (Math.abs(layerY[i] - anchorY) > 12) return false;
+            const isOverhangPartner = Boolean(overhangSupportPartners && overhangSupportPartners.has(i));
+            if (Math.abs(layerY[i] - anchorY) > (isOverhangPartner ? 24.5 : 12)) return false;
             if (placedBeforeStep.size > 0) {
               if (strictUnderInDeck.has(i)) return false;
-              if (!anchorHasAvoidableOverhang && hasAvoidableOverhang(i, boxes, adj, placedBeforeStep, deckRem, roles, claddingFlags)) return false;
+              if (isOverhangPartner) return true;
+              if (
+                !anchorHasAvoidableOverhang &&
+                (hasAvoidableOverhang(i, boxes, adj, placedBeforeStep, deckRem, roles, claddingFlags) ||
+                  findOverhangSupportPartners(i, placedBeforeStep, deckRem, boxes, adj, roles, claddingFlags, belowMap, isDeckExcluded).size > 0)
+              ) return false;
               if (belowMap[i].some((u: any) => deckRem.has(u) && !strictUnderInDeck.has(u) && !placedBeforeStep.has(u) && isDeckPrereqGrounded!(u))) return false;
             } else {
               if (belowMap[i].some((u: any) => deckRem.has(u))) return false;
@@ -1274,6 +1292,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
         totalPartsInScope: n,
         isSubmodel: true,
         coPlanarFloorPartners,
+        overhangSupportPartners,
       });
       for (const i of stepIdx) { deckRem.delete(i); remaining.delete(i); placed.add(i); }
       const stepBoxes = stepIdx.map((i: any) => boxes[i]);
@@ -1681,10 +1700,14 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
       }
       const skuCountsInBand = new Map<any, any>();
       const avoidableOverhangSet = new Set<any>();
+      const isSubExcluded = (idx: number) => localPartToDup.has(idx) || localPartToInlineSub.has(idx);
       for (const idx of frontier) {
         const sku = subDescriptors[idx].sku;
         skuCountsInBand.set(sku, (skuCountsInBand.get(sku) || 0) + 1);
-        if (hasAvoidableOverhang(idx, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags)) {
+        if (
+          hasAvoidableOverhang(idx, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags) ||
+          findOverhangSupportPartners(idx, placedBeforeStep, remaining, boxes, adj, roles, claddingFlags, belowMap, isSubExcluded).size > 0
+        ) {
           avoidableOverhangSet.add(idx);
         }
       }
@@ -1783,7 +1806,14 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
     const anchorY = layerY[anchor];
     const anchorConnectedToPrev = placedBeforeStep.size > 0 && adj[anchor].some((nb: any) => placedBeforeStep.has(nb));
     const anchorIsStrictUnderside = placedBeforeStep.size > 0 && isStrictDeckUndersidePart(anchor, boxes, adj, placedBeforeStep);
-    const anchorHasAvoidableOverhang = placedBeforeStep.size > 0 && hasAvoidableOverhang(anchor, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags);
+    const isSubExcluded = (idx: number) => localPartToDup.has(idx) || localPartToInlineSub.has(idx);
+    const overhangSupportPartners = placedBeforeStep.size > 0 && !anchorIsStrictUnderside
+      ? findOverhangSupportPartners(anchor, placedBeforeStep, remaining, boxes, adj, roles, claddingFlags, belowMap, isSubExcluded)
+      : undefined;
+    const anchorHasAvoidableOverhang = placedBeforeStep.size > 0 && (
+      hasAvoidableOverhang(anchor, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags) ||
+      Boolean(overhangSupportPartners && overhangSupportPartners.size > 0)
+    );
     const coPlanarFloorPartners = placedBeforeStep.size === 0
       ? findCoPlanarFloorFoundation(anchor, remaining, boxes, adj, roles, claddingFlags, belowMap)
       : undefined;
@@ -1796,12 +1826,18 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
           if (placedInStep.has(i)) return false;
           if (localPartToDup.has(i)) return false;
           if (localPartToInlineSub.has(i)) return false;
-          if (Math.abs(layerY[i] - anchorY) > 12) return false;
-          if (isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, supportSet)) return false;
+          const isOverhangPartner = Boolean(overhangSupportPartners && overhangSupportPartners.has(i));
+          if (Math.abs(layerY[i] - anchorY) > (isOverhangPartner ? 24.5 : 12)) return false;
+          if (!isOverhangPartner && isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, supportSet)) return false;
           if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
           if (placedBeforeStep.size > 0) {
+            if (isOverhangPartner) return true;
             if (isStrictDeckUndersidePart(i, boxes, adj, placedBeforeStep) !== anchorIsStrictUnderside) return false;
-            if (!anchorHasAvoidableOverhang && hasAvoidableOverhang(i, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags)) return false;
+            if (
+              !anchorHasAvoidableOverhang &&
+              (hasAvoidableOverhang(i, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags) ||
+                findOverhangSupportPartners(i, placedBeforeStep, remaining, boxes, adj, roles, claddingFlags, belowMap, isSubExcluded).size > 0)
+            ) return false;
             if (belowMap[i].some((u: any) => !placedBeforeStep.has(u) && (isPrereqGrounded as any)(u))) return false;
           } else {
             if (belowMap[i].length > 0) return false;
@@ -1817,6 +1853,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
       totalPartsInScope: n,
       isSubmodel: true,
       coPlanarFloorPartners,
+      overhangSupportPartners,
     });
     for (const i of stepIdx) { remaining.delete(i); placed.add(i); }
     const stepBoxes = stepIdx.map((i: any) => boxes[i]);
@@ -2898,10 +2935,14 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         }
         const skuCountsInBand = new Map<any, any>();
         const avoidableOverhangSet = new Set<any>();
+        const isScopeExcluded = (idx: number) => scopePartToInlineSub.has(idx);
         for (const idx of frontier) {
           const sku = allPartDescriptors[idx].sku;
           skuCountsInBand.set(sku, (skuCountsInBand.get(sku) || 0) + 1);
-          if (hasAvoidableOverhang(idx, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags)) {
+          if (
+            hasAvoidableOverhang(idx, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags) ||
+            findOverhangSupportPartners(idx, placedBeforeStep, remaining, boxes, adj, roles, claddingFlags, belowMap, isScopeExcluded).size > 0
+          ) {
             avoidableOverhangSet.add(idx);
           }
         }
@@ -2951,7 +2992,14 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       const anchorY = layerY[anchor];
       const anchorConnectedToPrev = placedBeforeStep.size > 0 && adj[anchor].some((nb: any) => placedBeforeStep.has(nb));
       const anchorIsStrictUnderside = placedBeforeStep.size > 0 && isStrictDeckUndersidePart(anchor, boxes, adj, placedBeforeStep);
-      const anchorHasAvoidableOverhang = placedBeforeStep.size > 0 && hasAvoidableOverhang(anchor, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags);
+      const isScopeExcluded = (idx: number) => scopePartToInlineSub.has(idx);
+      const overhangSupportPartners = placedBeforeStep.size > 0 && !anchorIsStrictUnderside
+        ? findOverhangSupportPartners(anchor, placedBeforeStep, remaining, boxes, adj, roles, claddingFlags, belowMap, isScopeExcluded)
+        : undefined;
+      const anchorHasAvoidableOverhang = placedBeforeStep.size > 0 && (
+        hasAvoidableOverhang(anchor, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags) ||
+        Boolean(overhangSupportPartners && overhangSupportPartners.size > 0)
+      );
       const coPlanarFloorPartners = placedBeforeStep.size === 0
         ? findCoPlanarFloorFoundation(anchor, remaining, boxes, adj, roles, claddingFlags, belowMap)
         : undefined;
@@ -2963,12 +3011,18 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           return Array.from<any>(remaining).filter((i: any) => {
             if (placedInStep.has(i)) return false;
             if (scopePartToInlineSub.has(i)) return false;
-            if (isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, supportSet)) return false;
-            if (Math.abs(layerY[i] - anchorY) > 12) return false;
+            const isOverhangPartner = Boolean(overhangSupportPartners && overhangSupportPartners.has(i));
+            if (!isOverhangPartner && isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, supportSet)) return false;
+            if (Math.abs(layerY[i] - anchorY) > (isOverhangPartner ? 24.5 : 12)) return false;
             if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
             if (placedBeforeStep.size > 0) {
+              if (isOverhangPartner) return true;
               if (isStrictDeckUndersidePart(i, boxes, adj, placedBeforeStep) !== anchorIsStrictUnderside) return false;
-              if (!anchorHasAvoidableOverhang && hasAvoidableOverhang(i, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags)) return false;
+              if (
+                !anchorHasAvoidableOverhang &&
+                (hasAvoidableOverhang(i, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags) ||
+                  findOverhangSupportPartners(i, placedBeforeStep, remaining, boxes, adj, roles, claddingFlags, belowMap, isScopeExcluded).size > 0)
+              ) return false;
               if (belowMap[i].some((u: any) => !placedBeforeStep.has(u) && (isPrereqGrounded as any)(u))) return false;
             } else {
               if (belowMap[i].length > 0) return false;
@@ -2983,6 +3037,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         isFirstStep: localStepCount === 0 && prePlacedSet.size === 0,
         totalPartsInScope: idxList.length,
         coPlanarFloorPartners,
+        overhangSupportPartners,
       });
 
       for (const i of stepIndices) {
@@ -4309,10 +4364,14 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         }
         const skuCountsInBand = new Map<any, any>();
         const avoidableOverhangSet = new Set<any>();
+        const isSecExcluded = (idx: number) => partToDup.has(idx);
         for (const idx of frontier) {
           const sku = secDescriptors[idx].sku;
           skuCountsInBand.set(sku, (skuCountsInBand.get(sku) || 0) + 1);
-          if (hasAvoidableOverhang(idx, secBoxes, secAdj, placed, remaining, roles, claddingFlags)) {
+          if (
+            hasAvoidableOverhang(idx, secBoxes, secAdj, placed, remaining, roles, claddingFlags) ||
+            findOverhangSupportPartners(idx, placed, remaining, secBoxes, secAdj, roles, claddingFlags, belowMap, isSecExcluded).size > 0
+          ) {
             avoidableOverhangSet.add(idx);
           }
         }
@@ -4392,7 +4451,14 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       const anchorY = secLayerY[anchor];
       const anchorConnectedToPrev = placedBeforeStep.size > 0 && secAdj[anchor].some((nb: any) => placedBeforeStep.has(nb));
       const anchorIsStrictUnderside = placedBeforeStep.size > 0 && isStrictDeckUndersidePart(anchor, secBoxes, secAdj, placedBeforeStep);
-      const anchorHasAvoidableOverhang = placedBeforeStep.size > 0 && hasAvoidableOverhang(anchor, secBoxes, secAdj, placedBeforeStep, remaining, roles, claddingFlags);
+      const isSecExcluded = (idx: number) => partToDup.has(idx);
+      const overhangSupportPartners = placedBeforeStep.size > 0 && !anchorIsStrictUnderside
+        ? findOverhangSupportPartners(anchor, placedBeforeStep, remaining, secBoxes, secAdj, roles, claddingFlags, belowMap, isSecExcluded)
+        : undefined;
+      const anchorHasAvoidableOverhang = placedBeforeStep.size > 0 && (
+        hasAvoidableOverhang(anchor, secBoxes, secAdj, placedBeforeStep, remaining, roles, claddingFlags) ||
+        Boolean(overhangSupportPartners && overhangSupportPartners.size > 0)
+      );
       const coPlanarFloorPartners = placedBeforeStep.size === 0
         ? findCoPlanarFloorFoundation(anchor, remaining, secBoxes, secAdj, roles, claddingFlags, belowMap)
         : undefined;
@@ -4404,12 +4470,18 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           return Array.from<any>(remaining).filter((i: any) => {
             if (placedInStep.has(i)) return false;
             if (partToDup.has(i)) return false;
-            if (isCladdingWaitingForUpperSupport(i, claddingFlags, secBoxes, secAdj, supportSet)) return false;
-            if (Math.abs(secLayerY[i] - anchorY) > 12) return false;
+            const isOverhangPartner = Boolean(overhangSupportPartners && overhangSupportPartners.has(i));
+            if (!isOverhangPartner && isCladdingWaitingForUpperSupport(i, claddingFlags, secBoxes, secAdj, supportSet)) return false;
+            if (Math.abs(secLayerY[i] - anchorY) > (isOverhangPartner ? 24.5 : 12)) return false;
             if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
             if (placedBeforeStep.size > 0) {
+              if (isOverhangPartner) return true;
               if (isStrictDeckUndersidePart(i, secBoxes, secAdj, placedBeforeStep) !== anchorIsStrictUnderside) return false;
-              if (!anchorHasAvoidableOverhang && hasAvoidableOverhang(i, secBoxes, secAdj, placedBeforeStep, remaining, roles, claddingFlags)) return false;
+              if (
+                !anchorHasAvoidableOverhang &&
+                (hasAvoidableOverhang(i, secBoxes, secAdj, placedBeforeStep, remaining, roles, claddingFlags) ||
+                  findOverhangSupportPartners(i, placedBeforeStep, remaining, secBoxes, secAdj, roles, claddingFlags, belowMap, isSecExcluded).size > 0)
+              ) return false;
               if (belowMap[i].some((u: any) => !placedBeforeStep.has(u) && (isPrereqGrounded as any)(u))) return false;
             } else {
               if (belowMap[i].length > 0) return false;
@@ -4424,6 +4496,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         isFirstStep: placedBeforeStep.size === 0,
         totalPartsInScope: indices.length,
         coPlanarFloorPartners,
+        overhangSupportPartners,
       });
 
       for (const i of stepIndices) {

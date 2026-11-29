@@ -15,6 +15,7 @@ import {
   createGroundedPrereqChecker,
   expandBoundsWithBox,
   findCoPlanarFloorFoundation,
+  findOverhangSupportPartners,
   hasAvoidableOverhang,
   isCandidateConnectedForStep,
   selectDynamicStepIndices,
@@ -733,4 +734,142 @@ describe('dynamicStepSizer', () => {
     expect(classifySameSkuPattern(wallR.box, [wallL.box], wideBounds)).toBe('scattered');
     expect(areOnOppositeWalls(wallL.box, wallR.box, wideBounds, true)).toBe(true);
   });
+
+  it('combines an overhanging bridging plate with its ungrounded visible lower support plate in the same step', () => {
+    // Already-built rear chassis:
+    //   0: Rear lower 6x8 plate (x=0..120, y=0..8, z=0..160)
+    // Remaining forward extension:
+    //   1: Bridging upper 4x6 plate (x=0..120, y=8..16, z=100..180) — sits 75% on 0, overhangs 1 stud forward!
+    //   2: Forward lower 4x6 plate (x=0..120, y=0..8, z=160..240) — ungrounded (butt-joint to 0),
+    //      tucked 1 stud (25%) under 1 and extending 3 studs (75%) forward!
+    //   3: Forward upper 2x6 plate (x=0..120, y=8..16, z=180..220) — sits on 2 only (must wait for next step)
+    const parts: DynamicPartDescriptor[] = [
+      makePart(0, '3036', 4, makeBox(60, 4, 80, 120, 8, 160)),
+      makePart(1, '3032', 4, makeBox(60, 12, 140, 120, 8, 80)),
+      makePart(2, '3032', 4, makeBox(60, 4, 200, 120, 8, 80)),
+      makePart(3, '3795', 4, makeBox(60, 12, 200, 120, 8, 40)),
+    ];
+    const boxes = parts.map((p) => p.box);
+    const roles = parts.map((p) => p.role);
+    const cladding = parts.map(() => false);
+    const adj: number[][] = [
+      [1],       // 0: rear lower (no clutch to 2 — butt joint!)
+      [0, 2],    // 1: upper bridge clutching 0 and 2
+      [1, 3],    // 2: forward lower clutching 1 and 3
+      [2],       // 3: forward upper clutching 2 only
+    ];
+    const belowMap: number[][] = [
+      [],
+      [0, 2],
+      [],
+      [2],
+    ];
+    const placedBeforeStep = new Set<number>([0]);
+    const remaining = new Set<number>([1, 2, 3]);
+    const modelBounds = computeBoundsFromBoxes(boxes);
+    const builtBounds = computeBoundsFromBoxes([boxes[0]]);
+
+    const partners = findOverhangSupportPartners(
+      1,
+      placedBeforeStep,
+      remaining,
+      boxes,
+      adj,
+      roles,
+      cladding,
+      belowMap,
+    );
+    expect(Array.from(partners)).toEqual([2]);
+
+    const stepIndices = selectDynamicStepIndices({
+      anchor: 1,
+      parts,
+      getEligibleCandidates: (placedInStep) =>
+        Array.from(remaining).filter((i) => {
+          if (placedInStep.has(i)) return false;
+          const isOverhangPartner = partners.has(i);
+          if (Math.abs(parts[i].layerY - parts[1].layerY) > (isOverhangPartner ? 24.5 : 12)) return false;
+          if (isOverhangPartner) return true;
+          return isCandidateConnectedForStep(i, true, adj, placedBeforeStep, placedInStep);
+        }),
+      modelBounds,
+      builtBounds,
+      activeCam: DEFAULT_STUDIO_CAMERA,
+      isFirstStep: false,
+      totalPartsInScope: 20,
+      overhangSupportPartners: partners,
+    });
+
+    // Bridging plate (1) and its lower support plate (2) combine in one step;
+    // upper plate (3) stays for the following step.
+    expect(stepIndices).toEqual([1, 2]);
+  });
+
+  it('never pulls hidden underside attachments, grounded supports, or blocked lower pieces via findOverhangSupportPartners', () => {
+    // 0: Placed rear deck plate (x=0..120, y=0..8, z=0..120)
+    // 1: Bridging upper plate (x=0..120, y=8..16, z=80..160) — overhangs z=120..160
+    // 2: Hidden 2x2 turntable tucked 100% under 1 (x=40..80, y=0..8, z=120..160) -> MUST NOT be pulled
+    // 3: Mostly hidden 4x4 plate tucked 75% under 1 (x=20..100, y=0..8, z=120..173) -> MUST NOT be pulled
+    // 4: Visible 4x6 plate tucked 50% under 1 (x=0..120, y=0..8, z=120..200) -> SHOULD be pulled
+    // 5: Visible 4x6 plate that has an unplaced lower prereq (6) -> MUST NOT be pulled
+    // 6: Unplaced lower brick underneath 5
+    const boxes: WorldBox[] = [
+      makeBox(60, 4, 60, 120, 8, 120),      // 0: placed deck
+      makeBox(60, 12, 120, 120, 8, 80),     // 1: anchor bridge
+      makeBox(60, 4, 140, 40, 8, 40),       // 2: hidden turntable (100% covered)
+      makeBox(60, 4, 146.5, 80, 8, 53),     // 3: mostly hidden plate (~75% covered)
+      makeBox(60, 4, 160, 120, 8, 80),      // 4: visible 50% protruding plate
+      makeBox(60, 4, 160, 120, 8, 80),      // 5: visible plate blocked by lower prereq 6
+      makeBox(60, -4, 160, 40, 8, 40),      // 6: unplaced lower prereq under 5
+    ];
+    const roles = ['structural', 'structural', 'structural', 'structural', 'structural', 'structural', 'structural'];
+    const cladding = [false, false, false, false, false, false, false];
+    const adj: number[][] = [
+      [1],
+      [0, 2, 3, 4, 5],
+      [1],
+      [1],
+      [1],
+      [1, 6],
+      [5],
+    ];
+    const belowMap: number[][] = [
+      [],
+      [0, 2, 3, 4, 5],
+      [],
+      [],
+      [],
+      [6],
+      [],
+    ];
+    const placedBeforeStep = new Set<number>([0]);
+    const remaining = new Set<number>([1, 2, 3, 4, 5, 6]);
+
+    const partners = findOverhangSupportPartners(
+      1,
+      placedBeforeStep,
+      remaining,
+      boxes,
+      adj,
+      roles,
+      cladding,
+      belowMap,
+    );
+    expect(Array.from(partners)).toEqual([4]);
+
+    // Respects isExcluded callback (e.g. duplicate submodel / strict underside exclusion)
+    const partnersExcluded = findOverhangSupportPartners(
+      1,
+      placedBeforeStep,
+      remaining,
+      boxes,
+      adj,
+      roles,
+      cladding,
+      belowMap,
+      (idx) => idx === 4,
+    );
+    expect(partnersExcluded.size).toBe(0);
+  });
 });
+
