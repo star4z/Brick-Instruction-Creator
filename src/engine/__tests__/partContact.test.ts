@@ -21,6 +21,7 @@ import {
   canFlushSidewaysConnect,
   classifySidewaysCapability,
   createHorizontalFastenerGuards,
+  createVerticalSandwichGuards,
   minSubBoxGap,
   partsPhysicallyTouch,
   transformLocalBox6ToWorld,
@@ -1065,5 +1066,153 @@ describe('Concave Sub-Box Collider & Zero-Floating Support Rules', () => {
     expect(invSlopeCompiled.bottomBox![5] - invSlopeCompiled.bottomBox![2]).toBeCloseTo(20, 1);
   });
 });
+
+describe('createVerticalSandwichGuards — Vertical Entrapment Prevention', () => {
+  function buildAdj(boxes: WorldBox[], roles: string[]): number[][] {
+    const adj: number[][] = boxes.map(() => []);
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        if (partsPhysicallyTouch(boxes[i], boxes[j], null, null, roles[i], roles[j], false, false)) {
+          adj[i].push(j);
+          adj[j].push(i);
+        }
+      }
+    }
+    return adj;
+  }
+
+  it('prevents trapping a front 1x6 brick between overhanging side walls (already placed above) and a lower bottom plate', () => {
+    // Reproduces the exact Underside Module geometry:
+    // 0: P_back (upper-back plate, y=24..32, x=-60..60, z=-60..-20)
+    // 1: SideL_upper (left overhanging wall, y=32..56, x=-60..-40, z=-60..60) -> sits on P_back AND overhangs front B4!
+    // 2: SideL_lower (left hanging leg, y=8..32, x=-60..-40, z=-20..40) -> hangs under SideL_upper, touches P3!
+    // 3: SideR_upper (right overhanging wall, y=32..56, x=40..60, z=-60..60)
+    // 4: SideR_lower (right hanging leg, y=8..32, x=40..60, z=-20..40)
+    // 5: P3 (bottom 4x6 plate, y=0..8, x=-60..60, z=-20..60) -> sits under SideL_lower, SideR_lower, AND B4!
+    // 6: B4 (front 1x6 brick, y=8..32, x=-60..60, z=40..60) -> sits on P3 AND under front overhangs of SideL_upper & SideR_upper!
+    const boxes: WorldBox[] = [
+      makeWorldBox(-60, 24, -60, 60, 32, -20),  // 0: P_back
+      makeWorldBox(-60, 32, -60, -40, 56, 60),  // 1: SideL_upper
+      makeWorldBox(-60, 8, -20, -40, 32, 40),   // 2: SideL_lower
+      makeWorldBox(40, 32, -60, 60, 56, 60),    // 3: SideR_upper
+      makeWorldBox(40, 8, -20, 60, 32, 40),     // 4: SideR_lower
+      makeWorldBox(-60, 0, -20, 60, 8, 60),     // 5: P3 (bottom plate)
+      makeWorldBox(-60, 8, 40, 60, 32, 60),     // 6: B4 (front 1x6 brick)
+    ];
+    const roles = boxes.map(() => 'structural');
+    const cladding = boxes.map(() => false);
+    const adj = buildAdj(boxes, roles);
+    const guards = createVerticalSandwichGuards(boxes, adj, roles, cladding);
+
+    // After Step 1 (P_back) and Step 2 (SideL + SideR), P3 and B4 are remaining:
+    const placedBeforeStep = new Set([0, 1, 2, 3, 4]);
+    const remaining = new Set([5, 6]);
+    const emptyStep = new Set<number>();
+
+    // B4 already has placed overhangs (SideL_upper, SideR_upper) directly above it
+    expect(guards.hasPlacedAbove(6, placedBeforeStep, remaining)).toBe(true);
+    // Placing P3 BEFORE B4 would trap B4 in a closed vertical sandwich -> MUST be blocked!
+    expect(guards.isBlocked(5, placedBeforeStep, emptyStep, remaining)).toBe(true);
+    // Placing B4 now (pressing up under SideL_upper & SideR_upper) is completely buildable!
+    expect(guards.isBlocked(6, placedBeforeStep, emptyStep, remaining)).toBe(false);
+
+    // P3 must also NOT be bundled in the exact same step as B4
+    expect(guards.isBlocked(5, placedBeforeStep, new Set([6]), remaining)).toBe(true);
+
+    // Once B4 is placed in Step 3, P3 is unblocked in Step 4!
+    const placedAfterB4 = new Set([0, 1, 2, 3, 4, 6]);
+    const remAfterB4 = new Set([5]);
+    expect(guards.isBlocked(5, placedAfterB4, emptyStep, remAfterB4)).toBe(false);
+  });
+
+  it('prevents bottom-up vertical entrapment (sealing a roof over an unplaced brick sitting on a placed floor)', () => {
+    // 0: Floor F (y=0..8, x=-40..40, z=-20..20)
+    // 1: Left wall W (y=8..32, x=-40..-20, z=-20..20)
+    // 2: Middle brick M (y=8..32, x=0..20, z=-20..20)
+    // 3: Roof R (y=32..40, x=-40..40, z=-20..20) -> spans W and M
+    const boxes: WorldBox[] = [
+      makeWorldBox(-40, 0, -20, 40, 8, 20),
+      makeWorldBox(-40, 8, -20, -20, 32, 20),
+      makeWorldBox(0, 8, -20, 20, 32, 20),
+      makeWorldBox(-40, 32, -20, 40, 40, 20),
+    ];
+    const roles = boxes.map(() => 'structural');
+    const cladding = boxes.map(() => false);
+    const adj = buildAdj(boxes, roles);
+    const guards = createVerticalSandwichGuards(boxes, adj, roles, cladding);
+
+    // F and W are placed; M and R are remaining
+    const placed = new Set([0, 1]);
+    const remaining = new Set([2, 3]);
+    expect(guards.isBlocked(3, placed, new Set(), remaining)).toBe(true);
+    expect(guards.isBlocked(2, placed, new Set(), remaining)).toBe(false);
+  });
+
+  it('handles multi-layer transitive vertical stacks in both bottom-up and top-down directions', () => {
+    // Solid 4-layer stack: 0 (c, y=0..8) < 1 (b, y=8..32) < 2 (x, y=32..56) < 3 (a, y=56..64)
+    const boxes: WorldBox[] = [
+      makeWorldBox(-20, 0, -20, 20, 8, 20),
+      makeWorldBox(-20, 8, -20, 20, 32, 20),
+      makeWorldBox(-20, 32, -20, 20, 56, 20),
+      makeWorldBox(-20, 56, -20, 20, 64, 20),
+    ];
+    const roles = boxes.map(() => 'structural');
+    const cladding = boxes.map(() => false);
+    const adj = buildAdj(boxes, roles);
+    const guards = createVerticalSandwichGuards(boxes, adj, roles, cladding);
+
+    // Bottom-up: c placed -> a is blocked until b and x are placed
+    expect(guards.isBlocked(3, new Set([0]), new Set(), new Set([1, 2, 3]))).toBe(true);
+    // Top-down: a placed -> c is blocked until x and b are placed, and b hasPlacedAbove === true
+    expect(guards.hasPlacedAbove(1, new Set([3]), new Set([0, 1, 2]))).toBe(true);
+    expect(guards.isBlocked(0, new Set([3]), new Set(), new Set([0, 1, 2]))).toBe(true);
+    expect(guards.isBlocked(2, new Set([3]), new Set(), new Set([0, 1, 2]))).toBe(false);
+  });
+
+  it('blocks atomic multi-part subassemblies that would trap an external unplaced brick', () => {
+    // 0: Floor F (y=0..8)
+    // 1: External brick X (y=8..32) sitting on F
+    // 2, 3: Side subassembly with lower leg (y=8..32) and upper overhang (y=32..40) covering X
+    const boxes: WorldBox[] = [
+      makeWorldBox(-40, 0, -20, 40, 8, 20),
+      makeWorldBox(0, 8, -20, 20, 32, 20),
+      makeWorldBox(-40, 8, -20, -20, 32, 20),
+      makeWorldBox(-40, 32, -20, 20, 40, 20),
+    ];
+    const roles = boxes.map(() => 'structural');
+    const cladding = boxes.map(() => false);
+    const adj = buildAdj(boxes, roles);
+    const guards = createVerticalSandwichGuards(boxes, adj, roles, cladding);
+
+    // Floor F placed; attaching subassembly [2, 3] before X traps X between F and 3!
+    expect(guards.isGroupBlocked([2, 3], new Set([0]), new Set([1, 2, 3]))).toBe(true);
+    // Once X is placed, attaching [2, 3] is clear
+    expect(guards.isGroupBlocked([2, 3], new Set([0, 1]), new Set([2, 3]))).toBe(false);
+  });
+
+  it('does not falsely block pure top-hung underside parts or parts resting on smooth studless tiles', () => {
+    // 0: Smooth tile floor (y=0..8)
+    // 1: Left pillar (y=8..32, x=-40..-20)
+    // 2: Loose drawer brick on smooth tile (y=8..32, x=0..20)
+    // 3: Roof (y=32..40, x=-40..40)
+    // 4: Pure top-hung hanging part under roof (y=8..32, x=20..40) with nothing beneath it
+    const boxes: WorldBox[] = [
+      makeWorldBox(-40, 0, -20, 20, 8, 20),
+      makeWorldBox(-40, 8, -20, -20, 32, 20),
+      makeWorldBox(0, 8, -20, 20, 32, 20),
+      makeWorldBox(-40, 32, -20, 40, 40, 20),
+      makeWorldBox(20, 8, -20, 40, 32, 20),
+    ];
+    const roles = boxes.map(() => 'structural');
+    const cladding = boxes.map(() => false);
+    const smoothTop = [true, false, false, false, false];
+    const adj = buildAdj(boxes, roles);
+    const guards = createVerticalSandwichGuards(boxes, adj, roles, cladding, undefined, null, smoothTop);
+
+    // Neither the loose brick on smooth tile (2) nor the pure top-hung part (4) blocks Roof (3)
+    expect(guards.isBlocked(3, new Set([0, 1]), new Set(), new Set([2, 3, 4]))).toBe(false);
+  });
+});
+
 
 

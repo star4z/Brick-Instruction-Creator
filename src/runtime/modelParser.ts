@@ -44,6 +44,7 @@ import {
   buildPhysicalVerticalPrereqMap,
   classifySidewaysCapability,
   createHorizontalFastenerGuards,
+  createVerticalSandwichGuards,
   minSubBoxGap,
   partsPhysicallyTouch,
   transformLocalBox6ToWorld,
@@ -1028,6 +1029,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
   }
 
   const fastenerGuards = createHorizontalFastenerGuards(boxes, adj, roles, belowMap);
+  const verticalSandwichGuards = createVerticalSandwichGuards(boxes, adj, roles, claddingFlags, undefined, subBoxes, smoothTopFlags);
   const subDescriptors = canonicalParts.map((p: any, i: any) => ({
     index: i,
     partId: normId(p.p),
@@ -1658,20 +1660,47 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
     } else {
       const rawFrontier = Array.from<any>(remaining).filter((i: any) => adj[i].some((nb: any) => placedBeforeStep.has(nb)));
       const emptyStepSet = new Set<any>();
+      const isLocalSandwichBlocked = (i: any): boolean => {
+        const dup = localPartToDup.get(i);
+        if (dup) return verticalSandwichGuards.isGroupBlocked(dup.group.instances[dup.instIdx], placedBeforeStep, remaining);
+        const inl = localPartToInlineSub.get(i);
+        if (inl) return verticalSandwichGuards.isGroupBlocked(inl.partIndices, placedBeforeStep, remaining);
+        return verticalSandwichGuards.isBlocked(i, placedBeforeStep, emptyStepSet, remaining);
+      };
       const baseUnblocked = rawFrontier.filter((i: any) => {
         if (isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, placedBeforeStep)) return false;
+        const dup = localPartToDup.get(i);
+        if (dup) {
+          const instIndices = dup.group.instances[dup.instIdx];
+          const instSet = new Set<any>(instIndices);
+          return !instIndices.some((m: any) =>
+            remaining.has(m)
+            && !verticalSandwichGuards.hasPlacedAbove(m, placedBeforeStep, remaining)
+            && (belowMap[m] || []).some((u: any) => !instSet.has(u) && remaining.has(u) && (isPrereqGrounded as any)(u))
+          );
+        }
         const inl = localPartToInlineSub.get(i);
         if (inl) {
           const mSet = localInlineMemberSets.get(inl.id);
           return !inl.partIndices.some((m: any) =>
-            remaining.has(m) && (belowMap[m] || []).some((u: any) => !mSet.has(u) && remaining.has(u) && (isPrereqGrounded as any)(u))
+            remaining.has(m)
+            && !verticalSandwichGuards.hasPlacedAbove(m, placedBeforeStep, remaining)
+            && (belowMap[m] || []).some((u: any) => !mSet.has(u) && remaining.has(u) && (isPrereqGrounded as any)(u))
           );
         }
+        if (verticalSandwichGuards.hasPlacedAbove(i, placedBeforeStep, remaining)) return true;
         return !belowMap[i].some((u: any) => remaining.has(u) && (isPrereqGrounded as any)(u));
       });
-      const fastenerUnblocked = baseUnblocked.filter((i: any) =>
+      const physicalUnblocked = baseUnblocked.filter((i: any) =>
         !fastenerGuards.isBlocked(i, placedBeforeStep, emptyStepSet, remaining)
+        && !isLocalSandwichBlocked(i)
       );
+      const sandwichUnblocked = physicalUnblocked.length > 0
+        ? physicalUnblocked
+        : baseUnblocked.filter((i: any) => !isLocalSandwichBlocked(i));
+      const fastenerUnblocked = sandwichUnblocked.length > 0
+        ? sandwichUnblocked
+        : baseUnblocked.filter((i: any) => !fastenerGuards.isBlocked(i, placedBeforeStep, emptyStepSet, remaining));
       if (fastenerUnblocked.length > 0) {
         frontier = fastenerUnblocked;
       } else if (baseUnblocked.length > 0) {
@@ -1725,9 +1754,11 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
         const isAnchorInst = instIdx === dupInfo.instIdx;
         const touchesPlaced = placedBeforeStep.size > 0 && unplacedInInst.some((pi: any) => (adj[pi] || []).some((nb: any) => placedBeforeStep.has(nb)));
         const blockedBelow = unplacedInInst.some((pi: any) =>
-          (belowMap[pi] || []).some((u: any) => !instSet.has(u) && remaining.has(u) && isPrereqGrounded && (isPrereqGrounded as any)(u))
+          !verticalSandwichGuards.hasPlacedAbove(pi, placedBeforeStep, remaining)
+          && (belowMap[pi] || []).some((u: any) => !instSet.has(u) && remaining.has(u) && isPrereqGrounded && (isPrereqGrounded as any)(u))
         );
-        if (isAnchorInst || (touchesPlaced && !blockedBelow)) {
+        const blockedSandwich = verticalSandwichGuards.isGroupBlocked(unplacedInInst, placedBeforeStep, remaining);
+        if (isAnchorInst || (touchesPlaced && !blockedBelow && !blockedSandwich)) {
           readyInsts.push(unplacedInInst);
         }
       });
@@ -1843,6 +1874,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
           if (Math.abs(layerY[i] - anchorY) > (isOverhangPartner ? 24.5 : 12)) return false;
           if (!isOverhangPartner && isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, supportSet)) return false;
           if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
+          if (verticalSandwichGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
           if (placedBeforeStep.size > 0) {
             if (isOverhangPartner) return true;
             if (isStrictDeckUndersidePart(i, boxes, adj, placedBeforeStep) !== anchorIsStrictUnderside) return false;
@@ -1851,7 +1883,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
               (hasAvoidableOverhang(i, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags) ||
                 findOverhangSupportPartners(i, placedBeforeStep, remaining, boxes, adj, roles, claddingFlags, belowMap, isSubExcluded).size > 0)
             ) return false;
-            if (belowMap[i].some((u: any) => !placedBeforeStep.has(u) && (isPrereqGrounded as any)(u))) return false;
+            if (!verticalSandwichGuards.hasPlacedAbove(i, placedBeforeStep, remaining) && belowMap[i].some((u: any) => !placedBeforeStep.has(u) && (isPrereqGrounded as any)(u))) return false;
           } else {
             if (belowMap[i].length > 0) return false;
             if (coPlanarFloorPartners?.has(i)) return true;
@@ -2869,6 +2901,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
     const scopeIndices = Array.from<any>(new Set<any>([...Array.from<any>(prePlacedSet), ...idxList]));
     const { belowMap } = buildVerticalPrereqMap(boxes, adj, roles, claddingFlags, scopeIndices, subBoxes, smoothTopFlags);
     const fastenerGuards = createHorizontalFastenerGuards(boxes, adj, roles, belowMap, scopeIndices);
+    const verticalSandwichGuards = createVerticalSandwichGuards(boxes, adj, roles, claddingFlags, scopeIndices, subBoxes, smoothTopFlags);
     const scopeBounds = computeBoundsFromBoxes(scopeIndices.map((i: any) => boxes[i]));
     let builtBounds = prePlacedSet.size > 0
       ? computeBoundsFromBoxes(Array.from<any>(prePlacedSet).map((i: any) => boxes[i]))
@@ -2936,20 +2969,35 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       } else {
         const rawFrontier = Array.from<any>(remaining).filter((i: any) => adj[i].some((nb: any) => placedBeforeStep.has(nb)));
         const emptyStepSet = new Set<any>();
+        const isScopeSandwichBlocked = (i: any): boolean => {
+          const inl = scopePartToInlineSub.get(i);
+          if (inl) return verticalSandwichGuards.isGroupBlocked(inl.partIndices, placedBeforeStep, remaining);
+          return verticalSandwichGuards.isBlocked(i, placedBeforeStep, emptyStepSet, remaining);
+        };
         const baseUnblocked = rawFrontier.filter((i: any) => {
           if (isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, placedBeforeStep)) return false;
           const inl = scopePartToInlineSub.get(i);
           if (inl) {
             const mSet = scopeInlineMemberSets.get(inl.id);
             return !inl.partIndices.some((m: any) =>
-              remaining.has(m) && (belowMap[m] || []).some((u: any) => !mSet.has(u) && remaining.has(u) && (isPrereqGrounded as any)(u))
+              remaining.has(m)
+              && !verticalSandwichGuards.hasPlacedAbove(m, placedBeforeStep, remaining)
+              && (belowMap[m] || []).some((u: any) => !mSet.has(u) && remaining.has(u) && (isPrereqGrounded as any)(u))
             );
           }
+          if (verticalSandwichGuards.hasPlacedAbove(i, placedBeforeStep, remaining)) return true;
           return !belowMap[i].some((u: any) => remaining.has(u) && (isPrereqGrounded as any)(u));
         });
-        const fastenerUnblocked = baseUnblocked.filter((i: any) =>
+        const physicalUnblocked = baseUnblocked.filter((i: any) =>
           !fastenerGuards.isBlocked(i, placedBeforeStep, emptyStepSet, remaining)
+          && !isScopeSandwichBlocked(i)
         );
+        const sandwichUnblocked = physicalUnblocked.length > 0
+          ? physicalUnblocked
+          : baseUnblocked.filter((i: any) => !isScopeSandwichBlocked(i));
+        const fastenerUnblocked = sandwichUnblocked.length > 0
+          ? sandwichUnblocked
+          : baseUnblocked.filter((i: any) => !fastenerGuards.isBlocked(i, placedBeforeStep, emptyStepSet, remaining));
         if (fastenerUnblocked.length > 0) {
           frontier = fastenerUnblocked;
         } else if (baseUnblocked.length > 0) {
@@ -3056,6 +3104,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             if (!isOverhangPartner && isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, supportSet)) return false;
             if (Math.abs(layerY[i] - anchorY) > (isOverhangPartner ? 24.5 : 12)) return false;
             if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
+            if (verticalSandwichGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
             if (placedBeforeStep.size > 0) {
               if (isOverhangPartner) return true;
               if (isStrictDeckUndersidePart(i, boxes, adj, placedBeforeStep) !== anchorIsStrictUnderside) return false;
@@ -3064,7 +3113,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
                 (hasAvoidableOverhang(i, boxes, adj, placedBeforeStep, remaining, roles, claddingFlags) ||
                   findOverhangSupportPartners(i, placedBeforeStep, remaining, boxes, adj, roles, claddingFlags, belowMap, isScopeExcluded).size > 0)
               ) return false;
-              if (belowMap[i].some((u: any) => !placedBeforeStep.has(u) && (isPrereqGrounded as any)(u))) return false;
+              if (!verticalSandwichGuards.hasPlacedAbove(i, placedBeforeStep, remaining) && belowMap[i].some((u: any) => !placedBeforeStep.has(u) && (isPrereqGrounded as any)(u))) return false;
             } else {
               if (belowMap[i].length > 0) return false;
               if (coPlanarFloorPartners?.has(i)) return true;
@@ -4305,10 +4354,13 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       }
     };
 
+    const verticalSandwichGuards = createVerticalSandwichGuards(secBoxes, secAdj, roles, claddingFlags, indices, secSubBoxes, smoothTopFlags);
+
     const isInstBlockedFromBelow = (instIndices: any, isPrereqGrounded: ((idx: number) => boolean) | null = null) => {
       const instSet = new Set<any>(instIndices);
       for (const pi of instIndices) {
         if (!remaining.has(pi)) continue;
+        if (placed.size > 0 && verticalSandwichGuards.hasPlacedAbove(pi, placed, remaining)) continue;
         for (const u of belowMap[pi]) {
           if (!instSet.has(u) && remaining.has(u) && (!isPrereqGrounded || (isPrereqGrounded as any)(u))) {
             return true;
@@ -4321,7 +4373,14 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
     const isPartBlockedFromBelow = (i: any, isPrereqGrounded: ((idx: number) => boolean) | null = null) => {
       const di = partToDup.get(i);
       if (di) return isInstBlockedFromBelow(di.group.instances[di.instIdx], isPrereqGrounded);
+      if (placed.size > 0 && verticalSandwichGuards.hasPlacedAbove(i, placed, remaining)) return false;
       return belowMap[i].some((u: any) => remaining.has(u) && (!isPrereqGrounded || (isPrereqGrounded as any)(u)));
+    };
+
+    const isPartBlockedBySandwich = (i: any, emptyStepSet: ReadonlySet<number>) => {
+      const di = partToDup.get(i);
+      if (di) return verticalSandwichGuards.isGroupBlocked(di.group.instances[di.instIdx], placed, remaining);
+      return verticalSandwichGuards.isBlocked(i, placed, emptyStepSet, remaining);
     };
 
     let isFirstSectionChunk = true;
@@ -4412,9 +4471,16 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           !isCladdingWaitingForUpperSupport(i, claddingFlags, secBoxes, secAdj, placed)
           && !isPartBlockedFromBelow(i, isPrereqGrounded)
         );
-        const fastenerUnblocked = baseUnblocked.filter((i: any) =>
+        const physicalUnblocked = baseUnblocked.filter((i: any) =>
           !fastenerGuards.isBlocked(i, placed, emptyStepSet, remaining)
+          && !isPartBlockedBySandwich(i, emptyStepSet)
         );
+        const sandwichUnblocked = physicalUnblocked.length > 0
+          ? physicalUnblocked
+          : baseUnblocked.filter((i: any) => !isPartBlockedBySandwich(i, emptyStepSet));
+        const fastenerUnblocked = sandwichUnblocked.length > 0
+          ? sandwichUnblocked
+          : baseUnblocked.filter((i: any) => !fastenerGuards.isBlocked(i, placed, emptyStepSet, remaining));
         if (fastenerUnblocked.length > 0) {
           frontier = fastenerUnblocked;
         } else if (baseUnblocked.length > 0) {
@@ -4468,7 +4534,8 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           if (unplacedInSec.length === 0) return;
           const isAnchorInst = instIdx === dupInfo.instIdx;
           const touchesPlaced = placed.size > 0 && unplacedInSec.some((pi: any) => secAdj[pi].some((nb: any) => placed.has(nb)));
-          const underClear = !isInstBlockedFromBelow(instIndices, isPrereqGrounded);
+          const underClear = !isInstBlockedFromBelow(instIndices, isPrereqGrounded)
+            && !verticalSandwichGuards.isGroupBlocked(unplacedInSec, placed, remaining);
           if (isAnchorInst || (touchesPlaced && underClear)) readyInsts.push(unplacedInSec);
         });
 
@@ -4573,6 +4640,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             if (!isOverhangPartner && isCladdingWaitingForUpperSupport(i, claddingFlags, secBoxes, secAdj, supportSet)) return false;
             if (Math.abs(secLayerY[i] - anchorY) > (isOverhangPartner ? 24.5 : 12)) return false;
             if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
+            if (verticalSandwichGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
             if (placedBeforeStep.size > 0) {
               if (isOverhangPartner) return true;
               if (isStrictDeckUndersidePart(i, secBoxes, secAdj, placedBeforeStep) !== anchorIsStrictUnderside) return false;
@@ -4581,7 +4649,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
                 (hasAvoidableOverhang(i, secBoxes, secAdj, placedBeforeStep, remaining, roles, claddingFlags) ||
                   findOverhangSupportPartners(i, placedBeforeStep, remaining, secBoxes, secAdj, roles, claddingFlags, belowMap, isSecExcluded).size > 0)
               ) return false;
-              if (belowMap[i].some((u: any) => !placedBeforeStep.has(u) && (isPrereqGrounded as any)(u))) return false;
+              if (!verticalSandwichGuards.hasPlacedAbove(i, placedBeforeStep, remaining) && belowMap[i].some((u: any) => !placedBeforeStep.has(u) && (isPrereqGrounded as any)(u))) return false;
             } else {
               if (belowMap[i].length > 0) return false;
               if (coPlanarFloorPartners?.has(i)) return true;

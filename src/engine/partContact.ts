@@ -1111,3 +1111,218 @@ export function createHorizontalFastenerGuards(
 
   return { isFastenerWaitingForHosts, wouldBlockFastenerCorridor, isBlocked };
 }
+
+export interface VerticalSandwichGuards {
+  /**
+   * True when `idx` already has at least one placed structural part directly
+   * or transitively resting on top of it (via touching vertical stacks in
+   * `remaining`), meaning `idx` must attach top-down before anything below it
+   * rather than waiting for lower parts (which would trap `idx`).
+   */
+  hasPlacedAbove: (
+    idx: number,
+    placedBeforeStep: ReadonlySet<number>,
+    remaining: ReadonlySet<number>,
+  ) => boolean;
+  /**
+   * True when placing `idx` right now would trap an unplaced structural part
+   * `x ∈ remaining` inside a closed vertical sandwich (simultaneously bounded
+   * by placed parts directly/transitively above `x` AND below `x`).
+   */
+  isBlocked: (
+    idx: number,
+    placedBeforeStep: ReadonlySet<number>,
+    placedInStep: ReadonlySet<number>,
+    remaining: ReadonlySet<number>,
+  ) => boolean;
+  /**
+   * True when attaching an atomic multi-part unit (`groupIndices`, such as a
+   * duplicate subassembly instance or inline subassembly) would trap any
+   * external unplaced part `x ∈ remaining \ groupIndices` in a vertical sandwich.
+   */
+  isGroupBlocked: (
+    groupIndices: readonly number[],
+    placedBeforeStep: ReadonlySet<number>,
+    remaining: ReadonlySet<number>,
+  ) => boolean;
+}
+
+function hasDirectVerticalContact(
+  lowerBox: WorldBox,
+  upperBox: WorldBox,
+  lowerSubs?: readonly WorldBox[] | null,
+  upperSubs?: readonly WorldBox[] | null,
+): boolean {
+  const ovX = Math.min(upperBox.max[0], lowerBox.max[0]) - Math.max(upperBox.min[0], lowerBox.min[0]);
+  const ovZ = Math.min(upperBox.max[2], lowerBox.max[2]) - Math.max(upperBox.min[2], lowerBox.min[2]);
+  if (ovX < 3.0 || ovZ < 3.0) return false;
+
+  const hasSubL = Boolean(lowerSubs && lowerSubs.length > 1);
+  const hasSubU = Boolean(upperSubs && upperSubs.length > 1);
+  if (!hasSubL && !hasSubU) {
+    if (lowerBox.min[1] >= upperBox.min[1] - 2.0) return false;
+    if (lowerBox.center[1] >= upperBox.center[1] - 2.0) return false;
+    if (lowerBox.max[1] > upperBox.min[1] + 4.5) return false;
+    if (upperBox.min[1] - lowerBox.max[1] > 4.5) return false;
+    return true;
+  }
+
+  const listL = hasSubL ? lowerSubs! : [lowerBox];
+  const listU = hasSubU ? upperSubs! : [upperBox];
+  for (let i = 0; i < listL.length; i++) {
+    const sl = listL[i];
+    for (let j = 0; j < listU.length; j++) {
+      const su = listU[j];
+      if (sl.min[1] >= su.min[1] - 2.0) continue;
+      if (sl.center[1] >= su.center[1] - 2.0) continue;
+      if (sl.max[1] > su.min[1] + 4.5 || su.min[1] - sl.max[1] > 4.5) continue;
+      const sx = Math.min(su.max[0], sl.max[0]) - Math.max(su.min[0], sl.min[0]);
+      const sz = Math.min(su.max[2], sl.max[2]) - Math.max(su.min[2], sl.min[2]);
+      if (sx >= 3.0 && sz >= 3.0) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Builds pure 3D rigid-body vertical-entrapment guards for a build scope.
+ *
+ * A brick/plate `x` sitting in a solid vertical stud stack (`b` below `x` and
+ * `a` above `x`) can only be inserted from above (`b -> x -> a`) or from below
+ * (`a -> x -> b`). Placing BOTH `a` and `b` before `x` traps `x` in a closed
+ * vertical sandwich that is physically impossible to assemble without taking
+ * the model apart.
+ */
+export function createVerticalSandwichGuards(
+  boxes: readonly WorldBox[],
+  adj: readonly (readonly number[])[],
+  roles: readonly string[],
+  claddingFlags: readonly boolean[],
+  activeIndices?: readonly number[],
+  subBoxes?: readonly (readonly WorldBox[] | null)[] | null,
+  smoothTopFlags?: readonly boolean[] | null,
+): VerticalSandwichGuards {
+  const idxList = activeIndices ?? boxes.map((_, i) => i);
+  const activeSet = new Set(idxList);
+  const directAbove: number[][] = Array.from({ length: boxes.length }, () => []);
+  const directBelow: number[][] = Array.from({ length: boxes.length }, () => []);
+
+  const isVerticalStackPart = (i: number): boolean =>
+    !claddingFlags[i] &&
+    roles[i] !== 'wheel' &&
+    roles[i] !== 'pin' &&
+    roles[i] !== 'axle' &&
+    roles[i] !== 'figure';
+
+  for (const lower of idxList) {
+    if (!isVerticalStackPart(lower)) continue;
+    // Smooth studless tiles have no top studs clutching into the upper part,
+    // so parts resting on top of them are not vertically locked by lower studs.
+    if (smoothTopFlags?.[lower]) continue;
+    const bLower = boxes[lower];
+    const subLower = subBoxes ? subBoxes[lower] : null;
+    for (const upper of adj[lower] ?? []) {
+      if (upper === lower || !activeSet.has(upper) || !isVerticalStackPart(upper)) continue;
+      if (hasDirectVerticalContact(bLower, boxes[upper], subLower, subBoxes ? subBoxes[upper] : null)) {
+        directAbove[lower].push(upper);
+        directBelow[upper].push(lower);
+      }
+    }
+  }
+
+  const reachesPlaced = (
+    start: number,
+    graph: readonly (readonly number[])[],
+    isPlaced: (k: number) => boolean,
+    isTraversable: (k: number) => boolean,
+  ): boolean => {
+    const firstNbs = graph[start];
+    if (!firstNbs || firstNbs.length === 0) return false;
+    const visited = new Set<number>([start]);
+    const stack: number[] = [start];
+    while (stack.length > 0) {
+      const curr = stack.pop()!;
+      for (const nb of graph[curr] ?? []) {
+        if (isPlaced(nb)) return true;
+        if (!visited.has(nb) && isTraversable(nb)) {
+          visited.add(nb);
+          stack.push(nb);
+        }
+      }
+    }
+    return false;
+  };
+
+  const hasPlacedAbove = (
+    idx: number,
+    placedBeforeStep: ReadonlySet<number>,
+    remaining: ReadonlySet<number>,
+  ): boolean => {
+    if (placedBeforeStep.size === 0 || directAbove[idx].length === 0) return false;
+    return reachesPlaced(
+      idx,
+      directAbove,
+      (k) => placedBeforeStep.has(k),
+      (k) => remaining.has(k) && !placedBeforeStep.has(k),
+    );
+  };
+
+  const isBlocked = (
+    idx: number,
+    placedBeforeStep: ReadonlySet<number>,
+    placedInStep: ReadonlySet<number>,
+    remaining: ReadonlySet<number>,
+  ): boolean => {
+    if (placedBeforeStep.size === 0 && placedInStep.size === 0) return false;
+    const isNowPlaced = (k: number): boolean => placedBeforeStep.has(k) || placedInStep.has(k);
+    const isUnplaced = (k: number): boolean => k !== idx && remaining.has(k) && !placedBeforeStep.has(k);
+
+    // Case A: `idx` sits below an unplaced part `x` that already has a placed part above it
+    // -> placing `idx` now would seal the bottom of `x`'s closed vertical slot.
+    for (const x of directAbove[idx]) {
+      if (isUnplaced(x) && reachesPlaced(x, directAbove, isNowPlaced, isUnplaced)) {
+        return true;
+      }
+    }
+
+    // Case B: `idx` sits above an unplaced part `x` that already has a placed part below it
+    // -> placing `idx` now would seal the top of `x`'s closed vertical slot.
+    for (const x of directBelow[idx]) {
+      if (isUnplaced(x) && reachesPlaced(x, directBelow, isNowPlaced, isUnplaced)) {
+        return true;
+      }
+    }
+
+    return false;
+  };
+
+  const isGroupBlocked = (
+    groupIndices: readonly number[],
+    placedBeforeStep: ReadonlySet<number>,
+    remaining: ReadonlySet<number>,
+  ): boolean => {
+    const groupSet = new Set<number>(groupIndices);
+    const isNowPlaced = (k: number): boolean => placedBeforeStep.has(k) || groupSet.has(k);
+    const isUnplacedExternal = (k: number): boolean =>
+      !groupSet.has(k) && remaining.has(k) && !placedBeforeStep.has(k);
+
+    for (const m of groupIndices) {
+      if (!remaining.has(m)) continue;
+      for (const x of directAbove[m]) {
+        if (isUnplacedExternal(x) && reachesPlaced(x, directAbove, isNowPlaced, isUnplacedExternal)) {
+          return true;
+        }
+      }
+      for (const x of directBelow[m]) {
+        if (isUnplacedExternal(x) && reachesPlaced(x, directBelow, isNowPlaced, isUnplacedExternal)) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  };
+
+  return { hasPlacedAbove, isBlocked, isGroupBlocked };
+}
+
