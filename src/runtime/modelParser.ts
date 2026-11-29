@@ -17,6 +17,7 @@ import {
   computeGroundPlaneY,
 } from '../engine/floatingCheck';
 import { MINIFIG_BUILD_CAMERA, classifyMinifigGroupKind, classifyMinifigLeafRole, extractMinifigureGroups, normalizeMinifigureForBuild } from '../engine/minifigPose';
+import { applyMinifigPlacementToChapters, assignMinifigsToHostSections } from '../engine/minifigPlacement';
 import {
   DEFAULT_STUDIO_CAMERA,
   chooseMinifigPlacementCamera,
@@ -2690,25 +2691,24 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
 
   // Assign each minifigure to its closest main-model section so it is posed & placed right onto the model
   const sectionMinifigs = groupedComps.map((): any[] => []);
-  if (hasMainModel) {
+  const mfMainSectionHostId = new Map<string, string>();
+  if (hasMainModel && normalizedMinifigs.length > 0) {
+    const mainHostMap = assignMinifigsToHostSections(
+      normalizedMinifigs.map((nm: any) => ({ id: nm.id, worldBox: nm.worldBox })),
+      groupedComps.map((g: any, secIdx: number) => ({ id: `sec_${secIdx + 1}`, partIndices: g.indices })),
+      boxes,
+    );
     for (const nm of normalizedMinifigs) {
-      let bestSec = 0, bestD = Infinity;
-      groupedComps.forEach((g: any, secIdx: any) => {
-        for (const pi of g.indices) {
-          const b = boxes[pi];
-          const gx = Math.max(0, nm.worldBox.min[0] - b.max[0], b.min[0] - nm.worldBox.max[0]);
-          const gy = Math.max(0, nm.worldBox.min[1] - b.max[1], b.min[1] - nm.worldBox.max[1]);
-          const gz = Math.max(0, nm.worldBox.min[2] - b.max[2], b.min[2] - nm.worldBox.max[2]);
-          const d = Math.hypot(gx, gy, gz);
-          if (d < bestD) { bestD = d; bestSec = secIdx; }
-        }
-      });
-      sectionMinifigs[bestSec].push(nm);
+      const hostId = mainHostMap.get(nm.id) || 'sec_1';
+      mfMainSectionHostId.set(nm.id, hostId);
+      const secIdx = Math.max(0, Math.min(groupedComps.length - 1, Number(hostId.replace(/^sec_/, '')) - 1 || 0));
+      sectionMinifigs[secIdx].push(nm);
     }
   }
 
   // 4. Emit complete Minifigures chapter FIRST (standing upright, facing camera in front 3/4 view),
   //    then Chassis-First Main Build with pre-placement pose/rotation + placement steps!
+  //    (Final placement mode — beginning / section_start / before_placement — is applied cleanly at the end.)
   const chapters: any[] = [];
   const emittedSubChapters = new Set<any>();
   let globalStep = 0, chSeq = 0;
@@ -2779,10 +2779,11 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
     }
   };
 
+  const mfBuildStepById = new Map<string, any>();
   if (normalizedMinifigs.length > 0) {
-    const mfSteps = normalizedMinifigs.map((nm: any) => {
+    const mfSteps = normalizedMinifigs.map((nm: any, mfIdx: number) => {
       globalStep++;
-      return {
+      const stepObj: any = {
         id: `mf_s${globalStep}`,
         num: globalStep,
         side: MINIFIG_BUILD_CAMERA.side,
@@ -2794,10 +2795,14 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         isMinifigBuildStep: true,
         placedInMain: hasMainModel,
         minifigId: nm.id,
+        minifigOrder: mfIdx,
+        minifigHostSectionId: mfMainSectionHostId.get(nm.id) || undefined,
         minifigName: nm.name,
         minifigMetrics: nm.metrics,
         parts: nm.canonicalParts,
       };
+      mfBuildStepById.set(nm.id, stepObj);
+      return stepObj;
     });
     chapters.push({
       id: `ach_${++chSeq}`,
@@ -3166,21 +3171,18 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         pairedBagPropById.clear();
       }
 
-      // Assign each minifigure to the bag whose bricks are closest to its placement spot
+      // Assign each minifigure to the bag whose non-baseplate bricks are closest to its placement spot
       const bagMinifigs = bagSections.map((): any[] => []);
-      for (const nm of normalizedMinifigs) {
-        let bestBag = Math.max(0, bagSections.length - 1), bestD = Infinity;
-        bagSections.forEach((sec: any, bIdx: any) => {
-          for (const pi of sec.cleanRepeatGroups.flat()) {
-            const b = boxes[pi];
-            const gx = Math.max(0, nm.worldBox.min[0] - b.max[0], b.min[0] - nm.worldBox.max[0]);
-            const gy = Math.max(0, nm.worldBox.min[1] - b.max[1], b.min[1] - nm.worldBox.max[1]);
-            const gz = Math.max(0, nm.worldBox.min[2] - b.max[2], b.min[2] - nm.worldBox.max[2]);
-            const d = Math.hypot(gx, gy, gz);
-            if (d < bestD) { bestD = d; bestBag = bIdx; }
-          }
-        });
-        if (bagMinifigs[bestBag]) bagMinifigs[bestBag].push(nm);
+      if (normalizedMinifigs.length > 0 && bagSections.length > 0) {
+        const bagHostMap = assignMinifigsToHostSections(
+          normalizedMinifigs.map((nm: any) => ({ id: nm.id, worldBox: nm.worldBox })),
+          bagSections.map((sec: any, bIdx: number) => ({ id: String(bIdx), partIndices: sec.cleanRepeatGroups.flat() })),
+          boxes,
+        );
+        for (const nm of normalizedMinifigs) {
+          const bIdx = Math.max(0, Math.min(bagSections.length - 1, Number(bagHostMap.get(nm.id)) || 0));
+          if (bagMinifigs[bIdx]) bagMinifigs[bIdx].push(nm);
+        }
       }
 
       let runningCam = { ...DEFAULT_STUDIO_CAMERA };
@@ -3227,8 +3229,13 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           }
         }
         if (bagSteps.length > 0) {
+          const bagChId = `bagch_${++chSeq}_${sec.id}`;
+          for (const nm of (bagMinifigs[bIdx] || [])) {
+            const mfBuild = mfBuildStepById.get(nm.id);
+            if (mfBuild) mfBuild.minifigHostSectionId = bagChId;
+          }
           chapters.push({
-            id: `bagch_${++chSeq}_${sec.id}`,
+            id: bagChId,
             name: sec.name || `Bag ${bIdx + 1}`,
             kind: 'bag',
             sectionId: 'sec_bags',
@@ -3240,12 +3247,13 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         }
       });
 
+      const placedBagChapters = applyMinifigPlacementToChapters(chapters, deps.state?.minifigPlacement);
       const camAspect = getActivePageLayoutAspect();
-      optimizeManualStepCameras(chapters, camAspect);
+      optimizeManualStepCameras(placedBagChapters, camAspect);
       return {
         title: parsed.title,
         subtitle: `${parts.length} pieces · ${globalStep} steps · ${bagSections.length} build bags`,
-        chapters,
+        chapters: placedBagChapters,
         _parsed: parsed,
         _mode: mode,
         _subdivisionPlan: subdivisionPlan,
@@ -4066,13 +4074,39 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         }
       }
 
+      if (normalizedMinifigs.length > 0 && moduleSecs.length > 0) {
+        const hostCandidates: any[] = [];
+        moduleSecs.forEach((sec: any, mIdx: number) => {
+          const repeatCount = sec.cleanRepeatGroups.length;
+          const subId = `mod_${mIdx + 1}_${sec.id}`;
+          const firstCopyId = `${subId}_c0`;
+          if (repeatCount === 1 && scenePlan.singlePartPropIds.has(firstCopyId)) return;
+          hostCandidates.push({
+            id: `subsec_${subId}`,
+            partIndices: sec.cleanRepeatGroups.flat(),
+            isCap: Boolean(sec.isDetachableCap),
+          });
+        });
+        const modHostMap = assignMinifigsToHostSections(
+          normalizedMinifigs.map((nm: any) => ({ id: nm.id, worldBox: nm.worldBox })),
+          hostCandidates,
+          boxes,
+        );
+        for (const nm of normalizedMinifigs) {
+          const mfBuild = mfBuildStepById.get(nm.id);
+          const hostSecId = modHostMap.get(nm.id);
+          if (mfBuild && hostSecId) mfBuild.minifigHostSectionId = hostSecId;
+        }
+      }
+
+      const placedModChapters = applyMinifigPlacementToChapters(chapters, deps.state?.minifigPlacement);
       const camAspect = getActivePageLayoutAspect();
-      optimizeManualStepCameras(chapters, camAspect);
+      optimizeManualStepCameras(placedModChapters, camAspect);
       const modCount = builtSectionChapterCount + preparedArtJoints.filter((j: any) => j.bogieCanonical).length;
       return {
         title: parsed.title,
         subtitle: `${parts.length} pieces · ${modCount} section${modCount === 1 ? '' : 's'} + final join`,
-        chapters,
+        chapters: placedModChapters,
         _parsed: parsed,
         _mode: mode,
         _subdivisionPlan: subdivisionPlan,
@@ -4545,10 +4579,11 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
     flushMainSteps();
   });
 
+  const placedChapters = applyMinifigPlacementToChapters(chapters, deps.state?.minifigPlacement);
   const camAspect = getActivePageLayoutAspect();
-  optimizeManualStepCameras(chapters, camAspect);
+  optimizeManualStepCameras(placedChapters, camAspect);
   const dupSummary = dupGroups.length > 0 ? ` · ${dupGroups.length} repeated submodel${dupGroups.length === 1 ? '' : 's'}` : '';
-  return { title: parsed.title, subtitle: `${parts.length} pieces · ${globalStep} steps${dupSummary}`, chapters, _parsed: parsed, _mode: mode, _subdivisionPlan: null, _cameraLayoutAspect: camAspect };
+  return { title: parsed.title, subtitle: `${parts.length} pieces · ${globalStep} steps${dupSummary}`, chapters: placedChapters, _parsed: parsed, _mode: mode, _subdivisionPlan: null, _cameraLayoutAspect: camAspect };
 }
 
 // =========================================================================

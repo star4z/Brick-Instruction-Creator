@@ -5,6 +5,11 @@
 import { canInsertDividerAfterPage } from '../engine/menuVisibility';
 import { MINIFIG_BUILD_CAMERA, MINIFIG_POSE_CAMERA } from '../engine/minifigPose';
 import { normalizeMinifigStepStyle } from '../engine/minifigSteps';
+import {
+  MINIFIG_PLACEMENT_OPTIONS,
+  applyMinifigPlacementToChapters,
+  normalizeMinifigPlacementMode,
+} from '../engine/minifigPlacement';
 import { clearAllStepPageBreaks, computeHelpTooltipPosition, countStepPageBreaks, findPageIndexForStep, getPageBreakHelpExplanation, getStepBreakFeedbackMessage, getStepBreakTooltip, hasStepPageBreak, isStepBreakContinuationSlice, toggleStepPageBreakOverride } from '../engine/pageBreaks';
 import { CAMERA_ROTATION_STEPS, FOCUS_MODE_OPTIONS, MINIFIG_STYLE_OPTIONS, PAPER_FORMAT_SPECS, clampStepModelScale, clearStepCameraOverride, findMatchingCameraPreset, resolveStepToolbarCapabilities, rotateCameraAzimuth } from '../engine/stepToolbar';
 import { getApplyCameraDestructiveNotice, getMergeStepDestructiveNotice, getPartsMoveStepDestructiveNotice, hasCameraAngleOverride, hasCameraFramingOverride, hasCameraZoomOverride, summarizeManualEdits } from '../engine/destructiveActions';
@@ -1069,6 +1074,7 @@ function renderContextOverlay(page: any) {
       }
 
       if (caps.showMinifigSettings) {
+        const curMfPlacement = normalizeMinifigPlacementMode(state.minifigPlacement);
         sections.push(`
           <div class="space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -1077,6 +1083,12 @@ function renderContextOverlay(page: any) {
             </div>
             <div class="grid grid-cols-3 gap-1.5">
               ${MINIFIG_STYLE_OPTIONS.map((opt: any) => `<button type="button" data-step-mf-style="${opt.id}" title="${escHtml(opt.description)}" class="step-mf-style-btn py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer ${curMfStyle === opt.id ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'}">${escHtml(opt.label)}</button>`).join('')}
+            </div>
+            <div class="flex items-center justify-between gap-2 flex-wrap pt-1">
+              <span class="font-semibold">Minifigure Placement</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              ${MINIFIG_PLACEMENT_OPTIONS.map((opt: any) => `<button type="button" data-step-mf-placement="${opt.id}" title="${escHtml(opt.description)}" class="step-mf-placement-btn py-1.5 px-1.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer ${curMfPlacement === opt.id ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'}">${escHtml(opt.label)}</button>`).join('')}
             </div>
             <label class="flex items-center justify-between gap-2 cursor-pointer">
               <span class="text-[11px] font-medium text-[var(--muted-foreground)]">1:1 Actual-Size Height Card</span>
@@ -1329,6 +1341,9 @@ function renderContextOverlay(page: any) {
 
       box.querySelectorAll('.step-mf-style-btn').forEach((b: any) => {
         b.onclick = () => applyMinifigStyleChange(b.getAttribute('data-step-mf-style'), step.id);
+      });
+      box.querySelectorAll('.step-mf-placement-btn').forEach((b: any) => {
+        b.onclick = () => applyMinifigPlacementChange(b.getAttribute('data-step-mf-placement'), step.id);
       });
       const mf1to1Chk: any = box.querySelector('#stepMf1to1Chk');
       if (mf1to1Chk) {
@@ -2050,6 +2065,35 @@ function syncMinifigStyleButtonsUI(rawStyle = state.minifigStyle) {
   });
 }
 
+function applyMinifigPlacementChange(rawMode: any, anchorStepId: any = null) {
+  const nextMode = normalizeMinifigPlacementMode(rawMode);
+  const currentStepId = anchorStepId || state.pages[state.pageIdx]?.slots?.[0]?.step?.id || null;
+  if (state.model && Array.isArray(state.model.chapters)) {
+    pushUndo();
+    state.minifigPlacement = nextMode;
+    state.model.chapters = applyMinifigPlacementToChapters(state.model.chapters, nextMode);
+    overviewThumbCache.bumpEpoch();
+    rebuildPages();
+    if (currentStepId) {
+      const idx = state.pages.findIndex((pg: any) => pg.slots?.some((sl: any) => sl.step.id === currentStepId));
+      if (idx >= 0) state.pageIdx = idx;
+    }
+    renderAll({ skipRebuildPages: true });
+  } else {
+    state.minifigPlacement = nextMode;
+    syncMinifigPlacementButtonsUI(nextMode);
+  }
+}
+
+function syncMinifigPlacementButtonsUI(rawMode = state.minifigPlacement) {
+  const activeMode = normalizeMinifigPlacementMode(rawMode);
+  document.querySelectorAll('.mf-placement-btn').forEach((b: any) => {
+    const act = b.getAttribute('data-mf-placement') === activeMode;
+    b.setAttribute('aria-pressed', act ? 'true' : 'false');
+    b.className = `mf-placement-btn flex flex-col items-center justify-center gap-1 py-1.5 px-1.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}`;
+  });
+}
+
 // =========================================================================
   return {
     DESTRUCTIVE_ALERT_SVG,
@@ -2072,5 +2116,7 @@ function syncMinifigStyleButtonsUI(rawStyle = state.minifigStyle) {
     toggleStepPageBreak,
     applyMinifigStyleChange,
     syncMinifigStyleButtonsUI,
+    applyMinifigPlacementChange,
+    syncMinifigPlacementButtonsUI,
   };
 }

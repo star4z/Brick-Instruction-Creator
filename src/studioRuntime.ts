@@ -18,6 +18,7 @@ import {
   normalizeMinifigStepStyle,
   paginateMinifigSequentialStages,
 } from './engine/minifigSteps';
+import { isStandaloneMinifigBuildStep, normalizeMinifigPlacementMode } from './engine/minifigPlacement';
 import { CM_PER_INCH, LDU_PER_STUD, SMART_AUTO_MIN_STUD_SIZE_CM, STEP_CAMERA_RADIUS_MARGIN, analyzePageSizeFit, buildSmartAutoPageContext, computeBoundingSphereFromBoxLists, computeStepPliOverlaySpec, createDefaultPageLayoutSpec, evaluateStepInSlot, findLayoutGroupForStep, getSpecStepsPerPageCap, DEFAULT_PAGE_NUMBER_POSITION, normalizeLayoutGroups, normalizePageLayoutSpec, normalizePageNumberPosition, packSmartAutoPage } from './engine/pageLayout';
 import { createDefaultExtraPagesConfig, normalizeExtraPagesConfig } from './engine/extraPages';
 import { computeOverviewStepSignatures, computeStepPreviewPartSignature, createOverviewThumbCache } from './engine/overviewPreviews';
@@ -1569,6 +1570,7 @@ const state: any = {
   showSizeGuides: true,
   showAttachmentStarburst: false,
   minifigStyle: 'exploded', // 'exploded' (IMG_0316) | 'sequential' (IMG_0315) | 'classic'
+  minifigPlacement: 'beginning', // 'beginning' | 'section_start' | 'before_placement'
   showMinifig1to1: false,
   stepBorderStyle: 'lines', // 'lines' (LEGO-style dividers) | 'boxes' | 'none'
   showStepBorders: false,
@@ -1742,6 +1744,7 @@ function captureHistorySnap() {
     showBackCover: state.showBackCover,
     layoutConfig: state.layoutConfig,
     layoutGroups: state.layoutGroups,
+    minifigPlacement: state.minifigPlacement,
   });
 }
 
@@ -1760,6 +1763,7 @@ function applyHistorySnap(json: any) {
   state.stepInserts = s.stepInserts || {};
   state.pageInserts = s.pageInserts || {};
   state.dividerAfter = s.dividerAfter;
+  if (s.minifigPlacement !== undefined) state.minifigPlacement = normalizeMinifigPlacementMode(s.minifigPlacement);
   if (typeof s.wordlessMode === 'boolean') state.wordlessMode = s.wordlessMode;
   if (typeof s.bomShowTextFields === 'boolean') state.bomShowTextFields = s.bomShowTextFields;
   if (s.pageNumberFormat) state.pageNumberFormat = s.pageNumberFormat;
@@ -1880,7 +1884,18 @@ function renumberContinuousSteps(model: any) {
     } else if (ch.kind === 'minifigure' && normalizeMinifigStepStyle(state.minifigStyle) !== 'classic') {
       ch.steps.forEach((s: any, idx: any) => { s.num = idx + 1; s.isMainNumbered = false; });
     } else {
-      for (const s of ch.steps) { s.num = ++mainNum; s.isMainNumbered = true; }
+      const isNonClassicMf = normalizeMinifigStepStyle(state.minifigStyle) !== 'classic';
+      let mfLocalNum = 0;
+      for (const s of ch.steps) {
+        if (isNonClassicMf && isStandaloneMinifigBuildStep(s, ch.kind)) {
+          s.num = ++mfLocalNum;
+          s.isMainNumbered = false;
+        } else {
+          mfLocalNum = 0;
+          s.num = ++mainNum;
+          s.isMainNumbered = true;
+        }
+      }
     }
   }
   assignAbsoluteStepNumbers(model.chapters);
@@ -2559,6 +2574,9 @@ function rebuildPages() {
 
     // Emit an official-style Bag / Stage opener divider page before each numbered bag chapter
     if (ch.kind === 'bag' && ch.steps.length > 0) {
+      const bagNumberedSteps = ch.steps.filter((s: any) => s.isMainNumbered !== false);
+      const firstBagStep = bagNumberedSteps[0] || ch.steps[0];
+      const lastBagStep = bagNumberedSteps[bagNumberedSteps.length - 1] || ch.steps[ch.steps.length - 1];
       pages.push({
         id: `secdiv_${ch.id}`,
         kind: 'section_divider',
@@ -2568,8 +2586,8 @@ function rebuildPages() {
         bagNumber: ch.bagNumber || 1,
         pieceCount: ch.pieceCount || ch.steps.reduce((acc: any, s: any) => acc + s.parts.length, 0),
         stepCount: ch.steps.length,
-        firstStepNum: ch.steps[0].num,
-        lastStepNum: ch.steps[ch.steps.length - 1].num,
+        firstStepNum: firstBagStep.num,
+        lastStepNum: lastBagStep.num,
         previewParts: ch.bagPreviewParts || ch.steps.flatMap((s: any) => s.parts),
       });
     }
@@ -2683,7 +2701,14 @@ function rebuildPages() {
         Boolean((sl.step.isStandaloneFigure || sl.ch.kind === 'minifigure') && !sl.step.isMinifigPoseStep) &&
         getEffectiveMinifigStyle(sl.step) === 'exploded',
       );
-      const stepRange = slots.length === 1 ? `Step ${slots[0].step.num}` : `Steps ${slots[0].step.num}–${slots[slots.length-1].step.num}`;
+      const numberedSlots = slots.filter((sl: any) => !(
+        Boolean((sl.step.isStandaloneFigure || sl.ch.kind === 'minifigure') && !sl.step.isMinifigPoseStep) &&
+        getEffectiveMinifigStyle(sl.step) !== 'classic'
+      ));
+      const rangeSlots = numberedSlots.length > 0 ? numberedSlots : slots;
+      const stepRange = rangeSlots.length === 1
+        ? `Step ${rangeSlots[0].step.num}`
+        : `Steps ${rangeSlots[0].step.num}–${rangeSlots[rangeSlots.length - 1].step.num}`;
       const label = allExplodedMf
         ? (slots.length === 1 ? (slots[0].step.minifigName || 'Minifigure') : `Minifigures ${slots[0].step.num}–${slots[slots.length - 1].step.num}`)
         : isSubCh
@@ -3020,6 +3045,8 @@ const {
   toggleStepPageBreak,
   applyMinifigStyleChange,
   syncMinifigStyleButtonsUI,
+  applyMinifigPlacementChange,
+  syncMinifigPlacementButtonsUI,
 } = createContextCards({
   CORNERS,
   applyStageTransform,
@@ -3135,6 +3162,7 @@ const {
   syncAppUrlHash: (...a: any[]) => (syncAppUrlHash as any)(...a),
   syncKeyboardShortcutsMenuSummary: (...a: any[]) => (syncKeyboardShortcutsMenuSummary as any)(...a),
   syncMinifigStyleButtonsUI,
+  syncMinifigPlacementButtonsUI,
   syncStylePanel: (...a: any[]) => (syncStylePanel as any)(...a),
   syncStylePanelChrome: (...a: any[]) => (syncStylePanelChrome as any)(...a),
   userLibRaw,
@@ -3393,6 +3421,7 @@ const {
   applyHistorySnap,
   applyLibColorFilter,
   applyMinifigStyleChange,
+  applyMinifigPlacementChange,
   applyWordlessMode,
   autoFetchMissingPartsForIds,
   buildBiwProjectPayload,
@@ -3551,6 +3580,7 @@ const {
   syncLegacyLayoutFlag,
   syncMenuControls,
   syncMinifigStyleButtonsUI,
+  syncMinifigPlacementButtonsUI,
   syncModePillButtons,
   syncOutlineWeightUI,
   syncOverviewRangeSelectionDOM,

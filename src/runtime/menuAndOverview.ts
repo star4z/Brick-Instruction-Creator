@@ -67,6 +67,7 @@ export function createMenuAndOverview(deps: Record<string, any>) {
     syncAppUrlHash,
     syncKeyboardShortcutsMenuSummary,
     syncMinifigStyleButtonsUI,
+    syncMinifigPlacementButtonsUI,
     syncStylePanel,
     syncStylePanelChrome,
     userLibRaw,
@@ -919,6 +920,7 @@ function syncMenuControls() {
   setChk('toggleDetectDuplicates', state.detectDuplicates);
   setChk('toggleMinifig1to1', state.showMinifig1to1);
   syncMinifigStyleButtonsUI(state.minifigStyle);
+  syncMinifigPlacementButtonsUI(state.minifigPlacement);
 
   syncBomSetupUI();
 

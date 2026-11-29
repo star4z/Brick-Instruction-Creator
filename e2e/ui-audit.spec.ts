@@ -981,6 +981,23 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#pageLabelText')).toContainText(/Minifigure/i);
     await expect(page.locator('#pageFrame canvas').first()).toBeVisible();
 
+    // Switch Minifigure Placement to Before Placing non-destructively via Step Generation modal
+    await ensureMenuOpen(page);
+    await page.locator('#menuStepGenBtn').click();
+    await expect(page.locator('#importModal')).toBeVisible();
+    const beforePlaceBtn = page.locator('#importModal .mf-placement-btn[data-mf-placement="before_placement"]');
+    await expect(beforePlaceBtn).toBeVisible();
+    await expect(page.locator('#importModal .mf-placement-btn')).toHaveCount(3);
+    await beforePlaceBtn.click();
+    await expect(page.locator('#impBtnAuto')).toHaveText(/Apply Minifigure Steps/i);
+    await page.locator('#impBtnAuto').click();
+    await expect(page.locator('#importModal')).toBeHidden();
+    await expect(page.locator('#pageFrame canvas').first()).toBeVisible();
+    await auditSurface(page, `${testInfo.project.name}: Minifigure Placement (Before Placing)`, {
+      checkWorkspaceChrome: true,
+      hasModel: true,
+    });
+
     runtime.assertClean(`${testInfo.project.name}: Minifigure & Cached Navigation`);
   });
 

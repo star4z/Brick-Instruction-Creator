@@ -19,6 +19,7 @@ import { resolvePageNavigationTarget } from '../engine/pageNavigation';
 import { MINIFIG_BUILD_CAMERA } from '../engine/minifigPose';
 import { computeAnimatedStepOffsets, filterAutoPartOffsets } from '../engine/placementArrows';
 import { normalizeMinifigStepStyle } from '../engine/minifigSteps';
+import { normalizeMinifigPlacementMode } from '../engine/minifigPlacement';
 import { analyzePageBreakChangesOnRegeneration, clearAllStepPageBreaks, remapPageBreaksAfterRegeneration } from '../engine/pageBreaks';
 import { createDefaultPageLayoutSpec, describePageLayoutSpec, DEFAULT_PAGE_NUMBER_POSITION, normalizeLayoutGroups, normalizePageLayoutSpec, normalizePageNumberPosition, withDerivedStepsPerPage } from '../engine/pageLayout';
 import { canOpenExtraPageSettings, getExtraPageSettingsAction, normalizeExtraPagesConfig } from '../engine/extraPages';
@@ -67,6 +68,7 @@ export function createEventWiring(deps: Record<string, any>) {
     applyHistorySnap,
     applyLibColorFilter,
     applyMinifigStyleChange,
+    applyMinifigPlacementChange,
     applyWordlessMode,
     autoFetchMissingPartsForIds,
     buildBiwProjectPayload,
@@ -225,6 +227,7 @@ export function createEventWiring(deps: Record<string, any>) {
     syncLegacyLayoutFlag,
     syncMenuControls,
     syncMinifigStyleButtonsUI,
+    syncMinifigPlacementButtonsUI,
     syncModePillButtons,
     syncOutlineWeightUI,
     syncOverviewRangeSelectionDOM,
@@ -3202,6 +3205,16 @@ document.querySelectorAll('.mf-style-btn').forEach((b: any) => {
     renderImportAssistantUI();
   };
 });
+document.querySelectorAll('.mf-placement-btn').forEach((b: any) => {
+  b.onclick = () => {
+    const nextPlacement = normalizeMinifigPlacementMode(b.getAttribute('data-mf-placement'));
+    impState.minifigPlacement = nextPlacement;
+    if (impState.isWizardSubpage) {
+      state.minifigPlacement = nextPlacement;
+    }
+    renderImportAssistantUI();
+  };
+});
 const applyStepBorderStyle = (mode: any, useEdited: any = false) => {
   const next = sanitizeStepBorderStyle(mode, 'lines');
   overviewThumbCache.bumpEpoch();
@@ -4302,6 +4315,7 @@ async function handleIncomingProjectFile(f: any) {
     // Pre-theme projects stored step display & parts list options at the top level.
     if (!data.customTheme) adoptLegacyStyleOptions(data);
     state.minifigStyle = normalizeMinifigStepStyle(data.minifigStyle ?? data.customTheme?.minifigStyle ?? 'exploded');
+    state.minifigPlacement = normalizeMinifigPlacementMode(data.minifigPlacement ?? 'beginning');
     if (data.paperFormat) state.paperFormat = data.paperFormat;
     if (typeof data.customWidth === 'number' && Number.isFinite(data.customWidth)) state.customWidth = data.customWidth;
     if (typeof data.customHeight === 'number' && Number.isFinite(data.customHeight)) state.customHeight = data.customHeight;
@@ -4795,6 +4809,7 @@ let impState: any = {
   initialSelectedId: 'none',
   activeProposal: null,
   minifigStyle: 'exploded',
+  minifigPlacement: 'beginning',
   explodePct: 50,
   isExploded: true,
   colorMode: 'sections', // 'sections' | 'bricks'
@@ -5347,13 +5362,16 @@ function renderImportAssistantUI() {
   syncImportPreviewControlsUI();
   renderImportProposalPicker();
   syncMinifigStyleButtonsUI(impState.minifigStyle);
+  syncMinifigPlacementButtonsUI(impState.minifigPlacement);
 
   const isKeepSelected = impState.selectedId === 'keep';
+  const mfStyleChanged = normalizeMinifigStepStyle(impState.minifigStyle) !== normalizeMinifigStepStyle(state.minifigStyle);
+  const mfPlacementChanged = normalizeMinifigPlacementMode(impState.minifigPlacement) !== normalizeMinifigPlacementMode(state.minifigPlacement);
   const isMinifigOnlyChange = Boolean(
     impState.isPostImport
       && !isWizardSub
       && impState.selectedId === impState.initialSelectedId
-      && normalizeMinifigStepStyle(impState.minifigStyle) !== normalizeMinifigStepStyle(state.minifigStyle),
+      && (mfStyleChanged || mfPlacementChanged),
   );
   const editsSummary = getCurrentManualEditsSummary();
   applyDestructiveNoticeToEl(
@@ -5490,6 +5508,7 @@ async function openImportAssistant(parsed: any, isPostImport: any = false, opts:
 
     impState.initialSelectedId = impState.selectedId;
     impState.minifigStyle = normalizeMinifigStepStyle(state.minifigStyle);
+    impState.minifigPlacement = normalizeMinifigPlacementMode(state.minifigPlacement);
     impState.isExploded = Boolean(impState.activeProposal);
     impState.explodePct = impState.isExploded ? IMP_EXPLODED_PCT : 0;
 
@@ -5548,6 +5567,7 @@ function capturePreWizardStateSnapshot() {
     showBackCover: state.showBackCover,
     detectDuplicates: state.detectDuplicates,
     minifigStyle: normalizeMinifigStepStyle(state.minifigStyle),
+    minifigPlacement: normalizeMinifigPlacementMode(state.minifigPlacement),
     coverMeta: JSON.parse(JSON.stringify(state.coverMeta || {})),
     completeMeta: JSON.parse(JSON.stringify(state.completeMeta || {})),
   };
@@ -5574,6 +5594,7 @@ function restorePreWizardStateSnapshot(snap: any) {
   state.showBackCover = snap.showBackCover;
   state.detectDuplicates = snap.detectDuplicates;
   if (snap.minifigStyle) state.minifigStyle = normalizeMinifigStepStyle(snap.minifigStyle);
+  if (snap.minifigPlacement) state.minifigPlacement = normalizeMinifigPlacementMode(snap.minifigPlacement);
   state.coverMeta = snap.coverMeta;
   state.completeMeta = snap.completeMeta;
 }
@@ -6037,17 +6058,26 @@ async function finishImport(parsed: any, mode: any, subdivisionPlan: any = null,
 (document.getElementById('impBtnAuto') as any).onclick = () => {
   if (!impState.parsed) return;
   const nextMfStyle = normalizeMinifigStepStyle(impState.minifigStyle);
+  const nextMfPlacement = normalizeMinifigPlacementMode(impState.minifigPlacement);
+  const mfStyleChanged = nextMfStyle !== normalizeMinifigStepStyle(state.minifigStyle);
+  const mfPlacementChanged = nextMfPlacement !== normalizeMinifigPlacementMode(state.minifigPlacement);
   const isMinifigOnlyChange = Boolean(
     impState.isPostImport
       && impState.selectedId === impState.initialSelectedId
-      && nextMfStyle !== normalizeMinifigStepStyle(state.minifigStyle),
+      && (mfStyleChanged || mfPlacementChanged),
   );
   if (isMinifigOnlyChange) {
     closeImportAssistant(false);
-    applyMinifigStyleChange(nextMfStyle);
+    if (mfStyleChanged) state.minifigStyle = nextMfStyle;
+    if (mfPlacementChanged) {
+      applyMinifigPlacementChange(nextMfPlacement);
+    } else {
+      applyMinifigStyleChange(nextMfStyle);
+    }
     return;
   }
   state.minifigStyle = nextMfStyle;
+  state.minifigPlacement = nextMfPlacement;
   const isKeep = impState.selectedId === 'keep';
   void finishImport(impState.parsed, isKeep ? 'keep' : 'auto', isKeep ? null : impState.activeProposal, impState.isPostImport, {
     skipAutoFetch: impState.skipAutoFetch,

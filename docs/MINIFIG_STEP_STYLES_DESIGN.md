@@ -39,9 +39,26 @@ Official LEGO instruction manuals use two distinct visual conventions for minifi
 
 ---
 
+## Minifigure Placement & Build Pacing — [`src/engine/minifigPlacement.ts`](../src/engine/minifigPlacement.ts)
+
+To support spreading interesting parts of the build for better pacing, manuals support three configurable minifigure placement modes (`MinifigPlacementMode`):
+
+1. **At Beginning (`beginning`, default)** — Groups all minifigures together in a single `Minifigures` chapter at the start of the manual.
+2. **Bag / Section (`section_start`)** — Builds each minifigure at the beginning of the numbered bag or major submodel/section it belongs to:
+   - **Numbered Bags**: Prepends each bag's minifigures to the start of that bag's steps (immediately after the bag opener divider page), using local minifigure numbering so the bag's brick build still starts cleanly at Step 1.
+   - **Modular Sections**: Inserts a `Minifigure(s)` chapter immediately before the first chapter of each minifigure's host major submodel.
+   - **Baseplate-Aware Host Assignment (`assignMinifigsToHostSections`)**: Assigns each minifigure to its host bag/section using a baseplate-aware 3D proximity + local non-baseplate brick density metric (deprioritizing detachable roofs/caps) so shared ground baseplates in Bag 1 never pull every standing figure into Bag 1.
+3. **Before Placing (`before_placement`)** — Inserts each minifigure's build step immediately before the step that places it into the model (`attachedMinifig`), interleaving character assembly directly into the flow of the build.
+
+### Deterministic & Non-Destructive Reorganization
+- **`applyMinifigPlacementToChapters`**: Pure, reversible chapter reorganization that preserves every minifigure build step's `id` and canonical `minifigOrder`. Switching placement modes post-import is 100% non-destructive (preserving camera overrides, part offsets, page breaks, and layout groups) and undoable via `Ctrl/⌘+Z`.
+
+---
+
 ## User Controls & Persistence
 
-- **Step Generation (`#importModal`)**: Segmented **Minifigure Steps** selector (`Exploded` | `Step-by-Step` | `Classic`) below **Build Organization**. When reopened post-import, changing only **Minifigure Steps** applies non-destructively (`Apply Minifigure Steps`) without regenerating or discarding manual step edits.
-- **Full-Page Step Editor (`#stepEditModal`, opened via the bottom `Edit` tab)**: Displays clearly labeled descriptive cards for `Exploded`, `Step-by-Step`, and `Classic` (tagged `All Minifigures`) alongside the **1:1 Actual-Size Minifigure Preview** toggle, keeping `Rotate` and `Arrange` focused strictly on 3D camera orientation and 2D box positioning.
-- **Step Numbering**: In `exploded` and `sequential` styles, minifigure chapters use local numbering so the main model build begins cleanly at **Step 1**.
-- **Persistence**: `minifigStyle` is stored as a project/manual-level setting (independent of visual themes), saved automatically in IndexedDB session preferences and embedded in `.biw` project exports/imports (defaulting to `'exploded'`). Legacy `.biw` files that stored `minifigStyle` inside `customTheme` continue to restore cleanly.
+- **Step Generation (`#importModal`)**: Segmented **Minifigure Steps** selector (`Exploded` | `Step-by-Step` | `Classic`) and **Minifigure Placement** selector (`At Beginning` | `Bag / Section` | `Before Placing`) below **Build Organization**. When reopened post-import, changing only minifigure style and/or placement applies non-destructively (`Apply Minifigure Steps`) without regenerating or discarding manual step edits.
+- **Step Editor (`#stepEditModal` / Step card)**: Displays `Exploded` / `Step-by-Step` / `Classic` and `At Beginning` / `Bag / Section` / `Before Placing` (tagged `All Minifigures`) alongside the **1:1 Actual-Size Height Card** toggle.
+- **Step Numbering**: In `exploded` and `sequential` styles, standalone minifigure build steps use local numbering regardless of which chapter they appear in so main model step numbering remains continuous and official-manual accurate.
+- **Persistence**: Both `minifigStyle` (default `'exploded'`) and `minifigPlacement` (default `'beginning'`) are stored as project/manual-level settings (independent of visual themes), saved automatically in IndexedDB session preferences and embedded in `.biw` project exports/imports. Legacy `.biw` files without `minifigPlacement` default cleanly to `'beginning'`.
+

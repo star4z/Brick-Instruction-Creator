@@ -42,6 +42,7 @@ import {
   serializeSeenDiagnosticKeys,
 } from '../engine/diagnosticsBadge';
 import { normalizeCompositeThumbPart } from '../engine/minifigPose';
+import { normalizeMinifigPlacementMode } from '../engine/minifigPlacement';
 import { DEFAULT_ARROW_COLOR } from '../engine/placementArrows';
 import { normalizeMinifigStepStyle } from '../engine/minifigSteps';
 import { getPageSizeWarningStepLinks, normalizeLayoutGroups, normalizePageLayoutSpec, normalizePageNumberPosition } from '../engine/pageLayout';
@@ -3290,7 +3291,7 @@ function scheduleSaveSessionPrefs() {
       highlightLineWeight: state.highlightLineWeight,
       fadePrev: state.fadePrev, fadeOpacity: state.fadeOpacity, skipColorCamoOffsetsWhenFaded: state.skipColorCamoOffsetsWhenFaded, stepLighting: state.stepLighting, highQualityStepRender: state.highQualityStepRender,
       starkBlackOutlines: state.starkBlackOutlines, outlineLineWeight: state.outlineLineWeight, showRotCues: state.showRotCues,
-      showSizeGuides: state.showSizeGuides, showAttachmentStarburst: state.showAttachmentStarburst, minifigStyle: state.minifigStyle, showMinifig1to1: state.showMinifig1to1, stepBorderStyle: state.stepBorderStyle, showStepBorders: state.showStepBorders,
+      showSizeGuides: state.showSizeGuides, showAttachmentStarburst: state.showAttachmentStarburst, minifigStyle: state.minifigStyle, minifigPlacement: state.minifigPlacement, showMinifig1to1: state.showMinifig1to1, stepBorderStyle: state.stepBorderStyle, showStepBorders: state.showStepBorders,
       showPageTitle: state.showPageTitle, wordlessMode: state.wordlessMode, bomShowTextFields: state.bomShowTextFields,
       pageNumberFormat: state.pageNumberFormat,
       pageNumberPosition: normalizePageNumberPosition(state.pageNumberPosition),
@@ -3391,6 +3392,7 @@ function buildBiwProjectPayload({ includeSessionMeta = false }: any = {}) {
     showBackCover: state.showBackCover,
     detectDuplicates: state.detectDuplicates,
     minifigStyle: state.minifigStyle,
+    minifigPlacement: state.minifigPlacement,
     showMinifig1to1: state.showMinifig1to1,
     themeId: state.themeId,
     ...(embeddedCustomTheme ? { customTheme: embeddedCustomTheme } : {}),
@@ -3779,6 +3781,7 @@ async function restoreLastSessionOnStart() {
     syncLegacyLayoutFlag();
     state.detectDuplicates = true;
     if (prefs.minifigStyle) state.minifigStyle = normalizeMinifigStepStyle(prefs.minifigStyle);
+    if (prefs.minifigPlacement) state.minifigPlacement = normalizeMinifigPlacementMode(prefs.minifigPlacement);
     adoptLegacyStyleOptions(prefs);
     // Legacy sessions saved before Wordless mode keep their prior labeled defaults.
     state.wordlessMode = typeof prefs.wordlessMode === 'boolean' ? prefs.wordlessMode : false;
