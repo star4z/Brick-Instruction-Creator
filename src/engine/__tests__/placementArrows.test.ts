@@ -954,12 +954,12 @@ describe('placementArrows — LEGO-style automatic placement arrows & offsets', 
       {
         id: 's2',
         camera: { az: 38, el: 28, side: 'top' },
-        // Four immediately adjacent same-color camouflaged 1x2 bricks packed right next to each other
+        // Four immediately adjacent same-color camouflaged 1x2 plates packed right next to each other
         parts: [
-          makePart('adj_0', 0, 24, 0, 40, 28, 20, DARK_GRAY),
-          makePart('adj_1', 0, 24, 20, 40, 28, 20, DARK_GRAY),
-          makePart('adj_2', 0, 24, 40, 40, 28, 20, DARK_GRAY),
-          makePart('adj_3', 0, 24, 60, 40, 28, 20, DARK_GRAY),
+          makePart('adj_0', 0, 24, 0, 40, 12, 20, DARK_GRAY),
+          makePart('adj_1', 0, 24, 20, 40, 12, 20, DARK_GRAY),
+          makePart('adj_2', 0, 24, 40, 40, 12, 20, DARK_GRAY),
+          makePart('adj_3', 0, 24, 60, 40, 12, 20, DARK_GRAY),
         ],
       },
     ];
@@ -2448,6 +2448,92 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
       expect(s2![id].y).toBe(0);
       expect(s2![id].z).toBe(0);
     }
+  });
+
+  it('does NOT offset obvious upright wall panels or bricks resting on a roof even when touching same-color panels end-to-end (IMG_0500)', () => {
+    const LIGHT_GRAY: [number, number, number] = [160, 165, 169];
+    const steps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          // Dark-gray roof deck plates (y = 0..12)
+          makePart('roof_1', 0, 0, -120, 120, 12, 120, DARK_GRAY),
+          makePart('roof_2', 0, 0, 0, 120, 12, 120, DARK_GRAY),
+          makePart('roof_3', 0, 0, 120, 120, 12, 120, DARK_GRAY),
+          // Existing light-gray 1x4x1 wall panels along the left & right roof edges (y = 8..32)
+          makePart('existing_panel_l', -50, 8, -120, 20, 24, 80, LIGHT_GRAY),
+          makePart('existing_panel_r1', 50, 8, -80, 20, 24, 80, LIGHT_GRAY),
+          makePart('existing_panel_r2', 50, 8, 80, 20, 24, 80, LIGHT_GRAY),
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          // New light-gray 1x4x1 upright panels touching existing LBG panels end-to-end on the roof
+          makePart('panel_left_a', -50, 8, -40, 20, 24, 80, LIGHT_GRAY),
+          makePart('panel_right_mid', 50, 8, 0, 20, 24, 80, LIGHT_GRAY),
+        ],
+      },
+    ];
+
+    const s2 = computeAutoPlacementOffsetsForSequence(steps).get('s2');
+    expect(s2).toBeUndefined();
+  });
+
+  it('does NOT offset a low-profile plate resting on a contrasting surface merely because it butts end-to-end against a same-color neighbor', () => {
+    const LIGHT_GRAY: [number, number, number] = [160, 165, 169];
+    const steps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          makePart('deck_1', 0, 0, -80, 120, 12, 80, DARK_GRAY),
+          makePart('deck_2', 0, 0, 0, 120, 12, 80, DARK_GRAY),
+          makePart('deck_3', 0, 0, 80, 120, 12, 80, DARK_GRAY),
+          // Existing light-gray 1x4 tile sitting on the dark-gray deck
+          makePart('existing_tile', -50, 8, -80, 20, 8, 80, LIGHT_GRAY),
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          // New light-gray 1x4 tile resting on dark-gray deck, touching existing_tile only at one 20x8 end face
+          makePart('new_tile', -50, 8, 0, 20, 8, 80, LIGHT_GRAY),
+        ],
+      },
+    ];
+
+    const s2 = computeAutoPlacementOffsetsForSequence(steps).get('s2');
+    expect(s2).toBeUndefined();
+  });
+
+  it('does NOT offset a broad 4x4 plate on a large same-color model even when relDiag < 0.30', () => {
+    const steps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          makePart('base_1', 0, 0, -200, 240, 12, 200, DARK_GRAY),
+          makePart('base_2', 0, 0, 0, 240, 12, 200, DARK_GRAY),
+          makePart('base_3', 0, 0, 200, 240, 12, 200, DARK_GRAY),
+          makePart('base_4', 0, -8, 0, 240, 12, 600, DARK_GRAY),
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          // 4x4 dark-gray plate (80x12x80, diag=113.8 vs builtDiag=646 => relDiag=0.176 < 0.30)
+          makePart('plate_4x4', 0, 8, 0, 80, 12, 80, DARK_GRAY),
+        ],
+      },
+    ];
+
+    const s2 = computeAutoPlacementOffsetsForSequence(steps).get('s2');
+    expect(s2).toBeUndefined();
   });
 });
 

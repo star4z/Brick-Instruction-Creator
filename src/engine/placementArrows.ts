@@ -270,7 +270,10 @@ function estimateCameraOcclusion(
   for (const pt of samples) {
     let blocked = false;
     for (let i = 0; i < occluders.length; i++) {
-      if (rayIntersectsBox(pt, viewDir, occluders[i].box) !== null) {
+      const occBox = occluders[i].box;
+      if (viewDir[1] > 0.05 && occBox.max[1] <= box.min[1] + CONTACT_EPS) continue;
+      if (viewDir[1] < -0.05 && occBox.min[1] >= box.max[1] - CONTACT_EPS) continue;
+      if (rayIntersectsBox(pt, viewDir, occBox) !== null) {
         blocked = true;
         break;
       }
@@ -2249,27 +2252,58 @@ function computeSubsequentStepOffsets(
       nonColorScore += 2.2 + occlusion * 2.0;
     }
 
-    // 3. Color camouflage against directly touching existing neighbors
+    // 3. Color camouflage: only low-profile plates/tiles (height <= 14 LDU, i.e. 8 LDU tile
+    //    or 12 LDU studded plate) resting predominantly on a same-color supporting surface
+    //    genuinely blend into the build. Full-height bricks/panels/slopes (height >= 20 LDU)
+    //    and pieces resting on contrasting support (merely touching a same-color neighbor
+    //    end-to-end) stand out cleanly on their own without offset arrows.
     let colorScore = 0;
-    if (!options?.skipColorCamouflage) {
-      const colorRefs = contacts.colorTouchingRefs;
-      let minColorDist = Infinity;
-      for (const ref of colorRefs) {
-        const d = perceptualRgbDistance(part.rgb, ref.rgb);
-        if (d < minColorDist) minColorDist = d;
-      }
-      const isSlenderOrModest =
-        minHoriz <= 22 ||
-        (height <= 10 && minHoriz <= 44 && maxHoriz <= 84 && relDiag < 0.42) ||
-        relDiag < 0.30;
-      if (
-        colorRefs.length > 0 &&
-        minColorDist < SAME_COLOR_DIST_THRESHOLD &&
-        isSlenderOrModest &&
-        prevParts.length >= 4
-      ) {
-        // Blends visually into adjacent same-color brick(s)
-        colorScore += 1.8 + (1 - minColorDist / SAME_COLOR_DIST_THRESHOLD) * 0.8;
+    if (!options?.skipColorCamouflage && prevParts.length >= 4) {
+      const isLowProfileModest =
+        height <= 14 &&
+        (minHoriz <= 22 || (minHoriz <= 44 && maxHoriz <= 84 && relDiag < 0.42));
+      if (isLowProfileModest) {
+        const partSubs = part.subBoxes && part.subBoxes.length > 0 ? part.subBoxes : [part.box];
+        const checkSide = (side: 'below' | 'above'): { total: number; same: number; minDist: number } => {
+          let total = 0;
+          let same = 0;
+          let minDist = Infinity;
+          for (const ref of contacts.touchingRefs) {
+            const refSubs = ref.subBoxes && ref.subBoxes.length > 0 ? ref.subBoxes : [ref.box];
+            let refArea = 0;
+            for (const pb of partSubs) {
+              for (const rsb of refSubs) {
+                const sovX = overlap1D(pb.min[0], pb.max[0], rsb.min[0], rsb.max[0]);
+                const sovZ = overlap1D(pb.min[2], pb.max[2], rsb.min[2], rsb.max[2]);
+                if (sovX <= 2 || sovZ <= 2) continue;
+                const isSupport =
+                  side === 'below'
+                    ? pb.min[1] >= rsb.max[1] - CONTACT_EPS && pb.min[1] <= rsb.max[1] + SUPPORT_GAP_MAX
+                    : rsb.min[1] >= pb.max[1] - CONTACT_EPS && rsb.min[1] <= pb.max[1] + SUPPORT_GAP_MAX;
+                if (isSupport) refArea += sovX * sovZ;
+              }
+            }
+            if (refArea <= 0) continue;
+            total += refArea;
+            const d = perceptualRgbDistance(part.rgb, ref.rgb);
+            if (d < SAME_COLOR_DIST_THRESHOLD) {
+              same += refArea;
+              if (d < minDist) minDist = d;
+            }
+          }
+          return { total, same, minDist };
+        };
+        const primary = checkSide(isBottomView ? 'above' : 'below');
+        const sup = primary.total > 0 ? primary : checkSide(isBottomView ? 'below' : 'above');
+        const footprintArea = s[0] * s[2];
+        if (
+          sup.total > 0 &&
+          sup.same >= sup.total * 0.45 &&
+          sup.same >= footprintArea * 0.35 &&
+          sup.minDist < SAME_COLOR_DIST_THRESHOLD
+        ) {
+          colorScore += 1.8 + (1 - sup.minDist / SAME_COLOR_DIST_THRESHOLD) * 0.8;
+        }
       }
     }
 
