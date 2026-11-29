@@ -2653,4 +2653,131 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
     const s2 = computeAutoPlacementOffsetsForSequence(steps).get('s2');
     expect(s2?.['mid_1x1']).toBeUndefined();
   });
+
+  it('does NOT falsely treat two adjacent 1x2 slopes in a wider concave pocket as coaxial siblings or stagger them at different heights (IMG_0502 Step 14)', () => {
+    const LBG: [number, number, number] = [160, 165, 169];
+    const WHITE: [number, number, number] = [255, 255, 255];
+    // Concave roof/nose frame with lower stud shelf (y=0..8) and taller rear/side lip (y=0..24)
+    const concaveHost: PlacementPartInput = {
+      ...makePart('roof_frame', 0, 0, 0, 120, 24, 160, DARK_GRAY),
+      subBoxes: [
+        makeBox(0, 0, 0, 120, 8, 160), // lower stud shelf
+        makeBox(0, 8, -40, 120, 16, 80), // rear raised section
+      ],
+    };
+    const steps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          concaveHost,
+          makePart('deck_a', 0, -8, 0, 120, 8, 160, DARK_GRAY),
+          makePart('side_l', -50, 8, 60, 20, 16, 40, LBG),
+          makePart('side_r', 50, 8, 60, 20, 16, 40, LBG),
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          // Two adjacent 1x2x2/3 slopes side-by-side on the front 4 studs (x = -40..0 and 0..40)
+          { ...makePart('slope_left', -20, 8, 60, 40, 16, 20, LBG), localUp: [0, 1, 0] },
+          { ...makePart('slope_right', 20, 8, 60, 40, 16, 20, LBG), localUp: [0, 1, 0] },
+          // White 1x4 tile right behind them
+          makePart('white_tile', 0, 8, 40, 80, 8, 20, WHITE),
+        ],
+      },
+    ];
+
+    const s2 = computeAutoPlacementOffsetsForSequence(steps).get('s2');
+    // Touching side-by-side slopes must never BOTH be offset at different staggered heights
+    if (s2?.['slope_left'] && s2?.['slope_right']) {
+      expect(s2['slope_left'].y).toBe(s2['slope_right'].y);
+    }
+    // Even without subBoxes (single concave mesh AABB overlapping > 6 LDU in Y), wide 1x2 slopes
+    // sitting on a wider dark-gray host must NOT be falsely classified as verticalCoaxial
+    const contrastingSteps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          makePart('roof_frame_nosub', 0, 0, 0, 120, 20, 160, DARK_GRAY),
+          makePart('deck_a', 0, -8, 0, 120, 8, 160, DARK_GRAY),
+          makePart('side_l', -50, 8, 60, 20, 16, 40, DARK_GRAY),
+          makePart('side_r', 50, 8, 60, 20, 16, 40, DARK_GRAY),
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          { ...makePart('slope_left', -20, 8, 60, 40, 16, 20, YELLOW), localUp: [0, 1, 0] },
+          { ...makePart('slope_right', 20, 8, 60, 40, 16, 20, YELLOW), localUp: [0, 1, 0] },
+        ],
+      },
+    ];
+    const s2Contrast = computeAutoPlacementOffsetsForSequence(contrastingSteps).get('s2');
+    expect(s2Contrast?.['slope_left']).toBeUndefined();
+    expect(s2Contrast?.['slope_right']).toBeUndefined();
+  });
+
+  it('harmonizes offset heights for two parallel pins in a shared Technic beam instead of staggering them as coaxial siblings', () => {
+    const steps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          makePart('beam', 0, 0, 0, 160, 16, 20, DARK_GRAY),
+          makePart('base_a', -60, -8, 0, 40, 8, 40, BLACK),
+          makePart('base_b', 60, -8, 0, 40, 8, 40, BLACK),
+          makePart('base_c', 0, -8, 0, 40, 8, 40, BLACK),
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          // Two parallel vertical axles in two different holes of the same beam (x = -50 and x = +50)
+          makePart('axle_left', -50, -10, 0, 12, 48, 12, YELLOW),
+          makePart('axle_right', 50, -10, 0, 12, 48, 12, YELLOW),
+        ],
+      },
+    ];
+
+    const s2 = computeAutoPlacementOffsetsForSequence(steps).get('s2');
+    expect(s2?.['axle_left']).toBeDefined();
+    expect(s2?.['axle_right']).toBeDefined();
+    // Parallel axles in the same beam must align at the exact same lift height
+    expect(s2!['axle_left'].y).toBe(s2!['axle_right'].y);
+  });
+
+  it('keeps two non-touching side-by-side camouflaged peer plates at the same lift height without false shifted-peer occlusion staggering', () => {
+    const LBG: [number, number, number] = [160, 165, 169];
+    const steps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          makePart('deck_1', -80, 0, 0, 80, 8, 120, LBG),
+          makePart('deck_2', 0, 0, 0, 80, 8, 120, LBG),
+          makePart('deck_3', 80, 0, 0, 80, 8, 120, LBG),
+          makePart('under', 0, -8, 0, 240, 8, 120, DARK_GRAY),
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          // Two non-touching side-by-side 1x2 plates on the same row (separated by 60 LDU)
+          makePart('plate_l', -60, 8, 30, 40, 8, 20, LBG),
+          makePart('plate_r', 60, 8, 30, 40, 8, 20, LBG),
+        ],
+      },
+    ];
+
+    const s2 = computeAutoPlacementOffsetsForSequence(steps).get('s2');
+    expect(s2?.['plate_l']).toBeDefined();
+    expect(s2?.['plate_r']).toBeDefined();
+    expect(s2!['plate_l'].y).toBe(s2!['plate_r'].y);
+  });
 });

@@ -630,12 +630,18 @@ function analyzeContacts(
     // L-shaped brackets register vertical flange support instead of false lateral nesting).
     const partSubs = part.subBoxes && part.subBoxes.length > 0 ? part.subBoxes : [b];
     const refSubs = ref.subBoxes && ref.subBoxes.length > 0 ? ref.subBoxes : [rb];
+    let hasSubBoxDeepVerticalOverlap = false;
     for (let ps = 0; ps < partSubs.length; ps++) {
       const pb = partSubs[ps];
       for (let rsIdx = 0; rsIdx < refSubs.length; rsIdx++) {
         const rsb = refSubs[rsIdx];
         const sovX = overlap1D(pb.min[0], pb.max[0], rsb.min[0], rsb.max[0]);
         const sovZ = overlap1D(pb.min[2], pb.max[2], rsb.min[2], rsb.max[2]);
+        if (sovX <= 1.5 || sovZ <= 1.5) continue;
+        const sovY = overlap1D(pb.min[1], pb.max[1], rsb.min[1], rsb.max[1]);
+        if (sovY > STUD_HEIGHT_LDU + 2.0) {
+          hasSubBoxDeepVerticalOverlap = true;
+        }
         if (sovX <= 2 || sovZ <= 2) continue;
         if (pb.min[1] >= rsb.max[1] - CONTACT_EPS && pb.min[1] <= rsb.max[1] + SUPPORT_GAP_MAX) {
           supportedFromBelow = true;
@@ -692,12 +698,16 @@ function analyzeContacts(
 
       // Genuine vertical coaxial penetrations (axles/pins through holes, bushes/plates
       // sleeved on vertical rods, or open-top/bottom hinge U-slots) always overlap strictly
-      // deeper than a standard 4 LDU LEGO stud (`ovY > 6.0`). Guarding with
-      // `deepVerticalOverlap` prevents ordinary studded bricks, slopes, and plates resting
-      // on or plugged underneath wider plates (4 LDU stud overlap) from being misclassified
-      // as coaxial through-hole insertions.
-      const deepVerticalOverlap = ovY > STUD_HEIGHT_LDU + 2.0;
+      // deeper than a standard 4 LDU LEGO stud (`ovY > 6.0`) against an actual solid sub-box.
+      // Guarding with `deepVerticalOverlap` prevents ordinary studded bricks, slopes, and plates
+      // resting on wider plates (4 LDU stud overlap) or inside concave pockets from being
+      // misclassified as coaxial through-hole insertions.
+      const deepVerticalOverlap = ovY > STUD_HEIGHT_LDU + 2.0 && hasSubBoxDeepVerticalOverlap;
       const partVertElongated = s[1] >= Math.max(s[0], s[2]) * 1.1;
+      const partSlenderInsert = Math.max(s[0], s[2]) <= 22;
+      const partStraddlesRef =
+        (b.min[0] < rb.min[0] - 1 && b.max[0] > rb.max[0] + 1) ||
+        (b.min[2] < rb.min[2] - 1 && b.max[2] > rb.max[2] + 1);
       const partHorizElongated = Math.max(s[0], s[2]) >= s[1] * 1.15;
       const partProtrudesTop = b.max[1] > rb.max[1] + 2;
       const partProtrudesBot = b.min[1] < rb.min[1] - 2;
@@ -751,7 +761,7 @@ function analyzeContacts(
         continue;
       }
 
-      if (deepVerticalOverlap && coaxialXZ && !isSideMountedBelowTop && ((partVertElongated && (partProtrudesVert || refHorizWider)) || (partProtrudesVert && refHorizWider) || refVertRod)) {
+      if (deepVerticalOverlap && coaxialXZ && !isSideMountedBelowTop && ((partVertElongated && (partProtrudesVert || refHorizWider)) || ((partSlenderInsert || partStraddlesRef) && partProtrudesVert && refHorizWider) || refVertRod)) {
         verticalCoaxial = true;
         if (!refVertRod) {
           if (partProtrudesBot && !partProtrudesTop && b.max[1] < rb.max[1] - 2) {
@@ -778,12 +788,14 @@ function analyzeContacts(
 
       // Open-top / open-bottom vertical interlocking snaps (e.g. Hinge Brick Top 3938/6134
       // snapping straight down into Hinge Brick Base 3937's open top U-slot):
-      // the part sits coaxially inside the host's XZ footprint (never hanging off one side)
-      // while its top rises to/above the host's top rim, so it physically inserts vertically
-      // from above (+Y), never sideways!
+      // the part sits coaxially inside the host's XZ footprint (matching the host's slot span,
+      // never a small brick resting in a much wider concave tray) while its top rises to/above
+      // the host's top rim, so it physically inserts vertically from above (+Y), never sideways!
+      const matchesHostFootprintXZ = ovX >= rs[0] * 0.5 && ovZ >= rs[2] * 0.5;
       const isTopEntryInterlock =
         deepVerticalOverlap &&
         coaxialXZ &&
+        matchesHostFootprintXZ &&
         !hangsOffOneSide &&
         b.max[1] >= rb.max[1] - 1.5 &&
         b.min[1] >= rb.min[1] + 2.0 &&
@@ -798,6 +810,7 @@ function analyzeContacts(
       const isBottomEntryInterlock =
         deepVerticalOverlap &&
         coaxialXZ &&
+        matchesHostFootprintXZ &&
         !hangsOffOneSide &&
         b.min[1] <= rb.min[1] + 1.5 &&
         b.max[1] <= rb.max[1] - 2.0 &&
@@ -1262,7 +1275,7 @@ function resolveOffsetAlongAxis(
     coaxialAxis?: 0 | 1 | 2 | null;
     coaxialHostIds?: ReadonlySet<string>;
     /** Same-step sibling pieces (at their rendered positions) that the lifted piece must not hide from the camera. */
-    visibleSiblings?: ReadonlyArray<PlacementPartInput>;
+    visibleSiblings?: ReadonlyArray<PlacementPartInput & { baseBox?: PlacementAABB }>;
     coaxialSiblingIds?: ReadonlySet<string>;
   } = {},
 ): AutoPartOffset | null {
@@ -1277,7 +1290,7 @@ function resolveOffsetAlongAxis(
   const camViewDir: Vec3 | null = camera ? cameraBasis(camera.az, camera.el).viewDir : null;
   const sibBaseOcc: number[] =
     camViewDir && visibleSiblings.length > 0
-      ? visibleSiblings.map((sib) => estimateBoxOcclusionBySingle(sib.box, part.box, camViewDir))
+      ? visibleSiblings.map((sib) => estimateBoxOcclusionBySingle(sib.baseBox ?? sib.box, part.box, camViewDir))
       : [];
   const coaxialSiblingIds = options.coaxialSiblingIds;
 
@@ -1953,11 +1966,12 @@ function computeFirstStepOffsets(
       p.headedShaftDir,
     );
     const otherSiblings = parts.filter((q) => q.id !== p.id && !baseSet.has(q.id));
-    const visibleSiblings: PlacementPartInput[] = [
+    const visibleSiblings: Array<PlacementPartInput & { baseBox?: PlacementAABB }> = [
       ...otherSiblings.filter((q) => !out[q.id]),
       ...acceptedShiftedBoxes.map((sb, idx) => ({
         id: `__vis_shifted_${acceptedParts[idx].id}`,
         box: sb,
+        baseBox: acceptedParts[idx].box,
         rgb: acceptedParts[idx].rgb,
       })),
     ];
@@ -1997,6 +2011,14 @@ function computeFirstStepOffsets(
       box: expandBoxMargin(shifted, CONTACT_EPS * 0.5),
       rgb: p.rgb,
     });
+  }
+
+  if (acceptedParts.length >= 2) {
+    const peerEntries = acceptedParts.map((part, idx) => ({
+      part,
+      shiftedBox: acceptedShiftedBoxes[idx],
+    }));
+    harmonizePeerOffsetHeights(peerEntries, out, baseParts, parts);
   }
   return out;
 }
@@ -2483,6 +2505,8 @@ function computeSubsequentStepOffsets(
       for (const pid of oppPartners) coaxialSiblingIds.add(pid);
     }
     if (coaxialAxis !== null && c.contacts.coaxialHostIds.size > 0) {
+      const perpA = (coaxialAxis + 1) % 3;
+      const perpB = (coaxialAxis + 2) % 3;
       for (const other of candidates) {
         if (other.part.id === c.part.id) continue;
         const otherAxis: 0 | 1 | 2 | null = other.contacts.verticalCoaxial
@@ -2491,6 +2515,22 @@ function computeSubsequentStepOffsets(
             ? other.contacts.horizontalCoaxialAxis
             : null;
         if (otherAxis !== coaxialAxis) continue;
+        // Two parts are only genuinely coaxial siblings (stacked on the same shaft/hole line)
+        // when their projections overlap on BOTH axes perpendicular to `coaxialAxis`.
+        // Side-by-side parts sharing a wide host are parallel peers, NEVER coaxial siblings.
+        const ovPerpA = overlap1D(
+          c.part.box.min[perpA],
+          c.part.box.max[perpA],
+          other.part.box.min[perpA],
+          other.part.box.max[perpA],
+        );
+        const ovPerpB = overlap1D(
+          c.part.box.min[perpB],
+          c.part.box.max[perpB],
+          other.part.box.min[perpB],
+          other.part.box.max[perpB],
+        );
+        if (ovPerpA <= 2 || ovPerpB <= 2) continue;
         for (const hid of other.contacts.coaxialHostIds) {
           if (c.contacts.coaxialHostIds.has(hid)) {
             coaxialSiblingIds.add(other.part.id);
@@ -2511,11 +2551,12 @@ function computeSubsequentStepOffsets(
     const otherSiblings = step.parts.filter(
       (p) => p.id !== c.part.id && !extraHostIds.has(p.id) && !(oppPartners?.has(p.id) && Boolean(out[p.id])),
     );
-    const visibleSiblings: PlacementPartInput[] = [
+    const visibleSiblings: Array<PlacementPartInput & { baseBox?: PlacementAABB }> = [
       ...otherSiblings.filter((p) => !out[p.id]),
       ...accepted.map((acc) => ({
         id: `__vis_shifted_${acc.part.id}`,
         box: acc.shiftedBox,
+        baseBox: acc.part.box,
         rgb: acc.part.rgb,
       })),
     ];
@@ -2600,50 +2641,83 @@ function computeSubsequentStepOffsets(
     });
   }
 
-  // Harmonize lift heights for non-coaxial side-by-side peer parts moving in the exact same
-  // direction with matching thickness along that axis so they align cleanly instead of staggering.
   if (accepted.length >= 2) {
-    const nonCoaxial = accepted.filter((a) => !a.isCoaxialOrLateral);
-    for (let i = 0; i < nonCoaxial.length; i++) {
-      const a = nonCoaxial[i];
-      const oa = out[a.part.id];
-      if (!oa) continue;
-      const magA = Math.hypot(oa.x, oa.y, oa.z);
-      if (magA < 6) continue;
-      const dirA: Vec3 = [oa.x / magA, oa.y / magA, oa.z / magA];
-      const sA = boxSize(a.part.box);
-      const dimA = Math.abs(dirA[0]) * sA[0] + Math.abs(dirA[1]) * sA[1] + Math.abs(dirA[2]) * sA[2];
-      let targetMag = magA;
-      for (let j = 0; j < nonCoaxial.length; j++) {
-        if (i === j) continue;
-        const b = nonCoaxial[j];
-        const ob = out[b.part.id];
-        if (!ob) continue;
-        const magB = Math.hypot(ob.x, ob.y, ob.z);
-        if (magB <= targetMag + 1) continue;
-        const dirB: Vec3 = [ob.x / magB, ob.y / magB, ob.z / magB];
-        if (dirA[0] * dirB[0] + dirA[1] * dirB[1] + dirA[2] * dirB[2] < 0.98) continue;
-        const sB = boxSize(b.part.box);
-        const dimB = Math.abs(dirB[0]) * sB[0] + Math.abs(dirB[1]) * sB[1] + Math.abs(dirB[2]) * sB[2];
-        if (Math.abs(dimA - dimB) > 4) continue;
-        targetMag = magB;
-      }
-      if (targetMag > magA + 1) {
-        const nx = Math.round(dirA[0] * targetMag);
-        const ny = Math.round(dirA[1] * targetMag);
-        const nz = Math.round(dirA[2] * targetMag);
-        const candBox = shiftBox(a.part.box, nx, ny, nz);
-        const hitsPrev = prevParts.some((p) => boxesIntersectStrict(candBox, p.box, 1.5));
-        const hitsAcc = accepted.some((acc) => acc.part.id !== a.part.id && boxesWithinMargin(candBox, acc.shiftedBox, CONTACT_EPS));
-        if (!hitsPrev && !hitsAcc) {
-          out[a.part.id] = { ...oa, x: nx, y: ny, z: nz };
-          a.shiftedBox = candBox;
-        }
-      }
-    }
+    harmonizePeerOffsetHeights(accepted, out, prevParts, step.parts);
   }
 
   return out;
+}
+
+/**
+ * Harmonizes offset magnitudes for parallel (non-coaxial) peer parts moving in the exact
+ * same direction with matching thickness along that axis so side-by-side pieces align cleanly
+ * instead of staggering at different heights. Truly coaxial siblings stacked along the same
+ * shaft/hole line (overlapping on both perpendicular axes) are intentionally left staggered.
+ */
+function harmonizePeerOffsetHeights(
+  accepted: Array<{ part: PlacementPartInput; shiftedBox: PlacementAABB }>,
+  out: Record<string, AutoPartOffset>,
+  prevParts: ReadonlyArray<PlacementPartInput>,
+  stepParts: ReadonlyArray<PlacementPartInput>,
+): void {
+  const areCoaxialAlongDir = (a: PlacementAABB, b: PlacementAABB, dir: Vec3): boolean => {
+    const ax = Math.abs(dir[0]);
+    const ay = Math.abs(dir[1]);
+    const az = Math.abs(dir[2]);
+    if (Math.max(ax, ay, az) < 0.94) return false;
+    const axis = ax >= ay && ax >= az ? 0 : (ay >= az ? 1 : 2);
+    const perpA = (axis + 1) % 3;
+    const perpB = (axis + 2) % 3;
+    return (
+      overlap1D(a.min[perpA], a.max[perpA], b.min[perpA], b.max[perpA]) > 2 &&
+      overlap1D(a.min[perpB], a.max[perpB], b.min[perpB], b.max[perpB]) > 2
+    );
+  };
+
+  for (let i = 0; i < accepted.length; i++) {
+    const a = accepted[i];
+    const oa = out[a.part.id];
+    if (!oa) continue;
+    const magA = Math.hypot(oa.x, oa.y, oa.z);
+    if (magA < 6) continue;
+    const dirA: Vec3 = [oa.x / magA, oa.y / magA, oa.z / magA];
+    const sA = boxSize(a.part.box);
+    const dimA = Math.abs(dirA[0]) * sA[0] + Math.abs(dirA[1]) * sA[1] + Math.abs(dirA[2]) * sA[2];
+    let targetMag = magA;
+    for (let j = 0; j < accepted.length; j++) {
+      if (i === j) continue;
+      const b = accepted[j];
+      const ob = out[b.part.id];
+      if (!ob) continue;
+      const magB = Math.hypot(ob.x, ob.y, ob.z);
+      if (magB <= targetMag + 1) continue;
+      const dirB: Vec3 = [ob.x / magB, ob.y / magB, ob.z / magB];
+      if (dirA[0] * dirB[0] + dirA[1] * dirB[1] + dirA[2] * dirB[2] < 0.98) continue;
+      if (areCoaxialAlongDir(a.part.box, b.part.box, dirA)) continue;
+      const sB = boxSize(b.part.box);
+      const dimB = Math.abs(dirB[0]) * sB[0] + Math.abs(dirB[1]) * sB[1] + Math.abs(dirB[2]) * sB[2];
+      if (Math.abs(dimA - dimB) > 4) continue;
+      targetMag = magB;
+    }
+    if (targetMag > magA + 1) {
+      const nx = Math.round(dirA[0] * targetMag);
+      const ny = Math.round(dirA[1] * targetMag);
+      const nz = Math.round(dirA[2] * targetMag);
+      const candBox = shiftBox(a.part.box, nx, ny, nz);
+      const swept = unionBox(a.part.box, candBox);
+      const hitsPrev = prevParts.some((p) => boxesIntersectStrict(candBox, p.box, 1.5));
+      const hitsSeatedSib = stepParts.some(
+        (sp) => sp.id !== a.part.id && !out[sp.id] && boxesIntersectStrict(swept, sp.box, 1.5),
+      );
+      const hitsAcc = accepted.some(
+        (acc) => acc.part.id !== a.part.id && boxesWithinMargin(candBox, acc.shiftedBox, CONTACT_EPS),
+      );
+      if (!hitsPrev && !hitsSeatedSib && !hitsAcc) {
+        out[a.part.id] = { ...oa, x: nx, y: ny, z: nz };
+        a.shiftedBox = candBox;
+      }
+    }
+  }
 }
 
 /**
