@@ -338,7 +338,7 @@ describe('placementArrows — LEGO-style automatic placement arrows & offsets', 
         id: 's2',
         camera: { az: 38, el: 28, side: 'top' },
         parts: Array.from({ length: 8 }, (_, i) =>
-          makePart(`small_${i}`, i * 40, 24, 0, 20, 8, 20, DARK_GRAY),
+          makePart(`small_${i}`, i * 40, 24, 0, 20, 8, 20, DARK_GRAY, `small_sku_${i}`),
         ),
       },
     ];
@@ -954,12 +954,12 @@ describe('placementArrows — LEGO-style automatic placement arrows & offsets', 
       {
         id: 's2',
         camera: { az: 38, el: 28, side: 'top' },
-        // Four immediately adjacent same-color camouflaged 1x2 plates packed right next to each other
+        // Four immediately adjacent same-color camouflaged distinct 1x2 plates packed right next to each other
         parts: [
-          makePart('adj_0', 0, 24, 0, 40, 12, 20, DARK_GRAY),
-          makePart('adj_1', 0, 24, 20, 40, 12, 20, DARK_GRAY),
-          makePart('adj_2', 0, 24, 40, 40, 12, 20, DARK_GRAY),
-          makePart('adj_3', 0, 24, 60, 40, 12, 20, DARK_GRAY),
+          makePart('adj_0', 0, 24, 0, 40, 12, 20, DARK_GRAY, 'adj_sku_0'),
+          makePart('adj_1', 0, 24, 20, 40, 12, 20, DARK_GRAY, 'adj_sku_1'),
+          makePart('adj_2', 0, 24, 40, 40, 12, 20, DARK_GRAY, 'adj_sku_2'),
+          makePart('adj_3', 0, 24, 60, 40, 12, 20, DARK_GRAY, 'adj_sku_3'),
         ],
       },
     ];
@@ -2779,5 +2779,97 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
     expect(s2?.['plate_l']).toBeDefined();
     expect(s2?.['plate_r']).toBeDefined();
     expect(s2!['plate_l'].y).toBe(s2!['plate_r'].y);
+  });
+
+  it('never cherry-picks a random subset of identical top-down tiles or touching twins in the same step (IMG_0501 Step 12)', () => {
+    const baseParts: PlacementPartInput[] = [
+      makePart('base_1', 0, 0, 0, 160, 8, 160, DARK_GRAY, 'base_1'),
+      makePart('base_2', 0, 0, 160, 160, 8, 160, DARK_GRAY, 'base_2'),
+      makePart('rail_l', -90, 0, 80, 20, 16, 320, DARK_GRAY, 'rail_l'),
+      makePart('rail_r', 90, 0, 80, 20, 16, 320, DARK_GRAY, 'rail_r'),
+    ];
+    // 7 identical 1x2 grille tiles in a contiguous roof block + 2 touching identical black 1x2 plates
+    const grilleTiles: PlacementPartInput[] = Array.from({ length: 7 }, (_, i) =>
+      makePart(`grille_${i}`, (i % 2) * 40 - 20, 8, Math.floor(i / 2) * 20, 40, 8, 20, DARK_GRAY, '2412b:71'),
+    );
+    const touchingBlackPair: PlacementPartInput[] = [
+      makePart('hinge_a', -20, 8, 140, 20, 8, 40, BLACK, '3938:0'),
+      makePart('hinge_b', 0, 8, 140, 20, 8, 40, BLACK, '3938:0'),
+    ];
+    const res = computeAutoPlacementOffsetsForSequence([
+      { id: 's1', camera: { az: 38, el: 30, side: 'top' }, parts: baseParts },
+      { id: 's2', camera: { az: 38, el: 30, side: 'top' }, parts: [...grilleTiles, ...touchingBlackPair] },
+    ]);
+    const s2 = res.get('s2') ?? {};
+    // None of the 7 identical grille tiles or 2 touching black twins should be randomly floated
+    expect(Object.keys(s2)).toEqual([]);
+  });
+
+  it('enforces all-or-none consistency for non-touching identical pairs (both offset if symmetric, neither if only 1 qualifies)', () => {
+    const baseParts: PlacementPartInput[] = [
+      makePart('left_gray', -60, 0, 0, 80, 8, 120, DARK_GRAY, 'b1'),
+      makePart('right_yellow', 60, 0, 0, 80, 8, 120, YELLOW, 'b2'),
+      makePart('mid_1', 0, 0, -100, 160, 8, 80, DARK_GRAY, 'b3'),
+      makePart('mid_2', 0, 0, 100, 160, 8, 80, DARK_GRAY, 'b4'),
+    ];
+    // Asymmetric pair: left tile blends into dark gray (camouflage candidate), right identical tile contrasts on yellow (not a candidate)
+    const asymRes = computeAutoPlacementOffsetsForSequence([
+      { id: 's1', camera: { az: 38, el: 30, side: 'top' }, parts: baseParts },
+      {
+        id: 's2',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          makePart('tile_l', -60, 8, 0, 40, 8, 20, DARK_GRAY, '2412b:72'),
+          makePart('tile_r', 60, 8, 0, 40, 8, 20, DARK_GRAY, '2412b:72'),
+        ],
+      },
+    ]);
+    expect(Object.keys(asymRes.get('s2') ?? {})).toEqual([]);
+
+    // Symmetric pair: both non-touching identical tiles blend into dark gray -> BOTH offset cleanly
+    const symBase: PlacementPartInput[] = [
+      makePart('left_gray', -60, 0, 0, 80, 8, 120, DARK_GRAY, 'b1'),
+      makePart('right_gray', 60, 0, 0, 80, 8, 120, DARK_GRAY, 'b2'),
+      makePart('mid_1', 0, 0, -100, 160, 8, 80, DARK_GRAY, 'b3'),
+      makePart('mid_2', 0, 0, 100, 160, 8, 80, DARK_GRAY, 'b4'),
+    ];
+    const symRes = computeAutoPlacementOffsetsForSequence([
+      { id: 's1', camera: { az: 38, el: 30, side: 'top' }, parts: symBase },
+      {
+        id: 's2',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          makePart('tile_l', -60, 8, 0, 40, 8, 20, DARK_GRAY, '2412b:72'),
+          makePart('tile_r', 60, 8, 0, 40, 8, 20, DARK_GRAY, '2412b:72'),
+        ],
+      },
+    ]);
+    const symS2 = symRes.get('s2') ?? {};
+    expect(Object.keys(symS2).sort()).toEqual(['tile_l', 'tile_r']);
+  });
+
+  it('never misclassifies a vertically stud-clutched tile on a taller-AABB modified brick as lateral', () => {
+    // Modified brick has a tall side clip raising its outer AABB maxY to 24 while its stud deck is at y=8
+    const modBrick: PlacementPartInput = {
+      ...makePart('mod_brick', 0, 0, 0, 80, 24, 80, YELLOW, 'mod_brick'),
+      studs: [
+        [-10, 8, 0, 0, 1, 0],
+        [10, 8, 0, 0, 1, 0],
+      ],
+    };
+    const sideWall = makePart('side_wall', -50, 0, 0, 20, 24, 80, RED, 'side_wall');
+    const filler1 = makePart('f1', 80, 0, 0, 80, 8, 80, YELLOW, 'f1');
+    const filler2 = makePart('f2', 0, 0, 80, 80, 8, 80, YELLOW, 'f2');
+    // Contrasting blue 1x2 tile resting on the two +Y studs of modBrick at y=[8..16], grazing sideWall
+    const tile: PlacementPartInput = {
+      ...makePart('blue_tile', 0, 8, 0, 40, 8, 20, LIGHT_BLUE, '2412b:1'),
+      localUp: [0, 1, 0],
+    };
+    const res = computeAutoPlacementOffsetsForSequence([
+      { id: 's1', camera: { az: 38, el: 30, side: 'top' }, parts: [modBrick, sideWall, filler1, filler2] },
+      { id: 's2', camera: { az: 38, el: 30, side: 'top' }, parts: [tile] },
+    ]);
+    // Unobstructed, contrasting, vertically stud-clutched tile needs no lateral offset
+    expect(res.get('s2')).toBeUndefined();
   });
 });

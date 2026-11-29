@@ -1167,6 +1167,97 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
     }
   }
 
+  // Trailing-straggler completion: if this step already placed a structured run/grid
+  // of >= 2 identical pieces of a SKU (not an intentional large-run split) and only
+  // 1–2 directly adjacent/structured pieces of that exact SKU remain eligible at the
+  // same elevation to finish the contiguous group, absorb them with a modest grace
+  // margin instead of stranding a lone orphan piece for a subsequent step.
+  const isTinySubmodel = isSubmodel && totalPartsInScope <= 6;
+  if (!isFirstStep && !splittingLargeRun && !isTinySubmodel) {
+    const candidateSkus = Array.from(skuCounts.entries())
+      .filter(([sku, count]) => count >= 2 && (skuScatteredCounts.get(sku) ?? 0) === 0)
+      .sort((a, b) => b[1] - a[1]);
+
+    for (const [sku] of candidateSkus) {
+      const existingBoxes = skuBoxes.get(sku);
+      if (!existingBoxes || existingBoxes.length < 2) continue;
+      const refPartIdx = stepIndices.find((i) => parts[i].sku === sku);
+      if (refPartIdx === undefined) continue;
+      const refLayerY = parts[refPartIdx].layerY;
+
+      const simPlaced = new Set<number>(placedInStep);
+      const simCluster: WorldBox[] = [...existingBoxes];
+      const stragglers: number[] = [];
+      let tooManyRemaining = false;
+
+      while (true) {
+        const eligible = getEligibleCandidates(simPlaced);
+        let addedAny = false;
+        for (const idx of eligible) {
+          if (simPlaced.has(idx)) continue;
+          if (cameraOccludedSet && cameraOccludedSet.has(idx) !== cameraOccludedSet.has(anchor)) continue;
+          const cand = parts[idx];
+          if (cand.sku !== sku) continue;
+          if (Math.abs(cand.layerY - refLayerY) > 4) continue;
+          if (classifySameSkuPattern(cand.box, simCluster, modelBounds) !== 'structured') continue;
+
+          const candSpan = Math.max(
+            20,
+            cand.box.max[0] - cand.box.min[0],
+            cand.box.max[2] - cand.box.min[2],
+          );
+          const maxAdjGap = Math.max(22, candSpan * 0.6);
+          let minGap = Infinity;
+          for (const b of simCluster) {
+            const gx = axisGap(cand.box.min[0], cand.box.max[0], b.min[0], b.max[0]);
+            const gz = axisGap(cand.box.min[2], cand.box.max[2], b.min[2], b.max[2]);
+            const g = Math.hypot(gx, gz);
+            if (g < minGap) minGap = g;
+          }
+          if (minGap > maxAdjGap) continue;
+
+          stragglers.push(idx);
+          simPlaced.add(idx);
+          simCluster.push(cand.box);
+          addedAny = true;
+          if (stragglers.length > 2) {
+            tooManyRemaining = true;
+            break;
+          }
+        }
+        if (tooManyRemaining || !addedAny) break;
+      }
+
+      if (tooManyRemaining || stragglers.length === 0) continue;
+      if (stepIndices.length + stragglers.length > maxParts + 2) continue;
+      if (spentBudget + stragglers.length * 0.45 > budget + 1.0 + 1e-6) continue;
+
+      let simBounds = stepBounds;
+      let maxSelfSpan = 0;
+      for (const idx of stragglers) {
+        const b = parts[idx].box;
+        simBounds = expandBoundsWithBox(simBounds, b);
+        maxSelfSpan = Math.max(maxSelfSpan, b.max[0] - b.min[0], b.max[2] - b.min[2]);
+      }
+      const nextSpan = Math.max(
+        simBounds.max[0] - simBounds.min[0],
+        simBounds.max[2] - simBounds.min[2],
+      );
+      const graceFootprintLimit = Math.max(structuredMaxFootprint + 44, maxSelfSpan + 80);
+      if (nextSpan > graceFootprintLimit) continue;
+
+      for (const idx of stragglers) {
+        const p = parts[idx];
+        stepIndices.push(idx);
+        placedInStep.add(idx);
+        spentBudget += 0.45;
+        stepBounds = expandBoundsWithBox(stepBounds, p.box);
+        skuCounts.set(sku, (skuCounts.get(sku) ?? 0) + 1);
+        existingBoxes.push(p.box);
+      }
+    }
+  }
+
   return stepIndices;
 }
 

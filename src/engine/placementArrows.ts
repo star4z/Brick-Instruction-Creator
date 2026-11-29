@@ -2029,6 +2029,7 @@ interface NoticeabilityCandidate {
   contacts: ContactSummary;
   isLateral: boolean;
   isCoaxialOrLateral: boolean;
+  occlusion: number;
   colorCamouflageOnly: boolean;
   extraHosts?: PlacementPartInput[];
 }
@@ -2370,10 +2371,12 @@ function computeSubsequentStepOffsets(
     const minHoriz = Math.min(s[0], s[2]);
     const height = s[1];
 
+    const isStudDrivenVertical = contacts.studPullDir !== null && Math.abs(contacts.studPullDir[1]) >= 0.94;
     const isStudDrivenLateral = contacts.studPullDir !== null && Math.abs(contacts.studPullDir[1]) < 0.94;
     const isLateral =
       isStudDrivenLateral ||
-      (contacts.lateralCount > 0 &&
+      (!isStudDrivenVertical &&
+        contacts.lateralCount > 0 &&
         !contacts.supportedFromBelow &&
         !contacts.supportedFromAbove);
     const isCoaxialOrLateral = isLateral || contacts.verticalCoaxial || contacts.horizontalCoaxial;
@@ -2464,11 +2467,61 @@ function computeSubsequentStepOffsets(
     const score = nonColorScore + colorScore;
     if (score >= 1.5) {
       const colorCamouflageOnly = colorScore > 0 && nonColorScore < 1.5;
-      candidates.push({ part, score, contacts, isLateral, isCoaxialOrLateral, colorCamouflageOnly, extraHosts });
+      candidates.push({ part, score, contacts, isLateral, isCoaxialOrLateral, occlusion, colorCamouflageOnly, extraHosts });
     }
   }
 
   if (candidates.length === 0) return {};
+
+  // Peer-group consistency (official manual craft):
+  // Never cherry-pick a random subset of identical non-lateral, non-heavily-occluded parts
+  // in the same step (e.g. floating 2 of 7 identical grille tiles or 1 of 2 identical hinges
+  // while their identical twins sit flat). Lateral/coaxial insertions and heavily occluded
+  // parts (>= 45% hidden) remain individually eligible.
+  const HEAVY_OCCLUSION_THRESHOLD = 0.45;
+  const candidateById = new Map<string, NoticeabilityCandidate>(candidates.map((c) => [c.part.id, c]));
+  const stepPartsBySku = new Map<string, PlacementPartInput[]>();
+  for (const part of step.parts) {
+    if (!part.sku) continue;
+    const peerKey = `${part.sku}|${part.rgb[0]},${part.rgb[1]},${part.rgb[2]}`;
+    let group = stepPartsBySku.get(peerKey);
+    if (!group) {
+      group = [];
+      stepPartsBySku.set(peerKey, group);
+    }
+    group.push(part);
+  }
+  const suppressedPeerIds = new Set<string>();
+  for (const peers of stepPartsBySku.values()) {
+    if (peers.length < 2) continue;
+    const normalPeers = peers.filter((p) => {
+      const cand = candidateById.get(p.id);
+      return !cand || (!cand.isCoaxialOrLateral && cand.occlusion < HEAVY_OCCLUSION_THRESHOLD);
+    });
+    if (normalPeers.length < 2) continue;
+    if (normalPeers.length > MAX_SUBSEQUENT_STEP_OFFSETS) {
+      for (const p of normalPeers) suppressedPeerIds.add(p.id);
+      continue;
+    }
+    // normalPeers.length === 2: suppress touching twins or asymmetric 1-of-2 candidates
+    const [pA, pB] = normalPeers;
+    if (
+      boxesWithinMargin(pA.box, pB.box, CONTACT_EPS) ||
+      !candidateById.has(pA.id) ||
+      !candidateById.has(pB.id)
+    ) {
+      suppressedPeerIds.add(pA.id);
+      suppressedPeerIds.add(pB.id);
+    }
+  }
+  if (suppressedPeerIds.size > 0) {
+    for (let i = candidates.length - 1; i >= 0; i--) {
+      if (suppressedPeerIds.has(candidates[i].part.id)) {
+        candidates.splice(i, 1);
+      }
+    }
+    if (candidates.length === 0) return {};
+  }
 
   // Sort highest noticeability need first (mandatory lateral/coaxial insertions lead;
   // through-shafts resolve before their opposite-side retaining collars)

@@ -1014,5 +1014,69 @@ describe('dynamicStepSizer', () => {
     expect(selected).not.toContain(2);
     expect(selected).not.toContain(3);
   });
+
+  it('absorbs 1–2 trailing adjacent structured same-SKU stragglers instead of leaving a lone tile for a later step (IMG_0501)', () => {
+    // Mirrors Front Roof Step 12: 1x 4x4 plate + 2x 1x2 hinges + 8x contiguous 1x2 grille tiles
+    // With cognitive budget 8.0, the main loop places 1 plate + 2 hinges + 7 grille tiles (spent ~7.6),
+    // leaving 1 lone adjacent grille tile; straggler completion absorbs that 8th tile cleanly.
+    const parts: DynamicPartDescriptor[] = [
+      makePart(0, '3031', 0, makeBox(0, 12, 120, 80, 8, 80)),        // 1x black 4x4 plate (anchor, z=80..160)
+      makePart(1, '3938', 0, makeBox(-20, 12, 170, 20, 8, 20)),      // 2x black 1x2 hinges (z=160..180)
+      makePart(2, '3938', 0, makeBox(20, 12, 170, 20, 8, 20)),
+      // 8x contiguous LBG 1x2 grille tiles (2 columns x 4 rows directly adjacent to the plate, z=0..80)
+      ...Array.from({ length: 8 }, (_, k) =>
+        makePart(3 + k, '2412b', 71, makeBox(k % 2 === 0 ? -20 : 20, 12, 70 - Math.floor(k / 2) * 20, 40, 8, 20)),
+      ),
+    ];
+    const modelBounds = makeBox(0, 12, 100, 120, 32, 360);
+    const builtBounds = makeBox(0, 4, 100, 120, 8, 360);
+
+    const picked = selectDynamicStepIndices({
+      anchor: 0,
+      parts,
+      getEligibleCandidates: (placedInStep) =>
+        parts.map((p) => p.index).filter((i) => !placedInStep.has(i)),
+      modelBounds,
+      builtBounds,
+      activeCam: DEFAULT_STUDIO_CAMERA,
+      isFirstStep: false,
+      totalPartsInScope: 40,
+    });
+
+    const pickedGrilles = picked.filter((i) => parts[i].partId === '2412b');
+    // All 8 contiguous grille tiles must be included together — never 7 + 1 orphan!
+    expect(pickedGrilles).toHaveLength(8);
+  });
+
+  it('does not absorb remaining same-SKU pieces when 3+ remain (avoids bloating steps)', () => {
+    // 1x anchor plate + 2x hinges + 11x contiguous grille tiles (mixed step hits budget with >= 3 grilles left)
+    const parts: DynamicPartDescriptor[] = [
+      makePart(0, '3031', 0, makeBox(0, 12, 120, 80, 8, 80)),
+      makePart(1, '3938', 0, makeBox(-20, 12, 170, 20, 8, 20)),
+      makePart(2, '3938', 0, makeBox(20, 12, 170, 20, 8, 20)),
+      ...Array.from({ length: 11 }, (_, k) =>
+        makePart(3 + k, '2412b', 71, makeBox(k % 2 === 0 ? -20 : 20, 12, 70 - Math.floor(k / 2) * 20, 40, 8, 20)),
+      ),
+    ];
+    const modelBounds = makeBox(0, 12, 100, 120, 32, 360);
+    const builtBounds = makeBox(0, 4, 100, 120, 8, 360);
+
+    const picked = selectDynamicStepIndices({
+      anchor: 0,
+      parts,
+      getEligibleCandidates: (placedInStep) =>
+        parts.map((p) => p.index).filter((i) => !placedInStep.has(i)),
+      modelBounds,
+      builtBounds,
+      activeCam: DEFAULT_STUDIO_CAMERA,
+      isFirstStep: false,
+      totalPartsInScope: 40,
+    });
+
+    const pickedGrilles = picked.filter((i) => parts[i].partId === '2412b');
+    // Since >= 3 grilles remain after budget cutoff, do not dump all 11 into the mixed step
+    expect(pickedGrilles.length).toBeGreaterThanOrEqual(5);
+    expect(pickedGrilles.length).toBeLessThanOrEqual(8);
+  });
 });
 
