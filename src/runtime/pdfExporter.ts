@@ -53,6 +53,7 @@ export interface PdfExporterDeps {
   getSubmodelThumb: (...args: any[]) => any;
   getThemeForPage: (...args: any[]) => any;
   measureRotationCueBadgeCanvas: (...args: any[]) => any;
+  releaseStudioTransientBuffers?: () => void;
   renderCoverHeroSnapshot: (...args: any[]) => any;
   renderMinifigExplodedDiagram: (...args: any[]) => any;
   renderMinifigOneToOne: (...args: any[]) => any;
@@ -93,6 +94,7 @@ export function createPdfExporter(deps: PdfExporterDeps) {
     getSubmodelThumb,
     getThemeForPage,
     measureRotationCueBadgeCanvas,
+    releaseStudioTransientBuffers,
     renderCoverHeroSnapshot,
     renderMinifigExplodedDiagram,
     renderMinifigOneToOne,
@@ -120,6 +122,13 @@ function resolveRenderDrawable(entry: any) {
   if (!entry) return Promise.resolve(null);
   if (isRenderEntryUsable(entry)) return Promise.resolve(entry.canvas);
   return entry.url ? loadImgPromise(entry.url) : Promise.resolve(null);
+}
+
+function releaseTransientCanvas(entry: any) {
+  if (entry && entry.canvas && !entry.canvas.isConnected) {
+    entry.canvas.width = 0;
+    entry.canvas.height = 0;
+  }
 }
 
 function drawContain(ctx: any, img: any, x: any, y: any, w: any, h: any) {
@@ -2148,6 +2157,7 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
           const subImgPdf = await resolveRenderDrawable(subSnapPdf);
           const imgAvailH = Math.max(16, pdfCallBox.y + pdfCallBox.h - cPad - imgTopY);
           drawContain(ctx, subImgPdf, pdfCallBox.x + cPad, imgTopY, Math.max(16, pdfCallBox.w - cPad * 2), imgAvailH);
+          releaseTransientCanvas(subSnapPdf);
         }
         if (shouldShowCoaxialPositionCallout(step, {
           showSizeGuides: state.showSizeGuides,
@@ -2195,6 +2205,7 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
           wordless,
         );
       }
+      releaseTransientCanvas(renderedStepSnap);
 
       if (mf1CardInfo) {
         const { mf1, cardPad, headerH, mfHeaderLabel, cardW, cardH, cardX, cardY, cardRadius } = mf1CardInfo;
@@ -2366,8 +2377,14 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
   const searchableText = Array.from(searchableSet);
 
   const jpegQuality = page.kind === 'cover' ? 0.94 : 0.92;
-  const dataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
-  const b64 = dataUrl.split(',')[1];
+  let dataUrl = '';
+  try {
+    dataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+  const b64 = dataUrl.split(',')[1] || '';
   const binStr = atob(b64);
   const bytes = new Uint8Array(binStr.length);
   for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
@@ -2388,6 +2405,8 @@ async function runPdfExport(pagesToExport: any) {
   progWrap.classList.remove('hidden');
   readyWrap.classList.add('hidden');
   try {
+    // Recover snapshotEngine WebGL context upfront if iOS Safari evicted it or pagehide disposed it.
+    snapshotEngine?.ensureContext?.();
     const jpegPages: any[] = [];
     let firstPreviewDataUrl = '';
     const bookmarks: any[] = [];
@@ -2408,6 +2427,9 @@ async function runPdfExport(pagesToExport: any) {
       }
       const pgDims = computePdfPagePixelDimensions(pageWpt, pageHpt, pg.kind);
       const rendered = await renderPageToJpegBytes(pg, pgDims.width, pgDims.height, pageWpt, pageHpt);
+      if ((pg.kind === 'cover' || pg.kind === 'complete') && state.stepLighting !== 'studio') {
+        releaseStudioTransientBuffers?.();
+      }
       if (i === 0 && rendered.dataUrl) firstPreviewDataUrl = rendered.dataUrl;
       // Drop base64 dataUrl on pages after page 0 to cut peak RAM in half
       jpegPages.push({

@@ -224,18 +224,19 @@ function bindHeroCameraInteractions(page: any) {
         ctx2d.imageSmoothingQuality = interactive ? 'low' : 'high';
         ctx2d.drawImage(rendered, 0, 0, rendered.width, rendered.height, 0, 0, liveSize.width, liveSize.height);
       }
-    } else if (snapshotEngine.gl) {
+    } else if (snapshotEngine.ensureContext()) {
       snapshotEngine.draw(info.mesh, targetSize.width, targetSize.height, curAz, curEl, safeZoom, 0, {
         tightFit: true,
         heroShading: true,
         lineAlpha: 0.32,
         ...(interactive ? { outlineLineWeight: 'light', highlightLineWeight: 'light', boldLines: false } : {}),
       });
-      if (snapshotCanvas.width > 0 && snapshotCanvas.height > 0) {
+      const snapCv = snapshotEngine.canvas || snapshotCanvas;
+      if (snapCv && snapCv.width > 0 && snapCv.height > 0) {
         ctx2d.clearRect(0, 0, liveSize.width, liveSize.height);
         ctx2d.imageSmoothingEnabled = true;
         ctx2d.imageSmoothingQuality = interactive ? 'low' : 'high';
-        ctx2d.drawImage(snapshotCanvas, 0, 0, snapshotCanvas.width, snapshotCanvas.height, 0, 0, liveSize.width, liveSize.height);
+        ctx2d.drawImage(snapCv, 0, 0, snapCv.width, snapCv.height, 0, 0, liveSize.width, liveSize.height);
       }
     }
   };
@@ -459,7 +460,7 @@ function bindStepPageInteractions(page: any) {
             ctx2d.imageSmoothingQuality = interactive ? 'low' : 'high';
             ctx2d.drawImage(rendered, 0, 0, rendered.width, rendered.height, 0, 0, liveSize.width, liveSize.height);
           }
-        } else if (snapshotEngine.gl) {
+        } else if (snapshotEngine.ensureContext()) {
           const stepDrawOpts = interactive
             ? { ...(liveDrawOpts || {}), outlineLineWeight: 'light', highlightLineWeight: 'light', boldLines: false }
             : liveDrawOpts;
@@ -478,11 +479,12 @@ function bindStepPageInteractions(page: any) {
             info.liveW = liveSize.width;
             info.liveH = liveSize.height;
           }
-          if (snapshotCanvas.width > 0 && snapshotCanvas.height > 0) {
+          const snapCv = snapshotEngine.canvas || snapshotCanvas;
+          if (snapCv && snapCv.width > 0 && snapCv.height > 0) {
             ctx2d.clearRect(0, 0, liveSize.width, liveSize.height);
             ctx2d.imageSmoothingEnabled = true;
             ctx2d.imageSmoothingQuality = interactive ? 'low' : 'high';
-            ctx2d.drawImage(snapshotCanvas, 0, 0, snapshotCanvas.width, snapshotCanvas.height, 0, 0, liveSize.width, liveSize.height);
+            ctx2d.drawImage(snapCv, 0, 0, snapCv.width, snapCv.height, 0, 0, liveSize.width, liveSize.height);
           }
         }
         positionStepAttachmentStarburst(info.step.id, info, document.getElementById('pageFrame'));

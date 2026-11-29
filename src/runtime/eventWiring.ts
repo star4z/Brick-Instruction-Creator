@@ -3336,9 +3336,10 @@ function openInteractiveHtmlPreview(htmlDoc: string, fileName: string) {
     deps.setActiveLiveEngine(null);
   }
   try { deps.getStudioPhotoEngine()?.releaseTransientBuffers?.(); } catch (_: any) {}
-  if (snapshotCanvas) {
-    snapshotCanvas.width = 1;
-    snapshotCanvas.height = 1;
+  const snapCv = snapshotEngine?.canvas || snapshotCanvas;
+  if (snapCv) {
+    snapCv.width = 1;
+    snapCv.height = 1;
   }
   const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
   const blobUrl = URL.createObjectURL(blob);
@@ -3564,10 +3565,15 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
           accent: theme.accent,
           ...extraOpts,
         });
-        if (!fbCtx || !fbCanvas || !snapshotCanvas) return snap?.url || '';
+        const srcCv = snap?.canvas || snapshotEngine?.canvas || snapshotCanvas;
+        if (!fbCtx || !fbCanvas || !srcCv) return snap?.url || '';
         fbCtx.fillStyle = theme.bg || '#ffffff';
         fbCtx.fillRect(0, 0, fbCanvas.width, fbCanvas.height);
-        fbCtx.drawImage(snapshotCanvas, 0, 0, fbCanvas.width, fbCanvas.height);
+        fbCtx.drawImage(srcCv, 0, 0, fbCanvas.width, fbCanvas.height);
+        if (snap?.canvas && !snap.canvas.isConnected) {
+          snap.canvas.width = 0;
+          snap.canvas.height = 0;
+        }
         return fbCanvas.toDataURL('image/jpeg', 0.78);
       } catch (_: any) {
         return '';
@@ -7007,9 +7013,10 @@ window.addEventListener('pagehide', () => {
       deps.getStudioPhotoEngine().releaseTransientBuffers?.();
     }
   } catch (_: any) {}
-  if (snapshotCanvas) {
-    snapshotCanvas.width = 1;
-    snapshotCanvas.height = 1;
+  const snapCv = snapshotEngine?.canvas || snapshotCanvas;
+  if (snapCv) {
+    snapCv.width = 1;
+    snapCv.height = 1;
   }
 });
 

@@ -181,9 +181,14 @@ export function computeMinifigDiagramRenderSize(input: MinifigDiagramRenderSizeI
   if (mode === 'pdf') {
     const maxEdge = Math.min(DEFAULT_PDF_MAX_EDGE, gpuLimit);
     if (input.kind === 'exploded') {
-      const w = Math.max(2000, Math.round((input.targetWidth || 1200) * 1.65));
-      const h = Math.max(1380, Math.round((input.targetHeight || 840) * 1.65));
-      return clampRenderDimensions(w, h, maxEdge, DEFAULT_PDF_MAX_PIXELS, 360);
+      const isDenseGrid = input.slotCount >= 5 && !isLarge;
+      const minW = isDenseGrid ? 1100 : 2000;
+      const minH = isDenseGrid ? 780 : 1380;
+      const scale = isDenseGrid ? 1.5 : 1.65;
+      const maxPixels = isDenseGrid ? 2_200_000 : DEFAULT_PDF_MAX_PIXELS;
+      const w = Math.max(minW, Math.round((input.targetWidth || 1200) * scale));
+      const h = Math.max(minH, Math.round((input.targetHeight || 840) * scale));
+      return clampRenderDimensions(w, h, maxEdge, maxPixels, 360);
     }
     const w = Math.max(900, Math.round((input.targetWidth || 560) * 1.65));
     const h = Math.max(1160, Math.round((input.targetHeight || 740) * 1.65));

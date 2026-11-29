@@ -172,6 +172,18 @@ describe('stepRenderResolution', () => {
     expect(dense8.width).toBeGreaterThanOrEqual(1500);
     expect(dense8.height).toBeGreaterThanOrEqual(1050);
     expect(dense8.width * dense8.height * 8).toBeLessThanOrEqual(20_000_000);
+
+    // Dense 8-slot minifigure grid in PDF mode also stays bounded for iOS Safari canvas memory safety
+    const dense8Pdf = computeMinifigDiagramRenderSize({
+      kind: 'exploded',
+      slotCount: 8,
+      targetWidth: 740,
+      targetHeight: 1050,
+      mode: 'pdf',
+      gpuMaxDim: 2048,
+    });
+    expect(dense8Pdf.width).toBeGreaterThanOrEqual(1000);
+    expect(dense8Pdf.width * dense8Pdf.height).toBeLessThanOrEqual(2_210_000);
   });
 
   it('clamps render dimensions while preserving aspect ratio', () => {

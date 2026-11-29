@@ -122,7 +122,6 @@ export function createLibraryAndStorage(deps: Record<string, any>) {
     returnToImportWizard,
     runInteractiveHtmlPreview,
     showToast,
-    snapshotCanvas,
     snapshotEngine,
     state,
     submodelThumbCache,
@@ -1280,7 +1279,7 @@ function drawLibPartMesh(mesh: any, size: any, az: any, el: any, style = getLibR
       outlineLineWeight: style.outlineLineWeight,
       lineAlpha: style.starkBlackOutlines ? 1.0 : 0.52,
     });
-    return snapshotCanvas;
+    return snapshotEngine.canvas;
   }
   snapshotEngine.draw(mesh, size, size, az, el, 1.0, 0, {
     tightFit: true,
@@ -1289,7 +1288,7 @@ function drawLibPartMesh(mesh: any, size: any, az: any, el: any, style = getLibR
     starkBlackOutlines: style.starkBlackOutlines,
     outlineLineWeight: style.outlineLineWeight,
   });
-  return snapshotCanvas;
+  return snapshotEngine.canvas;
 }
 
 function renderPartPreviewDataUrl(partId: any, colorId: any, size = LIB_THUMB_SIZE, az = 38, el = 24) {

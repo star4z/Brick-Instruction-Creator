@@ -140,6 +140,8 @@ export class WebGLBrickEngine {
   uploadedMesh: RuntimeMeshBuffers | null = null;
   glTextures: Map<string, WebGLTexture> = new Map();
   maxDim: number;
+  private maxDimCap: number;
+  private contextLossBoundCanvas: HTMLCanvasElement | null = null;
   anisoExt: EXT_texture_filter_anisotropic | null = null;
   maxAniso = 1;
   triProg: WebGLProgram | null = null;
@@ -176,23 +178,55 @@ export class WebGLBrickEngine {
   emptyTex: WebGLTexture | null = null;
   constructor(canvas: HTMLCanvasElement, maxDimCap = 4096) {
     this.canvas = canvas;
+    this.maxDimCap = maxDimCap || 4096;
     this.uploadedMesh = null;
     this.glTextures = new Map();
     this.maxDim = Math.max(1024, Math.min(2048, maxDimCap || 2048));
     this.anisoExt = null;
     this.maxAniso = 1;
+    this.initContext(canvas);
+  }
+  ensureContext(): boolean {
+    if (this.gl && (typeof this.gl.isContextLost !== 'function' || !this.gl.isContextLost())) {
+      return true;
+    }
+    if (this.canvas && this.initContext(this.canvas)) {
+      return true;
+    }
+    // Offscreen canvases (like snapshotEngine) that were disposed on pagehide or evicted by iOS Safari
+    // often return the same permanently-lost context on the old element; recreate a fresh offscreen canvas.
+    if (typeof document !== 'undefined' && (!this.canvas || !this.canvas.isConnected)) {
+      const freshCanvas = document.createElement('canvas');
+      this.canvas = freshCanvas;
+      return this.initContext(freshCanvas);
+    }
+    return false;
+  }
+  private initContext(canvas: HTMLCanvasElement): boolean {
+    this.uploadedMesh = null;
+    this.glTextures.clear();
+    this.anisoExt = null;
+    this.maxAniso = 1;
     const gl = canvas.getContext('webgl', { antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'default' });
     if (!gl || (typeof gl.isContextLost === 'function' && gl.isContextLost())) {
       this.gl = null;
-      return;
+      return false;
     }
     this.gl = gl;
-    canvas.addEventListener('webglcontextlost', (e) => {
-      e.preventDefault();
-      this.uploadedMesh = null;
-      this.glTextures.clear();
-    }, false);
-    const safeCap = Math.max(1024, Math.min(4096, Math.floor(maxDimCap || 4096)));
+    if (this.contextLossBoundCanvas !== canvas) {
+      this.contextLossBoundCanvas = canvas;
+      canvas.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        this.uploadedMesh = null;
+        this.glTextures.clear();
+      }, false);
+      canvas.addEventListener('webglcontextrestored', () => {
+        if (this.canvas === canvas) {
+          this.initContext(canvas);
+        }
+      }, false);
+    }
+    const safeCap = Math.max(1024, Math.min(4096, Math.floor(this.maxDimCap || 4096)));
     try {
       const vp = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
       const rb = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 2048;
@@ -404,7 +438,7 @@ export class WebGLBrickEngine {
     this.condProg = lnk(vsCondLine, fsLine);
     if (!this.triProg || !this.texProg || !this.lineProg || !this.condProg) {
       this.gl = null;
-      return;
+      return false;
     }
     this.loc = {
       tMVP: gl.getUniformLocation(this.triProg, 'uMVP'),
@@ -464,6 +498,7 @@ export class WebGLBrickEngine {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
     }
+    return true;
   }
   getOrCreateGlTexture(texKey: string): WebGLTexture | null {
     const gl = this.gl;
@@ -621,9 +656,11 @@ export class WebGLBrickEngine {
     );
   }
   draw(mesh: RuntimeMeshBuffers, w: number, h: number, azDeg: number, elDeg: number, zoom = 1, fixedHalfH = 0, drawOpts: WebGLDrawOptions | null = null): Float32Array | null {
-    const gl = this.gl;
     const hasTexDraws = Boolean(mesh.texDraws && mesh.texDraws.length > 0);
-    if (!gl || gl.isContextLost() || (mesh.triPos.length === 0 && !hasTexDraws)) return null;
+    if (mesh.triPos.length === 0 && !hasTexDraws) return null;
+    if (!this.ensureContext()) return null;
+    const gl = this.gl;
+    if (!gl || gl.isContextLost()) return null;
     const clamped = clampRenderDimensions(w, h, this.maxDim || 2048, (this.maxDim || 2048) * (this.maxDim || 2048), 32);
     const dw = clamped.width;
     const dh = clamped.height;

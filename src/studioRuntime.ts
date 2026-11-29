@@ -675,6 +675,10 @@ function clearMinifigDiagramCaches() {
 }
 
 function getStudioPhotoEngine() {
+  if (studioPhotoEngine && !studioPhotoEngine.isAvailable()) {
+    try { studioPhotoEngine.dispose(); } catch (_: any) {}
+    studioPhotoEngine = null;
+  }
   if (!studioPhotoEngine) {
     try {
       studioPhotoEngine = new StudioPhotoRenderer(undefined, {
@@ -714,8 +718,9 @@ function getPliThumbInfo(part: any): { url: string; projW: number; projH: number
     : null;
   let projW: number;
   let projH: number;
+  let mvp: Float32Array | null;
   if (spec) {
-    snapshotEngine.draw(mesh, spec.canvasW, spec.canvasH, PLI_THUMB_AZ, PLI_THUMB_EL, 1.0, 0, {
+    mvp = snapshotEngine.draw(mesh, spec.canvasW, spec.canvasH, PLI_THUMB_AZ, PLI_THUMB_EL, 1.0, 0, {
       tightFit: true,
       ...(sb ? { outlineLineWeight: outW } : {}),
       unlit,
@@ -725,17 +730,19 @@ function getPliThumbInfo(part: any): { url: string; projW: number; projH: number
   } else {
     const def = resolvePart(part.p);
     const est = estimateBoxProjectedExtents(def.sx || 1, def.h || 24, def.sz || 1, PLI_THUMB_AZ, PLI_THUMB_EL, PLI_THUMB_MARGIN_FACTOR);
-    snapshotEngine.draw(mesh, 420, 420, PLI_THUMB_AZ, PLI_THUMB_EL, 1.08, 0, { ...(sb ? { outlineLineWeight: outW } : {}), unlit });
+    mvp = snapshotEngine.draw(mesh, 420, 420, PLI_THUMB_AZ, PLI_THUMB_EL, 1.08, 0, { ...(sb ? { outlineLineWeight: outW } : {}), unlit });
     projW = est.projW;
     projH = est.projH;
   }
-  const url = snapshotCanvas.toDataURL('image/png');
-  if (pliThumbCache.size > 360) {
-    pliThumbCache.clear();
-    pliThumbMetricsCache.clear();
+  const url = mvp ? snapshotEngine.canvas.toDataURL('image/png') : '';
+  if (mvp && url) {
+    if (pliThumbCache.size > 360) {
+      pliThumbCache.clear();
+      pliThumbMetricsCache.clear();
+    }
+    pliThumbCache.set(key, url);
+    pliThumbMetricsCache.set(key, { projW, projH });
   }
-  pliThumbCache.set(key, url);
-  pliThumbMetricsCache.set(key, { projW, projH });
   return { url, projW, projH };
 }
 
@@ -758,10 +765,12 @@ function getBomPartThumb(part: any, colSpan = 1, rowSpan = 1) {
   const rh = Math.max(200, Math.round((basePx * rs) / maxSpan));
   const samplePart = normalizeCompositeThumbPart(part, (pid: any) => resolvePart(pid).name, computeWorldBox as any);
   const mesh = buildMeshBuffers([], [samplePart], { highlightNew:false, fadePrev:false, showArrows:false, accent:'#1a73e8', starkBlackOutlines: sb });
-  snapshotEngine.draw(mesh, rw, rh, 32, 22, 1.04, 0, { tightFit: true, outlineLineWeight: outW, unlit });
-  const url = snapshotCanvas.toDataURL('image/png');
-  if (pliThumbCache.size > 360) pliThumbCache.clear();
-  pliThumbCache.set(key, url);
+  const mvp = snapshotEngine.draw(mesh, rw, rh, 32, 22, 1.04, 0, { tightFit: true, outlineLineWeight: outW, unlit });
+  const url = mvp ? snapshotEngine.canvas.toDataURL('image/png') : '';
+  if (mvp && url) {
+    if (pliThumbCache.size > 360) pliThumbCache.clear();
+    pliThumbCache.set(key, url);
+  }
   return url;
 }
 
@@ -815,7 +824,7 @@ function renderSnapshot(prev: any, next: any, az: any, el: any, w: any, h: any, 
   }
   const drawOpts = lightingMode === 'none' ? { ...(opts || {}), unlit: true } : opts;
   const mvp = snapshotEngine.draw(mesh, w, h, az, el, zoom, opts?.fixedHalfH || 0, drawOpts);
-  const captured = captureOffscreenCanvas(snapshotCanvas);
+  const captured = captureOffscreenCanvas(snapshotEngine.canvas);
   return createCanvasRenderResult(captured, {
     mesh,
     mvp,
@@ -832,7 +841,7 @@ function renderMeshSnapshot(mesh: any, az: any, el: any, w: any, h: any, zoom: a
   }
   const drawOpts = lightingMode === 'none' ? { ...(opts || {}), unlit: true } : opts;
   const mvp = snapshotEngine.draw(mesh, w, h, az, el, zoom, opts?.fixedHalfH || 0, drawOpts);
-  const captured = captureOffscreenCanvas(snapshotCanvas);
+  const captured = captureOffscreenCanvas(snapshotEngine.canvas);
   return createCanvasRenderResult(captured, {
     mesh,
     mvp,
@@ -851,9 +860,11 @@ function drawSupersampledMeshToCtx(ctx: any, mesh: any, dstX: any, dstY: any, ds
     Math.max(48, Math.round(Math.min(dstW, dstH))),
   );
   const mvp = snapshotEngine.draw(mesh, ss.width, ss.height, az, el, zoom, fixedHalfH, drawOpts);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(snapshotCanvas, 0, 0, snapshotCanvas.width, snapshotCanvas.height, dstX, dstY, dstW, dstH);
+  if (mvp && snapshotEngine.canvas.width > 0 && snapshotEngine.canvas.height > 0) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(snapshotEngine.canvas, 0, 0, snapshotEngine.canvas.width, snapshotEngine.canvas.height, dstX, dstY, dstW, dstH);
+  }
   return mvp;
 }
 
@@ -996,11 +1007,13 @@ function renderCoverHeroSnapshot(parts: any, az: any, el: any, zoom: any, target
 
     cctx.imageSmoothingEnabled = true;
     cctx.imageSmoothingQuality = 'high';
-    cctx.drawImage(snapshotCanvas, 0, 0, rw, rh);
+    if (mvp && snapshotEngine.canvas.width > 0 && snapshotEngine.canvas.height > 0) {
+      cctx.drawImage(snapshotEngine.canvas, 0, 0, rw, rh);
+    }
   }
 
   const out = createCanvasRenderResult(comp, { mesh, mvp, w: rw, h: rh });
-  coverHeroCache.set(cacheKey, out);
+  if (mvp) coverHeroCache.set(cacheKey, out);
   return out;
 }
 
@@ -1031,13 +1044,13 @@ function renderMinifigOneToOne(parts: any, pagePxH: any, pageHIn: any, maxPxW: a
   const aspect = layout.worldSpanW / Math.max(1, layout.worldSpanH);
   const rh = Math.max(240, Math.min(960, Math.round(layout.displayPxH * 3.0)));
   const rw = Math.max(140, Math.round(rh * aspect));
-  snapshotEngine.draw(mesh, rw, rh, 0, 0, 1.0, layout.fixedHalfH, {
+  const mvp = snapshotEngine.draw(mesh, rw, rh, 0, 0, 1.0, layout.fixedHalfH, {
     ...(sb ? { starkBlackOutlines: true, outlineLineWeight: outW } : {}),
     unlit,
   });
-  const captured = captureOffscreenCanvas(snapshotCanvas);
+  const captured = captureOffscreenCanvas(snapshotEngine.canvas);
   const out = createCanvasRenderResult(captured, { ...layout, w: captured.width, h: captured.height });
-  minifigOneToOneCache.set(cacheKey, out);
+  if (mvp) minifigOneToOneCache.set(cacheKey, out);
   return out;
 }
 
@@ -1306,7 +1319,7 @@ function renderMinifigExplodedDiagram(step: any, cam: any, w: any, h: any, theme
   }
 
   const out = createCanvasRenderResult(comp, { w: rw, h: rh, plan });
-  minifigDiagramCache.set(cacheKey, out);
+  if (stackMvp || figMvp) minifigDiagramCache.set(cacheKey, out);
   return out;
 }
 
@@ -1389,9 +1402,11 @@ function renderMinifigSequentialStage(step: any, stage: any, plan: any, cam: any
   }
 
   // 2. Composite crisp supersampled WebGL minifigure stage
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(snapshotCanvas, 0, 0, snapshotCanvas.width, snapshotCanvas.height, figX, figY, figW, figH);
+  if (stageMvp && snapshotEngine.canvas.width > 0 && snapshotEngine.canvas.height > 0) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(snapshotEngine.canvas, 0, 0, snapshotEngine.canvas.width, snapshotEngine.canvas.height, figX, figY, figW, figH);
+  }
 
   // 3. Crisp official LEGO cyan-blue assembly arrows
   const blueColor = darkBg ? '#38bdf8' : '#0088ce';
@@ -2038,8 +2053,10 @@ function getSubmodelThumb(subObj: any, w = 220, h = 150) {
   const k = `${subObj.id || subObj.name}_${w}x${h}${unlit ? '_u' : ''}`;
   if (submodelThumbCache.has(k)) return submodelThumbCache.get(k);
   const snap = renderSnapshot([], subObj.canonicalParts, 38, 28, w, h, 1.0, { highlightNew:false, fadePrev:false, showArrows:false, accent:'#1a73e8', unlit });
-  submodelThumbCache.set(k, snap.url);
-  return snap.url;
+  const url = snap.mvp ? snap.url : '';
+  if (snap.mvp && url) submodelThumbCache.set(k, url);
+  if (snap.canvas && !snap.canvas.isConnected) { snap.canvas.width = 0; snap.canvas.height = 0; }
+  return url;
 }
 function getMinifigThumb(partsList: any, cacheKey: any, az = MINIFIG_BUILD_CAMERA.az, el = MINIFIG_BUILD_CAMERA.el, w = 140, h = 140) {
   if (!partsList?.length) return '';
@@ -2048,8 +2065,10 @@ function getMinifigThumb(partsList: any, cacheKey: any, az = MINIFIG_BUILD_CAMER
   const k = `mf_${cacheKey}_${az}_${el}_${w}x${h}${unlit ? '_u' : ''}`;
   if (submodelThumbCache.has(k)) return submodelThumbCache.get(k);
   const snap = renderSnapshot([], partsList, az, el, w, h, 1.04, { highlightNew:false, fadePrev:false, showArrows:false, accent:'#1a73e8', unlit });
-  submodelThumbCache.set(k, snap.url);
-  return snap.url;
+  const url = snap.mvp ? snap.url : '';
+  if (snap.mvp && url) submodelThumbCache.set(k, url);
+  if (snap.canvas && !snap.canvas.isConnected) { snap.canvas.width = 0; snap.canvas.height = 0; }
+  return url;
 }
 
 function formatPageNumber(num: any, total: any) {
@@ -3417,6 +3436,9 @@ const {
   getSubmodelThumb,
   getThemeForPage,
   measureRotationCueBadgeCanvas,
+  releaseStudioTransientBuffers: () => {
+    try { studioPhotoEngine?.releaseTransientBuffers?.(); } catch (_: any) {}
+  },
   renderCoverHeroSnapshot,
   renderMinifigExplodedDiagram,
   renderMinifigOneToOne,

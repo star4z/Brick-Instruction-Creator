@@ -1316,6 +1316,31 @@ describe('studioRuntime safety checks', () => {
     expect(openBody).toContain('finally {');
     expect(openBody).toContain('setImportAssistantLoading(false)');
   });
+
+  it('auto-recovers lost/disposed WebGLBrickEngine contexts and releases PDF page/transient canvases to prevent blank PDF exports', () => {
+    const runtime = readStudioRuntimeSource();
+    const webglSource = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/webglEngine.ts'), 'utf8');
+    const pdfSource = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/pdfExporter.ts'), 'utf8');
+
+    // WebGLBrickEngine recovers lost/disposed contexts (including fresh offscreen canvas) before drawing
+    expect(webglSource).toContain('ensureContext(): boolean');
+    expect(webglSource).toContain("canvas.addEventListener('webglcontextrestored'");
+    expect(webglSource).toContain("document.createElement('canvas')");
+    const drawIdx = webglSource.indexOf('draw(mesh: RuntimeMeshBuffers');
+    expect(drawIdx).toBeGreaterThan(-1);
+    expect(webglSource.slice(drawIdx, drawIdx + 400)).toContain('if (!this.ensureContext()) return null;');
+
+    // studioRuntime reads live snapshotEngine.canvas (never stale pre-recovery snapshotCanvas)
+    expect(runtime).toContain('captureOffscreenCanvas(snapshotEngine.canvas)');
+    expect(runtime).toContain('studioPhotoEngine && !studioPhotoEngine.isAvailable()');
+
+    // pdfExporter ensures snapshotEngine context upfront and releases page & transient canvases immediately
+    expect(pdfSource).toContain('snapshotEngine?.ensureContext?.()');
+    expect(pdfSource).toContain('releaseTransientCanvas(renderedStepSnap)');
+    expect(pdfSource).toContain('releaseTransientCanvas(subSnapPdf)');
+    expect(pdfSource).toContain('canvas.width = 0;\n    canvas.height = 0;');
+    expect(pdfSource).toContain('releaseStudioTransientBuffers?.()');
+  });
 });
 
 
