@@ -1980,6 +1980,9 @@ function computeFirstStepOffsets(
       : contacts.horizontalCoaxial
         ? contacts.horizontalCoaxialAxis
         : null;
+    if (isAmbiguousDepthThroughShaft(p, coaxialAxis, contacts.coaxialHostIds, seatedRefs)) {
+      continue;
+    }
     const resolved = resolveOffsetAlongAxis(
       p,
       preferred,
@@ -2361,6 +2364,20 @@ function computeSubsequentStepOffsets(
         }
       }
       if (hasDependentSibling || stackedOnSibling) continue;
+    }
+
+    const partCoaxialAxis: 0 | 1 | 2 | null = contacts.verticalCoaxial
+      ? 1
+      : contacts.horizontalCoaxial
+        ? contacts.horizontalCoaxialAxis
+        : null;
+    const hasOppositeCollar = (oppositeCoaxialPartners.get(part.id)?.size ?? 0) > 0;
+    const hostPool = extraHosts ? [...prevParts, ...extraHosts] : prevParts;
+    if (
+      !hasOppositeCollar &&
+      isAmbiguousDepthThroughShaft(part, partCoaxialAxis, contacts.coaxialHostIds, hostPool)
+    ) {
+      continue;
     }
 
     const s = boxSize(part.box);
@@ -2857,6 +2874,45 @@ function hostWrapsShaftPerp(hostBox: PlacementAABB, shaftBox: PlacementAABB, axi
     shaftBox.center[perpB] >= hostBox.min[perpB] + 1.5 &&
     shaftBox.center[perpB] <= hostBox.max[perpB] - 1.5
   );
+}
+
+/**
+ * Returns true when `part` is a headless (unstopped) slender shaft passing coaxially
+ * through its host(s) along `coaxialAxis` and protruding strictly from BOTH ends of
+ * the combined host span. Lifting such a shaft out of its hole with an insertion arrow
+ * hides its seated insertion depth (neither end is flush and there is no head/stop),
+ * so rendering it seated without an arrow makes the required depth immediately clear.
+ */
+function isAmbiguousDepthThroughShaft(
+  part: PlacementPartInput,
+  coaxialAxis: 0 | 1 | 2 | null,
+  coaxialHostIds: ReadonlySet<string>,
+  hostPool: ReadonlyArray<PlacementPartInput>,
+): boolean {
+  if (coaxialAxis === null || coaxialHostIds.size === 0) return false;
+  // Asymmetric headed fasteners (towball pins, stop axles, headed pins) have a physical
+  // stop collar/head that unambiguously determines insertion depth.
+  if (part.headedShaftDir && Math.abs(part.headedShaftDir[coaxialAxis]) >= 0.85) {
+    return false;
+  }
+  if (!isSlenderShaftAlongAxis(part.box, coaxialAxis)) return false;
+
+  let hostMin = Infinity;
+  let hostMax = -Infinity;
+  let foundWrappingHost = false;
+  for (let i = 0; i < hostPool.length; i++) {
+    const h = hostPool[i];
+    if (!coaxialHostIds.has(h.id)) continue;
+    if (!hostWrapsShaftPerp(h.box, part.box, coaxialAxis)) continue;
+    foundWrappingHost = true;
+    if (h.box.min[coaxialAxis] < hostMin) hostMin = h.box.min[coaxialAxis];
+    if (h.box.max[coaxialAxis] > hostMax) hostMax = h.box.max[coaxialAxis];
+  }
+  if (!foundWrappingHost) return false;
+
+  const protrudeNeg = hostMin - part.box.min[coaxialAxis];
+  const protrudePos = part.box.max[coaxialAxis] - hostMax;
+  return protrudeNeg > 3.5 && protrudePos > 3.5;
 }
 
 /**

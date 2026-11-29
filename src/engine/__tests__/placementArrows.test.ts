@@ -497,14 +497,17 @@ describe('placementArrows — LEGO-style automatic placement arrows & offsets', 
   });
 
   it('offsets a vertical through-hole pin vertically (+Y) instead of sideways through a horizontal beam', () => {
-    // Horizontal flat beam with a vertical axle + vertical towball-pin passing through its holes
+    // Horizontal flat beam with a flush-bottom vertical axle + headed vertical towball-pin passing through its holes
     const step1: PlacementStepInput = {
       id: 's1',
       camera: { az: 38, el: 28, side: 'top' },
       parts: [
         makePart('flat_beam', 0, 0, 0, 100, 16, 20, BLACK),
-        makePart('vert_axle', -20, -20, 0, 12, 100, 12, YELLOW),
-        makePart('vert_towball_pin', 20, -14, 0, 16, 44, 16, DARK_GRAY),
+        makePart('vert_axle', -20, 0, 0, 12, 80, 12, YELLOW),
+        {
+          ...makePart('vert_towball_pin', 20, -14, 0, 16, 44, 16, DARK_GRAY),
+          headedShaftDir: [0, 1, 0],
+        },
       ],
     };
 
@@ -515,7 +518,7 @@ describe('placementArrows — LEGO-style automatic placement arrows & offsets', 
     // Both vertical through-hole parts must lift vertically along +Y with zero sideways drift
     expect(offs!['vert_axle'].x).toBe(0);
     expect(offs!['vert_axle'].z).toBe(0);
-    expect(offs!['vert_axle'].y).toBeGreaterThan(30);
+    expect(offs!['vert_axle'].y).toBeGreaterThan(24);
     expect(offs!['vert_towball_pin'].x).toBe(0);
     expect(offs!['vert_towball_pin'].z).toBe(0);
     expect(offs!['vert_towball_pin'].y).toBeGreaterThan(24);
@@ -2871,5 +2874,62 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
     ]);
     // Unobstructed, contrasting, vertically stud-clutched tile needs no lateral offset
     expect(res.get('s2')).toBeUndefined();
+  });
+
+  it('keeps headless vertical through-axles protruding from both sides of a beam seated (no arrow) on Step 1 so insertion depth stays visible, while still offsetting a headed towball pin', () => {
+    const YELLOW_AXLE: [number, number, number] = [242, 205, 55];
+    // Mirrors Technic Mechanism Step 1: 1x3 black beam + black 2L axle + yellow 5L axle
+    // (both headless and protruding above & below the beam) + headed gray towball pin.
+    const step1: PlacementStepInput = {
+      id: 's1',
+      camera: { az: 38, el: 30, side: 'top' },
+      parts: [
+        makePart('beam_1x3', 0, 0, 0, 60, 20, 20, BLACK),
+        makePart('black_2l_axle', -20, -10, 0, 12, 40, 12, BLACK),
+        makePart('yellow_5l_axle', 20, -70, 0, 12, 100, 12, YELLOW_AXLE),
+        {
+          ...makePart('towball_pin', 0, -10, 0, 14, 42, 14, DARK_GRAY),
+          headedShaftDir: [0, 1, 0],
+        },
+      ],
+    };
+
+    const offs = computeAutoPlacementOffsetsForSequence([step1]).get('s1');
+    // Both headless through-axles protrude strictly above and below the beam — must stay seated without arrows
+    expect(offs?.['black_2l_axle']).toBeUndefined();
+    expect(offs?.['yellow_5l_axle']).toBeUndefined();
+    // Headed towball pin has a physical stop collar so its insertion depth is unambiguous — still gets a +Y arrow
+    expect(offs?.['towball_pin']).toBeDefined();
+    expect(offs!['towball_pin'].x).toBe(0);
+    expect(offs!['towball_pin'].z).toBe(0);
+    expect(offs!['towball_pin'].y).toBeGreaterThan(20);
+  });
+
+  it('keeps a headless horizontal through-axle protruding from both sides of a Technic beam seated on subsequent steps, while keeping arrows on flush-ended pins', () => {
+    const steps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          makePart('beam_1x5', 0, 0, 0, 100, 20, 20, BLACK),
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 30, side: 'top' },
+        parts: [
+          // Headless 2L axle centered in the 1L-thick beam (z in [-20..+20], protrudes 10 LDU on both sides)
+          makePart('through_axle_2l', -20, 4, 0, 12, 12, 40, BLACK),
+          // Flush-ended 2L pin seated flush at back face z = -10 and protruding 20 LDU forward to z = +30
+          makePart('flush_pin_2l', 20, 4, 10, 12, 12, 40, DARK_GRAY),
+        ],
+      },
+    ];
+
+    const s2 = computeAutoPlacementOffsetsForSequence(steps).get('s2');
+    expect(s2).toBeDefined();
+    expect(s2!['through_axle_2l']).toBeUndefined();
+    expect(s2!['flush_pin_2l']).toBeDefined();
+    expect(s2!['flush_pin_2l'].z).toBeGreaterThan(20);
   });
 });
