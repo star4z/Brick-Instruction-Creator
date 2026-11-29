@@ -693,14 +693,32 @@ function analyzeContacts(
         continue;
       }
 
-      // Horizontal pin/axle embedded coaxially inside a Technic brick/beam side hole:
-      // MUST be vertically contained inside the host brick's Y span (`nestedInsideRefY`),
+      // Horizontal pin/axle embedded coaxially inside a Technic brick/beam side hole, OR
+      // flat vertical panel/pane/door/shutter snapped into a surrounding frame:
+      // MUST be vertically contained inside the host's Y span (`nestedInsideRefY`),
       // so stacked horizontal plates overlapping by 4 LDU of top/bottom studs are NEVER
-      // misclassified as horizontal coaxial pins!
+      // misclassified as horizontal insertions!
       const nestedInsideRefY = b.min[1] >= rb.min[1] + 1.5 && b.max[1] <= rb.max[1] - 1.5;
       if (nestedInsideRefY && (partHorizElongated || ovY >= s[1] * 0.72)) {
+        const wideHorizAxis: 0 | 2 = s[0] >= s[2] ? 0 : 2;
+        const thinHorizAxis: 0 | 2 = wideHorizAxis === 0 ? 2 : 0;
+        const wideHoriz = s[wideHorizAxis];
+        const thinHoriz = s[thinHorizAxis];
+        // A flat vertical slab/pane (e.g. window glass, door, shutter, lattice panel) is
+        // thin along its face normal (`thinHoriz`) while tall (`s[1]`) and wide (`wideHoriz`),
+        // and sits contained inside the host frame along `wideHorizAxis` (between the frame's
+        // solid vertical posts). It physically inserts perpendicular to its face (`thinHorizAxis`),
+        // never sideways through the frame's vertical posts.
+        const panelOrFrameWide =
+          wideHoriz >= thinHoriz * 1.4 ||
+          rs[wideHorizAxis] >= rs[thinHorizAxis] * 1.4;
+        const isFlatVerticalPanel =
+          s[1] >= thinHoriz * 1.5 &&
+          panelOrFrameWide &&
+          b.min[wideHorizAxis] >= rb.min[wideHorizAxis] - 1.5 &&
+          b.max[wideHorizAxis] <= rb.max[wideHorizAxis] + 1.5;
         horizontalCoaxial = true;
-        horizontalCoaxialAxis = s[0] >= s[2] ? 0 : 2;
+        horizontalCoaxialAxis = isFlatVerticalPanel ? thinHorizAxis : wideHorizAxis;
         coaxialHostIds.add(ref.id);
         continue;
       }
@@ -1261,9 +1279,12 @@ function resolveOffsetAlongAxis(
 
   const isCoaxialHostAlongAxis = (obs: PlacementPartInput, axis: number): boolean => {
     if (coaxialAxis !== axis || !coaxialHostIds || !coaxialHostIds.has(obs.id)) return false;
-    // Require deep coaxial shaft/hole overlap (> 6 LDU), never a shallow 4 LDU stud penetration
+    // Require deep coaxial shaft/hole overlap (> 6 LDU), OR a thin horizontal panel/pane
+    // whose thickness is contained inside its host frame along the horizontal insertion axis
+    // (never a shallow 4 LDU vertical stud penetration).
     const ovAlong = overlap1D(part.box.min[axis], part.box.max[axis], obs.box.min[axis], obs.box.max[axis]);
-    return ovAlong > CONTACT_EPS + 1.5;
+    if (ovAlong > CONTACT_EPS + 1.5) return true;
+    return axis !== 1 && ovAlong >= s[axis] * 0.72 && ovAlong > 1.5;
   };
 
   const computeBaseMag = (d: Vec3, arrowAnchor: Vec3): number => {
@@ -3904,7 +3925,17 @@ export function computeAnimatedStepOffsets(
         const refWider = Math.max(rs[pA], rs[pB]) >= Math.max(s[pA], s[pB]) * 1.2;
         const isPinInHost = partElongated && partProtrudes && refWider;
 
-        if (!isSleeveAroundRod && !isPinInHost) continue;
+        const otherHoriz: 0 | 2 = axis === 0 ? 2 : 0;
+        const isPanelInFrame =
+          axis !== 1 &&
+          pBox.min[1] >= rb.min[1] + 1.5 &&
+          pBox.max[1] <= rb.max[1] - 1.5 &&
+          s[1] >= s[axis] * 1.5 &&
+          (s[otherHoriz] >= s[axis] * 1.4 || rs[otherHoriz] >= rs[axis] * 1.4) &&
+          pBox.min[otherHoriz] >= rb.min[otherHoriz] - 1.5 &&
+          pBox.max[otherHoriz] <= rb.max[otherHoriz] + 1.5;
+
+        if (!isSleeveAroundRod && !isPinInHost && !isPanelInFrame) continue;
 
         const existing = bestByAxis[axis];
         if (!existing) {

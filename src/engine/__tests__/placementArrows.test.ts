@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_ARROW_COLOR,
   buildPlacementArrowGeometry,
+  computeAnimatedStepOffsets,
   computeAutoPlacementOffsetsForSequence,
   computePlacementArrowSegments,
   computeSubassemblyAttachmentOffsets,
@@ -2228,6 +2229,99 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
     const s2Flush = computeAutoPlacementOffsetsForSequence(flushSteps).get('s2');
     expect(s2Flush?.['yellow_axle']?.y).toBeGreaterThan(20);
     expect(s2Flush?.['black_bush']?.y).toBeLessThan(-10);
+  });
+
+  it('inserts a flat vertical window pane from the front of its frame rather than sideways through the frame posts', () => {
+    // 1x4x3 window frame facing +Z (width 80 along X, height 76 along Y, depth 20 along Z)
+    // with a thin glass pane (72 x 64 x 6) nested inside the frame opening.
+    const steps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          makePart('floor', 0, 0, -40, 80, 8, 120, DARK_GRAY),
+          makePart('cab_interior', 0, 8, -30, 60, 40, 40, LIGHT_BLUE),
+          makePart('window_frame', 0, 8, 10, 80, 76, 20, BLACK, '60594'),
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          makePart('window_glass', 0, 14, 10, 72, 64, 6, LIGHT_BLUE, '60603'),
+        ],
+      },
+    ];
+
+    const s2 = computeAutoPlacementOffsetsForSequence(steps).get('s2');
+    expect(s2).toBeDefined();
+    expect(s2!['window_glass']).toBeDefined();
+    // Must pull straight out the front (+Z) along the pane's thin face normal, never sideways (±X)
+    expect(s2!['window_glass'].z).toBeGreaterThan(20);
+    expect(s2!['window_glass'].x).toBe(0);
+    expect(s2!['window_glass'].y).toBe(0);
+    expect(s2!['window_glass'].arrow).toBe(true);
+  });
+
+  it('inserts a side-facing window pane perpendicular to its face normal and keeps horizontal Technic pins along their shaft axis', () => {
+    // Side-facing 1x4x3 window frame (depth 20 along X, height 76 along Y, width 80 along Z)
+    const sideSteps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          makePart('floor', -30, 0, 0, 80, 8, 100, DARK_GRAY),
+          makePart('interior_wall', -40, 8, 0, 20, 60, 80, DARK_GRAY),
+          makePart('side_window_frame', 0, 8, 0, 20, 76, 80, BLACK, '60594'),
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          makePart('side_window_glass', 0, 14, 0, 6, 64, 72, LIGHT_BLUE, '60603'),
+        ],
+      },
+    ];
+
+    const s2 = computeAutoPlacementOffsetsForSequence(sideSteps).get('s2');
+    expect(s2?.['side_window_glass']).toBeDefined();
+    expect(s2!['side_window_glass'].x).toBeGreaterThan(20);
+    expect(s2!['side_window_glass'].z).toBe(0);
+    expect(s2!['side_window_glass'].y).toBe(0);
+
+    // Animated 3D offset parity even without autoOffsets
+    const anim = computeAnimatedStepOffsets({
+      stepParts: sideSteps[1].parts,
+      prevParts: sideSteps[0].parts,
+    });
+    const glassAnim = anim.get('side_window_glass');
+    expect(glassAnim).toBeDefined();
+    expect(glassAnim![0]).toBeGreaterThan(20);
+    expect(glassAnim![1]).toBe(0);
+    expect(glassAnim![2]).toBe(0);
+
+    // Regression: horizontal Technic pin inside a Technic brick still slides along its shaft axis (+X)
+    const pinSteps: PlacementStepInput[] = [
+      {
+        id: 'p1',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          makePart('technic_brick', 0, 0, 0, 20, 24, 80, RED, '3701'),
+        ],
+      },
+      {
+        id: 'p2',
+        camera: { az: 38, el: 28, side: 'top' },
+        parts: [
+          makePart('technic_pin', 10, 6, 0, 40, 12, 12, BLACK, '2780'),
+        ],
+      },
+    ];
+    const p2 = computeAutoPlacementOffsetsForSequence(pinSteps).get('p2');
+    expect(p2?.['technic_pin']).toBeDefined();
+    expect(p2!['technic_pin'].x).toBeGreaterThan(20);
+    expect(p2!['technic_pin'].z).toBe(0);
   });
 });
 
