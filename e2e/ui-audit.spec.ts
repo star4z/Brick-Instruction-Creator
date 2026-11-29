@@ -419,6 +419,29 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await auditSurface(page, `${testInfo.project.name}: Pages & Steps Overview Modal`, {
       activeContainerSelector: '#overviewModal',
     });
+    const overviewCloseAlign = await page.evaluate(() => {
+      const sheet = document.querySelector('#overviewModal .studio-sheet') as HTMLElement | null;
+      const list = document.getElementById('overviewList');
+      const closeBtn = document.getElementById('btnCloseOverview');
+      const closeSvg = closeBtn?.querySelector('svg');
+      const firstCard = document.querySelector('#overviewList > div') as HTMLElement | null;
+      if (!sheet || !list || !closeBtn || !closeSvg || !firstCard) return null;
+      const sheetRect = sheet.getBoundingClientRect();
+      const btnRect = closeBtn.getBoundingClientRect();
+      const svgRect = closeSvg.getBoundingClientRect();
+      const cardRect = firstCard.getBoundingClientRect();
+      const scrollbarWidth = Math.max(0, list.offsetWidth - list.clientWidth);
+      // The × path spans 6..18 (+1.1 stroke half-width) in a 24×24 viewBox
+      const glyphRight = svgRect.left + (19.1 / 24) * svgRect.width;
+      const cardContentRight = cardRect.right + scrollbarWidth;
+      return {
+        btnRightInsideSheet: sheetRect.right - btnRect.right,
+        deltaFromCardRight: Math.abs(glyphRight - cardContentRight),
+      };
+    });
+    expect(overviewCloseAlign).not.toBeNull();
+    expect(overviewCloseAlign!.btnRightInsideSheet).toBeGreaterThanOrEqual(0);
+    expect(overviewCloseAlign!.deltaFromCardRight).toBeLessThanOrEqual(3);
 
     // Toggle Select Range mode inside Overview Modal and verify discontinuous click + Shift+click selection
     await page.locator('#btnOverviewRangeMode').click();
