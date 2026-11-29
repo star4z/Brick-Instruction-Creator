@@ -1998,10 +1998,18 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
             }
             imgTopY += hdrH + Math.round(typo.pt(2));
           }
-          const subSnapPdf = renderSnapshot([], step.subassembly.buildParts, 38, 30, 520, 360, 1.0, {
+          const subAutoOffsPdf = (state.autoPlacementArrows !== false && step.subassembly.autoPartOffsets && Object.keys(step.subassembly.autoPartOffsets).length > 0)
+            ? step.subassembly.autoPartOffsets
+            : undefined;
+          const showSubArrowsPdf = Boolean(state.showArrows && subAutoOffsPdf);
+          const subAzPdf = typeof step.subassembly.az === 'number' ? step.subassembly.az : 38;
+          const subElPdf = typeof step.subassembly.el === 'number' ? step.subassembly.el : 30;
+          const subSnapPdf = renderSnapshot([], step.subassembly.buildParts, subAzPdf, subElPdf, 520, 360, 1.0, {
             highlightNew: false,
             fadePrev: false,
-            showArrows: false,
+            showArrows: showSubArrowsPdf,
+            ...(subAutoOffsPdf ? { partOffsets: subAutoOffsPdf } : {}),
+            arrowColor: state.arrowColor,
             accent: theme.accent,
             stepLighting: state.stepLighting,
             highQualityStepRender: state.highQualityStepRender,

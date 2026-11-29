@@ -3876,7 +3876,25 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
           if (step.subassembly && !ov.calloutAsPages && Array.isArray(step.subassembly.buildParts) && step.subassembly.buildParts.length > 0) {
             const icKey = `ic_${step.id}`;
             if (!submodelThumbs[icKey]) {
-              const icUrl = getSubmodelThumb(
+              const subAutoOffsHtml = (state.autoPlacementArrows !== false && step.subassembly.autoPartOffsets && Object.keys(step.subassembly.autoPartOffsets).length > 0)
+                ? step.subassembly.autoPartOffsets
+                : undefined;
+              const showSubArrowsHtml = Boolean(state.showArrows && subAutoOffsHtml);
+              const subAzHtml = typeof step.subassembly.az === 'number' ? step.subassembly.az : 38;
+              const subElHtml = typeof step.subassembly.el === 'number' ? step.subassembly.el : 30;
+              const icSnap = renderSnapshot([], step.subassembly.buildParts, subAzHtml, subElHtml, 240, 180, 1.0, {
+                highlightNew: false,
+                fadePrev: false,
+                showArrows: showSubArrowsHtml,
+                ...(subAutoOffsHtml ? { partOffsets: subAutoOffsHtml } : {}),
+                arrowColor: state.arrowColor,
+                accent: theme.accent,
+                stepLighting: state.stepLighting,
+                highQualityStepRender: state.highQualityStepRender,
+                starkBlackOutlines: state.starkBlackOutlines,
+                outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+              });
+              const icUrl = icSnap?.url || getSubmodelThumb(
                 { id: `ih_${icKey}`, name: step.subassembly.name || 'Submodel', canonicalParts: step.subassembly.buildParts },
                 180,
                 135,

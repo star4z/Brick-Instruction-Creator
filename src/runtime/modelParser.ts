@@ -34,7 +34,9 @@ import {
   findOverhangSupportPartners,
   hasAvoidableOverhang,
   isCandidateConnectedForStep,
+  mergeSinglePartFirstStep,
   selectDynamicStepIndices,
+  shouldInlineSimpleSubmodel,
 } from '../engine/dynamicStepSizer';
 import { computeCameraProximityStepOrder, computeLayoutAlignedCanonicalAzimuth, optimizeStudioStepCameraSequence } from '../engine/stepCamera';
 import { computeAutoPlacementOffsetsForSequence, computeSubassemblyAttachmentOffsets } from '../engine/placementArrows';
@@ -1131,13 +1133,16 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
           mechCanonical = rotateCanonicalParts180X(mechCanonical, mechSubId);
         }
         const mechSteps = buildLocalSubmodelSteps(mechCanonical, mechSubId, 1);
-        outPrebuiltSubChapters.push({
-          id: mechSubId,
-          name: mech.name,
-          pieceCount: mech.partIndices.length,
-          canonicalParts: mechCanonical,
-          steps: mechSteps,
-        });
+        const mechInline = shouldInlineSimpleSubmodel(mechSteps, mechCanonical);
+        if (!mechInline) {
+          outPrebuiltSubChapters.push({
+            id: mechSubId,
+            name: mech.name,
+            pieceCount: mech.partIndices.length,
+            canonicalParts: mechCanonical,
+            steps: mechSteps,
+          });
+        }
         mechSubMap.set(mech.id, {
           id: `${mechSubId}_c0`,
           subChapterId: mechSubId,
@@ -1145,6 +1150,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
           repeatCount: 1,
           totalRepeatCount: 1,
           canonicalParts: mechCanonical,
+          ...(mechInline ? { isInline: true, inlineCam: mechSteps[0] } : {}),
         });
       }
 
@@ -1156,15 +1162,18 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
         );
         const modNestedChapters: any[] = [];
         const modSteps = buildLocalSubmodelSteps(modCanonical, modSubId, 1, modNestedChapters);
-        outPrebuiltSubChapters.push({
-          id: modSubId,
-          name: subSpec.name,
-          repeatCount: 1,
-          pieceCount: subSpec.partIndices.length,
-          canonicalParts: modCanonical,
-          steps: modSteps,
-          ...(modNestedChapters.length > 0 ? { nestedSubChapters: modNestedChapters } : {}),
-        });
+        const modInline = shouldInlineSimpleSubmodel(modSteps, modCanonical, modNestedChapters);
+        if (!modInline) {
+          outPrebuiltSubChapters.push({
+            id: modSubId,
+            name: subSpec.name,
+            repeatCount: 1,
+            pieceCount: subSpec.partIndices.length,
+            canonicalParts: modCanonical,
+            steps: modSteps,
+            ...(modNestedChapters.length > 0 ? { nestedSubChapters: modNestedChapters } : {}),
+          });
+        }
         undersideSubMap.set(subSpec.id, {
           id: `${modSubId}_c0`,
           subChapterId: modSubId,
@@ -1173,6 +1182,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
           totalRepeatCount: 1,
           attachVerb: 'Attach',
           canonicalParts: modCanonical,
+          ...(modInline ? { isInline: true, inlineCam: modSteps[0] } : {}),
         });
       }
     }
@@ -1433,7 +1443,20 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
           el: -30,
           cue: isFirstUpsideDownStep ? 'flip_vertical' : 'none',
           isUpsideDownUndersideStep: true,
-          attachedSubmodel: attachedSub || undefined,
+          ...(attachedSub?.isInline
+            ? {
+                subassembly: {
+                  name: attachedSub.name,
+                  repeatCount: 1,
+                  direction: 'horizontal',
+                  asPages: false,
+                  buildParts: attachedSub.canonicalParts,
+                  ...(typeof attachedSub.inlineCam?.az === 'number' ? { az: attachedSub.inlineCam.az } : {}),
+                  ...(typeof attachedSub.inlineCam?.el === 'number' ? { el: attachedSub.inlineCam.el } : {}),
+                  ...(attachedSub.inlineCam?.side ? { side: attachedSub.inlineCam.side } : {}),
+                },
+              }
+            : { attachedSubmodel: attachedSub || undefined }),
           parts: mechIndices.map((i: any) => canonicalParts[i]),
           isSubmodelStep: true,
         });
@@ -1488,7 +1511,20 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
           cue: isFirstUpsideDownStep ? 'flip_vertical' : 'none',
           isUpsideDownUndersideStep: true,
           defaultPartOffsets: subOffsets,
-          attachedSubmodel: attachedMod || undefined,
+          ...(attachedMod?.isInline
+            ? {
+                subassembly: {
+                  name: attachedMod.name,
+                  repeatCount: 1,
+                  direction: 'horizontal',
+                  asPages: false,
+                  buildParts: attachedMod.canonicalParts,
+                  ...(typeof attachedMod.inlineCam?.az === 'number' ? { az: attachedMod.inlineCam.az } : {}),
+                  ...(typeof attachedMod.inlineCam?.el === 'number' ? { el: attachedMod.inlineCam.el } : {}),
+                  ...(attachedMod.inlineCam?.side ? { side: attachedMod.inlineCam.side } : {}),
+                },
+              }
+            : { attachedSubmodel: attachedMod || undefined }),
           parts: subIndices.map((i: any) => canonicalParts[i]),
           isSubmodelStep: true,
         });
@@ -1560,15 +1596,22 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
       const nestedSubId = `${groupId}_${g.id}`;
       const nestedCanonical = normalizeCanonicalSubParts(g.canonicalParts, nestedSubId);
       const nestedSteps = buildLocalSubmodelSteps(nestedCanonical, nestedSubId, g.repeatCount);
-      outPrebuiltSubChapters.push({
-        id: nestedSubId,
-        name: g.name,
-        repeatCount: g.repeatCount,
-        pieceCount: nestedCanonical.length,
+      const isInlineNested = shouldInlineSimpleSubmodel(nestedSteps, nestedCanonical);
+      if (!isInlineNested) {
+        outPrebuiltSubChapters.push({
+          id: nestedSubId,
+          name: g.name,
+          repeatCount: g.repeatCount,
+          pieceCount: nestedCanonical.length,
+          canonicalParts: nestedCanonical,
+          steps: nestedSteps,
+        });
+      }
+      localDupSubId.set(g.id, {
+        subId: nestedSubId,
         canonicalParts: nestedCanonical,
-        steps: nestedSteps,
+        ...(isInlineNested ? { isInline: true, inlineCam: nestedSteps[0] } : {}),
       });
-      localDupSubId.set(g.id, { subId: nestedSubId, canonicalParts: nestedCanonical });
       g.instances.forEach((inst: any, instIdx: any) => {
         for (const pi of inst) localPartToDup.set(pi, { group: g, instIdx });
       });
@@ -1707,15 +1750,30 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
         el: camChoice.el,
         cue: sNum === 1 ? 'none' : camChoice.cue,
         parts: attachIndices.map((i: any) => canonicalParts[i]),
-        attachedSubmodel: {
-          id: `${meta.subId}_c0`,
-          subChapterId: meta.subId,
-          name: g.name,
-          repeatCount: readyInsts.length,
-          totalRepeatCount: g.repeatCount,
-          attachVerb: 'Attach',
-          canonicalParts: meta.canonicalParts,
-        },
+        ...(meta.isInline
+          ? {
+              subassembly: {
+                name: g.name,
+                repeatCount: readyInsts.length,
+                direction: 'horizontal',
+                asPages: false,
+                buildParts: meta.canonicalParts,
+                ...(typeof meta.inlineCam?.az === 'number' ? { az: meta.inlineCam.az } : {}),
+                ...(typeof meta.inlineCam?.el === 'number' ? { el: meta.inlineCam.el } : {}),
+                ...(meta.inlineCam?.side ? { side: meta.inlineCam.side } : {}),
+              },
+            }
+          : {
+              attachedSubmodel: {
+                id: `${meta.subId}_c0`,
+                subChapterId: meta.subId,
+                name: g.name,
+                repeatCount: readyInsts.length,
+                totalRepeatCount: g.repeatCount,
+                attachVerb: 'Attach',
+                canonicalParts: meta.canonicalParts,
+              },
+            }),
         isSubmodelStep: true,
       });
       flushReadyHingePoses();
@@ -1833,12 +1891,13 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
     flushReadyHingePoses();
   }
   flushReadyHingePoses(true);
+  const finalSteps = mergeSinglePartFirstStep(steps);
   // Indicate ×N on ONLY the last step of repeated submodels (repeatCount > 1)
-  if (steps.length > 0 && repeatCount > 1) {
-    steps[steps.length - 1].isSubmodelFinal = true;
-    steps[steps.length - 1].submodelRepeat = repeatCount;
+  if (finalSteps.length > 0 && repeatCount > 1) {
+    finalSteps[finalSteps.length - 1].isSubmodelFinal = true;
+    finalSteps[finalSteps.length - 1].submodelRepeat = repeatCount;
   }
-  return steps;
+  return finalSteps;
 }
 
 // Fast 3D spatial hash broad-phase adjacency builder (wheel-aware & rejects smooth side-wall grazing + concave AABB cutouts!)
@@ -2448,8 +2507,7 @@ function assignAutoPlacementOffsets(chapters: any) {
       const step = steps[si];
       const stepInp = inputs[si];
       if (
-        step.attachedSubmodel &&
-        !step.attachedSubmodel.isSectionAttach &&
+        ((step.attachedSubmodel && !step.attachedSubmodel.isSectionAttach) || step.subassembly) &&
         step.defaultPartOffsets &&
         stepInp.parts.length > 0 &&
         prevPartInputs.length > 0
@@ -2472,6 +2530,30 @@ function assignAutoPlacementOffsets(chapters: any) {
               step.defaultPartOffsets = refined.offsets;
             }
           }
+        }
+      }
+      if (
+        step.subassembly &&
+        Array.isArray(step.subassembly.buildParts) &&
+        step.subassembly.buildParts.length >= 2
+      ) {
+        const subCam = {
+          az: typeof step.subassembly.az === 'number' ? step.subassembly.az : 38,
+          el: typeof step.subassembly.el === 'number' ? step.subassembly.el : 30,
+          side: (step.subassembly.side === 'bottom' ? 'bottom' : 'top') as 'top' | 'bottom',
+        };
+        const subOffsetMap = computeAutoPlacementOffsetsForSequence([
+          {
+            id: `${step.id}_sub`,
+            parts: step.subassembly.buildParts.map(partToInput),
+            camera: subCam,
+          },
+        ]);
+        const subOffs = subOffsetMap.get(`${step.id}_sub`);
+        if (subOffs && Object.keys(subOffs).length > 0) {
+          step.subassembly.autoPartOffsets = subOffs;
+        } else {
+          delete step.subassembly.autoPartOffsets;
         }
       }
       const autoOffs = offsetMap.get(step.id);
@@ -3025,7 +3107,8 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         parts: stepIndices.map((i: any) => parts[i]),
       });
     }
-    return { steps: outSteps, placed, lastCam: activeCam };
+    const finalOutSteps = prePlacedSet.size === 0 ? mergeSinglePartFirstStep(outSteps) : outSteps;
+    return { steps: finalOutSteps, placed, lastCam: activeCam };
   };
 
   // 3b. SUBDIVISION PLAN EXECUTION (Modular Halves / Floors / Modules + Connect, OR Numbered Build Bags!)
@@ -4241,14 +4324,20 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       return belowMap[i].some((u: any) => remaining.has(u) && (!isPrereqGrounded || (isPrereqGrounded as any)(u)));
     };
 
+    let isFirstSectionChunk = true;
+    const inlineDupSubmodels = new Map<any, any>();
     const flushMainSteps = () => {
       if (curSteps.length === 0) return;
+      const chunkSteps = (isFirstSectionChunk && !isFigSec)
+        ? mergeSinglePartFirstStep(curSteps)
+        : curSteps;
+      isFirstSectionChunk = false;
       chapters.push({
         id: `ach_${++chSeq}`,
         name: group.name,
         kind: isFigSec ? 'minifigure' : 'main',
         sectionId,
-        steps: curSteps,
+        steps: chunkSteps,
       });
       curSteps = [];
     };
@@ -4386,19 +4475,26 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         const attachIndices = readyInsts.flat();
         flushReadyEnclosedMinifigs(attachIndices);
 
-        // Emit the submodel's own step-by-step chapter ONCE right before its first attachment!
+        // Emit the submodel's own step-by-step chapter ONCE right before its first attachment,
+        // unless it is a compact 1-step submodel that reads more clearly as an inline callout box!
+        let inlineMeta = inlineDupSubmodels.get(g.id) || null;
         if (!emittedSubChapters.has(g.id)) {
-          flushMainSteps();
           const subNested: any[] = [];
           const subSteps = buildLocalSubmodelSteps(g.canonicalParts, g.id, g.repeatCount, subNested);
-          emitSubmodelWithNested({
-            id: g.id,
-            name: g.name,
-            repeatCount: g.repeatCount,
-            canonicalParts: g.canonicalParts,
-            steps: subSteps,
-            nestedSubChapters: subNested,
-          });
+          if (shouldInlineSimpleSubmodel(subSteps, g.canonicalParts, subNested)) {
+            inlineMeta = { inlineCam: subSteps[0] };
+            inlineDupSubmodels.set(g.id, inlineMeta);
+          } else {
+            flushMainSteps();
+            emitSubmodelWithNested({
+              id: g.id,
+              name: g.name,
+              repeatCount: g.repeatCount,
+              canonicalParts: g.canonicalParts,
+              steps: subSteps,
+              nestedSubChapters: subNested,
+            });
+          }
           emittedSubChapters.add(g.id);
         }
 
@@ -4421,13 +4517,28 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           el: camChoice.el,
           cue: emittedInSection === 1 ? 'none' : camChoice.cue,
           parts: attachIndices.map((i: any) => secParts[i]),
-          attachedSubmodel: {
-            id: g.id,
-            name: g.name,
-            repeatCount: readyInsts.length,
-            totalRepeatCount: g.repeatCount,
-            canonicalParts: g.canonicalParts,
-          },
+          ...(inlineMeta
+            ? {
+                subassembly: {
+                  name: g.name,
+                  repeatCount: readyInsts.length,
+                  direction: 'horizontal',
+                  asPages: false,
+                  buildParts: g.canonicalParts,
+                  ...(typeof inlineMeta.inlineCam?.az === 'number' ? { az: inlineMeta.inlineCam.az } : {}),
+                  ...(typeof inlineMeta.inlineCam?.el === 'number' ? { el: inlineMeta.inlineCam.el } : {}),
+                  ...(inlineMeta.inlineCam?.side ? { side: inlineMeta.inlineCam.side } : {}),
+                },
+              }
+            : {
+                attachedSubmodel: {
+                  id: g.id,
+                  name: g.name,
+                  repeatCount: readyInsts.length,
+                  totalRepeatCount: g.repeatCount,
+                  canonicalParts: g.canonicalParts,
+                },
+              }),
         });
         flushReadyHingePoses();
         flushReadyEnclosedMinifigs();

@@ -652,11 +652,20 @@ function collectPrewarmTasksForPage(targetPage: any, dims: any, typo: any, dpr: 
         3_800_000,
         300,
       );
+      const subAutoOffs = (state.autoPlacementArrows !== false && step.subassembly.autoPartOffsets && Object.keys(step.subassembly.autoPartOffsets).length > 0)
+        ? step.subassembly.autoPartOffsets
+        : undefined;
+      const showSubArrows = Boolean(state.showArrows && subAutoOffs);
+      const subAz = typeof step.subassembly.az === 'number' ? step.subassembly.az : 38;
+      const subEl = typeof step.subassembly.el === 'number' ? step.subassembly.el : 30;
+      const subCacheId = `${step.id}${showSubArrows ? `_a_${state.arrowColor || ''}` : ''}${step.subassembly.side === 'bottom' ? '_b' : ''}`;
       tasks.push(() => {
-        getCachedStaticPageSnap('sub_callout', step.id, step.subassembly.buildParts, 38, 30, subCalloutDims.width, subCalloutDims.height, {
+        getCachedStaticPageSnap('sub_callout', subCacheId, step.subassembly.buildParts, subAz, subEl, subCalloutDims.width, subCalloutDims.height, {
           highlightNew: false,
           fadePrev: false,
-          showArrows: false,
+          showArrows: showSubArrows,
+          ...(subAutoOffs ? { partOffsets: subAutoOffs } : {}),
+          arrowColor: state.arrowColor,
           accent: theme.accent,
           stepLighting: state.stepLighting,
           highQualityStepRender: state.highQualityStepRender,
@@ -1800,11 +1809,20 @@ function renderAll(renderOpts: any = {}) {
         3_800_000,
         300,
       );
+      const subAutoOffs = (step.subassembly && state.autoPlacementArrows !== false && step.subassembly.autoPartOffsets && Object.keys(step.subassembly.autoPartOffsets).length > 0)
+        ? step.subassembly.autoPartOffsets
+        : undefined;
+      const showSubArrows = Boolean(state.showArrows && subAutoOffs);
+      const subAz = typeof step.subassembly?.az === 'number' ? step.subassembly.az : 38;
+      const subEl = typeof step.subassembly?.el === 'number' ? step.subassembly.el : 30;
+      const subCacheId = `${step.id}${showSubArrows ? `_a_${state.arrowColor || ''}` : ''}${step.subassembly?.side === 'bottom' ? '_b' : ''}`;
       const subSnap = (step.subassembly && !ov.calloutAsPages && !isOfficialMf)
-        ? getCachedStaticPageSnap('sub_callout', step.id, step.subassembly.buildParts, 38, 30, subCalloutDims.width, subCalloutDims.height, {
+        ? getCachedStaticPageSnap('sub_callout', subCacheId, step.subassembly.buildParts, subAz, subEl, subCalloutDims.width, subCalloutDims.height, {
             highlightNew: false,
             fadePrev: false,
-            showArrows: false,
+            showArrows: showSubArrows,
+            ...(subAutoOffs ? { partOffsets: subAutoOffs } : {}),
+            arrowColor: state.arrowColor,
             accent: theme.accent,
             stepLighting: state.stepLighting,
             highQualityStepRender: state.highQualityStepRender,

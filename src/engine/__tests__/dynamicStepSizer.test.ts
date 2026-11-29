@@ -18,7 +18,9 @@ import {
   findOverhangSupportPartners,
   hasAvoidableOverhang,
   isCandidateConnectedForStep,
+  mergeSinglePartFirstStep,
   selectDynamicStepIndices,
+  shouldInlineSimpleSubmodel,
   type DynamicPartDescriptor,
 } from '../dynamicStepSizer';
 
@@ -870,6 +872,94 @@ describe('dynamicStepSizer', () => {
       (idx) => idx === 4,
     );
     expect(partnersExcluded.size).toBe(0);
+  });
+
+  it('merges a redundant single-piece Step 1 into Step 2 and renumbers remaining steps cleanly', () => {
+    // 3-piece submodel: Step 1 = 1 wheel holder, Step 2 = 2 wheels -> collapses to 1 step of 3 pieces
+    const wheelHubSteps = mergeSinglePartFirstStep([
+      { id: 'hub_s1', num: 1, side: 'top' as const, az: 38, el: 28, cue: 'none' as const, parts: ['holder'] },
+      { id: 'hub_s2', num: 2, side: 'top' as const, az: 38, el: 28, cue: 'none' as const, parts: ['wheelL', 'wheelR'] },
+    ]);
+    expect(wheelHubSteps).toHaveLength(1);
+    expect(wheelHubSteps[0].id).toBe('hub_s1');
+    expect(wheelHubSteps[0].num).toBe(1);
+    expect(wheelHubSteps[0].cue).toBe('none');
+    expect(wheelHubSteps[0].parts).toEqual(['holder', 'wheelL', 'wheelR']);
+
+    // Multi-step sequence: Step 1 = 1 base brick, Step 2 = 2 plates (with yaw cue), Step 3 = 2 tiles
+    // -> Step 1 merges base+plates with cue='none' and Step 2 gets renumbered to 2
+    const multiSteps = mergeSinglePartFirstStep([
+      { id: 's1', num: 1, side: 'top' as const, az: 38, el: 28, cue: 'none' as const, parts: ['base'] },
+      { id: 's2', num: 2, side: 'bottom' as const, az: 142, el: -30, cue: 'flip_vertical' as const, parts: ['p1', 'p2'] },
+      { id: 's3', num: 3, side: 'top' as const, az: 38, el: 28, cue: 'flip_vertical' as const, parts: ['t1', 't2'] },
+    ]);
+    expect(multiSteps).toHaveLength(2);
+    expect(multiSteps[0].id).toBe('s1');
+    expect(multiSteps[0].num).toBe(1);
+    expect(multiSteps[0].side).toBe('bottom');
+    expect(multiSteps[0].az).toBe(142);
+    expect(multiSteps[0].cue).toBe('none');
+    expect(multiSteps[0].parts).toEqual(['base', 'p1', 'p2']);
+    expect(multiSteps[1].num).toBe(2);
+    expect(multiSteps[1].parts).toEqual(['t1', 't2']);
+
+    // Does NOT merge when Step 1 already has 2+ pieces
+    const alreadyMulti = mergeSinglePartFirstStep([
+      { id: 'a1', num: 1, parts: ['b1', 'b2'] },
+      { id: 'a2', num: 2, parts: ['b3'] },
+    ]);
+    expect(alreadyMulti).toHaveLength(2);
+
+    // Does NOT merge when Step 2 attaches a pre-built submodel or inline callout
+    const attachAfterOne = mergeSinglePartFirstStep([
+      { id: 'b1', num: 1, parts: ['base'] },
+      { id: 'b2', num: 2, parts: ['sub1', 'sub2'], attachedSubmodel: { id: 'sub_a' } },
+    ]);
+    expect(attachAfterOne).toHaveLength(2);
+
+    const inlineAfterOne = mergeSinglePartFirstStep([
+      { id: 'c1', num: 1, parts: ['base'] },
+      { id: 'c2', num: 2, parts: ['i1', 'i2'], subassembly: { name: 'Book' } },
+    ]);
+    expect(inlineAfterOne).toHaveLength(2);
+  });
+
+  it('promotes simple 1-step submodels (2..6 parts, no nested chapters) to inline callouts', () => {
+    const merged3 = mergeSinglePartFirstStep([
+      { id: 'sub_s1', num: 1, parts: ['brick_1x3'] },
+      { id: 'sub_s2', num: 2, parts: ['plate_1x2', 'plate_1x3'] },
+    ]);
+    expect(shouldInlineSimpleSubmodel(merged3, ['brick_1x3', 'plate_1x2', 'plate_1x3'])).toBe(true);
+
+    // Rejects multi-step submodels
+    expect(
+      shouldInlineSimpleSubmodel(
+        [
+          { id: 's1', num: 1, parts: ['a', 'b'] },
+          { id: 's2', num: 2, parts: ['c', 'd'] },
+        ],
+        ['a', 'b', 'c', 'd'],
+      ),
+    ).toBe(false);
+
+    // Rejects > 6 parts even if 1 step
+    expect(
+      shouldInlineSimpleSubmodel(
+        [{ id: 's1', num: 1, parts: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] }],
+        ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
+      ),
+    ).toBe(false);
+
+    // Rejects submodels with nested sub-chapters
+    expect(shouldInlineSimpleSubmodel(merged3, ['a', 'b', 'c'], [{ id: 'nested' }])).toBe(false);
+
+    // Rejects 1-step submodels that themselves attach another submodel
+    expect(
+      shouldInlineSimpleSubmodel(
+        [{ id: 's1', num: 1, parts: ['a', 'b', 'c'], attachedSubmodel: { id: 'other' } }],
+        ['a', 'b', 'c'],
+      ),
+    ).toBe(false);
   });
 });
 

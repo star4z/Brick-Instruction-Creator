@@ -1247,3 +1247,101 @@ export function chooseStickyStepCamera(
 
   return { ...currentCam, cue: 'none', changed: false };
 }
+
+export interface FirstStepMergeCandidate {
+  id: string;
+  num?: number;
+  side?: 'top' | 'bottom';
+  corner?: StudioCornerId;
+  az?: number;
+  el?: number;
+  cue?: StudioRotationCue;
+  parts?: unknown[];
+  attachedSubmodel?: unknown;
+  subassembly?: unknown;
+  isHingePoseStep?: boolean;
+  isMinifigPoseStep?: boolean;
+  isStandaloneFigure?: boolean;
+  attachedMinifig?: unknown;
+  minifigPrep?: unknown;
+  isUpsideDownUndersideStep?: boolean;
+  keepUpright?: boolean;
+  defaultPartOffsets?: Record<string, unknown>;
+}
+
+function isPlainLoosePartsStep(step: FirstStepMergeCandidate | undefined): boolean {
+  if (!step || !Array.isArray(step.parts) || step.parts.length === 0) return false;
+  return !(
+    step.attachedSubmodel ||
+    step.subassembly ||
+    step.isHingePoseStep ||
+    step.isMinifigPoseStep ||
+    step.isStandaloneFigure ||
+    step.attachedMinifig ||
+    step.minifigPrep
+  );
+}
+
+/**
+ * Eliminates a redundant single-piece Step 1 when Step 2 attaches pieces directly
+ * to it (matching official LEGO manual craft: Step 1 always joins at least two pieces
+ * rather than showing a lone unattached brick on the table).
+ *
+ * Preserves Step 2's chosen camera/orientation (with `cue: 'none'` since it is now
+ * Step 1) and keeps sequential `num` numbering intact when present.
+ */
+export function mergeSinglePartFirstStep<T extends FirstStepMergeCandidate>(steps: T[]): T[] {
+  if (steps.length < 2) return steps;
+  const first = steps[0];
+  const second = steps[1];
+  if (!isPlainLoosePartsStep(first) || (first.parts?.length ?? 0) !== 1) return steps;
+  if (!isPlainLoosePartsStep(second)) return steps;
+
+  const mergedOffsets =
+    first.defaultPartOffsets || second.defaultPartOffsets
+      ? { ...(first.defaultPartOffsets ?? {}), ...(second.defaultPartOffsets ?? {}) }
+      : undefined;
+
+  const mergedFirst: T = {
+    ...second,
+    id: first.id,
+    ...(typeof first.num === 'number' ? { num: first.num } : {}),
+    cue: 'none',
+    parts: [...(first.parts ?? []), ...(second.parts ?? [])],
+    ...(mergedOffsets ? { defaultPartOffsets: mergedOffsets } : {}),
+  };
+
+  const baseNum = typeof first.num === 'number' ? first.num : null;
+  const rest = steps.slice(2).map((s, idx) =>
+    baseNum !== null && typeof s.num === 'number'
+      ? ({ ...s, num: baseNum + 1 + idx } as T)
+      : s,
+  );
+  return [mergedFirst, ...rest];
+}
+
+export const MAX_INLINE_SIMPLE_SUBMODEL_PARTS = 6;
+
+/**
+ * Returns true when a submodel is compact enough to render as an inline callout box
+ * on the parent attachment step rather than occupying a dedicated submodel page:
+ * - No nested sub-chapters
+ * - 2..MAX_INLINE_SIMPLE_SUBMODEL_PARTS parts per canonical copy
+ * - Builds in a single plain loose-parts step (naturally including 2-3 piece submodels
+ *   once `mergeSinglePartFirstStep` eliminates any redundant 1-piece Step 1)
+ */
+export function shouldInlineSimpleSubmodel(
+  steps: readonly FirstStepMergeCandidate[],
+  canonicalParts: readonly unknown[],
+  nestedSubChapters?: readonly unknown[] | null,
+): boolean {
+  if (Array.isArray(nestedSubChapters) && nestedSubChapters.length > 0) return false;
+  if (canonicalParts.length < 2 || canonicalParts.length > MAX_INLINE_SIMPLE_SUBMODEL_PARTS) {
+    return false;
+  }
+  if (steps.length !== 1) return false;
+  const onlyStep = steps[0];
+  if (!isPlainLoosePartsStep(onlyStep) || (onlyStep.parts?.length ?? 0) < 2) return false;
+  return true;
+}
+
