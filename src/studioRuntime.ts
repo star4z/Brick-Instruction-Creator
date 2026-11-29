@@ -2351,6 +2351,7 @@ function rebuildPages() {
       const stepParts = getRenderNewPartsForStep(step);
       const canonicalNewBoxes = stepParts.map(getCachedPartBox);
       const stepBoxesForProj: any[] = [];
+      const liftedNewBoxes: any[] = [];
       const shiftedNewBoxes = canonicalNewBoxes.map((b: any, idx: any) => {
         const p = stepParts[idx];
         const off = p && effectivePartOffsets[p.id];
@@ -2367,6 +2368,7 @@ function rebuildPages() {
           center: [b.center[0] + dx, b.center[1] + dy, b.center[2] + dz],
         };
         stepBoxesForProj.push(shifted, b);
+        liftedNewBoxes.push(shifted);
         return shifted;
       });
 
@@ -2482,7 +2484,8 @@ function rebuildPages() {
           STEP_CAMERA_FRAMING_MARGIN,
           {
             partBoxes: hasPrev ? chPrevBoxes : [],
-            secondPartBoxes: stepBoxesForProj,
+            secondPartBoxes: canonicalNewBoxes,
+            liftedPartBoxes: liftedNewBoxes,
             newPartBoxes: shiftedNewBoxes,
             origin: candFraming.center,
             isZoomedIn: candFraming.isZoomedIn,

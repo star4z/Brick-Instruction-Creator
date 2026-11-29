@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_STUDIO_CAMERA,
+  cameraBasis,
   chooseMinifigPlacementCamera,
   type OccluderBox,
   type StudioCameraPose,
@@ -821,6 +822,81 @@ describe('Step Camera Stability & Steady Framing', () => {
       },
     );
     expect(blockedFrustum.pliCleared).toBe(false);
+  });
+
+  it('keeps full-model camera rock-steady across temporary lifted drop-in offsets when headroom exists, and nudges minimally only to avoid clipping', () => {
+    // Elongated model (e.g. a train car) framed on a portrait viewport where width is the limiting axis,
+    // leaving vertical headroom above and below the settled silhouette.
+    const settledParts = [
+      makeBox(-60, 0, -220, 60, 120, 220),
+    ];
+    const settledBounds = { minX: -60, maxX: 60, minY: 0, maxY: 120, minZ: -220, maxZ: 220 };
+    const baseFrustum = computeStepOrthoFrustum(
+      settledBounds,
+      260,
+      260,
+      38,
+      30,
+      0.68,
+      1.0,
+      STEP_CAMERA_FRAMING_MARGIN,
+      {
+        partBoxes: settledParts,
+        origin: [0, 60, 0],
+      },
+    );
+
+    // Step with temporary lifted roof bricks (+40 LDU above the roof) that fit comfortably in vertical headroom
+    const liftedRoofBrick = makeBox(-50, 140, -210, 50, 164, -150);
+    const liftedFrustum = computeStepOrthoFrustum(
+      { ...settledBounds, maxY: 164 },
+      280,
+      280,
+      38,
+      30,
+      0.68,
+      1.0,
+      STEP_CAMERA_FRAMING_MARGIN,
+      {
+        partBoxes: settledParts,
+        liftedPartBoxes: [liftedRoofBrick],
+        newPartBoxes: [liftedRoofBrick],
+        origin: [0, 82, 0],
+      },
+    );
+
+    // Effective camera center in world (right, up) space must be IDENTICAL (zero jump!)
+    const { right, up } = cameraBasis(38, 30);
+    const baseCamR = 0 * right[0] + 60 * right[1] + 0 * right[2] + baseFrustum.centerOffsetR;
+    const baseCamU = 0 * up[0] + 60 * up[1] + 0 * up[2] + baseFrustum.centerOffsetU;
+    const liftedCamR = 0 * right[0] + 82 * right[1] + 0 * right[2] + liftedFrustum.centerOffsetR;
+    const liftedCamU = 0 * up[0] + 82 * up[1] + 0 * up[2] + liftedFrustum.centerOffsetU;
+    expect(Math.abs(liftedCamR - baseCamR)).toBeLessThan(1e-6);
+    expect(Math.abs(liftedCamU - baseCamU)).toBeLessThan(1e-6);
+    expect(Math.abs(liftedFrustum.orthoHalfW - baseFrustum.orthoHalfW)).toBeLessThan(1e-6);
+    expect(Math.abs(liftedFrustum.orthoHalfH - baseFrustum.orthoHalfH)).toBeLessThan(1e-6);
+
+    // Extreme lift (+220 LDU above roof) that exceeds vertical headroom must nudge camera so lifted part never clips
+    const extremeLifted = makeBox(-50, 320, -210, 50, 344, -150);
+    const extremeFrustum = computeStepOrthoFrustum(
+      { ...settledBounds, maxY: 344 },
+      400,
+      400,
+      38,
+      30,
+      0.68,
+      1.0,
+      STEP_CAMERA_FRAMING_MARGIN,
+      {
+        partBoxes: settledParts,
+        liftedPartBoxes: [extremeLifted],
+        newPartBoxes: [extremeLifted],
+        origin: [0, 172, 0],
+      },
+    );
+    const extremeCamU = 0 * up[0] + 172 * up[1] + 0 * up[2] + extremeFrustum.centerOffsetU;
+    const extremeExt = computeProjectedBoxesExtents([extremeLifted], [], [0, 172, 0], 38, 30)!;
+    expect(extremeExt.maxU).toBeLessThanOrEqual(extremeCamU + extremeFrustum.orthoHalfH + 1e-6);
   });
 
   it('rotates Step 1 camera horizontally so the lower piece is closer to the camera than an overhanging upper piece', () => {

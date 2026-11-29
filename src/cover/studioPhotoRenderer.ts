@@ -54,6 +54,7 @@ export interface StudioMeshData {
   fullRadius: number;
   isZoomedIn?: boolean;
   partBoxes?: readonly WorldBox[];
+  liftedPartBoxes?: readonly WorldBox[];
   newPartBoxes?: readonly WorldBox[];
   targetHalfW?: number;
   targetHalfH?: number;
@@ -1465,6 +1466,7 @@ export class StudioPhotoRenderer {
           mesh.partBoxes?.length
             ? {
                 partBoxes: mesh.partBoxes,
+                liftedPartBoxes: mesh.liftedPartBoxes,
                 newPartBoxes: mesh.newPartBoxes,
                 isZoomedIn: mesh.isZoomedIn,
                 targetHalfW: mesh.targetHalfW,

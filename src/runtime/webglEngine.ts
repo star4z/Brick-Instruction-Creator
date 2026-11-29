@@ -63,6 +63,7 @@ export interface RuntimeMeshBuffers {
   fullRadius?: number;
   bounds: WorldBounds3D;
   partBoxes?: StepOrthoFrustumOptions['partBoxes'];
+  liftedPartBoxes?: StepOrthoFrustumOptions['liftedPartBoxes'];
   newPartBoxes?: StepOrthoFrustumOptions['newPartBoxes'];
   isZoomedIn?: boolean;
   targetHalfW?: number;
@@ -590,6 +591,7 @@ export class WebGLBrickEngine {
         mesh.partBoxes?.length
           ? {
               partBoxes: mesh.partBoxes,
+              liftedPartBoxes: mesh.liftedPartBoxes,
               newPartBoxes: mesh.newPartBoxes,
               origin: center,
               isZoomedIn: mesh.isZoomedIn,

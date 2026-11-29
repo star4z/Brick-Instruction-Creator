@@ -1436,12 +1436,13 @@ export function computeStepPliOverlaySpec(
 
   const pliCount = Math.max(0, Math.min(7, Math.round(step.pliUniqueCount ?? 1)));
   const pliThumbIn = (25 / 72) * ts;
-  const singlePliRowHIn = pliThumbIn + (10 / 72) * ts;
-  const headerGapIn = (8 / 72) * ts;
+  // Match actual rendered PLI box chrome in pageRenderer/pdfExporter (~25pt thumb + 3pt chip pad + 5pt box pad)
+  const singlePliRowHIn = pliThumbIn + (8 / 72) * ts;
+  const headerGapIn = (4 / 72) * ts;
   const stepNumPt = 21;
-  const stepNumWIn = ((stepNumPt * 1.45) / 72) * ts;
-  const chipWIn = pliThumbIn + (24 / 72) * ts;
-  const availPliWIn = Math.max(0.35, fullInnerWidthIn - stepNumWIn - (8 / 72) * ts);
+  const stepNumWIn = ((stepNumPt * 1.2) / 72) * ts;
+  const chipWIn = pliThumbIn + (18 / 72) * ts;
+  const availPliWIn = Math.max(0.35, fullInnerWidthIn - stepNumWIn - (6 / 72) * ts);
   const chipsPerRow = Math.max(1, Math.floor(availPliWIn / Math.max(0.3, chipWIn)));
   const pliRows = pliCount <= 1 ? 1 : Math.min(3, Math.ceil(pliCount / chipsPerRow));
 
@@ -1455,9 +1456,10 @@ export function computeStepPliOverlaySpec(
     };
   }
 
-  const pliBoxWIn = pliCount > 0 ? pliCount * chipWIn + (18 / 72) * ts : 0;
-  const headerWIn = stepNumWIn + (pliCount > 0 ? (10 / 72) * ts + pliBoxWIn : 0) + (12 / 72) * ts;
-  const headerHIn = singlePliRowHIn + headerGapIn + (6 / 72) * ts;
+  const pliBoxWIn =
+    pliCount > 0 ? pliCount * chipWIn + Math.max(0, pliCount - 1) * (5 / 72) * ts + (12 / 72) * ts : 0;
+  const headerWIn = stepNumWIn + (pliCount > 0 ? (6 / 72) * ts + pliBoxWIn : 0) + (6 / 72) * ts;
+  const headerHIn = singlePliRowHIn + headerGapIn;
   const widthFrac = Math.min(1, headerWIn / fullInnerWidthIn);
   const heightFrac = Math.min(1, headerHIn / fullInnerHeightIn);
 

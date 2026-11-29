@@ -1195,6 +1195,7 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
   };
 
   const partBoxes: any[] = [];
+  const liftedPartBoxes: any[] = [];
   const newPartBoxes: any[] = [];
   const arrowColorNeighbors: ArrowColorNeighbor[] = [];
   const pendingArrows: Array<{
@@ -1229,16 +1230,16 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
 
     const box = deps.computeWorldBox(part);
     const hasOffset = Math.hypot(offX, offY, offZ) >= 6;
+    partBoxes.push(box);
     if (hasOffset) {
       const shiftedBox = {
         min: [box.min[0] + offX, box.min[1] + offY, box.min[2] + offZ],
         max: [box.max[0] + offX, box.max[1] + offY, box.max[2] + offZ],
         center: [box.center[0] + offX, box.center[1] + offY, box.center[2] + offZ],
       };
-      partBoxes.push(shiftedBox, box);
+      liftedPartBoxes.push(shiftedBox);
       if (isNew) newPartBoxes.push(shiftedBox);
     } else {
-      partBoxes.push(box);
       if (isNew) newPartBoxes.push(box);
     }
 
@@ -1438,6 +1439,7 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
     fullRadius,
     isZoomedIn,
     partBoxes,
+    liftedPartBoxes,
     newPartBoxes,
     targetHalfW,
     targetHalfH,

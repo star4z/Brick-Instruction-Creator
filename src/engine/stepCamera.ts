@@ -1659,6 +1659,8 @@ export interface StepOrthoFrustumOptions {
   partBoxes?: ReadonlyArray<WorldBox | OccluderBox> | null;
   /** Optional second list of per-part boxes (avoids array copying in pagination passes). */
   secondPartBoxes?: ReadonlyArray<WorldBox | OccluderBox> | null;
+  /** Optional temporary lifted/exploded part boxes (e.g. drop-in offset previews) that must stay in-frame without recentering the camera away from the settled model. */
+  liftedPartBoxes?: ReadonlyArray<WorldBox | OccluderBox> | null;
   /** Newly added part boxes (guaranteed to stay strictly inside the viewport when zoomed/shifted). */
   newPartBoxes?: ReadonlyArray<WorldBox | OccluderBox> | null;
   /** Camera look-at origin in world LDU (defaults to union bounds midpoint). */
@@ -1795,11 +1797,12 @@ export function computeStepOrthoFrustum(
         ]
       : [0, 0, 0];
 
-  const hasPartBoxes = Boolean(
+  const hasSettledBoxes = Boolean(
     (options?.partBoxes && options.partBoxes.length > 0) ||
       (options?.secondPartBoxes && options.secondPartBoxes.length > 0),
   );
-  const fullExt = hasPartBoxes
+  const hasLiftedBoxes = Boolean(options?.liftedPartBoxes && options.liftedPartBoxes.length > 0);
+  const settledExt = hasSettledBoxes
     ? computeProjectedBoxesExtents(
         options?.partBoxes || [],
         options?.secondPartBoxes || [],
@@ -1808,6 +1811,26 @@ export function computeStepOrthoFrustum(
         elDeg,
       )
     : null;
+  const liftedExt = hasLiftedBoxes
+    ? computeProjectedBoxesExtents(options?.liftedPartBoxes || [], [], origin, azDeg, elDeg)
+    : null;
+  const fullExt =
+    settledExt && liftedExt
+      ? (() => {
+          const minR = Math.min(settledExt.minR, liftedExt.minR);
+          const maxR = Math.max(settledExt.maxR, liftedExt.maxR);
+          const minU = Math.min(settledExt.minU, liftedExt.minU);
+          const maxU = Math.max(settledExt.maxU, liftedExt.maxU);
+          return {
+            minR,
+            maxR,
+            minU,
+            maxU,
+            halfW: Math.max(12, (maxR - minR) * 0.5),
+            halfH: Math.max(12, (maxU - minU) * 0.5),
+          };
+        })()
+      : settledExt || liftedExt;
 
   let fullHalfW: number;
   let fullHalfH: number;
@@ -1834,9 +1857,42 @@ export function computeStepOrthoFrustum(
     ? Math.min(fullHalfH, Math.max(12, options!.targetHalfH!))
     : Math.min(fullHalfH, safeViewR);
 
-  let orthoHalfH = (halfH * safeMargin) / safeZoom;
+  // When full-model framing has temporary lifted/drop-in parts, give the settled model
+  // the full safeMargin while giving lifted parts a tighter breathing margin (2.5%) so
+  // temporary drop-in offsets don't cause single-step zoom/pan shifts when headroom exists.
+  const useSettledAnchor = Boolean(!isZoomedIn && settledExt && liftedExt && fullExt);
+  let boundMinR = 0;
+  let boundMaxR = 0;
+  let boundMinU = 0;
+  let boundMaxU = 0;
+  if (fullExt) {
+    if (useSettledAnchor && settledExt) {
+      const settledPadR = settledExt.halfW * (safeMargin - 1);
+      const settledPadU = settledExt.halfH * (safeMargin - 1);
+      const liftedMargin = Math.min(safeMargin, 1.025);
+      const liftedPadR = fullExt.halfW * (liftedMargin - 1);
+      const liftedPadU = fullExt.halfH * (liftedMargin - 1);
+      boundMinR = Math.min(settledExt.minR - settledPadR, fullExt.minR - liftedPadR);
+      boundMaxR = Math.max(settledExt.maxR + settledPadR, fullExt.maxR + liftedPadR);
+      boundMinU = Math.min(settledExt.minU - settledPadU, fullExt.minU - liftedPadU);
+      boundMaxU = Math.max(settledExt.maxU + settledPadU, fullExt.maxU + liftedPadU);
+    } else {
+      const padR = fullExt.halfW * (safeMargin - 1);
+      const padU = fullExt.halfH * (safeMargin - 1);
+      boundMinR = fullExt.minR - padR;
+      boundMaxR = fullExt.maxR + padR;
+      boundMinU = fullExt.minU - padU;
+      boundMaxU = fullExt.maxU + padU;
+    }
+  }
+
+  let orthoHalfH = useSettledAnchor
+    ? Math.min(halfH * safeMargin, (boundMaxU - boundMinU) * 0.5) / safeZoom
+    : (halfH * safeMargin) / safeZoom;
   let orthoHalfW = orthoHalfH * safeAspect;
-  const reqHalfW = (halfW * safeMargin) / safeZoom;
+  const reqHalfW = useSettledAnchor
+    ? Math.min(halfW * safeMargin, (boundMaxR - boundMinR) * 0.5) / safeZoom
+    : (halfW * safeMargin) / safeZoom;
   if (reqHalfW > orthoHalfW) {
     orthoHalfW = reqHalfW;
     orthoHalfH = orthoHalfW / safeAspect;
@@ -1862,12 +1918,6 @@ export function computeStepOrthoFrustum(
 
   const fullMidR = (fullExt.minR + fullExt.maxR) * 0.5;
   const fullMidU = (fullExt.minU + fullExt.maxU) * 0.5;
-  const padR = fullExt.halfW * (safeMargin - 1);
-  const padU = fullExt.halfH * (safeMargin - 1);
-  const boundMinR = fullExt.minR - padR;
-  const boundMaxR = fullExt.maxR + padR;
-  const boundMinU = fullExt.minU - padU;
-  const boundMaxU = fullExt.maxU + padU;
 
   const newExt =
     options?.newPartBoxes && options.newPartBoxes.length > 0
@@ -1878,9 +1928,22 @@ export function computeStepOrthoFrustum(
   let camU: number;
 
   if (!isZoomedIn) {
-    // Full-model framing: center visually on the exact 2D silhouette midpoint
-    camR = fullMidR;
-    camU = fullMidU;
+    if (useSettledAnchor && settledExt) {
+      // Anchor on the settled model midpoint so temporary lifted drop-in bricks stay in
+      // available headroom with zero camera shift, nudging only if they approach the frame edge.
+      const settledMidR = (settledExt.minR + settledExt.maxR) * 0.5;
+      const settledMidU = (settledExt.minU + settledExt.maxU) * 0.5;
+      const loR = boundMaxR - orthoHalfW;
+      const hiR = boundMinR + orthoHalfW;
+      const loU = boundMaxU - orthoHalfH;
+      const hiU = boundMinU + orthoHalfH;
+      camR = loR <= hiR ? clamp(settledMidR, loR, hiR) : fullMidR;
+      camU = loU <= hiU ? clamp(settledMidU, loU, hiU) : fullMidU;
+    } else {
+      // Full-model framing: center visually on the exact 2D silhouette midpoint
+      camR = fullMidR;
+      camU = fullMidU;
+    }
   } else {
     // Zoomed-in framing: start at focus origin, then clamp against the full model's
     // 2D silhouette so zero empty air is wasted beyond the model's ends while
@@ -1928,12 +1991,15 @@ export function computeStepOrthoFrustum(
     obs.heightFrac > 0 &&
     obs.heightFrac < 0.9
   ) {
-    const padClearR = orthoHalfW * 0.025;
-    const padClearU = orthoHalfH * 0.025;
+    const padClearR = orthoHalfW * 0.015;
+    const padClearU = orthoHalfH * 0.015;
     const boxLists: Array<ReadonlyArray<WorldBox | OccluderBox>> = [];
     if (options?.partBoxes && options.partBoxes.length > 0) boxLists.push(options.partBoxes);
     if (options?.secondPartBoxes && options.secondPartBoxes.length > 0) {
       boxLists.push(options.secondPartBoxes);
+    }
+    if (options?.liftedPartBoxes && options.liftedPartBoxes.length > 0) {
+      boxLists.push(options.liftedPartBoxes);
     }
 
     const measureObstacleOverlap = (testCamR: number, testCamU: number) => {
