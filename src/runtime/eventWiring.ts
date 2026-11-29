@@ -25,6 +25,7 @@ import { createDefaultPageLayoutSpec, describePageLayoutSpec, DEFAULT_PAGE_NUMBE
 import { canOpenExtraPageSettings, getExtraPageSettingsAction, normalizeExtraPagesConfig } from '../engine/extraPages';
 import { MAX_BOM_GRID_TRACKS, MAX_BOM_TABLE_ROWS, MIN_BOM_GRID_TRACKS, MIN_BOM_TABLE_ROWS, getEnabledBomFields, normalizeBomConfig, summarizeBomConfig } from '../engine/partsList';
 import { applyCameraAngleToStepSelection, clearStepCameraOverride, findMatchingCameraPreset, getVisibleModeTabs, resolveStepToolbarCapabilities, rotateCameraAzimuth } from '../engine/stepToolbar';
+import { computePdfPagePixelDimensions } from '../engine/stepRenderResolution';
 import { getCloseModelConfirmDialog, getDeleteThemeConfirmDialog, getLibraryClearSavedConfirmDialog, getReplaceModelConfirmDialog, getStepGenerationDestructiveNotice, getStepRegenerationPageBreakDialog } from '../engine/destructiveActions';
 import { SHORTCUT_ACTION_MAP, SHORTCUT_CATEGORIES, countCustomizedShortcuts, eventToCanonicalCombo, filterShortcutActions, findShortcutConflict, formatShortcutCombo, formatShortcutTooltip, getEffectiveShortcut, getResetAllShortcutsNotice, isEditableEventTarget, isInteractiveActivationTarget, isShortcutCustomized, resetAllShortcutOverrides, resetShortcutOverride, resolveShortcutActionForEvent, saveShortcutOverridesToStorage, setShortcutOverride, validateRecordedCombo } from '../engine/keyboardShortcuts';
 import {
@@ -4065,10 +4066,6 @@ async function runSystemPrintAllPages() {
     const pagesToPrint = state.pages;
     const [pageWpt, pageHpt] = getPdfPaperPts();
     const [wIn, hIn] = getActivePagePhysicalInches();
-    const basePxW = Math.round(pageWpt * 1.45);
-    const basePxH = Math.round(pageHpt * 1.45);
-    const coverPxW = Math.min(2400, Math.round(pageWpt * 2.1));
-    const coverPxH = Math.min(2400, Math.round(pageHpt * 2.1));
 
     const renderedPages: any[] = [];
     for (let i = 0; i < pagesToPrint.length; i++) {
@@ -4078,9 +4075,8 @@ async function runSystemPrintAllPages() {
       if (progBar) progBar.style.width = `${pct}%`;
       await new Promise<any>((r: any) => setTimeout(r, 8));
       const pg = pagesToPrint[i];
-      const w = pg.kind === 'cover' ? coverPxW : basePxW;
-      const h = pg.kind === 'cover' ? coverPxH : basePxH;
-      renderedPages.push(await renderPageToJpegBytes(pg, w, h, pageWpt, pageHpt));
+      const pgDims = computePdfPagePixelDimensions(pageWpt, pageHpt, pg.kind);
+      renderedPages.push(await renderPageToJpegBytes(pg, pgDims.width, pgDims.height, pageWpt, pageHpt));
     }
 
     if (printContainer) {

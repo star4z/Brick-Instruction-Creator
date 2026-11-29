@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   CANONICAL_DPI,
   computeCanonicalPageMetrics,
+  computeCanonicalPxPerInch,
   computePageTypography,
   estimateBomCellGeometry,
+  isPageLandscape,
+  resolveActivePagePhysicalInches,
 } from '../pageTypography';
+import { PAPER_FORMAT_SPECS } from '../stepToolbar';
 
 describe('Canonical Physical Page Layout & Print-Calibrated Typography', () => {
   it('renders US Letter Landscape at 96-DPI canonical coordinates on both iPhone and Desktop and scales via fitScale', () => {
@@ -153,5 +157,72 @@ describe('Canonical Physical Page Layout & Print-Calibrated Typography', () => {
     expect(port.bom.titleFont).toBe(land.bom.titleFont);
     expect(port.bom.qtyFont).toBe(land.bom.qtyFont);
     expect(port.cover.titleFont).toBe(land.cover.titleFont);
+  });
+
+  it('resolves identical physical dimensions for Screen Fit in editor and PDF export across desktop and mobile viewports', () => {
+    for (const vp of [
+      { viewportW: 1440, viewportH: 900 },
+      { viewportW: 390, viewportH: 844 },
+      { viewportW: 1024, viewportH: 1024 },
+    ]) {
+      const editorMetrics = computeCanonicalPageMetrics({
+        paperFormat: 'screen',
+        widthIn: 11,
+        heightIn: 8.5,
+        viewportW: vp.viewportW,
+        viewportH: vp.viewportH,
+      });
+      const [exportWIn, exportHIn] = resolveActivePagePhysicalInches({
+        paperFormat: 'screen',
+        orientation: 'landscape',
+        viewportW: vp.viewportW,
+        viewportH: vp.viewportH,
+        paperFormats: PAPER_FORMAT_SPECS,
+      });
+
+      expect(exportWIn).toBeCloseTo(editorMetrics.widthIn, 4);
+      expect(exportHIn).toBeCloseTo(editorMetrics.heightIn, 4);
+      expect(isPageLandscape(exportWIn, exportHIn)).toBe(editorMetrics.isLandscape);
+    }
+
+    // Portrait mobile viewport in Screen Fit must export portrait (not forced 11x8.5 landscape)
+    const [mobW, mobH] = resolveActivePagePhysicalInches({
+      paperFormat: 'screen',
+      orientation: 'landscape',
+      viewportW: 390,
+      viewportH: 844,
+      paperFormats: PAPER_FORMAT_SPECS,
+    });
+    expect(mobH).toBeGreaterThan(mobW);
+    expect(isPageLandscape(mobW, mobH)).toBe(false);
+  });
+
+  it('matches landscape threshold on square and near-square sheets and resolves custom units cleanly', () => {
+    // Square format must NOT be classified as landscape (matches computeCanonicalPageMetrics)
+    const [sqW, sqH] = resolveActivePagePhysicalInches({
+      paperFormat: 'square',
+      orientation: 'landscape',
+      viewportW: 1440,
+      viewportH: 900,
+      paperFormats: PAPER_FORMAT_SPECS,
+    });
+    expect(sqW).toBe(sqH);
+    expect(isPageLandscape(sqW, sqH)).toBe(false);
+    expect(isPageLandscape(101, 100)).toBe(false);
+    expect(isPageLandscape(102, 100)).toBe(true);
+
+    const [cmW, cmH] = resolveActivePagePhysicalInches({
+      paperFormat: 'custom',
+      customWidth: 25.4,
+      customHeight: 12.7,
+      customUnit: 'cm',
+      viewportW: 1440,
+      viewportH: 900,
+      paperFormats: PAPER_FORMAT_SPECS,
+    });
+    expect(cmW).toBeCloseTo(10, 4);
+    expect(cmH).toBeCloseTo(5, 4);
+    expect(computeCanonicalPxPerInch('custom', 24, 18)).toBeCloseTo(1600 / 24, 4);
+    expect(computeCanonicalPxPerInch('screen', 12.95, 7.71)).toBe(CANONICAL_DPI);
   });
 });

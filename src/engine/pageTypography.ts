@@ -156,6 +156,62 @@ function normalizeDensity(d?: string): PageDensity {
   return 'balanced';
 }
 
+export function isPageLandscape(width: number, height: number): boolean {
+  return width >= height * 1.02;
+}
+
+export function computeCanonicalPxPerInch(
+  paperFormat: string,
+  widthIn: number,
+  heightIn: number,
+): number {
+  if (paperFormat === 'screen') return CANONICAL_DPI;
+  const maxIn = Math.max(2, Number(widthIn) || 11, Number(heightIn) || 8.5);
+  return Math.min(CANONICAL_DPI, MAX_CANONICAL_EDGE_PX / maxIn);
+}
+
+export interface ActivePagePhysicalInchesInput {
+  paperFormat: string;
+  orientation?: string;
+  customWidth?: number;
+  customHeight?: number;
+  customUnit?: string;
+  viewportW: number;
+  viewportH: number;
+  paperFormats: Readonly<Record<string, { wIn: number; hIn: number; supportsOrientation?: boolean }>>;
+}
+
+/**
+ * Resolves the active physical page size `[widthIn, heightIn]` so the editor,
+ * PDF exporter, and system print all use the exact same page dimensions and
+ * aspect ratio — including `screen` ("Screen Fit") mode.
+ */
+export function resolveActivePagePhysicalInches(
+  input: ActivePagePhysicalInchesInput,
+): [number, number] {
+  if (input.paperFormat === 'screen') {
+    const metrics = computeCanonicalPageMetrics({
+      paperFormat: 'screen',
+      widthIn: 11,
+      heightIn: 8.5,
+      viewportW: input.viewportW,
+      viewportH: input.viewportH,
+    });
+    return [metrics.widthIn, metrics.heightIn];
+  }
+  if (input.paperFormat === 'custom') {
+    const div = input.customUnit === 'cm' ? 2.54 : 1;
+    const wIn = clamp((Number(input.customWidth) || 10) / div, 2, 120);
+    const hIn = clamp((Number(input.customHeight) || 8) / div, 2, 120);
+    return [wIn, hIn];
+  }
+  const fmt = input.paperFormats[input.paperFormat] || input.paperFormats.letter || { wIn: 8.5, hIn: 11, supportsOrientation: true };
+  if (!fmt.supportsOrientation) return [fmt.wIn, fmt.hIn];
+  const shortSide = Math.min(fmt.wIn, fmt.hIn);
+  const longSide = Math.max(fmt.wIn, fmt.hIn);
+  return input.orientation === 'portrait' ? [shortSide, longSide] : [longSide, shortSide];
+}
+
 /**
  * Computes canonical physical page layout coordinates and viewport fit scale.
  *
@@ -190,14 +246,13 @@ export function computeCanonicalPageMetrics(input: CanonicalPageMetricsInput): C
       fitScale,
       displayWidth: Math.round(width * fitScale),
       displayHeight: Math.round(height * fitScale),
-      isLandscape: width >= height * 1.02,
+      isLandscape: isPageLandscape(width, height),
     };
   }
 
   const widthIn = Math.max(2, Number(input.widthIn) || 11);
   const heightIn = Math.max(2, Number(input.heightIn) || 8.5);
-  const maxIn = Math.max(widthIn, heightIn);
-  const pxPerInch = Math.min(CANONICAL_DPI, MAX_CANONICAL_EDGE_PX / maxIn);
+  const pxPerInch = computeCanonicalPxPerInch(input.paperFormat, widthIn, heightIn);
   const width = Math.round(widthIn * pxPerInch);
   const height = Math.round(heightIn * pxPerInch);
   const fitScale = Math.min(availW / width, availH / height);
@@ -211,7 +266,7 @@ export function computeCanonicalPageMetrics(input: CanonicalPageMetricsInput): C
     fitScale,
     displayWidth: Math.round(width * fitScale),
     displayHeight: Math.round(height * fitScale),
-    isLandscape: widthIn >= heightIn * 1.02,
+    isLandscape: isPageLandscape(widthIn, heightIn),
   };
 }
 

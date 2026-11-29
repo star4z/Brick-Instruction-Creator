@@ -6,7 +6,7 @@ import { formatPhysicalDimensionsForUnit } from '../engine/appSettings';
 import { STAGE_RESET_ANIM_DURATION_MS, interpolateStageReset } from '../engine/stageGestures';
 import { computeStageOverlayClearance, isLiveCameraOverlayMode } from '../engine/stepToolbar';
 import { computeCoverHeroRenderSize, computeMinifigDiagramRenderSize, computeStepSlotRenderSize, shouldUpgradeStepRenderForZoom } from '../engine/stepRenderResolution';
-import { computeCanonicalPageMetrics } from '../engine/pageTypography';
+import { computeCanonicalPageMetrics, resolveActivePagePhysicalInches } from '../engine/pageTypography';
 import { isRenderEntryUsable, mountRenderedCanvas } from './renderCache';
 
 
@@ -279,16 +279,17 @@ function animateResetZoom(durationMs = STAGE_RESET_ANIM_DURATION_MS) {
 }
 
 function getActivePagePhysicalInches() {
-  if (state.paperFormat === 'custom') {
-    const div = state.customUnit === 'cm' ? 2.54 : 1;
-    const wIn = Math.max(2, Math.min(120, (Number(state.customWidth) || 10) / div));
-    const hIn = Math.max(2, Math.min(120, (Number(state.customHeight) || 8) / div));
-    return [wIn, hIn];
-  }
-  const fmt = PAPER_FORMATS[state.paperFormat] || PAPER_FORMATS.letter;
-  if (!fmt.supportsOrientation) return [fmt.wIn, fmt.hIn];
-  const shortSide = Math.min(fmt.wIn, fmt.hIn), longSide = Math.max(fmt.wIn, fmt.hIn);
-  return state.orientation === 'portrait' ? [shortSide, longSide] : [longSide, shortSide];
+  const ws = getWorkspaceViewportSize();
+  return resolveActivePagePhysicalInches({
+    paperFormat: state.paperFormat,
+    orientation: state.orientation,
+    customWidth: state.customWidth,
+    customHeight: state.customHeight,
+    customUnit: state.customUnit,
+    viewportW: ws.width,
+    viewportH: ws.height,
+    paperFormats: PAPER_FORMATS,
+  });
 }
 
 function formatPhysicalDims(wIn: any, hIn: any) {
