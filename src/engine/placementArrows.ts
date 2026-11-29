@@ -3592,6 +3592,95 @@ function parseHexToRgb255(hex: string): [number, number, number] {
   ];
 }
 
+export interface ArrowColorNeighbor {
+  box: PlacementAABB;
+  rgb: readonly [number, number, number];
+}
+
+function pointWithinBoxMargin(
+  pt: readonly [number, number, number],
+  box: PlacementAABB,
+  margin: number,
+): boolean {
+  return (
+    pt[0] >= box.min[0] - margin &&
+    pt[0] <= box.max[0] + margin &&
+    pt[1] >= box.min[1] - margin &&
+    pt[1] <= box.max[1] + margin &&
+    pt[2] >= box.min[2] - margin &&
+    pt[2] <= box.max[2] + margin
+  );
+}
+
+function segmentWithinBoxMargin(
+  from: readonly [number, number, number],
+  to: readonly [number, number, number],
+  box: PlacementAABB,
+  margin: number,
+): boolean {
+  return (
+    Math.min(from[0], to[0]) <= box.max[0] + margin &&
+    Math.max(from[0], to[0]) >= box.min[0] - margin &&
+    Math.min(from[1], to[1]) <= box.max[1] + margin &&
+    Math.max(from[1], to[1]) >= box.min[1] - margin &&
+    Math.min(from[2], to[2]) <= box.max[2] + margin &&
+    Math.max(from[2], to[2]) >= box.min[2] - margin
+  );
+}
+
+/**
+ * Collects unique RGB colors of destination / adjacent parts touching a placement
+ * arrow's landing box, landing point (`arrowTo`), or explicit `extraSegments`.
+ * Used with `resolveContrastArrowColor` so arrows landing on red/orange bricks
+ * automatically switch to high-contrast green even when the moved part itself is gray.
+ */
+export function collectArrowNeighborRgbs(
+  arrowBox: PlacementAABB,
+  neighbors: ReadonlyArray<ArrowColorNeighbor>,
+  opts?: {
+    arrowTo?: readonly [number, number, number] | null;
+    extraSegments?: ReadonlyArray<PlacementArrowSegment> | null;
+    suppressPrimary?: boolean;
+    margin?: number;
+  },
+): Array<readonly [number, number, number]> {
+  if (!neighbors || neighbors.length === 0) return [];
+  const margin = opts?.margin ?? CONTACT_EPS;
+  const suppressPrimary = Boolean(opts?.suppressPrimary);
+  const arrowTo = opts?.arrowTo || null;
+  const extraSegments = opts?.extraSegments || null;
+  const out: Array<readonly [number, number, number]> = [];
+  const seen = new Set<string>();
+
+  for (let i = 0; i < neighbors.length; i++) {
+    const n = neighbors[i];
+    let hit = false;
+    if (!suppressPrimary) {
+      if (boxesWithinMargin(arrowBox, n.box, margin)) {
+        hit = true;
+      } else if (arrowTo && pointWithinBoxMargin(arrowTo, n.box, margin)) {
+        hit = true;
+      }
+    }
+    if (!hit && extraSegments && extraSegments.length > 0) {
+      for (let j = 0; j < extraSegments.length; j++) {
+        const seg = extraSegments[j];
+        if (segmentWithinBoxMargin(seg.from, seg.to, n.box, margin)) {
+          hit = true;
+          break;
+        }
+      }
+    }
+    if (!hit) continue;
+    const key = `${n.rgb[0]},${n.rgb[1]},${n.rgb[2]}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(n.rgb);
+    }
+  }
+  return out;
+}
+
 /**
  * Perceptual contrast-adaptive placement arrow color (matching official LEGO manuals):
  * when the base arrow color (default crimson red `#dc2626`) has low perceptual contrast
@@ -3624,8 +3713,9 @@ export function resolveContrastArrowColor(
     minGreen = Math.min(minGreen, perceptualRgbDistance(greenRgb, s));
     minBlue = Math.min(minBlue, perceptualRgbDistance(blueRgb, s));
   }
-  // Prefer official LEGO green whenever it clears the contrast threshold (and base isn't already green)
-  if (minGreen >= ARROW_CONTRAST_DIST_THRESHOLD && perceptualRgbDistance(baseRgb, greenRgb) > 45) {
+  // Prefer official LEGO green whenever it clears green-brick clash (52 cleanly separates
+  // actual LEGO greens < 35 from neutral Dark Bluish Gray ~58) and base isn't already green
+  if (minGreen >= 52 && perceptualRgbDistance(baseRgb, greenRgb) > 45) {
     return CONTRAST_ARROW_GREEN;
   }
   return minBlue >= minGreen ? CONTRAST_ARROW_BLUE : CONTRAST_ARROW_GREEN;

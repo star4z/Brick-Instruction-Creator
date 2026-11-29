@@ -30,9 +30,11 @@ import {
   CONTRAST_ARROW_BLUE,
   CONTRAST_ARROW_GREEN,
   DEFAULT_ARROW_COLOR,
+  collectArrowNeighborRgbs,
   computePlacementArrowSegments,
   resolveContrastArrowColor,
 } from '../placementArrows';
+import { buildMeshBuffers } from '../../runtime/meshBuilder';
 import { computeStepCameraFraming } from '../stepCamera';
 import {
   computeRelativeBomScales,
@@ -201,6 +203,83 @@ describe('Official Manual Craft — Contrast Arrows, Roadmap, Progress Bar, Regi
     expect(resolveContrastArrowColor(DEFAULT_ARROW_COLOR, [201, 26, 9])).toBe(CONTRAST_ARROW_GREEN);
     expect(resolveContrastArrowColor(DEFAULT_ARROW_COLOR, [160, 165, 169])).toBe(DEFAULT_ARROW_COLOR);
     expect(resolveContrastArrowColor(CONTRAST_ARROW_GREEN, [22, 163, 74])).toBe(CONTRAST_ARROW_BLUE);
+  });
+
+  it('switches red arrows to high-contrast green when a gray part/subassembly lands on a red destination brick', () => {
+    const landingBox = { min: [-30, 8, -20] as [number, number, number], max: [30, 32, 20] as [number, number, number], center: [0, 20, 0] as [number, number, number] };
+    const redBasePlate = { min: [-40, 0, -30] as [number, number, number], max: [40, 8, 30] as [number, number, number], center: [0, 4, 0] as [number, number, number] };
+    const farRedBrick = { min: [200, 0, 200] as [number, number, number], max: [240, 24, 240] as [number, number, number], center: [220, 12, 220] as [number, number, number] };
+    const grayBasePlate = { min: [-40, 0, -30] as [number, number, number], max: [40, 8, 30] as [number, number, number], center: [0, 4, 0] as [number, number, number] };
+
+    // Gray subassembly landing directly onto red plate -> green arrow
+    const touchingRed = collectArrowNeighborRgbs(landingBox, [
+      { box: redBasePlate, rgb: [201, 26, 9] },
+    ]);
+    expect(touchingRed).toEqual([[201, 26, 9]]);
+    expect(resolveContrastArrowColor(DEFAULT_ARROW_COLOR, [108, 110, 104], touchingRed)).toBe(CONTRAST_ARROW_GREEN);
+
+    // When both red AND green bricks touch the landing zone -> falls back to high-contrast blue
+    expect(resolveContrastArrowColor(DEFAULT_ARROW_COLOR, [35, 120, 65], touchingRed)).toBe(CONTRAST_ARROW_BLUE);
+
+    // Gray subassembly landing onto gray plate with a distant red brick elsewhere -> stays red
+    const distantOnly = collectArrowNeighborRgbs(landingBox, [
+      { box: grayBasePlate, rgb: [108, 110, 104] },
+      { box: farRedBrick, rgb: [201, 26, 9] },
+    ]);
+    expect(resolveContrastArrowColor(DEFAULT_ARROW_COLOR, [108, 110, 104], distantOnly)).toBe(DEFAULT_ARROW_COLOR);
+
+    // Suppress-primary extraSegments arrow landing on a red brick -> green arrow
+    const extraRed = collectArrowNeighborRgbs(
+      { min: [500, 500, 500], max: [520, 520, 520], center: [510, 510, 510] },
+      [{ box: redBasePlate, rgb: [201, 26, 9] }],
+      {
+        suppressPrimary: true,
+        extraSegments: [{ from: [0, 44, 0], to: [0, 8, 0] }],
+      },
+    );
+    expect(resolveContrastArrowColor(DEFAULT_ARROW_COLOR, [108, 110, 104], extraRed)).toBe(CONTRAST_ARROW_GREEN);
+  });
+
+  it('buildMeshBuffers adapts placement arrow color to green when a gray part lands on a red plate (both prevParts and step-1 stationary siblings)', () => {
+    const makeBox = (p: any) => ({
+      min: [p.x - 20, p.y, p.z - 20] as [number, number, number],
+      max: [p.x + 20, p.y + (p.h ?? 8), p.z + 20] as [number, number, number],
+      center: [p.x, p.y + (p.h ?? 8) * 0.5, p.z] as [number, number, number],
+    });
+    const deps = {
+      compileEmbeddedDat: () => null,
+      resolvePart: () => ({ name: 'Brick', sx: 2, sz: 2, h: 8, studs: true }),
+      computeWorldBox: makeBox,
+    };
+
+    const redPlate = { id: 'p_red', p: '3020', c: 4, x: 0, y: 0, z: 0, h: 8 };
+    const graySub = { id: 'p_gray', p: '3001', c: 72, x: 0, y: 8, z: 0, h: 24 };
+    const farRed = { id: 'p_far_red', p: '3001', c: 4, x: 300, y: 0, z: 300, h: 24 };
+    const grayPlate = { id: 'p_gray_base', p: '3020', c: 72, x: 0, y: 0, z: 0, h: 8 };
+
+    // Subsequent step: gray part/subassembly landing onto red prevPart plate -> green [22, 163, 74]
+    const meshOnRed = buildMeshBuffers([redPlate], [graySub], {
+      showArrows: true,
+      partOffsets: { p_gray: { x: 0, y: 40, z: 0, arrow: true } },
+    }, deps);
+    expect(meshOnRed.placementArrowSpecs?.length).toBe(1);
+    expect(meshOnRed.placementArrowSpecs?.[0].rgb).toEqual([22, 163, 74]);
+
+    // Subsequent step: gray part landing onto gray plate with far-away red brick -> red [220, 38, 38]
+    const meshOnGray = buildMeshBuffers([grayPlate, farRed], [graySub], {
+      showArrows: true,
+      partOffsets: { p_gray: { x: 0, y: 40, z: 0, arrow: true } },
+    }, deps);
+    expect(meshOnGray.placementArrowSpecs?.length).toBe(1);
+    expect(meshOnGray.placementArrowSpecs?.[0].rgb).toEqual([220, 38, 38]);
+
+    // Step 1 (empty prevParts): offset gray brick listed BEFORE stationary red baseplate -> green [22, 163, 74]
+    const meshStep1 = buildMeshBuffers([], [graySub, redPlate], {
+      showArrows: true,
+      partOffsets: { p_gray: { x: 0, y: 40, z: 0, arrow: true } },
+    }, deps);
+    expect(meshStep1.placementArrowSpecs?.length).toBe(1);
+    expect(meshStep1.placementArrowSpecs?.[0].rgb).toEqual([22, 163, 74]);
   });
 
   it('emits through-hole pass-through guide segments when throughGuideTo is provided', () => {

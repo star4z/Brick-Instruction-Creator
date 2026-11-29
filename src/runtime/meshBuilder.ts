@@ -7,8 +7,10 @@ import {
 import { computeStepCameraFraming } from '../engine/stepCamera';
 import {
   DEFAULT_ARROW_COLOR,
+  collectArrowNeighborRgbs,
   computePrecisionAlignmentLines,
   resolveContrastArrowColor,
+  type ArrowColorNeighbor,
   type PlacementArrowSpec,
 } from '../engine/placementArrows';
 import {
@@ -1194,6 +1196,21 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
 
   const partBoxes: any[] = [];
   const newPartBoxes: any[] = [];
+  const arrowColorNeighbors: ArrowColorNeighbor[] = [];
+  const pendingArrows: Array<{
+    pOv: any;
+    box: any;
+    offX: number;
+    offY: number;
+    offZ: number;
+    partRgbs: Array<readonly [number, number, number]>;
+  }> = [];
+
+  const resolvePartRgb = (p: any): [number, number, number] => {
+    const info = resolveColorInfo(p.c) || COLORS[71];
+    const rgb = hexToRgb255(info.hex, 0);
+    return [rgb[0], rgb[1], rgb[2]];
+  };
 
   const emitPart = (part: any, isNew: any) => {
     const pOv = isNew ? (opts.partOffsets?.[part.id] || null) : null;
@@ -1225,38 +1242,66 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
       if (isNew) newPartBoxes.push(box);
     }
 
+    if (!isNew || !hasOffset) {
+      if (part.children && part.children.length > 0) {
+        for (const ch of part.children) {
+          arrowColorNeighbors.push({ box: deps.computeWorldBox(ch), rgb: resolvePartRgb(ch) });
+        }
+      } else {
+        arrowColorNeighbors.push({ box, rgb: resolvePartRgb(part) });
+      }
+    }
+
     // Placement Arrows ONLY when a piece is ACTUALLY offset/exploded! (Zero random arrows!)
     const arrowEnabled = pOv ? (pOv.arrow !== false) : (opts.showArrows !== false);
     if (isNew && hasOffset && arrowEnabled) {
-      const partColorInfo = resolveColorInfo(part.c) || COLORS[71];
-      const partRgb = hexToRgb255(partColorInfo.hex, 0);
-      const baseArrowHex = pOv?.arrowColorOverride || opts.arrowColor || DEFAULT_ARROW_COLOR;
-      const adaptiveHex = resolveContrastArrowColor(baseArrowHex, partRgb);
-      const arrowRgb = hexToRgb255(adaptiveHex, 0);
-      const precisionSegs = (!pOv?.arrowTo && !pOv?.throughGuideTo && !pOv?.extraArrows?.length && !pOv?.suppressPrimaryArrow)
-        ? computePrecisionAlignmentLines(pOv?.arrowBox || box, [offX, offY, offZ])
-        : null;
-      if (precisionSegs) {
-        for (const seg of precisionSegs) {
-          pushEdge(seg.from, seg.to, arrowRgb, 255);
-        }
-      } else {
-        placementArrowSpecs.push({
-          box: pOv?.arrowBox || box,
-          offset: [offX, offY, offZ],
-          arrowTo: pOv?.arrowTo || null,
-          throughGuideTo: pOv?.throughGuideTo || null,
-          extraSegments: pOv?.extraArrows || null,
-          suppressPrimary: Boolean(pOv?.suppressPrimaryArrow),
-          rgb: [arrowRgb[0], arrowRgb[1], arrowRgb[2]],
-        });
-      }
+      const partRgbs: Array<readonly [number, number, number]> =
+        part.children && part.children.length > 0
+          ? part.children.map((ch: any) => resolvePartRgb(ch))
+          : [resolvePartRgb(part)];
+      pendingArrows.push({ pOv, box, offX, offY, offZ, partRgbs });
     }
   };
 
   prevParts.forEach((p: any) => emitPart(p, false));
   const prevOpEnd = opPos.len, prevTrEnd = trPos.len;
   newParts.forEach((p: any) => emitPart(p, true));
+
+  for (const pa of pendingArrows) {
+    const { pOv, box, offX, offY, offZ, partRgbs } = pa;
+    const arrowBox = pOv?.arrowBox || box;
+    const neighborRgbs = collectArrowNeighborRgbs(arrowBox, arrowColorNeighbors, {
+      arrowTo: pOv?.arrowTo || null,
+      extraSegments: pOv?.extraArrows || null,
+      suppressPrimary: Boolean(pOv?.suppressPrimaryArrow),
+    });
+    const [primaryPartRgb, ...extraPartRgbs] = partRgbs;
+    const baseArrowHex = pOv?.arrowColorOverride || opts.arrowColor || DEFAULT_ARROW_COLOR;
+    const adaptiveHex = resolveContrastArrowColor(
+      baseArrowHex,
+      primaryPartRgb,
+      extraPartRgbs.length > 0 ? [...extraPartRgbs, ...neighborRgbs] : neighborRgbs,
+    );
+    const arrowRgb = hexToRgb255(adaptiveHex, 0);
+    const precisionSegs = (!pOv?.arrowTo && !pOv?.throughGuideTo && !pOv?.extraArrows?.length && !pOv?.suppressPrimaryArrow)
+      ? computePrecisionAlignmentLines(arrowBox, [offX, offY, offZ])
+      : null;
+    if (precisionSegs) {
+      for (const seg of precisionSegs) {
+        pushEdge(seg.from, seg.to, arrowRgb, 255);
+      }
+    } else {
+      placementArrowSpecs.push({
+        box: arrowBox,
+        offset: [offX, offY, offZ],
+        arrowTo: pOv?.arrowTo || null,
+        throughGuideTo: pOv?.throughGuideTo || null,
+        extraSegments: pOv?.extraArrows || null,
+        suppressPrimary: Boolean(pOv?.suppressPrimaryArrow),
+        rgb: [arrowRgb[0], arrowRgb[1], arrowRgb[2]],
+      });
+    }
+  }
 
   // Starting-pose translucent ghost limbs & 3D curved rotation indicators (for minifigure Prepare steps!)
   if (Array.isArray(opts.ghostParts) && opts.ghostParts.length > 0) {
