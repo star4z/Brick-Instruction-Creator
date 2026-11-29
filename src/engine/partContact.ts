@@ -1326,3 +1326,211 @@ export function createVerticalSandwichGuards(
   return { hasPlacedAbove, isBlocked, isGroupBlocked };
 }
 
+export interface VerticalRodHostGuards {
+  /**
+   * True when `idx` is a slender vertical rod/bar/axle held by 2+ vertically-seated
+   * structural hosts (e.g. lower + upper clip bricks / bar holders along the same rod)
+   * while any of those anchoring hosts is still unplaced — OR when `idx` is a hanging
+   * attachment on such a rod (e.g. a door, panel, or accessory clipped onto the rod)
+   * while the rod's anchoring hosts are still unplaced.
+   */
+  isBlocked: (
+    idx: number,
+    placedBeforeStep: ReadonlySet<number>,
+    remaining: ReadonlySet<number>,
+  ) => boolean;
+  /** Group-level check for duplicate/inline subassemblies containing a guarded rod or hanging part. */
+  isGroupBlocked: (
+    groupIndices: readonly number[],
+    placedBeforeStep: ReadonlySet<number>,
+    remaining: ReadonlySet<number>,
+  ) => boolean;
+}
+
+function isVerticalRodBox(role: string, box: WorldBox): boolean {
+  if (role === 'wheel' || role === 'wheel_holder' || role === 'figure') return false;
+  const dx = box.max[0] - box.min[0];
+  const dy = box.max[1] - box.min[1];
+  const dz = box.max[2] - box.min[2];
+  return dx <= 14.5 && dz <= 14.5 && dy >= Math.max(dx, dz) * 1.8 && dy >= 24;
+}
+
+/**
+ * Builds pure 3D rigid-body insertion-order guards for slender vertical rods/bars/axles
+ * held by multiple vertically-seated structural clip/holder bricks (e.g. a lower clip
+ * brick and an upper clip brick gripping the same vertical bar).
+ *
+ * Ensures:
+ * 1. All anchoring clip/holder bricks along the vertical rod are placed BEFORE the rod.
+ * 2. Any hanging attachments on the rod (e.g. hinged doors, panels, or clip-on details)
+ *    also wait until all anchoring clip/holder bricks along the rod are placed.
+ */
+export function createVerticalRodHostGuards(
+  boxes: readonly WorldBox[],
+  adj: readonly (readonly number[])[],
+  roles: readonly string[],
+  belowMap: readonly (readonly number[])[],
+  activeIndices?: readonly number[],
+  claddingFlags?: readonly boolean[],
+): VerticalRodHostGuards {
+  const idxList = activeIndices ?? boxes.map((_, i) => i);
+  const activeSet = new Set(idxList);
+  const rodToHosts = new Map<number, number[]>();
+  const hangingToRods = new Map<number, number[]>();
+
+  let baseMinY = Infinity;
+  for (const i of idxList) {
+    if (roles[i] === 'wheel' || roles[i] === 'pin' || roles[i] === 'figure' || claddingFlags?.[i]) continue;
+    const b = boxes[i];
+    if (b && b.min[1] < baseMinY) baseMinY = b.min[1];
+  }
+
+  const isStructuralAnchorRole = (r: string): boolean =>
+    r === 'structural' || r === 'wheel_holder';
+
+  const isVerticallySeatedNonRod = (h: number, excludeRod: number): boolean => {
+    const bh = boxes[h];
+    if (!bh) return false;
+    if (Number.isFinite(baseMinY) && bh.min[1] <= baseMinY + 4.5) return true;
+    for (const u of belowMap[h] ?? []) {
+      if (u !== excludeRod && activeSet.has(u) && !isVerticalRodBox(roles[u], boxes[u])) {
+        return true;
+      }
+    }
+    for (const w of adj[h] ?? []) {
+      if (w === excludeRod || !activeSet.has(w)) continue;
+      if (!isStructuralAnchorRole(roles[w]) || claddingFlags?.[w]) continue;
+      if (isVerticalRodBox(roles[w], boxes[w])) continue;
+      const bw = boxes[w];
+      if (!bw) continue;
+      if (bw.max[1] > bh.min[1] + 4.5) continue;
+      if (bh.min[1] - bw.max[1] > 4.5) continue;
+      const ovX = Math.min(bh.max[0], bw.max[0]) - Math.max(bh.min[0], bw.min[0]);
+      const ovZ = Math.min(bh.max[2], bw.max[2]) - Math.max(bh.min[2], bw.min[2]);
+      if (ovX >= 3.0 && ovZ >= 3.0) return true;
+    }
+    return false;
+  };
+
+  for (const r of idxList) {
+    const br = boxes[r];
+    if (!br || !isVerticalRodBox(roles[r], br)) continue;
+    const rodDy = br.max[1] - br.min[1];
+
+    const vertHosts: number[] = [];
+    for (const h of adj[r] ?? []) {
+      if (h === r || !activeSet.has(h)) continue;
+      const bh = boxes[h];
+      if (!bh || isVerticalRodBox(roles[h], bh)) continue;
+      if (!isStructuralAnchorRole(roles[h]) || claddingFlags?.[h]) continue;
+      // Host must grip the rod's shaft along Y (not sit strictly on top of the rod's tip)
+      const ovY = Math.min(br.max[1], bh.max[1]) - Math.max(br.min[1], bh.min[1]);
+      if (ovY < 2.0) continue;
+      // Compact anchoring clip/holder/beam (not a full-height wall/door spanning the whole rod)
+      if (bh.max[1] - bh.min[1] > rodDy * 0.75) continue;
+      // Never create a cycle if `h` depends on `r` in belowMap
+      if ((belowMap[h] ?? []).includes(r)) continue;
+      if (!isVerticallySeatedNonRod(h, r)) continue;
+      vertHosts.push(h);
+    }
+
+    if (vertHosts.length < 2) continue;
+
+    rodToHosts.set(r, vertHosts);
+    const hostPrereqSet = new Set<number>(vertHosts);
+    for (const h of vertHosts) {
+      for (const u of belowMap[h] ?? []) hostPrereqSet.add(u);
+    }
+
+    // Collect non-host parts hanging on the rod (e.g. doors, flags, clip-on details)
+    // and any non-structural details attached strictly to them (e.g. door glass).
+    const hangingVisited = new Set<number>();
+    const queue: number[] = [];
+    for (const d of adj[r] ?? []) {
+      if (d === r || !activeSet.has(d) || hostPrereqSet.has(d)) continue;
+      const bd = boxes[d];
+      if (!bd || isVerticalRodBox(roles[d], bd)) continue;
+      const ovY = Math.min(br.max[1], bd.max[1]) - Math.max(br.min[1], bd.min[1]);
+      if (ovY < 2.0) continue;
+      const isHangingDetail =
+        !isVerticallySeatedNonRod(d, r) ||
+        (roles[d] === 'detail' && !isStructuralAnchorRole(roles[d]));
+      if (!isHangingDetail) continue;
+      hangingVisited.add(d);
+      queue.push(d);
+    }
+
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      let list = hangingToRods.get(cur);
+      if (!list) {
+        list = [];
+        hangingToRods.set(cur, list);
+      }
+      if (!list.includes(r)) list.push(r);
+
+      for (const nb of adj[cur] ?? []) {
+        if (nb === r || !activeSet.has(nb) || hostPrereqSet.has(nb) || hangingVisited.has(nb)) continue;
+        const bnb = boxes[nb];
+        if (!bnb || isVerticalRodBox(roles[nb], bnb)) continue;
+        if (roles[nb] === 'detail' && !isVerticallySeatedNonRod(nb, r)) {
+          hangingVisited.add(nb);
+          queue.push(nb);
+        }
+      }
+    }
+  }
+
+  const isRodWaiting = (
+    r: number,
+    placedBeforeStep: ReadonlySet<number>,
+    remaining: ReadonlySet<number>,
+    excludeSet?: ReadonlySet<number>,
+  ): boolean => {
+    const hosts = rodToHosts.get(r);
+    if (!hosts) return false;
+    return hosts.some((h) => !excludeSet?.has(h) && remaining.has(h) && !placedBeforeStep.has(h));
+  };
+
+  const isBlocked = (
+    idx: number,
+    placedBeforeStep: ReadonlySet<number>,
+    remaining: ReadonlySet<number>,
+  ): boolean => {
+    if (isRodWaiting(idx, placedBeforeStep, remaining)) return true;
+    const rods = hangingToRods.get(idx);
+    if (rods) {
+      for (const r of rods) {
+        if (remaining.has(r) && isRodWaiting(r, placedBeforeStep, remaining)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  const isGroupBlocked = (
+    groupIndices: readonly number[],
+    placedBeforeStep: ReadonlySet<number>,
+    remaining: ReadonlySet<number>,
+  ): boolean => {
+    const groupSet = new Set<number>(groupIndices);
+    for (const m of groupIndices) {
+      if (!remaining.has(m)) continue;
+      if (isRodWaiting(m, placedBeforeStep, remaining, groupSet)) return true;
+      const rods = hangingToRods.get(m);
+      if (rods) {
+        for (const r of rods) {
+          if (remaining.has(r) && isRodWaiting(r, placedBeforeStep, remaining, groupSet)) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  };
+
+  return { isBlocked, isGroupBlocked };
+}
+
+

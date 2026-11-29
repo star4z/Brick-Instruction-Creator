@@ -14,6 +14,7 @@ import {
   computeEvenRunTarget,
   createGroundedPrereqChecker,
   expandBoundsWithBox,
+  findCameraOccludedBackSideParts,
   findCoPlanarFloorFoundation,
   findOverhangSupportPartners,
   hasAvoidableOverhang,
@@ -960,6 +961,58 @@ describe('dynamicStepSizer', () => {
         ['a', 'b', 'c'],
       ),
     ).toBe(false);
+  });
+
+  it('defers camera-occluded back-side parts behind front-visible parts and never mixes them into the same step', () => {
+    // Tall foreground wall built along the camera-facing +X/+Z side (az=38, el=30)
+    // Built occluders: floor + tall front wall at x=[20..60], y=[0..96], z=[-80..80]
+    const builtBoxes: WorldBox[] = [
+      makeBox(0, 4, 0, 140, 8, 180),        // floor
+      makeBox(40, 48, 0, 40, 96, 160),      // tall camera-facing wall (+X)
+      makeBox(0, 48, 70, 120, 96, 20),      // tall front-end wall (+Z)
+    ];
+    // Candidate 0: clearly visible front-side part on top/front of the +X wall (y=40..64)
+    // Candidate 1: second clearly visible front-side part on +X wall (same SKU as 0)
+    // Candidate 2: back-side part tucked BEHIND the tall front wall at x=-40, z=-40, y=16..40 (hidden from az=38, clear from az=218)
+    // Candidate 3: back-side same-SKU part tucked behind the tall front wall at x=-40, z=-10, y=16..40
+    const parts: DynamicPartDescriptor[] = [
+      makePart(0, '60602', 47, makeBox(58, 52, -20, 6, 48, 32)),
+      makePart(1, '60602', 47, makeBox(58, 52, 20, 6, 48, 32)),
+      makePart(2, '60470', 0, makeBox(-45, 28, -40, 20, 16, 20)),
+      makePart(3, '60602', 47, makeBox(-45, 28, -10, 6, 48, 32)),
+    ];
+    const boxes = parts.map((p) => p.box);
+    const modelBounds = computeBoundsFromBoxes([...builtBoxes, ...boxes])!;
+
+    const occluded = findCameraOccludedBackSideParts([0, 1, 2, 3], boxes, builtBoxes, DEFAULT_STUDIO_CAMERA);
+    expect(occluded.has(0)).toBe(false);
+    expect(occluded.has(1)).toBe(false);
+    expect(occluded.has(2)).toBe(true);
+    expect(occluded.has(3)).toBe(true);
+
+    // Frontier ordering: even though back-side part (2) is at a slightly lower Y (y=20 vs y=28),
+    // visible front-side part (0) sorts AHEAD of occluded back-side part (2) within the same 48-LDU story
+    expect(
+      compareFrontierCandidates(parts[0], parts[2], DEFAULT_STUDIO_CAMERA.corner, modelBounds, undefined, undefined, occluded),
+    ).toBeLessThan(0);
+
+    // Step selection visibility coherence: starting from visible anchor (0) groups visible peer (1)
+    // and MUST NOT mix in occluded back-side parts (2 or 3, even though 3 has the same SKU!)
+    const selected = selectDynamicStepIndices({
+      anchor: 0,
+      parts,
+      getEligibleCandidates: (placed) => [0, 1, 2, 3].filter((i) => !placed.has(i)),
+      modelBounds,
+      builtBounds: modelBounds,
+      activeCam: DEFAULT_STUDIO_CAMERA,
+      isFirstStep: false,
+      totalPartsInScope: 30,
+      cameraOccludedSet: occluded,
+    });
+    expect(selected).toContain(0);
+    expect(selected).toContain(1);
+    expect(selected).not.toContain(2);
+    expect(selected).not.toContain(3);
   });
 });
 

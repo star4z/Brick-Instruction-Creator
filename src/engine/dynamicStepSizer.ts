@@ -2,6 +2,7 @@ import {
   DEFAULT_STUDIO_CAMERA,
   STUDIO_CORNERS,
   computeStudioRotationCue,
+  type OccluderBox,
   type StudioCameraPose,
   type StudioCornerId,
   type StudioRotationCue,
@@ -10,7 +11,9 @@ import type { Vec3, WorldBox } from './minifigPose';
 import {
   STEP_VISIBILITY_DEADBAND,
   UNDERSIDE_TOP_OCCLUSION_THRESHOLD,
+  buildViewOccluderProjections,
   evaluateStepOcclusionVisibility,
+  evaluateStepVisibilityWithProj,
   isStrictUndersidePlacement,
 } from './stepCamera';
 
@@ -60,6 +63,12 @@ export interface DynamicStepSelectionOptions {
    * overhang on Step N and tucking a lower plate underneath on Step N+1.
    */
   overhangSupportPartners?: ReadonlySet<number>;
+  /**
+   * Optional set of ready part indices that are currently occluded behind already-built
+   * structure from `activeCam` while clearly visible from another top corner. Prevents
+   * mixing front-visible parts and occluded back-side parts into the same step.
+   */
+  cameraOccludedSet?: ReadonlySet<number>;
 }
 
 export const STEP_COGNITIVE_BUDGET = 8.0;
@@ -355,6 +364,69 @@ export function classifySameSkuPattern(
 }
 
 /**
+ * Identifies candidate part indices that are genuinely occluded behind already-built
+ * structure from `activeCam` while clearly visible from another canonical top corner
+ * (i.e. back-side / far-side pieces that should wait until the model rotates around
+ * instead of being attached blindly behind walls).
+ */
+export function findCameraOccludedBackSideParts(
+  candidateIndices: readonly number[],
+  boxes: readonly WorldBox[],
+  builtOccluders: ReadonlyArray<WorldBox | OccluderBox>,
+  activeCam: StudioCameraPose,
+): Set<number> {
+  const occluded = new Set<number>();
+  if (builtOccluders.length < 3 || candidateIndices.length === 0 || activeCam.side === 'bottom') {
+    return occluded;
+  }
+
+  const activeProj = buildViewOccluderProjections(builtOccluders, activeCam.az, activeCam.el);
+  const altAngles = [
+    (activeCam.az + 90) % 360,
+    (activeCam.az + 180) % 360,
+    (activeCam.az + 270) % 360,
+  ];
+  let altProjs: Array<{ az: number; proj: ReturnType<typeof buildViewOccluderProjections> }> | null = null;
+
+  for (let i = 0; i < candidateIndices.length; i++) {
+    const idx = candidateIndices[i];
+    const b = boxes[idx];
+    if (!b) continue;
+    const curVis = evaluateStepVisibilityWithProj(
+      [b],
+      activeProj,
+      builtOccluders.length,
+      activeCam.az,
+      activeCam.el,
+    ).visibility;
+    if (curVis >= 0.62) continue;
+
+    if (!altProjs) {
+      altProjs = altAngles.map((az) => ({
+        az,
+        proj: buildViewOccluderProjections(builtOccluders, az, activeCam.el),
+      }));
+    }
+    let bestOtherVis = 0;
+    for (let j = 0; j < altProjs.length; j++) {
+      const v = evaluateStepVisibilityWithProj(
+        [b],
+        altProjs[j].proj,
+        builtOccluders.length,
+        altProjs[j].az,
+        activeCam.el,
+      ).visibility;
+      if (v > bestOtherVis) bestOtherVis = v;
+    }
+    if (bestOtherVis >= Math.max(0.75, curVis + 0.22)) {
+      occluded.add(idx);
+    }
+  }
+
+  return occluded;
+}
+
+/**
  * Frontier ordering comparator that preserves strict bottom-up layering and
  * wheel-last ordering while preferring the currently camera-facing corner/side
  * within the same vertical build band (minimizing unnecessary camera rotations).
@@ -366,6 +438,7 @@ export function compareFrontierCandidates(
   refBounds: WorldBox,
   sameSkuBandCounts?: ReadonlyMap<string, number>,
   avoidableOverhangSet?: ReadonlySet<number>,
+  cameraOccludedSet?: ReadonlySet<number>,
 ): number {
   const wa = a.role === 'wheel' ? 1 : 0;
   const wb = b.role === 'wheel' ? 1 : 0;
@@ -373,9 +446,15 @@ export function compareFrontierCandidates(
 
   // Coarse vertical band (16 LDU = 2 plates) keeps strict bottom-up construction
   // while letting camera-facing side finish cleanly before turning to the far side.
-  const bandA = Math.round(a.layerY / 16);
-  const bandB = Math.round(b.layerY / 16);
+  // Camera-occluded back-side parts defer by up to 3 bands (48 LDU = 2 bricks) so
+  // clearly visible front-side work finishes first and occluded back-side pieces
+  // batch together for a clean model rotation.
+  const occA = cameraOccludedSet?.has(a.index) ? 1 : 0;
+  const occB = cameraOccludedSet?.has(b.index) ? 1 : 0;
+  const bandA = Math.round(a.layerY / 16) + occA * 3;
+  const bandB = Math.round(b.layerY / 16) + occB * 3;
   if (bandA !== bandB) return bandA - bandB;
+  if (occA !== occB) return occA - occB;
 
   // Place low bricks/plates on this floor before towering panels/windows (>=48 LDU)
   // so tall foreground walls never prematurely hide interior or back-side pieces.
@@ -823,9 +902,11 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
     isSubmodel = false,
     coPlanarFloorPartners,
     overhangSupportPartners,
+    cameraOccludedSet,
   } = options;
 
   const anchorPart = parts[anchor];
+  const anchorOccluded = Boolean(cameraOccludedSet && cameraOccludedSet.has(anchor));
   const refBounds = builtBounds ?? modelBounds;
   const modelHorizSpan = Math.max(
     modelBounds.max[0] - modelBounds.min[0],
@@ -875,7 +956,10 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
   let splittingLargeRun = false;
 
   if (!isFirstStep) {
-    const initialEligible = getEligibleCandidates(placedInStep);
+    const rawInitialEligible = getEligibleCandidates(placedInStep);
+    const initialEligible = cameraOccludedSet
+      ? rawInitialEligible.filter((i) => cameraOccludedSet.has(i) === anchorOccluded)
+      : rawInitialEligible;
     const readyRunSize = estimateReadyStructuredRunSize(
       anchorPart,
       initialEligible,
@@ -936,6 +1020,13 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
       // When splitting a very large uniform run, keep the chunk purely homogeneous
       // (unless pulling a direct overhang-support partner for the anchor).
       if (splittingLargeRun && !isOverhangPartner && (!isSameSku || cand.sku !== anchorPart.sku || pattern !== 'structured')) {
+        continue;
+      }
+
+      // Visibility-coherence guard: never mix clearly visible camera-facing parts with
+      // camera-occluded back-side parts in the same step (keep back-side parts for their
+      // own step so the camera can cleanly rotate around to show them unobstructed).
+      if (!isStructuralPartner && cameraOccludedSet && cameraOccludedSet.has(idx) !== anchorOccluded) {
         continue;
       }
 

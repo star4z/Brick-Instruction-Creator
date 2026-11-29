@@ -310,7 +310,7 @@ interface ViewOccluderProjections {
   boxes: WorldBox[];
 }
 
-function buildViewOccluderProjections(
+export function buildViewOccluderProjections(
   occluders: ReadonlyArray<WorldBox | OccluderBox>,
   azDeg: number,
   elDeg: number,
@@ -366,7 +366,7 @@ function buildViewOccluderProjections(
   return { maxD, minR, maxR, minU, maxU, transparent, boxes };
 }
 
-function evaluateStepVisibilityWithProj(
+export function evaluateStepVisibilityWithProj(
   stepBoxes: readonly WorldBox[],
   proj: ViewOccluderProjections,
   occCount: number,

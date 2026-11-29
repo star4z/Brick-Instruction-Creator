@@ -21,6 +21,7 @@ import {
   canFlushSidewaysConnect,
   classifySidewaysCapability,
   createHorizontalFastenerGuards,
+  createVerticalRodHostGuards,
   createVerticalSandwichGuards,
   minSubBoxGap,
   partsPhysicallyTouch,
@@ -1211,6 +1212,75 @@ describe('createVerticalSandwichGuards — Vertical Entrapment Prevention', () =
 
     // Neither the loose brick on smooth tile (2) nor the pure top-hung part (4) blocks Roof (3)
     expect(guards.isBlocked(3, new Set([0, 1]), new Set(), new Set([2, 3, 4]))).toBe(false);
+  });
+});
+
+describe('createVerticalRodHostGuards', () => {
+  it('defers a vertical rod and parts hanging on it until ALL upper and lower clip bricks gripping the rod are placed', () => {
+    // 0: Floor plate (y=0..8)
+    // 1: Lower clip brick (y=8..32, structural, grips rod at y=8..32)
+    // 2: Wall brick above lower clip (y=32..64, structural)
+    // 3: Upper clip brick (y=64..72, structural, grips the same rod at y=64..72)
+    // 4: Vertical 4L bar/rod (x=12..20, y=8..88, z=-4..4, role='detail')
+    // 5: Hinged door hanging on the rod (x=14..22, y=10..86, z=4..64, role='detail')
+    // 6: Door glass inside the hanging door (x=16..20, y=16..80, z=8..60, role='detail')
+    const boxes: WorldBox[] = [
+      makeWorldBox(-40, 0, -20, 40, 8, 80),     // 0: floor
+      makeWorldBox(-10, 8, -10, 20, 32, 10),    // 1: lower clip brick
+      makeWorldBox(-20, 32, -10, 0, 64, 10),    // 2: wall column supporting upper clip
+      makeWorldBox(-20, 64, -10, 20, 72, 10),   // 3: upper clip brick
+      makeWorldBox(12, 8, -4, 20, 88, 4),       // 4: vertical rod (Bar 4L)
+      makeWorldBox(14, 10, 2, 22, 86, 62),      // 5: door hanging on rod
+      makeWorldBox(16, 16, 8, 20, 80, 56),      // 6: door glass inside door
+    ];
+    const roles = ['structural', 'structural', 'structural', 'structural', 'detail', 'detail', 'detail'];
+    const cladding = boxes.map(() => false);
+    const adj: number[][] = [
+      [1, 5],       // floor touches lower clip (and door bottom grazes near floor)
+      [0, 2, 4],    // lower clip touches floor, wall, rod
+      [1, 3],       // wall touches lower clip, upper clip
+      [2, 4],       // upper clip touches wall, rod
+      [1, 3, 5],    // rod touches lower clip, upper clip, door
+      [0, 4, 6],    // door touches rod, glass (and grazes floor)
+      [5],          // glass touches door
+    ];
+    const { belowMap } = buildPhysicalVerticalPrereqMap(boxes, adj, roles, cladding);
+    const guards = createVerticalRodHostGuards(boxes, adj, roles, belowMap, undefined, cladding);
+
+    // After floor (0) and lower clip (1) are placed, upper clip (3) is still unplaced:
+    // -> rod (4), hanging door (5), and door glass (6) MUST all be blocked!
+    const placedAfterLower = new Set([0, 1, 2]);
+    const remainingAfterLower = new Set([3, 4, 5, 6]);
+    expect(guards.isBlocked(3, placedAfterLower, remainingAfterLower)).toBe(false);
+    expect(guards.isBlocked(4, placedAfterLower, remainingAfterLower)).toBe(true);
+    expect(guards.isBlocked(5, placedAfterLower, remainingAfterLower)).toBe(true);
+    expect(guards.isBlocked(6, placedAfterLower, remainingAfterLower)).toBe(true);
+
+    // Group containing [rod, door, glass] is also blocked while upper clip (3) is unplaced
+    expect(guards.isGroupBlocked([4, 5, 6], placedAfterLower, remainingAfterLower)).toBe(true);
+
+    // Once upper clip (3) is also placed, rod (4), door (5), and door glass (6) all unblock!
+    const placedAfterUpper = new Set([0, 1, 2, 3]);
+    const remainingAfterUpper = new Set([4, 5, 6]);
+    expect(guards.isBlocked(4, placedAfterUpper, remainingAfterUpper)).toBe(false);
+    expect(guards.isBlocked(5, placedAfterUpper, remainingAfterUpper)).toBe(false);
+    expect(guards.isBlocked(6, placedAfterUpper, remainingAfterUpper)).toBe(false);
+    expect(guards.isGroupBlocked([4, 5, 6], placedAfterUpper, remainingAfterUpper)).toBe(false);
+  });
+
+  it('does not block a vertical rod held by only a single clip brick', () => {
+    const boxes: WorldBox[] = [
+      makeWorldBox(-20, 0, -20, 20, 8, 20),   // 0: floor
+      makeWorldBox(-10, 8, -10, 20, 32, 10),  // 1: single clip brick
+      makeWorldBox(12, 8, -4, 20, 88, 4),     // 2: vertical rod
+    ];
+    const roles = ['structural', 'structural', 'detail'];
+    const cladding = [false, false, false];
+    const adj: number[][] = [[1], [0, 2], [1]];
+    const { belowMap } = buildPhysicalVerticalPrereqMap(boxes, adj, roles, cladding);
+    const guards = createVerticalRodHostGuards(boxes, adj, roles, belowMap, undefined, cladding);
+
+    expect(guards.isBlocked(2, new Set([0, 1]), new Set([2]))).toBe(false);
   });
 });
 

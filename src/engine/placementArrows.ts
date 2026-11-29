@@ -102,7 +102,7 @@ const ARROW_CONTRAST_DIST_THRESHOLD = 75;
 const MAX_FIRST_STEP_OFFSETS = 2;
 const MAX_FIRST_STEP_LATERAL_OFFSETS = 3;
 const MAX_SUBSEQUENT_STEP_OFFSETS = 2;
-const MAX_SUBSEQUENT_STEP_LATERAL_OFFSETS = 3;
+const MAX_SUBSEQUENT_STEP_LATERAL_OFFSETS = 4;
 
 type Vec3 = [number, number, number];
 
@@ -2385,6 +2385,7 @@ function computeSubsequentStepOffsets(
       step.camera.az,
       step.camera.el,
     );
+    const { viewDir } = cameraBasis(step.camera.az, step.camera.el);
     let crowdsExisting = false;
     for (const acc of accepted) {
       if (!c.isCoaxialOrLateral) {
@@ -2393,9 +2394,15 @@ function computeSubsequentStepOffsets(
           break;
         }
       } else if (screenRectsOverlap(liftedScreen, acc.screenRect, 2)) {
-        // Even for two lateral/coaxial pieces, avoid stacking their lifted silhouettes directly on top of each other
-        crowdsExisting = true;
-        break;
+        // For lateral/coaxial peers (e.g. adjacent tall window panes along the same wall),
+        // axis-aligned 2D screen AABBs of tilted rectangles can overlap even with zero true
+        // silhouette overlap; verify actual orthographic sightline occlusion before rejecting.
+        const occNewByAcc = estimateBoxOcclusionBySingle(shiftedBox, acc.shiftedBox, viewDir);
+        const occAccByNew = estimateBoxOcclusionBySingle(acc.shiftedBox, shiftedBox, viewDir);
+        if (occNewByAcc >= 0.12 || occAccByNew >= 0.12) {
+          crowdsExisting = true;
+          break;
+        }
       }
     }
     if (crowdsExisting) continue;

@@ -2319,7 +2319,7 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
       },
     ];
     const p2 = computeAutoPlacementOffsetsForSequence(pinSteps).get('p2');
-    expect(p2?.['technic_pin']).toBeDefined();
+      expect(p2?.['technic_pin']).toBeDefined();
     expect(p2!['technic_pin'].x).toBeGreaterThan(20);
     expect(p2!['technic_pin'].z).toBe(0);
   });
@@ -2352,6 +2352,40 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
     expect(tallS2!['tall_glass'].z).toBeGreaterThan(15);
     expect(tallS2!['tall_glass'].x).toBe(0);
     expect(tallS2!['tall_glass'].y).toBe(0);
+  });
+
+  it('inserts thin vertical window glass panes perpendicular to their face (never edgewise through frame jambs) and offsets all 4 windows cleanly', () => {
+    const GLASS: [number, number, number] = [230, 240, 250];
+    // 4 adjacent 1x2x3 window frames along the Z wall (each 20 wide in X, 72 tall in Y, 40 long in Z)
+    // Positioned at x = [40..60] (camera-facing +X side at az=38)
+    const frames = [
+      makePart('f1', 40, 0, -80, 20, 72, 40, BLACK),
+      makePart('f2', 40, 0, -40, 20, 72, 40, BLACK),
+      makePart('f3', 40, 0, 0, 20, 72, 40, BLACK),
+      makePart('f4', 40, 0, 40, 20, 72, 40, BLACK),
+    ];
+    // 4 thin vertical 1x2x3 glass panes (6 LDU thick in X, 60 LDU tall in Y, 32 LDU wide in Z)
+    // nested inside each window frame's recessed opening
+    const panes = [
+      makePart('g1', 50, 6, -76, 6, 60, 32, GLASS),
+      makePart('g2', 50, 6, -36, 6, 60, 32, GLASS),
+      makePart('g3', 50, 6, 4, 6, 60, 32, GLASS),
+      makePart('g4', 50, 6, 44, 6, 60, 32, GLASS),
+    ];
+    const steps: PlacementStepInput[] = [
+      { id: 's1', camera: { side: 'top', az: 38, el: 30 }, parts: frames },
+      { id: 's2', camera: { side: 'top', az: 38, el: 30 }, parts: panes },
+    ];
+    const res = computeAutoPlacementOffsetsForSequence(steps);
+    const s2 = res.get('s2');
+    expect(s2).toBeDefined();
+    // All 4 windows MUST receive clean perpendicular (+X) offsets — never edgewise (±Z) and never dropped by a 3-piece cap
+    for (const id of ['g1', 'g2', 'g3', 'g4']) {
+      expect(s2![id]).toBeDefined();
+      expect(s2![id].x).toBeGreaterThan(10);
+      expect(s2![id].y).toBe(0);
+      expect(s2![id].z).toBe(0);
+    }
   });
 });
 

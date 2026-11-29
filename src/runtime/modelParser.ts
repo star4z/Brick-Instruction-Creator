@@ -30,6 +30,7 @@ import {
   computeEvenRunTarget,
   createGroundedPrereqChecker,
   expandBoundsWithBox,
+  findCameraOccludedBackSideParts,
   findCoPlanarFloorFoundation,
   findOverhangSupportPartners,
   hasAvoidableOverhang,
@@ -44,6 +45,7 @@ import {
   buildPhysicalVerticalPrereqMap,
   classifySidewaysCapability,
   createHorizontalFastenerGuards,
+  createVerticalRodHostGuards,
   createVerticalSandwichGuards,
   minSubBoxGap,
   partsPhysicallyTouch,
@@ -1032,6 +1034,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
   }
 
   const fastenerGuards = createHorizontalFastenerGuards(boxes, adj, roles, belowMap);
+  const verticalRodGuards = createVerticalRodHostGuards(boxes, adj, roles, belowMap, undefined, claddingFlags);
   const verticalSandwichGuards = createVerticalSandwichGuards(boxes, adj, roles, claddingFlags, undefined, subBoxes, smoothTopFlags);
   const snotAppendages = analyzeSnotAppendages(
     canonicalParts.map((p: any, i: any) => {
@@ -1694,6 +1697,13 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
         if (inl) return verticalSandwichGuards.isGroupBlocked(inl.partIndices, placedBeforeStep, remaining);
         return verticalSandwichGuards.isBlocked(i, placedBeforeStep, emptyStepSet, remaining);
       };
+      const isLocalRodBlocked = (i: any): boolean => {
+        const dup = localPartToDup.get(i);
+        if (dup) return verticalRodGuards.isGroupBlocked(dup.group.instances[dup.instIdx], placedBeforeStep, remaining);
+        const inl = localPartToInlineSub.get(i);
+        if (inl) return verticalRodGuards.isGroupBlocked(inl.partIndices, placedBeforeStep, remaining);
+        return verticalRodGuards.isBlocked(i, placedBeforeStep, remaining);
+      };
       const baseUnblocked = rawFrontier.filter((i: any) => {
         if (isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, placedBeforeStep)) return false;
         if (snotAppendages.isWaitingForAnchors(i, placedBeforeStep, remaining)) return false;
@@ -1721,11 +1731,12 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
       });
       const physicalUnblocked = baseUnblocked.filter((i: any) =>
         !fastenerGuards.isBlocked(i, placedBeforeStep, emptyStepSet, remaining)
+        && !isLocalRodBlocked(i)
         && !isLocalSandwichBlocked(i)
       );
       const sandwichUnblocked = physicalUnblocked.length > 0
         ? physicalUnblocked
-        : baseUnblocked.filter((i: any) => !isLocalSandwichBlocked(i));
+        : baseUnblocked.filter((i: any) => !isLocalSandwichBlocked(i) && !isLocalRodBlocked(i));
       const fastenerUnblocked = sandwichUnblocked.length > 0
         ? sandwichUnblocked
         : baseUnblocked.filter((i: any) => !fastenerGuards.isBlocked(i, placedBeforeStep, emptyStepSet, remaining));
@@ -1767,7 +1778,10 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
         }
       }
       const refBounds = builtBounds || subModelBounds;
-      frontier.sort((a: any, b: any) => compareFrontierCandidates(subDescriptors[a], subDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet));
+      const frontierOccludedSet = builtBoxes.length >= 3
+        ? findCameraOccludedBackSideParts(frontier, boxes, builtBoxes, activeCam)
+        : undefined;
+      frontier.sort((a: any, b: any) => compareFrontierCandidates(subDescriptors[a], subDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet, frontierOccludedSet));
     }
     const anchor = frontier[0];
     const dupInfo = localPartToDup.get(anchor);
@@ -1786,7 +1800,8 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
           && (belowMap[pi] || []).some((u: any) => !instSet.has(u) && remaining.has(u) && isPrereqGrounded && (isPrereqGrounded as any)(u))
         );
         const blockedSandwich = verticalSandwichGuards.isGroupBlocked(unplacedInInst, placedBeforeStep, remaining);
-        if (isAnchorInst || (touchesPlaced && !blockedBelow && !blockedSandwich)) {
+        const blockedRod = verticalRodGuards.isGroupBlocked(unplacedInInst, placedBeforeStep, remaining);
+        if (isAnchorInst || (touchesPlaced && !blockedBelow && !blockedSandwich && !blockedRod)) {
           readyInsts.push(unplacedInInst);
         }
       });
@@ -1962,6 +1977,12 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
     const coPlanarFloorPartners = placedBeforeStep.size === 0
       ? findCoPlanarFloorFoundation(anchor, remaining, boxes, adj, roles, claddingFlags, belowMap)
       : undefined;
+    const stepLayerIndices = builtBoxes.length >= 3
+      ? Array.from<any>(remaining).filter((i: any) => Math.abs(layerY[i] - anchorY) <= 24.5)
+      : [];
+    const cameraOccludedSet = stepLayerIndices.length > 0
+      ? findCameraOccludedBackSideParts(stepLayerIndices, boxes, builtBoxes, activeCam)
+      : undefined;
     const stepIdx = selectDynamicStepIndices({
       anchor,
       parts: subDescriptors,
@@ -1981,6 +2002,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
           if (!isOverhangPartner && isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, supportSet)) return false;
           if (!isOverhangPartner && snotAppendages.isWaitingForAnchors(i, supportSet, remaining)) return false;
           if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
+          if (verticalRodGuards.isBlocked(i, placedBeforeStep, remaining)) return false;
           if (verticalSandwichGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
           if (placedBeforeStep.size > 0) {
             if (isOverhangPartner) return true;
@@ -2006,6 +2028,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
       isSubmodel: true,
       coPlanarFloorPartners,
       overhangSupportPartners,
+      cameraOccludedSet,
     });
     for (const i of stepIdx) { remaining.delete(i); placed.add(i); }
     const stepBoxes = stepIdx.map((i: any) => boxes[i]);
@@ -3008,6 +3031,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
     const scopeIndices = Array.from<any>(new Set<any>([...Array.from<any>(prePlacedSet), ...idxList]));
     const { belowMap } = buildVerticalPrereqMap(boxes, adj, roles, claddingFlags, scopeIndices, subBoxes, smoothTopFlags);
     const fastenerGuards = createHorizontalFastenerGuards(boxes, adj, roles, belowMap, scopeIndices);
+    const verticalRodGuards = createVerticalRodHostGuards(boxes, adj, roles, belowMap, scopeIndices, claddingFlags);
     const verticalSandwichGuards = createVerticalSandwichGuards(boxes, adj, roles, claddingFlags, scopeIndices, subBoxes, smoothTopFlags);
     const snotInputs = new Map<number, any>();
     for (const gi of scopeIndices) {
@@ -3109,6 +3133,11 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           if (inl) return verticalSandwichGuards.isGroupBlocked(inl.partIndices, placedBeforeStep, remaining);
           return verticalSandwichGuards.isBlocked(i, placedBeforeStep, emptyStepSet, remaining);
         };
+        const isScopeRodBlocked = (i: any): boolean => {
+          const inl = scopePartToInlineSub.get(i);
+          if (inl) return verticalRodGuards.isGroupBlocked(inl.partIndices, placedBeforeStep, remaining);
+          return verticalRodGuards.isBlocked(i, placedBeforeStep, remaining);
+        };
         const baseUnblocked = rawFrontier.filter((i: any) => {
           if (isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, placedBeforeStep)) return false;
           if (snotAppendages.isWaitingForAnchors(i, placedBeforeStep, remaining)) return false;
@@ -3126,11 +3155,12 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         });
         const physicalUnblocked = baseUnblocked.filter((i: any) =>
           !fastenerGuards.isBlocked(i, placedBeforeStep, emptyStepSet, remaining)
+          && !isScopeRodBlocked(i)
           && !isScopeSandwichBlocked(i)
         );
         const sandwichUnblocked = physicalUnblocked.length > 0
           ? physicalUnblocked
-          : baseUnblocked.filter((i: any) => !isScopeSandwichBlocked(i));
+          : baseUnblocked.filter((i: any) => !isScopeSandwichBlocked(i) && !isScopeRodBlocked(i));
         const fastenerUnblocked = sandwichUnblocked.length > 0
           ? sandwichUnblocked
           : baseUnblocked.filter((i: any) => !fastenerGuards.isBlocked(i, placedBeforeStep, emptyStepSet, remaining));
@@ -3172,7 +3202,10 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           }
         }
         const refBounds = builtBounds || scopeBounds;
-        frontier.sort((a: any, b: any) => compareFrontierCandidates(scopeDescriptors[a], scopeDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet));
+        const frontierOccludedSet = builtBoxes.length >= 3
+          ? findCameraOccludedBackSideParts(frontier, boxes, builtBoxes, activeCam)
+          : undefined;
+        frontier.sort((a: any, b: any) => compareFrontierCandidates(scopeDescriptors[a], scopeDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet, frontierOccludedSet));
       }
 
       const anchor = frontier[0];
@@ -3272,6 +3305,12 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       const coPlanarFloorPartners = placedBeforeStep.size === 0
         ? findCoPlanarFloorFoundation(anchor, remaining, boxes, adj, roles, claddingFlags, belowMap)
         : undefined;
+      const stepLayerIndices = builtBoxes.length >= 3
+        ? Array.from<any>(remaining).filter((i: any) => Math.abs(layerY[i] - anchorY) <= 24.5)
+        : [];
+      const cameraOccludedSet = stepLayerIndices.length > 0
+        ? findCameraOccludedBackSideParts(stepLayerIndices, boxes, builtBoxes, activeCam)
+        : undefined;
       const stepIndices = selectDynamicStepIndices({
         anchor,
         parts: scopeDescriptors,
@@ -3290,6 +3329,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             if (!isOverhangPartner && snotAppendages.isWaitingForAnchors(i, supportSet, remaining)) return false;
             if (Math.abs(scopeLayerY[i] - anchorY) > (isOverhangPartner ? 24.5 : 12)) return false;
             if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
+            if (verticalRodGuards.isBlocked(i, placedBeforeStep, remaining)) return false;
             if (verticalSandwichGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
             if (placedBeforeStep.size > 0) {
               if (isOverhangPartner) return true;
@@ -3314,6 +3354,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         totalPartsInScope: idxList.length,
         coPlanarFloorPartners,
         overhangSupportPartners,
+        cameraOccludedSet,
       });
 
       for (const i of stepIndices) {
@@ -4622,6 +4663,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
 
     const sectionBounds = computeBoundsFromBoxes(indices.map((i: any) => secBoxes[i]));
     const fastenerGuards = createHorizontalFastenerGuards(secBoxes, secAdj, roles, belowMap, indices);
+    const verticalRodGuards = createVerticalRodHostGuards(secBoxes, secAdj, roles, belowMap, indices, claddingFlags);
     let builtBounds: any = null;
     const builtBoxes: any[] = [];
     let activeCam = { ...DEFAULT_STUDIO_CAMERA };
@@ -4691,13 +4733,19 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           && !secSnotAppendages.isWaitingForAnchors(i, placed, remaining)
           && !isPartBlockedFromBelow(i, isPrereqGrounded)
         );
+        const isPartBlockedByRod = (i: any): boolean => {
+          const dup = partToDup.get(i);
+          if (dup) return verticalRodGuards.isGroupBlocked(dup.group.instances[dup.instIdx], placed, remaining);
+          return verticalRodGuards.isBlocked(i, placed, remaining);
+        };
         const physicalUnblocked = baseUnblocked.filter((i: any) =>
           !fastenerGuards.isBlocked(i, placed, emptyStepSet, remaining)
+          && !isPartBlockedByRod(i)
           && !isPartBlockedBySandwich(i, emptyStepSet)
         );
         const sandwichUnblocked = physicalUnblocked.length > 0
           ? physicalUnblocked
-          : baseUnblocked.filter((i: any) => !isPartBlockedBySandwich(i, emptyStepSet));
+          : baseUnblocked.filter((i: any) => !isPartBlockedBySandwich(i, emptyStepSet) && !isPartBlockedByRod(i));
         const fastenerUnblocked = sandwichUnblocked.length > 0
           ? sandwichUnblocked
           : baseUnblocked.filter((i: any) => !fastenerGuards.isBlocked(i, placed, emptyStepSet, remaining));
@@ -4739,7 +4787,10 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           }
         }
         const refBounds = builtBounds || sectionBounds;
-        frontier.sort((a: any, b: any) => compareFrontierCandidates(secDescriptors[a], secDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet));
+        const frontierOccludedSet = builtBoxes.length >= 3
+          ? findCameraOccludedBackSideParts(frontier, secBoxes, builtBoxes, activeCam)
+          : undefined;
+        frontier.sort((a: any, b: any) => compareFrontierCandidates(secDescriptors[a], secDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet, frontierOccludedSet));
       }
 
       const anchor = frontier[0];
@@ -4755,7 +4806,8 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           const isAnchorInst = instIdx === dupInfo.instIdx;
           const touchesPlaced = placed.size > 0 && unplacedInSec.some((pi: any) => secAdj[pi].some((nb: any) => placed.has(nb)));
           const underClear = !isInstBlockedFromBelow(instIndices, isPrereqGrounded)
-            && !verticalSandwichGuards.isGroupBlocked(unplacedInSec, placed, remaining);
+            && !verticalSandwichGuards.isGroupBlocked(unplacedInSec, placed, remaining)
+            && !verticalRodGuards.isGroupBlocked(unplacedInSec, placed, remaining);
           if (isAnchorInst || (touchesPlaced && underClear)) readyInsts.push(unplacedInSec);
         });
 
@@ -4921,6 +4973,12 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       const coPlanarFloorPartners = placedBeforeStep.size === 0
         ? findCoPlanarFloorFoundation(anchor, remaining, secBoxes, secAdj, roles, claddingFlags, belowMap)
         : undefined;
+      const stepLayerIndices = builtBoxes.length >= 3
+        ? Array.from<any>(remaining).filter((i: any) => Math.abs(secLayerY[i] - anchorY) <= 24.5)
+        : [];
+      const cameraOccludedSet = stepLayerIndices.length > 0
+        ? findCameraOccludedBackSideParts(stepLayerIndices, secBoxes, builtBoxes, activeCam)
+        : undefined;
       const stepIndices = selectDynamicStepIndices({
         anchor,
         parts: secDescriptors,
@@ -4939,6 +4997,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             if (!isOverhangPartner && secSnotAppendages.isWaitingForAnchors(i, supportSet, remaining)) return false;
             if (Math.abs(secLayerY[i] - anchorY) > (isOverhangPartner ? 24.5 : 12)) return false;
             if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
+            if (verticalRodGuards.isBlocked(i, placedBeforeStep, remaining)) return false;
             if (verticalSandwichGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
             if (placedBeforeStep.size > 0) {
               if (isOverhangPartner) return true;
@@ -4963,6 +5022,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         totalPartsInScope: indices.length,
         coPlanarFloorPartners,
         overhangSupportPartners,
+        cameraOccludedSet,
       });
 
       for (const i of stepIndices) {
