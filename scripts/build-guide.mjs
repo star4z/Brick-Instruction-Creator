@@ -426,7 +426,7 @@ function renderShell({
 
   const langOptionsHtml = GUIDE_LANGUAGES.map((l) => {
     const targetPath = l.code === 'en'
-      ? `${sharedAssetsPrefix}${slug ? `${slug}.html` : 'index.html'}`
+      ? `${sharedAssetsPrefix}${slug ? `${slug}.html` : 'index.html'}?lang=en`
       : `${sharedAssetsPrefix}${l.code}/${slug ? `${slug}.html` : 'index.html'}`;
     const selected = l.code === lang ? ' selected' : '';
     return `<option value="${escapeHtml(targetPath)}"${selected}>${escapeHtml(l.nativeName)}</option>`;
@@ -444,6 +444,21 @@ function renderShell({
         </nav>`
       : '';
 
+  const autoLangRedirectScript = lang === 'en' && !isSubpage
+    ? `
+      try {
+        if (!params.get('lang')) {
+          var rawSettings = localStorage.getItem('bic_app_settings_v1');
+          var parsedSettings = rawSettings ? JSON.parse(rawSettings) : null;
+          var savedLang = parsedSettings && typeof parsedSettings.language === 'string' ? parsedSettings.language : '';
+          var supported = ${JSON.stringify(GUIDE_LANGUAGES.map((l) => l.code))};
+          if (savedLang && savedLang !== 'en' && supported.indexOf(savedLang) !== -1) {
+            window.location.replace('./' + savedLang + '/index.html');
+          }
+        }
+      } catch (e) {}`
+    : '';
+
   return `<!DOCTYPE html>
 <html lang="${escapeHtml(lang)}" dir="${escapeHtml(dir)}" data-platform="desktop">
 <head>
@@ -454,7 +469,7 @@ function renderShell({
   <script>
     (function () {
       var KEY = 'biw_guide_platform_v1';
-      var params = new URLSearchParams(window.location.search);
+      var params = new URLSearchParams(window.location.search);${autoLangRedirectScript}
       var q = params.get('platform');
       var saved = null;
       try { saved = localStorage.getItem(KEY); } catch (e) {}
@@ -485,10 +500,10 @@ function renderShell({
     <div class="topbar-right">
       <select id="guideLangSelect" class="lang-select" aria-label="${escapeHtml(tr(dict, 'Language'))}">${langOptionsHtml}</select>
       <div class="platform-switch" role="group" aria-label="Guide platform">
-        <button type="button" class="platform-switch-btn" data-platform-set="desktop" aria-pressed="true">Desktop</button>
-        <button type="button" class="platform-switch-btn" data-platform-set="mobile" aria-pressed="false">Mobile</button>
+        <button type="button" class="platform-switch-btn" data-platform-set="desktop" aria-pressed="true">${escapeHtml(tr(dict, 'Desktop'))}</button>
+        <button type="button" class="platform-switch-btn" data-platform-set="mobile" aria-pressed="false">${escapeHtml(tr(dict, 'Mobile'))}</button>
       </div>
-      <a href="${appPrefix}" data-app-url-link class="open-app-btn">Open App</a>
+      <a href="${appPrefix}" data-app-url-link class="open-app-btn">${escapeHtml(tr(dict, 'Open App'))}</a>
     </div>
   </header>
 
@@ -509,7 +524,7 @@ function renderShell({
         ${pagerHtml}
       </article>
       <footer class="guide-footer">
-        <span>Brick Instruction Works · <a href="${appPrefix}" data-app-url-link><span data-app-url-text>Launch App</span></a></span>
+        <span>Brick Instruction Works · <a href="${appPrefix}" data-app-url-link><span data-app-url-text>${escapeHtml(tr(dict, 'Launch App'))}</span></a></span>
       </footer>
     </main>
   </div>

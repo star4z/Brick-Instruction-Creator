@@ -1642,9 +1642,14 @@ function applyAppAppearance(mode: 'system' | 'light' | 'dark') {
 }
 
 function applyAppLanguage(lang: AppLanguageCode): Promise<AppLanguageCode> {
+  const guideBase = getGuideUrlForLanguage(lang);
   const guideLink = document.getElementById('menuUserGuideLink') as HTMLAnchorElement | null;
   if (guideLink) {
-    guideLink.href = getGuideUrlForLanguage(lang);
+    guideLink.href = guideBase;
+  }
+  const navHelpGuideLink = document.getElementById('navHelpFullGuideLink') as HTMLAnchorElement | null;
+  if (navHelpGuideLink) {
+    navHelpGuideLink.href = `${guideBase}getting-started/navigating-pages.html`;
   }
   return setAppLanguage(lang);
 }
