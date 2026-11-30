@@ -539,6 +539,17 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#btnToggleAllStyleSections')).toContainText('Collapse All');
     await expect(page.locator('#stylePageBgSection')).toHaveAttribute('open', '');
     await expect(page.locator('#stylePaletteSection')).toHaveAttribute('open', '');
+    await expect(page.locator('#stylePaletteSection input[type="color"]')).toHaveCount(7);
+    const colorInputIds = await page.locator('#stylePaletteSection input[type="color"]').evaluateAll((els) => els.map((el) => el.id));
+    expect(colorInputIds).toEqual([
+      'themeColorText',
+      'themeColorMuted',
+      'themeColorPliBg',
+      'themeColorPliBorder',
+      'themeColorCalloutBg',
+      'themeColorCalloutBorder',
+      'themeColorAccent',
+    ]);
 
     // Open Typography Font Picker inside Style Popover
     await page.locator('#btnThemeHeadingFont').click();
