@@ -121,6 +121,55 @@ function hasVerticalStackingOverlap(a: WorldBox, b: WorldBox): boolean {
   return ovX >= 3.0 && ovZ >= 3.0;
 }
 
+/**
+ * Returns the dominant horizontal back-face axis (`0` for X, `2` for Z) and
+ * outward normal sign (`+1` or `-1`) of a sideways part's hollow underside
+ * (local `-Y` in Y-up world space, where anti-studs / stud tubes sit).
+ */
+function getSidewaysBackFaceNormal(
+  m: readonly number[] | undefined,
+): { axis: 0 | 2; dir: 1 | -1 } | null {
+  if (!m || m.length < 9) return null;
+  const bx = -m[1];
+  const bz = -m[7];
+  if (Math.abs(bx) >= 0.7 && Math.abs(bx) >= Math.abs(bz)) {
+    return { axis: 0, dir: bx > 0 ? 1 : -1 };
+  }
+  if (Math.abs(bz) >= 0.7 && Math.abs(bz) > Math.abs(bx)) {
+    return { axis: 2, dir: bz > 0 ? 1 : -1 };
+  }
+  return null;
+}
+
+/**
+ * Returns true when an upright core part `uBox` sits flush directly behind a
+ * sideways part `cBox`'s hollow underside/back face (e.g., an ordinary wall
+ * brick without side studs sitting directly behind the overhanging portion of
+ * a sideways tile or plate).
+ */
+function isFlushBackingCorePart(
+  cBox: WorldBox,
+  backAxis: 0 | 2,
+  backDir: 1 | -1,
+  uBox: WorldBox,
+): boolean {
+  const otherAxis = backAxis === 0 ? 2 : 0;
+  if (backDir > 0) {
+    if (uBox.center[backAxis] <= cBox.center[backAxis]) return false;
+    if (Math.abs(uBox.min[backAxis] - cBox.max[backAxis]) > 2.5) return false;
+  } else {
+    if (uBox.center[backAxis] >= cBox.center[backAxis]) return false;
+    if (Math.abs(cBox.min[backAxis] - uBox.max[backAxis]) > 2.5) return false;
+  }
+  const ovOther =
+    Math.min(cBox.max[otherAxis], uBox.max[otherAxis]) -
+    Math.max(cBox.min[otherAxis], uBox.min[otherAxis]);
+  if (ovOther < 6.0) return false;
+  const ovY =
+    Math.min(cBox.max[1], uBox.max[1]) - Math.max(cBox.min[1], uBox.min[1]);
+  return ovY >= 6.0;
+}
+
 function emptyPlan(): SnotAppendagePlan {
   return {
     clusters: [],
@@ -281,6 +330,7 @@ export function analyzeSnotAppendages(
   const overheadCapPrereqPairs: Array<[number, number]> = [];
 
   const maxAppendageSize = Math.floor(eligible.length * 0.45);
+  const coreArray = Array.from(coreSet);
 
   for (const start of nonCore) {
     if (visitedNonCore.has(start)) continue;
@@ -369,15 +419,59 @@ export function analyzeSnotAppendages(
 
     const overheadCaps: number[] = [];
     const prereqAnchors: number[] = [];
+    const prereqAnchorSet = new Set<number>();
     for (const a of coreNeighbors) {
       if (dependents.has(a)) continue;
       if (isOverheadCap(a)) {
         overheadCaps.push(a);
       } else {
         prereqAnchors.push(a);
+        prereqAnchorSet.add(a);
       }
     }
     if (prereqAnchors.length === 0) continue;
+
+    // Also wait for any non-dependent upright core part sitting flush directly
+    // behind a sideways part's hollow underside/back face (e.g., an ordinary wall
+    // brick with no side studs behind the overhanging portion of a sideways tile).
+    // Exclude overheadCaps and anything transitively above them via `aboveMap`
+    // so adding flush-backing prerequisites is strictly cycle-free.
+    const blockedForFlush = new Set<number>(dependents);
+    if (overheadCaps.length > 0) {
+      const capQueue: number[] = [];
+      for (const cap of overheadCaps) {
+        if (!blockedForFlush.has(cap)) {
+          blockedForFlush.add(cap);
+          capQueue.push(cap);
+        }
+      }
+      let capHead = 0;
+      while (capHead < capQueue.length) {
+        const cur = capQueue[capHead++];
+        for (const upper of aboveMap.get(cur) ?? []) {
+          if (compSet.has(upper) || blockedForFlush.has(upper)) continue;
+          blockedForFlush.add(upper);
+          capQueue.push(upper);
+        }
+      }
+    }
+
+    for (const c of comp) {
+      if (!sidewaysSet.has(c)) continue;
+      const cp = getPart(c)!;
+      const backNorm = getSidewaysBackFaceNormal(cp.m);
+      if (!backNorm) continue;
+      for (const u of coreArray) {
+        if (prereqAnchorSet.has(u) || blockedForFlush.has(u)) continue;
+        const uCompId = coreCompIdByPart.get(u);
+        if (uCompId === undefined || !touchedCoreCompIds.has(uCompId)) continue;
+        const ub = getPart(u)!.box;
+        if (isFlushBackingCorePart(cp.box, backNorm.axis, backNorm.dir, ub)) {
+          prereqAnchors.push(u);
+          prereqAnchorSet.add(u);
+        }
+      }
+    }
 
     for (const cap of overheadCaps) {
       for (const c of comp) {

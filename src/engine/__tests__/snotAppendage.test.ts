@@ -349,4 +349,92 @@ describe('analyzeSnotAppendages', () => {
     const plan2 = analyzeSnotAppendages(bridgedModel, adj2, bridgedModel.map(() => []));
     expect(plan2.clusters).toHaveLength(0);
   });
+
+  it('waits for flush-backing ordinary upright wall bricks behind a sideways tile before attaching the tile', () => {
+    // Local +Y rotated to -X (front face inward toward -X, hollow back face toward +X wall)
+    const R_SNOT_NEG_X = [0, -1, 0, 0, 0, -1, 1, 0, 0];
+
+    // 0: Floor plate (x=0..60, y=0..8, z=0..160)
+    // 1: Lower wall under SNOT brick (x=40..60, y=8..32, z=0..80)
+    // 2: Lower window frame under ordinary wall brick (x=40..60, y=8..32, z=80..160)
+    // 3: Upper SNOT brick 11211 with side studs facing -X (x=40..60, y=32..56, z=0..80)
+    // 4: Adjacent ordinary upright brick 3010 with NO side studs (x=40..60, y=32..56, z=80..160)
+    // 5: Interior seat touching the smooth FRONT face of the tile (x=12..32, y=32..56, z=40..120)
+    // 6: Sideways 1x6 tile (x=32..40, y=36..56, z=40..160) — clutched to SNOT brick (3) only,
+    //    with its overhanging half (z=80..160) sitting flush against ordinary brick (4)
+    const parts: SnotAppendagePartInput[] = [
+      { index: 0, partId: '3034', partName: 'Plate 2 x 8', role: 'structural', m: R_ID, box: makeBox(0, 0, 0, 60, 8, 160) },
+      { index: 1, partId: '3010', partName: 'Brick 1 x 4', role: 'structural', m: R_ID, box: makeBox(40, 8, 0, 60, 32, 80) },
+      { index: 2, partId: '60594', partName: 'Window Frame', role: 'structural', m: R_ID, box: makeBox(40, 8, 80, 60, 32, 160) },
+      { index: 3, partId: '11211', partName: 'Brick 1 x 2 with 2 Studs on 1 Side', shape: 'snot1', role: 'structural', m: R_ID, box: makeBox(40, 32, 0, 60, 56, 80) },
+      { index: 4, partId: '3010', partName: 'Brick 1 x 4', role: 'structural', m: R_ID, box: makeBox(40, 32, 80, 60, 56, 160) },
+      { index: 5, partId: '3001', partName: 'Brick 2 x 4', role: 'structural', m: R_ID, box: makeBox(12, 32, 40, 32, 56, 120) },
+      { index: 6, partId: '6636', partName: 'Tile 1 x 6', role: 'structural', m: R_SNOT_NEG_X, box: makeBox(32, 36, 40, 40, 56, 160), isCladding: true },
+    ];
+    const adj: number[][] = parts.map(() => []);
+    addUndirectedEdge(adj, 0, 1);
+    addUndirectedEdge(adj, 0, 2);
+    addUndirectedEdge(adj, 0, 5);
+    addUndirectedEdge(adj, 1, 3);
+    addUndirectedEdge(adj, 2, 4);
+    // Tile (6) only physically clutches SNOT brick (3) — NOT ordinary brick (4) or front seat (5)
+    addUndirectedEdge(adj, 3, 6);
+
+    const { belowMap } = buildPhysicalVerticalPrereqMap(
+      parts.map((p) => p.box),
+      adj,
+      parts.map((p) => p.role),
+      parts.map((p) => Boolean(p.isCladding)),
+    );
+    const plan = analyzeSnotAppendages(parts, adj, belowMap);
+    const anchors = plan.prereqAnchorsByPart.get(6) ?? [];
+
+    // Both the SNOT brick (3) AND the flush-backing ordinary wall brick (4) must be prerequisites
+    expect(anchors).toContain(3);
+    expect(anchors).toContain(4);
+    // Front-facing interior part (5) must NOT block the tile
+    expect(anchors).not.toContain(5);
+
+    // Before ordinary brick (4) is placed, tile (6) must wait
+    expect(plan.isWaitingForAnchors(6, new Set([0, 1, 2, 3, 5]), new Set([4, 6]))).toBe(true);
+    // Once both SNOT brick (3) and flush-backing brick (4) are placed, tile (6) is ready
+    expect(plan.isWaitingForAnchors(6, new Set([0, 1, 2, 3, 4]), new Set([5, 6]))).toBe(false);
+
+    // End-to-end simulation places ordinary brick (4) strictly before sideways tile (6)
+    const history = simulateSteps(parts, adj);
+    const stepOf = (idx: number) => history.findIndex((s) => s.includes(idx));
+    expect(stepOf(4)).toBeLessThan(stepOf(6));
+    expect(stepOf(3)).toBeLessThan(stepOf(6));
+  });
+
+  it('keeps flush-backing prerequisites cycle-free when an overhead cap rests on top of a sideways tile', () => {
+    const R_SNOT_NEG_X = [0, -1, 0, 0, 0, -1, 1, 0, 0];
+    // 0: Floor, 1: Lower wall, 2: Lower wall 2, 3: SNOT brick, 4: Ordinary wall brick behind tile,
+    // 5: Sideways tile, 6: Overhead roof cap resting on top of wall + tile
+    const parts: SnotAppendagePartInput[] = [
+      { index: 0, partId: '3034', partName: 'Plate 2 x 8', role: 'structural', m: R_ID, box: makeBox(0, 0, 0, 60, 8, 160) },
+      { index: 1, partId: '3010', partName: 'Brick 1 x 4', role: 'structural', m: R_ID, box: makeBox(40, 8, 0, 60, 32, 80) },
+      { index: 2, partId: '3010', partName: 'Brick 1 x 4', role: 'structural', m: R_ID, box: makeBox(40, 8, 80, 60, 32, 160) },
+      { index: 3, partId: '11211', partName: 'Brick 1 x 2 with 2 Studs on 1 Side', shape: 'snot1', role: 'structural', m: R_ID, box: makeBox(40, 32, 0, 60, 56, 80) },
+      { index: 4, partId: '3010', partName: 'Brick 1 x 4', role: 'structural', m: R_ID, box: makeBox(40, 32, 80, 60, 56, 160) },
+      { index: 5, partId: '6636', partName: 'Tile 1 x 6', role: 'structural', m: R_SNOT_NEG_X, box: makeBox(32, 36, 40, 40, 56, 160), isCladding: true },
+      { index: 6, partId: '3034', partName: 'Plate 2 x 8', role: 'structural', m: R_ID, box: makeBox(32, 56, 40, 60, 64, 160) },
+    ];
+    const adj: number[][] = parts.map(() => []);
+    addUndirectedEdge(adj, 0, 1);
+    addUndirectedEdge(adj, 0, 2);
+    addUndirectedEdge(adj, 1, 3);
+    addUndirectedEdge(adj, 2, 4);
+    addUndirectedEdge(adj, 3, 5);
+    addUndirectedEdge(adj, 3, 6);
+    addUndirectedEdge(adj, 4, 6);
+    addUndirectedEdge(adj, 5, 6);
+
+    const history = simulateSteps(parts, adj);
+    const stepOf = (idx: number) => history.findIndex((s) => s.includes(idx));
+    // Wall bricks (3, 4) -> Sideways tile (5) -> Overhead roof cap (6)
+    expect(stepOf(3)).toBeLessThan(stepOf(5));
+    expect(stepOf(4)).toBeLessThan(stepOf(5));
+    expect(stepOf(5)).toBeLessThan(stepOf(6));
+  });
 });
