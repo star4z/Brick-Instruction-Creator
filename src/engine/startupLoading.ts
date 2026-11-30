@@ -111,13 +111,37 @@ export function writeStartupModelHint(
   }
 }
 
+export interface StartupLoadingOverride {
+  status?: string;
+  progressPct?: number;
+  loadedParts?: number;
+  totalParts?: number;
+}
+
 export function getStartupLoadingViewModel(
   phase: StartupLoadingPhase,
   hint?: Pick<StartupModelHint, 'fileName' | 'title'> | null,
+  override?: StartupLoadingOverride | null,
 ): StartupLoadingViewModel {
   const rawLabel = (hint?.title || hint?.fileName || '').trim();
   const displayName = rawLabel ? stripModelExtension(rawLabel) : '';
-  const { status, progressPct } = PHASE_COPY[phase] ?? PHASE_COPY.restoring;
+  const base = PHASE_COPY[phase] ?? PHASE_COPY.restoring;
+  let status = override?.status || base.status;
+  if (
+    !override?.status &&
+    phase === 'fetching_parts' &&
+    typeof override?.totalParts === 'number' &&
+    override.totalParts > 0 &&
+    typeof override?.loadedParts === 'number'
+  ) {
+    const total = Math.max(1, Math.round(override.totalParts));
+    const loaded = Math.max(0, Math.min(total, Math.round(override.loadedParts)));
+    status = `Loading 3D part shapes (${loaded} / ${total})…`;
+  }
+  const progressPct =
+    typeof override?.progressPct === 'number' && Number.isFinite(override.progressPct)
+      ? Math.max(0, Math.min(100, Math.round(override.progressPct)))
+      : base.progressPct;
   return {
     title: displayName ? `Loading ${displayName}` : 'Loading Last Model',
     status,

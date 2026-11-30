@@ -52,7 +52,8 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
           inDrawer: Boolean(brand && document.getElementById('menuDrawer')?.contains(brand)),
         };
       });
-      expect(menuMeta.gap).toBeGreaterThanOrEqual(6);
+      expect(menuMeta.gap).toBeGreaterThanOrEqual(1);
+      expect(menuMeta.gap).toBeLessThanOrEqual(5);
       expect(menuMeta.brandTag).toBe('DIV');
       expect(menuMeta.brandBg).toBe('rgba(0, 0, 0, 0)');
       expect(menuMeta.brandBorder).toBe('0px');
@@ -528,7 +529,14 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       const tail = document.querySelector('#stylePopover .popover-tail')?.getBoundingClientRect();
       return btn && tail ? tail.top - btn.bottom : -1;
     });
-    expect(styleGap).toBeGreaterThanOrEqual(6);
+    expect(styleGap).toBeGreaterThanOrEqual(1);
+    expect(styleGap).toBeLessThanOrEqual(5);
+    const editThemeAboveGrid = await page.evaluate(() => {
+      const btn = document.getElementById('btnEditActiveTheme')?.getBoundingClientRect();
+      const strip = document.getElementById('themeStrip')?.getBoundingClientRect();
+      return Boolean(btn && strip && btn.bottom <= strip.top + 1);
+    });
+    expect(editThemeAboveGrid).toBe(true);
     await expect(page.locator('#stylePopoverHeader')).toBeVisible();
     await expect(page.locator('#stylePopoverHeader')).toContainText('Styles');
     await expect(page.locator('#styleSelectorView')).toBeVisible();
@@ -795,7 +803,15 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
         const tail = document.querySelector('#exportModal .popover-tail')?.getBoundingClientRect();
         return btn && tail ? tail.top - btn.bottom : -1;
       });
-    }).toBeGreaterThanOrEqual(6);
+    }).toBeGreaterThanOrEqual(1);
+    await expect.poll(async () => {
+      return page.evaluate(() => {
+        const btn = document.getElementById('btnHeaderExport')?.getBoundingClientRect();
+        const tail = document.querySelector('#exportModal .popover-tail')?.getBoundingClientRect();
+        return btn && tail ? tail.top - btn.bottom : -1;
+      });
+    }).toBeLessThanOrEqual(5);
+    await expect(page.locator('#btnCloseExport')).toHaveCount(0);
     await expect(page.locator('#expFormatSummary')).toContainText('Booklet outside page numbers');
     await expect(page.locator('#expFormatSummary')).toHaveText(
       /^[^()]+\(\d+\.\d+ × \d+\.\d+ (?:in|cm)\) · \d+ pages · Booklet outside page numbers$/,
@@ -827,7 +843,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await auditSurface(page, `${testInfo.project.name}: Export 3D Model Sub-View`, {
       activeContainerSelector: '#exportModal',
     });
-    await page.locator('#btnCloseExport').click();
+    await page.locator('#btnHeaderExport').click();
     await expect(page.locator('#exportModal')).toBeHidden();
 
     runtime.assertClean(`${testInfo.project.name}: Style, Page Setup & Export`);

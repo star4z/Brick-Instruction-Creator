@@ -64,9 +64,9 @@
     <!-- ANCHORED MAIN MENU POPOVER DIALOG (Docked by default on desktop) -->
     <!-- ================================================================ -->
     <aside id="menuDrawer" aria-label="Studio menu" data-expanded="false" data-mode="collapsed" data-compact="false" data-has-model="false" class="no-print side-menu-shell hidden">
-      <svg class="popover-tail popover-tail-left menu-popover-tail" viewBox="0 0 18 11" aria-hidden="true">
-        <path class="popover-tail-fill" d="M 1 11 L 1 9.5 C 4.2 9.5 5.8 6.8 7.5 2.6 C 8.2 1.1 9.8 1.1 10.5 2.6 C 12.2 6.8 13.8 9.5 17 9.5 L 17 11 Z"/>
-        <path class="popover-tail-stroke" d="M 1 9.5 C 4.2 9.5 5.8 6.8 7.5 2.6 C 8.2 1.1 9.8 1.1 10.5 2.6 C 12.2 6.8 13.8 9.5 17 9.5"/>
+      <svg class="popover-tail popover-tail-left menu-popover-tail" viewBox="0 0 24 14" aria-hidden="true">
+        <path class="popover-tail-fill" d="M 0 14 L 0 12.5 C 4.5 12.5 7.8 9.2 12 0.8 C 16.2 9.2 19.5 12.5 24 12.5 L 24 14 Z"/>
+        <path class="popover-tail-stroke" d="M 0 12.5 C 4.5 12.5 7.8 9.2 12 0.8 C 16.2 9.2 19.5 12.5 24 12.5"/>
       </svg>
 
       <!-- Collapsible Side Menu Body & Footer -->
@@ -76,9 +76,12 @@
 
           <!-- Active Model Summary Band -->
           <div id="menuModelCard" class="hidden p-3.5 rounded-lg bg-[var(--surface-sunken)] space-y-2.5">
-            <div id="menuModelName" class="text-sm font-bold leading-snug break-words min-w-0">No model loaded</div>
-            <div id="menuModelFileType" class="hidden text-xs text-[var(--muted-foreground)] break-words"></div>
-            <div id="menuModelStats" class="hidden flex flex-wrap items-center gap-2 pt-0.5 font-mono text-xs font-medium"></div>
+            <div class="space-y-1">
+              <div id="menuModelName" class="text-sm font-bold leading-snug break-words min-w-0">No model loaded</div>
+              <div id="menuModelFileName" class="hidden font-mono text-[11px] text-[var(--muted-foreground)] break-all"></div>
+              <div id="menuModelFileType" class="hidden text-xs text-[var(--muted-foreground)] break-words"></div>
+              <div id="menuModelStats" class="hidden flex flex-wrap items-center gap-x-1.5 gap-y-0.5 pt-0.5 font-mono text-xs text-[var(--muted-foreground)]"></div>
+            </div>
             <div class="pt-2 border-t border-[var(--border)]">
               <button id="menuCloseModelBtn" type="button" class="hidden w-full py-2 px-3 rounded-md border border-[var(--border-strong)] bg-[var(--card)] hover:border-[var(--danger)] hover:text-[var(--danger)] hover:bg-[var(--danger-soft)] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -446,10 +449,10 @@
     <!-- ================================================================ -->
     <!-- FLOATING STYLE POPOVER (Top-Right, anchored to Style button)     -->
     <!-- ================================================================ -->
-    <div id="stylePopover" role="dialog" aria-label="Style options" class="no-print hidden fixed top-[68px] right-3 z-45 w-[min(94vw,372px)]">
-      <svg class="popover-tail style-popover-tail popover-tail-right" viewBox="0 0 18 11" aria-hidden="true">
-        <path class="popover-tail-fill" d="M 1 11 L 1 9.5 C 4.2 9.5 5.8 6.8 7.5 2.6 C 8.2 1.1 9.8 1.1 10.5 2.6 C 12.2 6.8 13.8 9.5 17 9.5 L 17 11 Z"/>
-        <path class="popover-tail-stroke" d="M 1 9.5 C 4.2 9.5 5.8 6.8 7.5 2.6 C 8.2 1.1 9.8 1.1 10.5 2.6 C 12.2 6.8 13.8 9.5 17 9.5"/>
+    <div id="stylePopover" role="dialog" aria-label="Style options" class="no-print hidden fixed top-[66px] right-3 z-45 w-[min(94vw,372px)]">
+      <svg class="popover-tail style-popover-tail popover-tail-right" viewBox="0 0 24 14" aria-hidden="true">
+        <path class="popover-tail-fill" d="M 0 14 L 0 12.5 C 4.5 12.5 7.8 9.2 12 0.8 C 16.2 9.2 19.5 12.5 24 12.5 L 24 14 Z"/>
+        <path class="popover-tail-stroke" d="M 0 12.5 C 4.5 12.5 7.8 9.2 12 0.8 C 16.2 9.2 19.5 12.5 24 12.5"/>
       </svg>
       <div class="style-popover-body popover-body rounded-xl studio-sheet text-xs max-h-[calc(100dvh-148px)] sm:max-h-[calc(100dvh-88px)] flex flex-col overflow-hidden">
         <!-- Unified header for Theme Selector & Theme Editor (popover + modal modes) -->
@@ -493,10 +496,7 @@
 
         <!-- PAGE 1: THEME SELECTOR -->
         <div id="styleSelectorView" class="flex-1 min-h-0 flex flex-col overflow-hidden">
-          <div id="styleSelectorScroll" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4">
-            <div id="themeStrip" role="listbox" aria-label="Themes" class="theme-selector-grid grid grid-cols-2 gap-2"></div>
-          </div>
-          <div id="styleSelectorActions" class="shrink-0 px-4 py-3 border-t border-[var(--border)] bg-[var(--card)]">
+          <div id="styleSelectorActions" class="shrink-0 px-4 py-3 border-b border-[var(--border)] bg-[var(--card)]">
             <button id="btnEditActiveTheme" type="button" class="w-full py-2.5 px-3.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold text-xs inline-flex items-center justify-between gap-2 transition-colors cursor-pointer shadow-xs">
               <span class="inline-flex items-center gap-2 min-w-0">
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
@@ -504,6 +504,9 @@
               </span>
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
+          </div>
+          <div id="styleSelectorScroll" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4">
+            <div id="themeStrip" role="listbox" aria-label="Themes" class="theme-selector-grid grid grid-cols-2 gap-2"></div>
           </div>
         </div>
 
@@ -542,12 +545,12 @@
                 <span>Gradient</span>
               </button>
             </div>
-            <div class="grid grid-cols-2 gap-2">
-              <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--surface-sunken)] cursor-pointer">
+            <div class="grid grid-cols-2 gap-3">
+              <label class="flex items-center justify-between gap-2 py-1 cursor-pointer">
                 <span class="font-medium truncate">Background</span>
                 <input id="themeColorBg" type="color" value="#d8ecfd" class="w-6 h-6 rounded border border-[var(--border)] bg-transparent cursor-pointer shrink-0" />
               </label>
-              <label id="themeColorBgEndWrap" class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--surface-sunken)] cursor-pointer">
+              <label id="themeColorBgEndWrap" class="flex items-center justify-between gap-2 py-1 cursor-pointer">
                 <span class="font-medium truncate">Gradient End</span>
                 <input id="themeColorBgEnd" type="color" value="#b7daf9" class="w-6 h-6 rounded border border-[var(--border)] bg-transparent cursor-pointer shrink-0" />
               </label>
@@ -919,7 +922,7 @@
               <span class="font-medium inline-flex items-center gap-2 min-w-0">
                 <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h8"/><path d="M4 18V6"/><path d="M12 18V6"/><path d="M17 12h3"/><path d="M17 18h3"/><path d="M17 6h3"/></svg>
                 <span class="truncate">Model Title on Every Page</span>
-                <span id="pageTitleWordlessNote" class="hidden text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--surface-sunken)] text-[var(--muted-foreground)] shrink-0">Wordless</span>
+                <button id="pageTitleWordlessNote" type="button" title="Jump to Wordless Instructions setting" class="hidden text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--surface-sunken)] text-[var(--primary)] hover:bg-[var(--primary-soft)] hover:underline underline-offset-2 shrink-0 cursor-pointer">Wordless</button>
               </span>
               <input id="togglePageTitle" type="checkbox" checked class="w-4 h-4 accent-[var(--primary)] cursor-pointer shrink-0" />
             </label>
@@ -1298,10 +1301,10 @@
     <!-- ================================================================ -->
     <!-- FLOATING EXPORT POPOVER (Top-Right, anchored to Export button)   -->
     <!-- ================================================================ -->
-    <div id="exportModal" role="dialog" aria-label="Print and export PDF" class="no-print hidden fixed top-[68px] right-3 z-45 w-[min(94vw,372px)]">
-      <svg class="popover-tail export-popover-tail popover-tail-right" viewBox="0 0 18 11" aria-hidden="true">
-        <path class="popover-tail-fill" d="M 1 11 L 1 9.5 C 4.2 9.5 5.8 6.8 7.5 2.6 C 8.2 1.1 9.8 1.1 10.5 2.6 C 12.2 6.8 13.8 9.5 17 9.5 L 17 11 Z"/>
-        <path class="popover-tail-stroke" d="M 1 9.5 C 4.2 9.5 5.8 6.8 7.5 2.6 C 8.2 1.1 9.8 1.1 10.5 2.6 C 12.2 6.8 13.8 9.5 17 9.5"/>
+    <div id="exportModal" role="dialog" aria-label="Print and export PDF" class="no-print hidden fixed top-[66px] right-3 z-45 w-[min(94vw,372px)]">
+      <svg class="popover-tail export-popover-tail popover-tail-right" viewBox="0 0 24 14" aria-hidden="true">
+        <path class="popover-tail-fill" d="M 0 14 L 0 12.5 C 4.5 12.5 7.8 9.2 12 0.8 C 16.2 9.2 19.5 12.5 24 12.5 L 24 14 Z"/>
+        <path class="popover-tail-stroke" d="M 0 12.5 C 4.5 12.5 7.8 9.2 12 0.8 C 16.2 9.2 19.5 12.5 24 12.5"/>
       </svg>
       <div class="export-popover-body popover-body rounded-xl studio-sheet text-xs max-h-[calc(100vh-84px)] flex flex-col overflow-hidden">
         <div class="px-4 py-3 border-b border-[var(--border)] bg-[var(--chrome)] flex items-start justify-between gap-3 shrink-0">
@@ -1314,9 +1317,6 @@
               <p id="expFormatSummary" class="font-mono text-xs text-[var(--muted-foreground)] mt-0.5"></p>
             </div>
           </div>
-          <button id="btnCloseExport" type="button" aria-label="Close export modal" class="w-8 h-8 -mr-1 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] transition-colors cursor-pointer shrink-0">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-          </button>
         </div>
 
         <div class="p-4 space-y-4 overflow-y-auto overscroll-contain">
@@ -1829,7 +1829,7 @@
             <label id="togglePageTitleSetupLabel" class="flex items-center justify-between py-1 cursor-pointer">
               <span class="font-medium inline-flex items-center gap-1.5 min-w-0">
                 <span class="truncate">Model Title on Every Page</span>
-                <span id="pageTitleSetupWordlessNote" class="hidden text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--surface-sunken)] text-[var(--muted-foreground)] shrink-0">Wordless</span>
+                <button id="pageTitleSetupWordlessNote" type="button" title="Jump to Wordless Instructions setting" class="hidden text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--surface-sunken)] text-[var(--primary)] hover:bg-[var(--primary-soft)] hover:underline underline-offset-2 shrink-0 cursor-pointer">Wordless</button>
               </span>
               <input id="togglePageTitleSetup" type="checkbox" checked class="w-4 h-4 accent-[var(--primary)] cursor-pointer" />
             </label>
@@ -2345,7 +2345,7 @@
             </div>
             <p id="bomFieldsHint" class="text-[11px] text-[var(--muted-foreground)] leading-snug">Shared across both formats: controls left-to-right columns in Table mode and the display order of image &amp; labels inside each Grid cell.</p>
             <div id="bomWordlessFieldsBanner" class="hidden flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] text-[11px]">
-              <span class="text-[var(--muted-foreground)] leading-snug">Wordless mode hides <strong class="text-[var(--foreground)] font-semibold">Part Name</strong> &amp; <strong class="text-[var(--foreground)] font-semibold">Color</strong> text labels.</span>
+              <span class="text-[var(--muted-foreground)] leading-snug"><button id="btnBomJumpWordless" type="button" title="Jump to Wordless Instructions setting" class="font-semibold text-[var(--primary)] hover:underline underline-offset-2 cursor-pointer">Wordless mode</button> hides <strong class="text-[var(--foreground)] font-semibold">Part Name</strong> &amp; <strong class="text-[var(--foreground)] font-semibold">Color</strong> text labels.</span>
               <button id="btnBomEnableTextFields" type="button" class="shrink-0 px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:text-[var(--primary)] font-semibold transition-colors cursor-pointer">Show Text</button>
             </div>
             <div id="bomFieldsList" class="space-y-1.5" role="list" aria-label="Parts list columns and fields"></div>

@@ -775,12 +775,14 @@ function renderAll(renderOpts: any = {}) {
 
   const desktopNameEl: any = document.getElementById('desktopModelName');
 
+  const fileNameEl: any = document.getElementById('menuModelFileName');
   const fileTypeEl: any = document.getElementById('menuModelFileType');
   const statsEl: any = document.getElementById('menuModelStats');
 
   if (!hasModel) {
     if (desktopNameEl) desktopNameEl.textContent = '';
     (document.getElementById('menuModelName') as any).textContent = 'No model loaded';
+    if (fileNameEl) { fileNameEl.textContent = ''; fileNameEl.classList.add('hidden'); }
     if (fileTypeEl) { fileTypeEl.textContent = 'Import a model below to get started.'; fileTypeEl.classList.remove('hidden'); }
     if (statsEl) { statsEl.innerHTML = ''; statsEl.classList.add('hidden'); }
     (document.getElementById('contextOverlay') as any).classList.add('hidden');
@@ -814,18 +816,25 @@ function renderAll(renderOpts: any = {}) {
   if (!pageNavOnly) {
     const allSteps = getAllSteps(state.model);
     const fileTypeLabel = getModelFileTypeLabel();
+    const sourceFileName = String(deps.getLastSourceRecord()?.fileName || '').trim();
 
     if (desktopNameEl) desktopNameEl.textContent = state.model.title;
     (document.getElementById('menuModelName') as any).textContent = state.model.title;
+    if (fileNameEl) {
+      fileNameEl.textContent = sourceFileName;
+      fileNameEl.classList.toggle('hidden', !sourceFileName);
+    }
     if (fileTypeEl) {
       fileTypeEl.textContent = fileTypeLabel;
       fileTypeEl.classList.remove('hidden');
     }
     if (statsEl) {
       statsEl.innerHTML = `
-        <span class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">${formatPartCount(allParts.length)}</span>
-        <span class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">${allSteps.length} steps</span>
-        <span class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">${state.pages.length} pages</span>`;
+        <span>${formatPartCount(allParts.length)}</span>
+        <span aria-hidden="true">·</span>
+        <span>${allSteps.length} step${allSteps.length === 1 ? '' : 's'}</span>
+        <span aria-hidden="true">·</span>
+        <span>${state.pages.length} page${state.pages.length === 1 ? '' : 's'}</span>`;
       statsEl.classList.remove('hidden');
     }
     syncSideMenuLayout();

@@ -100,6 +100,28 @@ describe('startupLoading', () => {
 
     const fallback = getStartupLoadingViewModel('restoring', null);
     expect(fallback.title).toBe('Loading Last Model');
+
+    const partProgress = getStartupLoadingViewModel(
+      'fetching_parts',
+      { fileName: 'train.io', title: 'Express Train' },
+      { loadedParts: 42, totalParts: 120, progressPct: 39 },
+    );
+    expect(partProgress).toEqual({
+      title: 'Loading Express Train',
+      status: 'Loading 3D part shapes (42 / 120)…',
+      progressPct: 39,
+    });
+
+    const ready = getStartupLoadingViewModel(
+      'rendering',
+      { fileName: 'train.io', title: 'Express Train' },
+      { status: 'Ready', progressPct: 100 },
+    );
+    expect(ready).toEqual({
+      title: 'Loading Express Train',
+      status: 'Ready',
+      progressPct: 100,
+    });
   });
 
   it('produces clean titles and monotonic progress for import, generate, project, and HTML export operations', () => {

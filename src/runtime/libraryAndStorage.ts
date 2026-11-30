@@ -545,12 +545,22 @@ let fullBricksLibraryPromise: any = null;
  * required by `rootPartIds` (walking transitive `.dat` dependencies in batched BFS waves).
  * Returns the set of newly registered texture keys so the caller can predecode just those.
  */
-async function loadPartsFromLibraryForIds(rootPartIds: any) {
+async function loadPartsFromLibraryForIds(
+  rootPartIds: any,
+  onProgress?: ((info: { loaded: number; total: number }) => void) | null,
+) {
   const registeredTexKeys = new Set<any>();
-  if (fullBricksLibraryLoaded) return registeredTexKeys;
+  if (fullBricksLibraryLoaded) {
+    if (onProgress) {
+      const uniqueCount = new Set<any>((rootPartIds || []).map((id: any) => normId(id)).filter(Boolean)).size;
+      onProgress({ loaded: uniqueCount, total: uniqueCount });
+    }
+    return registeredTexKeys;
+  }
   const pendingIds = new Set<any>();
   const visitedIds = new Set<any>();
   const neededTextures = new Set<any>();
+  let resolvedCount = 0;
 
   const enqueueRef = (rawId: any) => {
     const k = normId(rawId);
@@ -560,6 +570,7 @@ async function loadPartsFromLibraryForIds(rootPartIds: any) {
     visitedIds.add(k);
     const alreadyLoaded = getDirectLoadedDatLines(k);
     if (alreadyLoaded) {
+      resolvedCount++;
       const deps = extractDatDependencies(alreadyLoaded.join('\n'));
       for (const sub of deps.subfiles) enqueueRef(sub);
       for (const tex of deps.textures) {
@@ -576,33 +587,76 @@ async function loadPartsFromLibraryForIds(rootPartIds: any) {
     for (const fb of getPartIdFallbacks(id)) enqueueRef(fb);
   }
 
+  let lastPaintTs = typeof performance !== 'undefined' ? performance.now() : 0;
+  const emitProgress = async (forceYield = false) => {
+    if (!onProgress) return;
+    const total = visitedIds.size;
+    onProgress({ loaded: Math.min(resolvedCount, total), total });
+    const now = typeof performance !== 'undefined' ? performance.now() : 0;
+    if (forceYield || now - lastPaintTs >= 24) {
+      lastPaintTs = now;
+      await yieldToBrowserPaint();
+    }
+  };
+
+  if (onProgress && visitedIds.size > 0) {
+    await emitProgress(true);
+  }
+
   let wave = 0;
+  const CHUNK_SIZE = 32;
   while (pendingIds.size > 0 && wave < 12) {
     wave++;
     const currentBatch = Array.from(pendingIds);
     pendingIds.clear();
-    const candidateKeys: any[] = [];
-    for (const k of currentBatch) {
-      for (const cand of buildLibraryCandidateKeys(k)) {
-        if (!userLibRaw.has(cand)) candidateKeys.push(cand);
-      }
-    }
-    if (candidateKeys.length === 0) break;
-    const fetchedMap = await dbGetMany(candidateKeys, LIB_STORE);
-    if (fetchedMap.size === 0) break;
 
-    for (const [k, text] of fetchedMap.entries()) {
-      if (typeof text !== 'string' || !text) continue;
-      registerUserLibDat(k, text);
-      const lines = userLibRaw.get(k);
-      if (!lines) continue;
-      const deps = extractDatDependencies(lines.join('\n'));
-      for (const sub of deps.subfiles) enqueueRef(sub);
-      for (const tex of deps.textures) {
-        const tn = normalizeTextureName(tex);
-        if (tn && !textureStore.lookupByName(tn)) neededTextures.add(tn);
+    const chunks: any[][] = [];
+    if (onProgress && currentBatch.length > CHUNK_SIZE) {
+      for (let i = 0; i < currentBatch.length; i += CHUNK_SIZE) {
+        chunks.push(currentBatch.slice(i, i + CHUNK_SIZE));
+      }
+    } else {
+      chunks.push(currentBatch);
+    }
+
+    let waveFetchedAny = false;
+    for (const chunk of chunks) {
+      const candidateKeys: any[] = [];
+      for (const k of chunk) {
+        for (const cand of buildLibraryCandidateKeys(k)) {
+          if (!userLibRaw.has(cand)) candidateKeys.push(cand);
+        }
+      }
+      if (candidateKeys.length > 0) {
+        const fetchedMap = await dbGetMany(candidateKeys, LIB_STORE);
+        if (fetchedMap.size > 0) {
+          waveFetchedAny = true;
+          for (const [k, text] of fetchedMap.entries()) {
+            if (typeof text !== 'string' || !text) continue;
+            registerUserLibDat(k, text);
+            const lines = userLibRaw.get(k);
+            if (!lines) continue;
+            const deps = extractDatDependencies(lines.join('\n'));
+            for (const sub of deps.subfiles) enqueueRef(sub);
+            for (const tex of deps.textures) {
+              const tn = normalizeTextureName(tex);
+              if (tn && !textureStore.lookupByName(tn)) neededTextures.add(tn);
+            }
+          }
+        }
+      }
+      resolvedCount += chunk.length;
+      if (onProgress) {
+        await emitProgress(false);
       }
     }
+
+    if (!waveFetchedAny) break;
+  }
+
+  if (onProgress && visitedIds.size > 0) {
+    resolvedCount = visitedIds.size;
+    await emitProgress(false);
   }
 
   if (neededTextures.size > 0) {
@@ -3662,9 +3716,9 @@ function persistCustomUploadedFonts() {
 
 let startupLoadingActive = false;
 
-function showStartupLoadingScreen(phase: any, hint: any = null) {
+function showStartupLoadingScreen(phase: any, hint: any = null, override: any = null) {
   startupLoadingActive = true;
-  const vm = getStartupLoadingViewModel(phase, hint);
+  const vm = getStartupLoadingViewModel(phase, hint, override);
   const screenEl: any = document.getElementById('startupLoadingScreen');
   const titleEl: any = document.getElementById('startupLoadingTitle');
   const statusEl: any = document.getElementById('startupLoadingStatus');
@@ -3755,7 +3809,11 @@ async function restoreLastSessionOnStart() {
 
   if (hasAnyRestorableSession && loadingHint) {
     writeStartupModelHint(loadingHint);
-    showStartupLoadingScreen(canUseSavedBiw ? 'fetching_parts' : 'library', loadingHint);
+    showStartupLoadingScreen(
+      canUseSavedBiw ? 'fetching_parts' : 'library',
+      loadingHint,
+      canUseSavedBiw ? { progressPct: 18 } : null,
+    );
   } else {
     writeStartupModelHint(null);
     hideStartupLoadingScreen();
@@ -3822,11 +3880,20 @@ async function restoreLastSessionOnStart() {
       const embeddedTexKeys = restoreEmbeddedModelAssets(savedBiw);
       const leafIds = collectLeafPartIdsFromChapters(savedBiw.chapters);
       const [libTexKeys] = await Promise.all([
-        loadPartsFromLibraryForIds(leafIds),
+        loadPartsFromLibraryForIds(leafIds, ({ loaded, total }) => {
+          const ratio = total > 0 ? loaded / total : 1;
+          showStartupLoadingScreen('fetching_parts', loadingHint, {
+            loadedParts: loaded,
+            totalParts: total,
+            progressPct: 18 + Math.round(ratio * 60),
+          });
+        }),
         fontHydrationPromise,
       ]);
       const texKeysToDecode = new Set<any>([...embeddedTexKeys, ...libTexKeys]);
       if (texKeysToDecode.size > 0) {
+        showStartupLoadingScreen('textures', loadingHint, { progressPct: 84 });
+        await yieldToBrowserPaint();
         await textureStore.predecodeKeys(texKeysToDecode);
       }
       assignAutoPlacementOffsets(savedBiw.chapters);
@@ -3846,15 +3913,23 @@ async function restoreLastSessionOnStart() {
       showStartupLoadingScreen('parsing', loadingHint);
       await yieldToBrowserPaint();
       const parsed = parseImportedModel(m1Text, m2Text, rec.fileName);
-      showStartupLoadingScreen('fetching_parts', loadingHint);
+      showStartupLoadingScreen('fetching_parts', loadingHint, { progressPct: 54 });
       const leafIds = collectLeafPartIdsFromParsed(parsed);
       const [libTexKeys] = await Promise.all([
-        loadPartsFromLibraryForIds(leafIds),
+        loadPartsFromLibraryForIds(leafIds, ({ loaded, total }) => {
+          const ratio = total > 0 ? loaded / total : 1;
+          showStartupLoadingScreen('fetching_parts', loadingHint, {
+            loadedParts: loaded,
+            totalParts: total,
+            progressPct: 54 + Math.round(ratio * 20),
+          });
+        }),
         fontHydrationPromise,
       ]);
       const fetchRes = await autoFetchMissingPartsForIds(leafIds, rec.fileName);
       if (libTexKeys.size > 0) {
         showStartupLoadingScreen('textures', loadingHint);
+        await yieldToBrowserPaint();
         await textureStore.predecodeKeys(libTexKeys);
       }
       const subPlan = (fetchRes.fetched > 0 && rec.subdivisionPlan && rec.subdivisionPlan.strategy !== 'none')
@@ -3872,15 +3947,23 @@ async function restoreLastSessionOnStart() {
       showStartupLoadingScreen('parsing', loadingHint);
       await yieldToBrowserPaint();
       const parsed = parseImportedModel(rec.data, '', rec.fileName);
-      showStartupLoadingScreen('fetching_parts', loadingHint);
+      showStartupLoadingScreen('fetching_parts', loadingHint, { progressPct: 54 });
       const leafIds = collectLeafPartIdsFromParsed(parsed);
       const [libTexKeys] = await Promise.all([
-        loadPartsFromLibraryForIds(leafIds),
+        loadPartsFromLibraryForIds(leafIds, ({ loaded, total }) => {
+          const ratio = total > 0 ? loaded / total : 1;
+          showStartupLoadingScreen('fetching_parts', loadingHint, {
+            loadedParts: loaded,
+            totalParts: total,
+            progressPct: 54 + Math.round(ratio * 20),
+          });
+        }),
         fontHydrationPromise,
       ]);
       const fetchRes = await autoFetchMissingPartsForIds(leafIds, rec.fileName);
       if (libTexKeys.size > 0) {
         showStartupLoadingScreen('textures', loadingHint);
+        await yieldToBrowserPaint();
         await textureStore.predecodeKeys(libTexKeys);
       }
       const subPlan = (fetchRes.fetched > 0 && rec.subdivisionPlan && rec.subdivisionPlan.strategy !== 'none')
@@ -3953,10 +4036,12 @@ async function restoreLastSessionOnStart() {
     const wlEl: any = document.getElementById('toggleWordlessMode');
     if (wlEl) wlEl.checked = state.wordlessMode;
 
-    showStartupLoadingScreen('rendering', {
+    const finalHint = {
       fileName: effectiveRec.fileName || '',
       title: state.model?.title || loadingHint?.title,
-    });
+    };
+    showStartupLoadingScreen('rendering', finalHint, { progressPct: 92 });
+    await yieldToBrowserPaint();
     computeModelDiagnostics();
     // Apply URL page target before first render if present & valid (fallback to prefs.pageIdx)
     if (initialRoute?.page) {
@@ -3967,6 +4052,8 @@ async function restoreLastSessionOnStart() {
       }
     }
     resetZoom();
+    showStartupLoadingScreen('rendering', finalHint, { status: 'Ready', progressPct: 100 });
+    await yieldToBrowserPaint();
     hideStartupLoadingScreen();
     urlRoutingReady = true;
     deps.getRenderAll()();

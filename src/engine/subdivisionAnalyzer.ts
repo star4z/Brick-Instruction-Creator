@@ -3148,7 +3148,7 @@ export function buildHorizontalFloorsProposal(
     outputMode,
     title: hasModularTileSeams ? 'Modular Floors' : 'Vertical Layers',
     rationale: hasModularTileSeams
-      ? `Detected ${chosen.length} smooth-tile floor seam${chosen.length === 1 ? '' : 's'} with minimal anchor studs between levels.`
+      ? `Builds each of the ${nonEmpty.length} removable levels as its own chapter, then stacks them together.`
       : `Separates the ${Math.round(bounds.spanY / 24)}-brick-tall build into ${nonEmpty.length} connected vertical stages.`,
     zoomGainEstimate,
     confidence,
@@ -3593,7 +3593,6 @@ export function buildStructuralModulesProposal(
         });
 
         // Emit articulated join sections (1 or more joints for 2, 3, 4, 5+ segment builds)
-        const articulatedDescs: string[] = [];
         orderedJoints.forEach((jIndices, jIdx) => {
           const analyzed = analyzeArticulatedJoinParts(jIndices, allParts, adjacency, typed.strongAdj);
           const orderedJoinParts = [
@@ -3629,19 +3628,6 @@ export function buildStructuralModulesProposal(
                   ? 'Center Articulation Joint'
                   : `Articulation Joint ${jIdx + 1}`;
 
-          const descParts = [
-            analyzed.endAsm.length > 0
-              ? `${(endAssemblyName || 'center assembly').toLowerCase()} (${analyzed.endAsm.length} parts)`
-              : null,
-            analyzed.rods.length > 0
-              ? `${analyzed.rods.length} Technic axle${analyzed.rods.length === 1 ? '' : 's'}`
-              : null,
-            analyzed.collars.length > 0
-              ? `${analyzed.collars.length} cross-axle part${analyzed.collars.length === 1 ? '' : 's'}`
-              : null,
-          ].filter(Boolean);
-          if (descParts.length > 0) articulatedDescs.push(descParts.join(' + '));
-
           sections.push({
             id: isSingleJoint ? 'sec_join_center' : `sec_join_${jIdx + 1}`,
             name: joinName,
@@ -3673,8 +3659,6 @@ export function buildStructuralModulesProposal(
         );
 
         const capCount = capBuckets.length;
-        const roofNote =
-          capCount > 0 ? ` + ${capCount} removable roof${capCount === 1 ? '' : 's'}` : '';
         let confidence = 94;
         if (orderedJoints.length > 0) confidence += 2;
         if (capCount > 0) confidence += 1;
@@ -3682,11 +3666,9 @@ export function buildStructuralModulesProposal(
         confidence = Math.min(98, confidence);
 
         const rationale =
-          orderedJoints.length === 1 && articulatedDescs.length === 1
-            ? `Builds ${orderedBodies.length} sub-assemblies separately${roofNote}, then connects via ${articulatedDescs[0]}.`
-            : orderedJoints.length >= 2
-              ? `Builds ${orderedBodies.length} sub-assemblies separately${roofNote}, then connects via ${orderedJoints.length} articulated joints.`
-              : `Splits cleanly along weak joints (clips, hinges, round-hole axles, and tile-majority seams) into ${sections.length} intact, connected sub-assemblies.`;
+          capCount > 0
+            ? `Builds ${orderedBodies.length} detachable sub-assembl${orderedBodies.length === 1 ? 'y' : 'ies'} and ${capCount} removable roof${capCount === 1 ? '' : 's'} separately, then connects them in final assembly.`
+            : `Builds ${sections.length} detachable sub-assemblies separately, then connects them in final assembly.`;
 
         return {
           id: `prop_modules_${sections.length}${isIdenticalHalves ? '_x2' : ''}`,

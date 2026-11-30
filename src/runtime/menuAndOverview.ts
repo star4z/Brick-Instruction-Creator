@@ -833,16 +833,17 @@ function syncMenuControls() {
   const effPgFmt = state.wordlessMode && state.pageNumberFormat === 'page_n' ? 'number' : state.pageNumberFormat;
   document.querySelectorAll('.pgnum-btn').forEach((b: any) => {
     const fmt = b.getAttribute('data-pgnum');
-    const disabled = Boolean(state.wordlessMode && fmt === 'page_n');
-    const act = !disabled && fmt === effPgFmt;
-    b.disabled = disabled;
-    b.title = disabled ? 'Wordless mode hides the word "Page" on printed pages' : '';
-    b.className = `pgnum-btn py-2.5 px-1.5 rounded-lg border font-semibold flex flex-col items-center gap-1 transition ${
-      disabled
-        ? 'border-[var(--border)] bg-[var(--surface-sunken)] opacity-45 cursor-not-allowed'
+    const disabledByWordless = Boolean(state.wordlessMode && fmt === 'page_n');
+    const act = !disabledByWordless && fmt === effPgFmt;
+    b.disabled = false;
+    b.setAttribute('aria-disabled', disabledByWordless ? 'true' : 'false');
+    b.title = disabledByWordless ? 'Hidden by Wordless Instructions — click to jump to Wordless setting' : '';
+    b.className = `pgnum-btn py-2.5 px-1.5 rounded-lg border font-semibold flex flex-col items-center gap-1 transition cursor-pointer ${
+      disabledByWordless
+        ? 'border-[var(--border)] bg-[var(--surface-sunken)] opacity-45 hover:opacity-75'
         : act
-          ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer'
-          : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] cursor-pointer'
+          ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
+          : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'
     }`;
   });
   const pgNumPos = normalizePageNumberPosition(state.pageNumberPosition);

@@ -387,10 +387,10 @@ function updateAnchoredPopoverTail(popEl: HTMLElement | null, btnEl: HTMLElement
   if (btnRect.width <= 0 || popRect.width <= 0) return;
   const btnCenterX = btnRect.left + btnRect.width / 2;
   if (align === 'left') {
-    const tailLeft = Math.max(19, Math.min(popRect.width - 19, btnCenterX - popRect.left));
+    const tailLeft = Math.max(20, Math.min(popRect.width - 20, btnCenterX - popRect.left));
     popEl.style.setProperty('--popover-tail-left', `${tailLeft.toFixed(1)}px`);
   } else {
-    const tailRight = Math.max(19, Math.min(popRect.width - 19, popRect.right - btnCenterX));
+    const tailRight = Math.max(20, Math.min(popRect.width - 20, popRect.right - btnCenterX));
     popEl.style.setProperty('--popover-tail-right', `${tailRight.toFixed(1)}px`);
   }
 }
@@ -3052,7 +3052,10 @@ document.querySelectorAll('.dens-btn').forEach((b: any) => { b.onclick = () => {
 document.querySelectorAll('.pgnum-btn').forEach((b: any) => {
   b.onclick = () => {
     const fmt = b.getAttribute('data-pgnum');
-    if (state.wordlessMode && fmt === 'page_n') return;
+    if (state.wordlessMode && fmt === 'page_n') {
+      jumpToWordlessSetting('page_setup');
+      return;
+    }
     state.pageNumberFormat = fmt;
     renderAll();
   };
@@ -3411,9 +3414,71 @@ document.querySelectorAll('.progress-bar-span-btn').forEach((b: any) => {
 document.querySelectorAll('.progress-bar-span-setup-btn').forEach((b: any) => {
   b.onclick = () => applyProgressBarSpan(b.getAttribute('data-progress-bar-span'), false);
 });
+function highlightWordlessJumpTarget(el: HTMLElement | null) {
+  if (!el) return;
+  el.classList.remove('wordless-jump-highlight');
+  void el.offsetWidth;
+  el.classList.add('wordless-jump-highlight');
+  setTimeout(() => el.classList.remove('wordless-jump-highlight'), 950);
+}
+
+function jumpToWordlessSetting(target: 'page_setup' | 'settings' = 'page_setup') {
+  if (target === 'settings') {
+    setStylePopoverOpen(false);
+    openSettingsModal();
+    requestAnimationFrame(() => {
+      const chk: any = document.getElementById('settingsDefWordless');
+      const row: any = chk?.closest('label') || chk;
+      row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      highlightWordlessJumpTarget(row);
+      chk?.focus?.({ preventScroll: true });
+    });
+    return;
+  }
+  const pageSetupEl: any = document.getElementById('pageSetupModal');
+  const alreadyOpen = pageSetupEl && !pageSetupEl.classList.contains('hidden');
+  if (!alreadyOpen) {
+    setStylePopoverOpen(false);
+    closeBomSetupModal();
+    openPageSetupModal();
+  }
+  requestAnimationFrame(() => {
+    const sec: any = document.getElementById('pageSetupWordlessSection');
+    const card: any = sec?.querySelector('label') || sec;
+    const chk: any = document.getElementById('toggleWordlessMode');
+    sec?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    highlightWordlessJumpTarget(card);
+    chk?.focus?.({ preventScroll: true });
+  });
+}
+
 const toggleWordlessEl: any = document.getElementById('toggleWordlessMode');
 if (toggleWordlessEl) {
   toggleWordlessEl.onchange = (e: any) => applyWordlessMode(e.target.checked);
+}
+const pageTitleWordlessNoteEl: any = document.getElementById('pageTitleWordlessNote');
+if (pageTitleWordlessNoteEl) {
+  pageTitleWordlessNoteEl.onclick = (e: any) => {
+    e.preventDefault();
+    e.stopPropagation();
+    jumpToWordlessSetting(isEditingSettingsTheme() ? 'settings' : 'page_setup');
+  };
+}
+const pageTitleSetupWordlessNoteEl: any = document.getElementById('pageTitleSetupWordlessNote');
+if (pageTitleSetupWordlessNoteEl) {
+  pageTitleSetupWordlessNoteEl.onclick = (e: any) => {
+    e.preventDefault();
+    e.stopPropagation();
+    jumpToWordlessSetting('page_setup');
+  };
+}
+const btnBomJumpWordlessEl: any = document.getElementById('btnBomJumpWordless');
+if (btnBomJumpWordlessEl) {
+  btnBomJumpWordlessEl.onclick = (e: any) => {
+    e.preventDefault();
+    e.stopPropagation();
+    jumpToWordlessSetting('page_setup');
+  };
 }
 const btnBomEnableTextEl: any = document.getElementById('btnBomEnableTextFields');
 if (btnBomEnableTextEl) {
@@ -4441,7 +4506,6 @@ if (btnBackPageSetupWizardEl) btnBackPageSetupWizardEl.onclick = closePageSetupM
 (document.getElementById('bomSetupDoneBtn') as any).onclick = closeBomSetupModal;
 (document.getElementById('bomSetupModal') as any).onclick = (e: any) => { if (e.target.id === 'bomSetupModal') closeBomSetupModal(); };
 (document.getElementById('errorsModal') as any).onclick = (e: any) => { if (e.target.id === 'errorsModal') { (document.getElementById('errorsModal') as any).classList.add('hidden'); syncAppUrlHash(); } };
-(document.getElementById('btnCloseExport') as any).onclick = () => closeExportModal();
 (document.getElementById('btnExpAllPdf') as any).onclick = () => runPdfExport(state.pages);
 const btnExpLDrawMpd: any = document.getElementById('btnExpLDrawMpd');
 if (btnExpLDrawMpd) {
@@ -5601,11 +5665,12 @@ function renderSectionChips(sections: any) {
   return `<div class="flex flex-wrap gap-1.5 pt-1.5">${sections.map((s: any) => {
     const repeat = s.repeatPartIndexGroups && s.repeatPartIndexGroups.length > 1 ? s.repeatPartIndexGroups.length : 1;
     const count = s.partIndices?.length || 0;
-    return `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[11px] font-semibold"><span class="w-2 h-2 rounded-full shrink-0" style="background:${escHtml(s.previewColor || 'var(--primary)')}" aria-hidden="true"></span>${escHtml(s.name)}<span class="font-normal text-[var(--muted-foreground)]">${repeat > 1 ? `×${repeat} · ` : ''}${formatPartCount(count)}${repeat > 1 ? ' each' : ''}</span></span>`;
+    return `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-black/10 bg-[var(--card)] text-[var(--foreground)] text-[11px] font-semibold"><span class="w-2 h-2 rounded-full shrink-0" style="background:${escHtml(s.previewColor || 'var(--primary)')}" aria-hidden="true"></span>${escHtml(s.name)}<span class="font-normal text-[var(--muted-foreground)]">${repeat > 1 ? `×${repeat} · ` : ''}${formatPartCount(count)}${repeat > 1 ? ' each' : ''}</span></span>`;
   }).join('')}</div>`;
 }
 
 const RECOMMENDED_BADGE_HTML = '<span class="px-1.5 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-[10px] font-bold uppercase tracking-wider">Recommended</span>';
+const RECOMMENDED_BADGE_SELECTED_HTML = '<span class="px-1.5 py-0.5 rounded bg-white/20 text-[var(--primary-foreground)] text-[10px] font-bold uppercase tracking-wider">Recommended</span>';
 
 function selectImportProposal(pid: any) {
   impState.selectedId = pid;
@@ -5629,7 +5694,7 @@ function renderImportProposalPicker() {
   if (!pickerEl) return;
   const opts = getImportPickerOptions();
   const selectedIdx = Math.max(0, opts.findIndex((o: any) => o.id === (impState.selectedId || 'none')));
-  const check = `<svg class="w-4 h-4 shrink-0 mt-0.5 text-[var(--primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
+  const check = `<svg class="w-4 h-4 shrink-0 mt-0.5 text-[var(--primary-foreground)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
 
   pickerEl.innerHTML = `
     <div id="impProposalList" role="radiogroup" aria-labelledby="impProposalLabel" class="space-y-2">
@@ -5645,16 +5710,16 @@ function renderImportProposalPicker() {
         <button id="impProposalOpt_${i}" type="button" role="radio" aria-checked="${isSel ? 'true' : 'false'}" data-opt-id="${escHtml(o.id)}"
           class="w-full text-left p-3 rounded-lg border transition-colors cursor-pointer flex items-start gap-2.5 ${
             isSel
-              ? 'border-[var(--primary)] bg-[var(--primary-soft)]/35 ring-1 ring-[var(--primary)]/25'
-              : 'border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)]'
+              ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
+              : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)]'
           }">
           <div class="min-w-0 flex-1 space-y-1">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-[13px] font-bold ${isSel ? 'text-[var(--primary)]' : 'text-[var(--foreground)]'}">${escHtml(o.title)}</span>
-              ${o.isRec ? RECOMMENDED_BADGE_HTML : ''}
+              <span class="text-[13px] font-bold ${isSel ? 'text-[var(--primary-foreground)]' : 'text-[var(--foreground)]'}">${escHtml(o.title)}</span>
+              ${o.isRec ? (isSel ? RECOMMENDED_BADGE_SELECTED_HTML : RECOMMENDED_BADGE_HTML) : ''}
             </div>
-            <p class="text-xs text-[var(--muted-foreground)] leading-snug">${escHtml(o.description)}</p>
-            ${isSel && o.sections.length > 0 ? renderSectionChips(o.sections) : `<p class="text-[11px] text-[var(--muted-foreground)] font-medium">${meta}</p>`}
+            <p class="text-xs leading-snug ${isSel ? 'text-[var(--primary-foreground)]/90' : 'text-[var(--muted-foreground)]'}">${escHtml(o.description)}</p>
+            ${isSel && o.sections.length > 0 ? renderSectionChips(o.sections) : `<p class="text-[11px] font-medium ${isSel ? 'text-[var(--primary-foreground)]/80' : 'text-[var(--muted-foreground)]'}">${meta}</p>`}
           </div>
           ${isSel ? check : '<span class="w-4 shrink-0" aria-hidden="true"></span>'}
         </button>`;

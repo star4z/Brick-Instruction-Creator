@@ -381,6 +381,7 @@ describe('studioRuntime safety checks', () => {
       'libClearModelImpactNotice',
       'libClearConfirmWrap',
       'wordlessToggleNotice',
+      'btnCloseExport',
     ]) {
       expect(html).not.toContain(`id="${removedId}"`);
       expect(runtime).not.toContain(`'${removedId}'`);
