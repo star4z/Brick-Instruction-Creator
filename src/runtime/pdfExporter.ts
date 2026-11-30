@@ -224,8 +224,9 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
   const allSteps = getAllSteps(state.model);
   const links: any[] = [];
 
-  // Fill background (supports solid, angled gradient, and blueprint grid for built-in & custom themes)
-  fillThemeBackgroundCanvas(ctx, theme, pxW, pxH);
+  // Fill background (supports solid, angled gradient, opposite-page mirroring, and blueprint grid for built-in & custom themes)
+  const mirrorBg = resolvePageNumberSide(page.num, 'outside') === 'left';
+  fillThemeBackgroundCanvas(ctx, theme, pxW, pxH, { mirror: mirrorBg });
 
   const [wIn, hIn] = getActivePagePhysicalInches();
   const pxPerInch = pxW / Math.max(1, wIn);

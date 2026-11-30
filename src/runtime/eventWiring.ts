@@ -1138,7 +1138,7 @@ function renderThemeEditorPreview(t: any) {
         <span class="text-[8px] truncate leading-none" style="color:${escHtml(t.muted)};font-family:${escHtml(bodyStack)}">Callout</span>
       </div>
     </div>
-    ${opts.showProgressBar ? `<div class="mt-1.5 h-1 rounded-full overflow-hidden" style="background:${escHtml(t.pliBorder)}55"><div class="h-full w-3/5 rounded-full" style="background:${escHtml(t.accent)}"></div></div>` : ''}
+    ${opts.showProgressBar ? `<div class="mt-1.5 h-1 rounded-full overflow-hidden" style="background:rgba(100,116,139,0.28)"><div class="h-full w-3/5 rounded-full" style="background:${escHtml(t.accent)}"></div></div>` : ''}
   `;
 }
 
@@ -1180,8 +1180,19 @@ function syncStylePanel() {
   });
   document.querySelectorAll('.theme-angle-btn').forEach((b: any) => {
     const act = Number(b.getAttribute('data-bg-angle')) === Number(t.bgAngle);
-    b.className = `theme-angle-btn inline-flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-md border font-semibold transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)]'}`;
+    b.className = `theme-angle-btn flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md border font-semibold text-[11px] leading-tight transition-colors cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}`;
+    b.setAttribute('aria-pressed', act ? 'true' : 'false');
   });
+  const mirrorEl: any = document.getElementById('themeBgMirrorOpposite');
+  if (mirrorEl) mirrorEl.checked = Boolean(t.bgMirrorOppositePages);
+  const mirrorWrap: any = document.getElementById('themeBgMirrorWrap');
+  if (mirrorWrap) {
+    const isVert = Number(t.bgAngle) === 180;
+    mirrorWrap.classList.toggle('opacity-50', isVert);
+    mirrorWrap.title = isVert
+      ? 'Vertical gradients are already horizontally symmetric'
+      : 'Flip the gradient horizontally on opposite (even/left) booklet pages';
+  }
 
   syncThemeFontUI(t);
 
@@ -1350,8 +1361,8 @@ function renderThemeFontPicker() {
   if (filtered.length === 0) {
     if (activeFontPickerCategory === 'custom' && customCount === 0) {
       listEl.innerHTML = `<div class="py-5 px-3 text-center space-y-2">
-        <p class="text-xs text-[var(--muted-foreground)]">No custom fonts uploaded yet.</p>
-        <button id="btnEmptyUploadFont" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer">Upload .ttf / .otf / .woff2</button>
+        <p class="text-xs text-[var(--muted-foreground)]">No custom fonts imported yet.</p>
+        <button id="btnEmptyUploadFont" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer">Import .ttf / .otf / .woff2</button>
       </div>`;
       const upBtn: any = document.getElementById('btnEmptyUploadFont');
       if (upBtn) upBtn.onclick = () => (document.getElementById('customFontUploadInput') as any)?.click();
@@ -1489,6 +1500,10 @@ document.querySelectorAll('.theme-bgtype-btn').forEach((b: any) => {
 document.querySelectorAll('.theme-angle-btn').forEach((b: any) => {
   b.onclick = () => patchEditedTheme({ bgAngle: Number(b.getAttribute('data-bg-angle')) || 180 });
 });
+const bgMirrorEl: any = document.getElementById('themeBgMirrorOpposite');
+if (bgMirrorEl) {
+  bgMirrorEl.onchange = (e: any) => patchEditedTheme({ bgMirrorOppositePages: e.target.checked });
+}
 (document.getElementById('themeBlueprintGrid') as any).onchange = (e: any) => patchEditedTheme({ bp: e.target.checked });
 
 const themeNameInputEl: any = document.getElementById('themeNameInput');

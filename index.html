@@ -469,7 +469,7 @@
         <path class="popover-tail-fill" d="M 1 11 L 1 9.5 C 4.2 9.5 5.8 6.8 7.5 2.6 C 8.2 1.1 9.8 1.1 10.5 2.6 C 12.2 6.8 13.8 9.5 17 9.5 L 17 11 Z"/>
         <path class="popover-tail-stroke" d="M 1 9.5 C 4.2 9.5 5.8 6.8 7.5 2.6 C 8.2 1.1 9.8 1.1 10.5 2.6 C 12.2 6.8 13.8 9.5 17 9.5"/>
       </svg>
-      <div class="style-popover-body popover-body rounded-xl studio-sheet text-xs max-h-[calc(100vh-84px)] flex flex-col overflow-hidden">
+      <div class="style-popover-body popover-body rounded-xl studio-sheet text-xs max-h-[calc(100dvh-148px)] sm:max-h-[calc(100dvh-88px)] flex flex-col overflow-hidden">
         <!-- Unified header for Theme Selector & Theme Editor (popover + modal modes) -->
         <div id="stylePopoverHeader" class="px-4 py-2.5 border-b border-[var(--border)] bg-[var(--chrome)] flex items-center justify-between gap-2 shrink-0">
           <div class="flex items-center gap-2 min-w-0 flex-1">
@@ -539,7 +539,7 @@
           </div>
         </div>
         <!-- Scrollable theme editor options -->
-        <div id="stylePopoverScroll" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 pt-3 space-y-3">
+        <div id="stylePopoverScroll" class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-3 pb-6 space-y-3">
         <!-- Page Background -->
         <details id="stylePageBgSection" class="style-section" open>
           <summary class="flex items-center justify-between gap-2 cursor-pointer select-none py-0.5">
@@ -570,19 +570,32 @@
                 <input id="themeColorBgEnd" type="color" value="#b7daf9" class="w-6 h-6 rounded border border-[var(--border)] bg-transparent cursor-pointer shrink-0" />
               </label>
             </div>
-            <div id="themeAngleWrap" class="grid grid-cols-3 gap-1.5">
-              <button type="button" data-bg-angle="180" class="theme-angle-btn inline-flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-md border font-semibold cursor-pointer">
-                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
-                <span>Vertical</span>
-              </button>
-              <button type="button" data-bg-angle="135" class="theme-angle-btn inline-flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-md border font-semibold cursor-pointer">
-                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7 17 17"/><path d="M17 7v10H7"/></svg>
-                <span>Diagonal</span>
-              </button>
-              <button type="button" data-bg-angle="90" class="theme-angle-btn inline-flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-md border font-semibold cursor-pointer">
-                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-                <span>Horizontal</span>
-              </button>
+            <div id="themeAngleWrap" class="space-y-2">
+              <div class="grid grid-cols-4 gap-1.5" role="group" aria-label="Gradient direction">
+                <button type="button" data-bg-angle="180" aria-label="Vertical gradient" class="theme-angle-btn flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md border font-semibold text-[11px] leading-tight transition-colors cursor-pointer">
+                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+                  <span>Vertical</span>
+                </button>
+                <button type="button" data-bg-angle="90" aria-label="Horizontal gradient" class="theme-angle-btn flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md border font-semibold text-[11px] leading-tight transition-colors cursor-pointer">
+                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                  <span>Horiz.</span>
+                </button>
+                <button type="button" data-bg-angle="135" aria-label="Diagonal down-right gradient" class="theme-angle-btn flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md border font-semibold text-[11px] leading-tight transition-colors cursor-pointer">
+                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7 17 17"/><path d="M17 7v10H7"/></svg>
+                  <span>Diag ↘</span>
+                </button>
+                <button type="button" data-bg-angle="225" aria-label="Diagonal down-left gradient" class="theme-angle-btn flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md border font-semibold text-[11px] leading-tight transition-colors cursor-pointer">
+                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17"/><path d="M7 7v10h10"/></svg>
+                  <span>Diag ↙</span>
+                </button>
+              </div>
+              <label id="themeBgMirrorWrap" class="flex items-center justify-between gap-2 py-0.5 cursor-pointer" title="Flip the gradient horizontally on opposite (even/left) booklet pages">
+                <span class="inline-flex items-center gap-2 font-medium min-w-0">
+                  <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/></svg>
+                  <span class="truncate">Mirror on Opposite Pages</span>
+                </span>
+                <input id="themeBgMirrorOpposite" type="checkbox" class="w-4 h-4 accent-[var(--primary)] cursor-pointer shrink-0" />
+              </label>
             </div>
             <div class="flex items-center justify-between gap-2 py-0.5">
               <label for="themeBlueprintGrid" class="inline-flex items-center gap-2 font-medium min-w-0 flex-1 cursor-pointer">
@@ -698,9 +711,9 @@
                 <div id="themeFontList" class="max-h-60 overflow-y-auto overscroll-contain space-y-1 pr-0.5" role="listbox" aria-label="Available fonts"></div>
               </div>
 
-              <button id="btnUploadCustomFont" type="button" title="Upload your own .ttf, .otf, .woff2, or .woff font" class="w-full py-1.5 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)] hover:text-[var(--primary)] text-xs font-semibold text-[var(--foreground)] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+              <button id="btnUploadCustomFont" type="button" title="Import your own .ttf, .otf, .woff2, or .woff font" class="w-full py-1.5 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)] hover:text-[var(--primary)] text-xs font-semibold text-[var(--foreground)] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-                <span>Upload Font</span>
+                <span>Import Font</span>
               </button>
             </div>
           </div>
@@ -748,14 +761,14 @@
                 <input id="arrowColor" type="color" value="#dc2626" aria-label="Placement arrow color" class="w-6 h-6 rounded border border-[var(--border)] bg-transparent cursor-pointer shrink-0 transition-opacity" />
               </div>
               <div class="grid grid-cols-3 gap-1.5">
-                <button data-arrow-style="off" type="button" class="arrow-style-chip flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition cursor-pointer" title="Off — hide automatic placement arrows">
+                <button data-arrow-style="off" type="button" class="arrow-style-chip flex flex-col items-center justify-end gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition cursor-pointer" title="Off — hide automatic placement arrows">
                   <span>Off</span>
                 </button>
-                <button data-arrow-style="flat" type="button" class="arrow-style-chip flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition cursor-pointer" title="Flat 2D placement arrows">
+                <button data-arrow-style="flat" type="button" class="arrow-style-chip flex flex-col items-center justify-end gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition cursor-pointer" title="Flat 2D placement arrows">
                   <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 3h4v10h4l-6 8-6-8h4V3Z"/></svg>
                   <span>Flat 2D</span>
                 </button>
-                <button data-arrow-style="3d" type="button" class="arrow-style-chip flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition cursor-pointer" title="Cylindrical 3D placement arrows">
+                <button data-arrow-style="3d" type="button" class="arrow-style-chip flex flex-col items-center justify-end gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition cursor-pointer" title="Cylindrical 3D placement arrows">
                   <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="4.5" rx="3" ry="1.5"/><path d="M9 4.5v8.5H6l6 8 6-8h-3V4.5"/></svg>
                   <span>3D</span>
                 </button>
@@ -780,22 +793,22 @@
                 <input id="highlightColor" type="color" value="#ff2d55" aria-label="New parts outline color" class="w-6 h-6 rounded border border-[var(--border)] bg-transparent cursor-pointer shrink-0 transition-opacity" />
               </div>
               <div class="grid grid-cols-5 gap-1">
-                <button data-hl-weight="off" type="button" class="hl-weight-chip flex flex-col items-center justify-center gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer" title="Off — do not highlight new parts with colored outlines">
+                <button data-hl-weight="off" type="button" class="hl-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer" title="Off — do not highlight new parts with colored outlines">
                   <span>Off</span>
                 </button>
-                <button data-hl-weight="light" type="button" class="hl-weight-chip flex flex-col items-center justify-center gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
+                <button data-hl-weight="light" type="button" class="hl-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
                   <svg class="w-5 h-2 shrink-0" viewBox="0 0 20 8" aria-hidden="true"><line x1="2" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg>
                   <span>Light</span>
                 </button>
-                <button data-hl-weight="medium" type="button" class="hl-weight-chip flex flex-col items-center justify-center gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
+                <button data-hl-weight="medium" type="button" class="hl-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
                   <svg class="w-5 h-2 shrink-0" viewBox="0 0 20 8" aria-hidden="true"><line x1="2" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                   <span>Medium</span>
                 </button>
-                <button data-hl-weight="heavy" type="button" class="hl-weight-chip flex flex-col items-center justify-center gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
+                <button data-hl-weight="heavy" type="button" class="hl-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
                   <svg class="w-5 h-2 shrink-0" viewBox="0 0 20 8" aria-hidden="true"><line x1="2" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>
                   <span>Heavy</span>
                 </button>
-                <button data-hl-weight="extra-heavy" type="button" class="hl-weight-chip flex flex-col items-center justify-center gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
+                <button data-hl-weight="extra-heavy" type="button" class="hl-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
                   <svg class="w-5 h-2 shrink-0" viewBox="0 0 20 8" aria-hidden="true"><line x1="2" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="4.6" stroke-linecap="round"/></svg>
                   <span>X-Heavy</span>
                 </button>
@@ -809,22 +822,22 @@
                 </span>
               </div>
               <div class="grid grid-cols-5 gap-1">
-                <button data-outline-weight="off" type="button" class="outline-weight-chip flex flex-col items-center justify-center gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer" title="Off — hide black outlines on all parts">
+                <button data-outline-weight="off" type="button" class="outline-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer" title="Off — hide black outlines on all parts">
                   <span>Off</span>
                 </button>
-                <button data-outline-weight="light" type="button" class="outline-weight-chip flex flex-col items-center justify-center gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
+                <button data-outline-weight="light" type="button" class="outline-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
                   <svg class="w-5 h-2 shrink-0" viewBox="0 0 20 8" aria-hidden="true"><line x1="2" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg>
                   <span>Light</span>
                 </button>
-                <button data-outline-weight="medium" type="button" class="outline-weight-chip flex flex-col items-center justify-center gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
+                <button data-outline-weight="medium" type="button" class="outline-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
                   <svg class="w-5 h-2 shrink-0" viewBox="0 0 20 8" aria-hidden="true"><line x1="2" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                   <span>Medium</span>
                 </button>
-                <button data-outline-weight="heavy" type="button" class="outline-weight-chip flex flex-col items-center justify-center gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
+                <button data-outline-weight="heavy" type="button" class="outline-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
                   <svg class="w-5 h-2 shrink-0" viewBox="0 0 20 8" aria-hidden="true"><line x1="2" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>
                   <span>Heavy</span>
                 </button>
-                <button data-outline-weight="extra-heavy" type="button" class="outline-weight-chip flex flex-col items-center justify-center gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
+                <button data-outline-weight="extra-heavy" type="button" class="outline-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
                   <svg class="w-5 h-2 shrink-0" viewBox="0 0 20 8" aria-hidden="true"><line x1="2" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="4.6" stroke-linecap="round"/></svg>
                   <span>X-Heavy</span>
                 </button>
@@ -835,19 +848,6 @@
                 <span class="inline-flex items-center gap-1.5 font-medium min-w-0">
                   <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" opacity="0.45"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" opacity="0.7"/></svg>
                   <span class="truncate">Fade Earlier Parts</span>
-                </span>
-                <span id="fadeVisibilityPreview" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] border border-[var(--border)] text-[11px] font-medium text-[var(--muted-foreground)] shrink-0" title="Visual preview: earlier part (bottom) vs. new part (top)">
-                  <svg viewBox="0 0 34 20" class="w-[30px] h-[18px] shrink-0 overflow-visible" aria-hidden="true">
-                    <g id="fadePreviewEarlier" fill="#c91a09" stroke="#6b1108" stroke-width="1">
-                      <rect x="5" y="9" width="6.5" height="2.4" rx="0.9" />
-                      <rect x="2" y="11" width="28" height="7.5" rx="1.4" />
-                    </g>
-                    <g id="fadePreviewNew" fill="#c91a09" stroke="#6b1108" stroke-width="1">
-                      <rect x="20.25" y="1.5" width="6.5" height="2.4" rx="0.9" />
-                      <rect x="16.5" y="3.5" width="14" height="7.5" rx="1.4" />
-                    </g>
-                  </svg>
-                  <span id="fadePreviewStatus">Off</span>
                 </span>
               </div>
               <div class="grid grid-cols-4 gap-1.5">
@@ -926,14 +926,14 @@
             <div class="space-y-1.5 pt-1">
               <div class="font-medium">Step Dividers</div>
               <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="Step dividers">
-                <button type="button" data-step-border-style="none" class="step-border-style-btn flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
+                <button type="button" data-step-border-style="none" class="step-border-style-btn flex flex-col items-center justify-end gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
                   <span>Off</span>
                 </button>
-                <button type="button" data-step-border-style="lines" class="step-border-style-btn flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
-                  <svg class="w-4 h-3.5 shrink-0" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="2" x2="12" y2="18"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                <button type="button" data-step-border-style="lines" class="step-border-style-btn flex flex-col items-center justify-end gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
+                  <svg class="w-4 h-3.5 shrink-0" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="2" x2="12" y2="18"/></svg>
                   <span>Lines</span>
                 </button>
-                <button type="button" data-step-border-style="boxes" class="step-border-style-btn flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
+                <button type="button" data-step-border-style="boxes" class="step-border-style-btn flex flex-col items-center justify-end gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
                   <svg class="w-4 h-3.5 shrink-0" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="2" width="8.5" height="16" rx="1.5"/><rect x="13.5" y="2" width="8.5" height="16" rx="1.5"/></svg>
                   <span>Boxes</span>
                 </button>
@@ -943,15 +943,12 @@
               <div class="font-medium">Step Number Weight</div>
               <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="Step number weight">
                 <button type="button" data-step-num-weight="300" class="step-num-weight-btn flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-md border font-light text-xs transition-colors cursor-pointer">
-                  <span class="text-sm leading-none font-light" aria-hidden="true">12</span>
                   <span>Light</span>
                 </button>
                 <button type="button" data-step-num-weight="500" class="step-num-weight-btn flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-md border font-medium text-xs transition-colors cursor-pointer">
-                  <span class="text-sm leading-none font-medium" aria-hidden="true">12</span>
                   <span>Medium</span>
                 </button>
                 <button type="button" data-step-num-weight="800" class="step-num-weight-btn flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-md border font-extrabold text-xs transition-colors cursor-pointer">
-                  <span class="text-sm leading-none font-extrabold" aria-hidden="true">12</span>
                   <span>Bold</span>
                 </button>
               </div>
@@ -967,14 +964,14 @@
             <div class="space-y-1.5 pt-1">
               <div class="font-medium">Build Progress Bar</div>
               <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="Build progress bar">
-                <button type="button" data-progress-bar-span="none" class="progress-bar-span-btn flex flex-col items-center justify-center gap-1 py-1.5 px-1.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
+                <button type="button" data-progress-bar-span="none" class="progress-bar-span-btn flex flex-col items-center justify-end gap-1 py-1.5 px-1.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
                   <span class="leading-tight">Off</span>
                 </button>
-                <button type="button" data-progress-bar-span="page" class="progress-bar-span-btn flex flex-col items-center justify-center gap-1 py-1.5 px-1.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
+                <button type="button" data-progress-bar-span="page" class="progress-bar-span-btn flex flex-col items-center justify-end gap-1 py-1.5 px-1.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
                   <svg class="w-4 h-3.5 shrink-0" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="1.5" width="14" height="17" rx="1.8"/><line x1="8" y1="15" x2="16" y2="15" stroke-width="2.2"/></svg>
                   <span class="leading-tight">Single Page</span>
                 </button>
-                <button type="button" data-progress-bar-span="spread" class="progress-bar-span-btn flex flex-col items-center justify-center gap-1 py-1.5 px-1.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
+                <button type="button" data-progress-bar-span="spread" class="progress-bar-span-btn flex flex-col items-center justify-end gap-1 py-1.5 px-1.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
                   <svg class="w-4 h-3.5 shrink-0" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="20" height="15" rx="1.8"/><line x1="12" y1="2.5" x2="12" y2="17.5"/><line x1="5" y1="14" x2="19" y2="14" stroke-width="2.2"/></svg>
                   <span class="leading-tight">Two Page</span>
                 </button>
@@ -1814,10 +1811,10 @@
             <div class="space-y-2">
               <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Step Dividers</div>
               <div class="grid grid-cols-3 gap-2" role="group" aria-label="Step dividers">
-                <button data-step-border-style="none" type="button" class="step-border-style-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center justify-center gap-1.5 cursor-pointer">
+                <button data-step-border-style="none" type="button" class="step-border-style-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center justify-end gap-1.5 cursor-pointer">
                   <span>Off</span>
                 </button>
-                <button data-step-border-style="lines" type="button" class="step-border-style-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center gap-1.5 cursor-pointer">
+                <button data-step-border-style="lines" type="button" class="step-border-style-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center justify-end gap-1.5 cursor-pointer">
                   <svg class="w-8 h-6" viewBox="0 0 32 24" fill="none" aria-hidden="true">
                     <rect x="1" y="1" width="30" height="22" rx="2" stroke="currentColor" stroke-width="1.4" opacity="0.45"/>
                     <line x1="16" y1="4" x2="16" y2="20" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
@@ -1826,7 +1823,7 @@
                   </svg>
                   <span>Lines</span>
                 </button>
-                <button data-step-border-style="boxes" type="button" class="step-border-style-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center gap-1.5 cursor-pointer">
+                <button data-step-border-style="boxes" type="button" class="step-border-style-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center justify-end gap-1.5 cursor-pointer">
                   <svg class="w-8 h-6" viewBox="0 0 32 24" fill="none" aria-hidden="true">
                     <rect x="1" y="1" width="30" height="22" rx="2" stroke="currentColor" stroke-width="1.4" opacity="0.45"/>
                     <rect x="4" y="4" width="10.5" height="16" rx="1.2" stroke="currentColor" stroke-width="1.4" fill="currentColor" fill-opacity="0.1"/>
@@ -1846,17 +1843,17 @@
             <div id="progressBarSpanSetupGroup" class="space-y-2 pt-1">
               <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Build Progress Bar</div>
               <div class="grid grid-cols-3 gap-2" role="group" aria-label="Build progress bar">
-                <button data-progress-bar-span="none" type="button" class="progress-bar-span-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center justify-center gap-1.5 cursor-pointer">
+                <button data-progress-bar-span="none" type="button" class="progress-bar-span-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center justify-end gap-1.5 cursor-pointer">
                   <span class="text-[11px] leading-tight">Off</span>
                 </button>
-                <button data-progress-bar-span="page" type="button" class="progress-bar-span-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center gap-1.5 cursor-pointer">
+                <button data-progress-bar-span="page" type="button" class="progress-bar-span-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center justify-end gap-1.5 cursor-pointer">
                   <span class="inline-flex items-center gap-0.5" aria-hidden="true">
                     <span class="w-7 h-5 rounded-l border border-current/35 flex items-end px-1 pb-1"><span class="w-full h-0.5 rounded-full bg-current/70"></span></span>
                     <span class="w-7 h-5 rounded-r border border-current/35 flex items-end px-1 pb-1"><span class="w-full h-0.5 rounded-full bg-current/70"></span></span>
                   </span>
                   <span class="text-[11px] leading-tight">Single Page</span>
                 </button>
-                <button data-progress-bar-span="spread" type="button" class="progress-bar-span-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center gap-1.5 cursor-pointer">
+                <button data-progress-bar-span="spread" type="button" class="progress-bar-span-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center justify-end gap-1.5 cursor-pointer">
                   <span class="inline-flex items-center gap-0" aria-hidden="true">
                     <span class="w-7 h-5 rounded-l border border-current/35 flex items-end pl-1 pb-1"><span class="w-full h-0.5 rounded-l-full bg-current/80"></span></span>
                     <span class="w-7 h-5 rounded-r border border-l-0 border-current/35 flex items-end pr-1 pb-1"><span class="w-full h-0.5 rounded-r-full bg-current/45"></span></span>

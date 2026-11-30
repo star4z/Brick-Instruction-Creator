@@ -372,6 +372,8 @@ export interface ManualTheme {
   bgColor: string;
   bgColorEnd: string;
   bgAngle: number;
+  /** When true, horizontally mirror gradient angle on opposite (even/verso) booklet pages. */
+  bgMirrorOppositePages?: boolean;
   bg: string;
   text: string;
   muted: string;
@@ -846,6 +848,7 @@ export function normalizeCustomTheme(
     bgColor,
     bgColorEnd,
     bgAngle,
+    bgMirrorOppositePages: typeof raw.bgMirrorOppositePages === 'boolean' ? raw.bgMirrorOppositePages : Boolean(fallbackBase.bgMirrorOppositePages),
     bg,
     text: sanitizeCssColor(raw.text, fallbackBase.text),
     muted: sanitizeCssColor(raw.muted, fallbackBase.muted),
@@ -876,6 +879,7 @@ export function createThemeDraftFromBase(base: ManualTheme, name?: string): Manu
     bgColor,
     bgColorEnd,
     bgAngle: base.bgAngle,
+    bgMirrorOppositePages: Boolean(base.bgMirrorOppositePages),
     bg: buildThemeBgCss(base.bgType, bgColor, bgColorEnd, base.bgAngle),
     text: toHexColor(base.text, bgColor),
     muted: toHexColor(base.muted, bgColor),
@@ -906,6 +910,21 @@ export function resolveThemeById(themeId: string, customThemes: ManualTheme[]): 
   return found || BUILT_IN_THEMES.blue;
 }
 
+/**
+ * Resolves the effective CSS/canvas gradient angle, horizontally mirroring
+ * across the booklet spine (`(360 - angle) % 360`) on opposite (verso/even)
+ * pages when `mirrorOppositePages` is enabled.
+ */
+export function resolveEffectiveThemeBgAngle(
+  bgAngle: number,
+  mirrorOppositePages?: boolean,
+  isOppositePage?: boolean,
+): number {
+  const norm = (((Number.isFinite(bgAngle) ? bgAngle : 180) % 360) + 360) % 360;
+  if (!mirrorOppositePages || !isOppositePage) return norm;
+  return (360 - norm) % 360;
+}
+
 function resolveBlueprintGridRgba(bpColor: string | undefined, alpha: number): string {
   const hex = sanitizeHexColor(bpColor, '#74d3ff');
   const rgb = parseRgbChannels(hex) || { r: 116, g: 211, b: 255, a: 1 };
@@ -915,9 +934,18 @@ function resolveBlueprintGridRgba(bpColor: string | undefined, alpha: number): s
 /**
  * Applies a theme's background (solid, gradient, and optional blueprint grid) to a DOM element.
  */
-export function applyThemeBackgroundToElement(el: HTMLElement, theme: ManualTheme): void {
+export function applyThemeBackgroundToElement(
+  el: HTMLElement,
+  theme: ManualTheme,
+  opts?: { mirror?: boolean },
+): void {
   const safeBgColor = sanitizeHexColor(theme.bgColor, '#0b2545');
-  const baseBg = buildThemeBgCss(theme.bgType, safeBgColor, theme.bgColorEnd, theme.bgAngle);
+  const effectiveAngle = resolveEffectiveThemeBgAngle(
+    theme.bgAngle,
+    theme.bgMirrorOppositePages,
+    opts?.mirror,
+  );
+  const baseBg = buildThemeBgCss(theme.bgType, safeBgColor, theme.bgColorEnd, effectiveAngle);
   if (theme.bp) {
     const minorCol = resolveBlueprintGridRgba(theme.bpColor, 0.16);
     const majorCol = resolveBlueprintGridRgba(theme.bpColor, 0.28);
@@ -953,9 +981,15 @@ export function fillThemeBackgroundCanvas(
   theme: ManualTheme,
   pxW: number,
   pxH: number,
+  opts?: { mirror?: boolean },
 ): void {
   if (theme.bgType === 'gradient') {
-    const rad = ((theme.bgAngle - 90) * Math.PI) / 180;
+    const effectiveAngle = resolveEffectiveThemeBgAngle(
+      theme.bgAngle,
+      theme.bgMirrorOppositePages,
+      opts?.mirror,
+    );
+    const rad = ((effectiveAngle - 90) * Math.PI) / 180;
     const dx = Math.cos(rad);
     const dy = Math.sin(rad);
     const halfLen = (Math.abs(pxW * dx) + Math.abs(pxH * dy)) / 2;

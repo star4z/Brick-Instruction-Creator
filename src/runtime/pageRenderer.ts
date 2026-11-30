@@ -887,7 +887,8 @@ function renderAll(renderOpts: any = {}) {
   frame.style.borderRadius = Math.round(14 * invFit) + 'px';
   frame.style.borderWidth = Math.max(1, Number(invFit.toFixed(2))) + 'px';
   frame.classList.remove('blueprint-grid');
-  applyThemeBackgroundToElement(frame, theme);
+  const mirrorBg = resolvePageNumberSide(page.num, 'outside') === 'left';
+  applyThemeBackgroundToElement(frame, theme, { mirror: mirrorBg });
   applyThemeFontsToElement(frame, theme);
   frame.style.color = theme.text;
   frame.innerHTML = '';

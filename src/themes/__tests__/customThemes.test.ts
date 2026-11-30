@@ -476,5 +476,39 @@ describe('theme style options, recents & naming', () => {
     expect(custom.border).toBe('#38bdf8');
     expect(custom.isDarkBg).toBe(true);
   });
+
+  it('mirrors gradient angles across opposite booklet pages and preserves bgMirrorOppositePages + bpColor', async () => {
+    const m = await import('../customThemes');
+    expect(m.resolveEffectiveThemeBgAngle(135, false, true)).toBe(135);
+    expect(m.resolveEffectiveThemeBgAngle(135, true, false)).toBe(135);
+    expect(m.resolveEffectiveThemeBgAngle(135, true, true)).toBe(225);
+    expect(m.resolveEffectiveThemeBgAngle(225, true, true)).toBe(135);
+    expect(m.resolveEffectiveThemeBgAngle(90, true, true)).toBe(270);
+    expect(m.resolveEffectiveThemeBgAngle(180, true, true)).toBe(180);
+
+    const t = normalizeCustomTheme({
+      name: 'Mirrored Blueprint',
+      bgType: 'gradient',
+      bgColor: '#0b2545',
+      bgColorEnd: '#133c6e',
+      bgAngle: 225,
+      bgMirrorOppositePages: true,
+      bp: true,
+      bpColor: '#38bdf8',
+    })!;
+    expect(t.bgAngle).toBe(225);
+    expect(t.bgMirrorOppositePages).toBe(true);
+    expect(t.bpColor).toBe('#38bdf8');
+
+    const draft = createThemeDraftFromBase(t);
+    expect(draft.bgAngle).toBe(225);
+    expect(draft.bgMirrorOppositePages).toBe(true);
+    expect(draft.bpColor).toBe('#38bdf8');
+
+    const [roundTripped] = parseImportedThemesJson(serializeThemeExport(t));
+    expect(roundTripped.bgAngle).toBe(225);
+    expect(roundTripped.bgMirrorOppositePages).toBe(true);
+    expect(roundTripped.bpColor).toBe('#38bdf8');
+  });
 });
 

@@ -7,7 +7,7 @@ import { isRestorableModelRecord } from '../engine/startupLoading';
 import { computeMenuVisibility } from '../engine/menuVisibility';
 import { computeScrollJumpVisibility } from '../engine/scrollJump';
 import { isStepBreakContinuationSlice } from '../engine/pageBreaks';
-import { SMART_AUTO_MIN_STEP_AREA_HEIGHT_IN, SMART_AUTO_MIN_STEP_AREA_WIDTH_IN, SMART_AUTO_MIN_STUD_SIZE_CM, buildSmartAutoPageContext, computePageDividerLines, computePageSlotRects, computeRepresentativeStepMetric, computeSmartAutoPreviewGrid, describePageLayoutSpec, getLayoutGroupStepRanges, getPageSizeWarningStepLinks, getSpecStepsPerPageCap, normalizePageLayoutSpec, normalizePageNumberPosition } from '../engine/pageLayout';
+import { SMART_AUTO_MIN_STEP_AREA_HEIGHT_IN, SMART_AUTO_MIN_STEP_AREA_WIDTH_IN, SMART_AUTO_MIN_STUD_SIZE_CM, buildSmartAutoPageContext, computePageDividerLines, computePageSlotRects, computeRepresentativeStepMetric, computeSmartAutoPreviewGrid, describePageLayoutSpec, getLayoutGroupStepRanges, getPageSizeWarningStepLinks, getSpecStepsPerPageCap, normalizePageLayoutSpec, normalizePageNumberPosition, resolvePageNumberSide } from '../engine/pageLayout';
 import { canOpenExtraPageSettings } from '../engine/extraPages';
 import { buildPagePreviewCacheKey, buildStepPreviewCacheKey, computeOverviewStepSignatures, computeOverviewThumbDimensions, computeStepPreviewPartSignature, resolveOverviewPagePreviewKind } from '../engine/overviewPreviews';
 import { BOM_FIELD_META, computeBomTableColumns, getEnabledBomFields, normalizeBomConfig, packBomGridPages, reorderBomFields, summarizeBomConfig, toggleBomField } from '../engine/partsList';
@@ -19,7 +19,7 @@ import { countStepsInRangeSpans, formatAbsRange, formatStepRangeSpans, getAbsSte
 import { clickSpanInSelection, clickStepInSelection, createStepRangeSelection } from '../engine/stepRangeSelection';
 import { buildBomTableHeaderIconSvg, buildBrickGlyphSvg } from '../engine/wordlessMode';
 import { BRAND_LOGO_SVG_BODY } from './catalog';
-import { getPreviewResolutionScale, hexToRgb255 } from './math3d';
+import { getPreviewResolutionScale } from './math3d';
 
 
 export function createMenuAndOverview(deps: Record<string, any>) {
@@ -945,7 +945,7 @@ function syncArrowStyleUI(opts = state) {
   const activeStyle = arrowsOn ? sanitizePlacementArrowStyle(opts?.arrowStyle, 'flat') : 'off';
   document.querySelectorAll('.arrow-style-chip').forEach((b: any) => {
     const act = b.getAttribute('data-arrow-style') === activeStyle;
-    b.className = `arrow-style-chip flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)]'}`;
+    b.className = `arrow-style-chip flex flex-col items-center justify-end gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)]'}`;
     b.setAttribute('aria-pressed', act ? 'true' : 'false');
   });
   const arrCol: any = document.getElementById('arrowColor');
@@ -974,7 +974,7 @@ function syncHighlightWeightUI(opts = state) {
   if (hlCol) hlCol.classList.toggle('opacity-40', !hlOn);
   document.querySelectorAll('.hl-weight-chip').forEach((b: any) => {
     const act = b.getAttribute('data-hl-weight') === activeWeight;
-    b.className = `hl-weight-chip flex flex-col items-center justify-center gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)]'}`;
+    b.className = `hl-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)]'}`;
     b.setAttribute('aria-pressed', act ? 'true' : 'false');
   });
 }
@@ -984,7 +984,7 @@ function syncOutlineWeightUI(opts = state) {
   const activeWeight = outOn ? sanitizeLineWeight(opts?.outlineLineWeight, 'medium') : 'off';
   document.querySelectorAll('.outline-weight-chip').forEach((b: any) => {
     const act = b.getAttribute('data-outline-weight') === activeWeight;
-    b.className = `outline-weight-chip flex flex-col items-center justify-center gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)]'}`;
+    b.className = `outline-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)]'}`;
     b.setAttribute('aria-pressed', act ? 'true' : 'false');
   });
 }
@@ -993,12 +993,12 @@ function syncStepBorderStyleUI(mode = state.stepBorderStyle) {
   const activeMode = sanitizeStepBorderStyle(mode, state.showStepBorders ? 'boxes' : 'lines');
   document.querySelectorAll('.step-border-style-btn').forEach((b: any) => {
     const act = b.getAttribute('data-step-border-style') === activeMode;
-    b.className = `step-border-style-btn flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}`;
+    b.className = `step-border-style-btn flex flex-col items-center justify-end gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}`;
     b.setAttribute('aria-pressed', act ? 'true' : 'false');
   });
   document.querySelectorAll('.step-border-style-setup-btn').forEach((b: any) => {
     const act = b.getAttribute('data-step-border-style') === activeMode;
-    b.className = `step-border-style-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center justify-center gap-1.5 transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'}`;
+    b.className = `step-border-style-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center justify-end gap-1.5 transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'}`;
     b.setAttribute('aria-pressed', act ? 'true' : 'false');
   });
   const activeWeight = Number(state.stepNumWeight) === 300 || Number(state.stepNumWeight) === 500 ? Number(state.stepNumWeight) : 800;
@@ -1016,12 +1016,12 @@ function syncProgressBarUI(opts = state) {
   const activeMode = showBar ? sanitizeProgressBarSpan(opts?.progressBarSpan, 'page') : 'none';
   document.querySelectorAll('.progress-bar-span-btn').forEach((b: any) => {
     const act = b.getAttribute('data-progress-bar-span') === activeMode;
-    b.className = `progress-bar-span-btn flex flex-col items-center justify-center gap-1 py-1.5 px-1.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}`;
+    b.className = `progress-bar-span-btn flex flex-col items-center justify-end gap-1 py-1.5 px-1.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}`;
     b.setAttribute('aria-pressed', act ? 'true' : 'false');
   });
   document.querySelectorAll('.progress-bar-span-setup-btn').forEach((b: any) => {
     const act = b.getAttribute('data-progress-bar-span') === activeMode;
-    b.className = `progress-bar-span-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center justify-center gap-1.5 transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'}`;
+    b.className = `progress-bar-span-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center justify-end gap-1.5 transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'}`;
     b.setAttribute('aria-pressed', act ? 'true' : 'false');
   });
   const hintEl: any = document.getElementById('progressBarSpanHint');
@@ -1053,34 +1053,12 @@ function syncStepLightingUI(mode = state.stepLighting) {
 function syncFadeVisibilityPreview(opts: any = null) {
   const fadePrev = opts ? Boolean(opts.fadePrev) : Boolean(state.fadePrev);
   const fadeOpacity = opts ? Number(opts.fadeOpacity) : Number(state.fadeOpacity);
-  const highlightNew = opts ? Boolean(opts.highlightNew) : Boolean(state.highlightNew);
-  const highlightColor = (opts && opts.highlightColor) || state.highlightColor || '#ff2d55';
   const effectiveOpacity = fadePrev ? fadeOpacity : 1.0;
-  const fadeMix = effectiveOpacity < 0.99
-    ? Math.max(0, Math.min(0.76, (1.0 - effectiveOpacity) * 0.95 + 0.16))
-    : 0;
-  const earlierFill = hexToRgb255('#c91a09', fadeMix);
-  const earlierStroke = hexToRgb255('#6b1108', fadeMix * 0.85);
-  const earlierEl: any = document.getElementById('fadePreviewEarlier');
-  if (earlierEl) {
-    earlierEl.setAttribute('fill', `rgb(${earlierFill[0]},${earlierFill[1]},${earlierFill[2]})`);
-    earlierEl.setAttribute('stroke', `rgb(${earlierStroke[0]},${earlierStroke[1]},${earlierStroke[2]})`);
-  }
-  const newEl: any = document.getElementById('fadePreviewNew');
-  if (newEl) {
-    newEl.setAttribute('stroke', highlightNew ? highlightColor : '#6b1108');
-    newEl.setAttribute('stroke-width', highlightNew ? '1.35' : '1');
-  }
-  const statusEl: any = document.getElementById('fadePreviewStatus');
-  if (statusEl) {
-    statusEl.textContent = effectiveOpacity >= 0.99
-      ? 'Off'
-      : effectiveOpacity <= 0.55
-        ? 'Faint fade'
-        : effectiveOpacity <= 0.74
-          ? 'Muted fade'
-          : 'Subtle fade';
-  }
+  document.querySelectorAll('.fade-chip').forEach((b: any) => {
+    const val = parseFloat(b.getAttribute('data-fade') || '1.0');
+    const act = Math.abs(val - effectiveOpacity) < 0.04;
+    b.setAttribute('aria-pressed', act ? 'true' : 'false');
+  });
   const arrowsOn = opts ? opts.autoPlacementArrows !== false : state.autoPlacementArrows !== false;
   const showFadeSub = effectiveOpacity < 0.99 && arrowsOn;
   const fadeSubEl: any = document.getElementById('fadeSubOptions');
@@ -1947,10 +1925,10 @@ function renderOverviewModal(opts: any = {}) {
     renderAll({ pageNavigationOnly: true });
   };
 
-  const createPreviewBox = (pageTheme: any, highlighted: any) => {
+  const createPreviewBox = (pageTheme: any, highlighted: any, mirrorBg = false) => {
     const box: any = document.createElement('div');
     box.className = `w-14 h-[44px] sm:w-[76px] sm:h-[56px] rounded-md border shrink-0 overflow-hidden flex items-center justify-center relative select-none ${highlighted ? 'border-[var(--primary)] ring-1 ring-[var(--primary-border)]' : 'border-[var(--border)]'}`;
-    applyThemeBackgroundToElement(box, pageTheme);
+    applyThemeBackgroundToElement(box, pageTheme, { mirror: mirrorBg });
     return box;
   };
 
@@ -1987,7 +1965,7 @@ function renderOverviewModal(opts: any = {}) {
       if (active) row.dataset.active = 'true';
       row.className = `flex items-center justify-between gap-2.5 sm:gap-3 px-3 py-2 rounded-lg border cursor-pointer transition ${active ? 'border-[var(--primary)] bg-[var(--primary-soft)]' : 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary-border)]'}`;
 
-      const thumbBox = createPreviewBox(pageTheme, active);
+      const thumbBox = createPreviewBox(pageTheme, active, resolvePageNumberSide(pg.num, 'outside') === 'left');
       const previewKind = resolveOverviewPagePreviewKind(pg);
 
       if (previewKind === 'model_3d') {
@@ -2238,7 +2216,7 @@ function renderOverviewModal(opts: any = {}) {
       });
       const cachedUrl = overviewThumbCache.get(cacheKey);
 
-      const thumbBox = createPreviewBox(pageTheme, inSelRange || isStepActive);
+      const thumbBox = createPreviewBox(pageTheme, inSelRange || isStepActive, resolvePageNumberSide(pg.num, 'outside') === 'left');
       thumbBox.classList.add('ov-step-thumb-box');
       const img: any = document.createElement('img');
       img.alt = `Step ${step.num} (absolute #${absNum}) preview`;
