@@ -6,8 +6,9 @@
   "description": "Opinionated, fully customizable LEGO instruction manual creator for BrickLink Studio (.io) and LDraw (.ldr/.mpd) models",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/check-neocities.mjs",
-    "build:no-check": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/build-guide.mjs && node scripts/check-neocities.mjs",
+    "build:no-check": "tsc -b && vite build && node scripts/build-guide.mjs",
+    "build:guide": "node scripts/build-guide.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run src",

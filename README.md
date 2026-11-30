@@ -23,7 +23,7 @@ If you've ever built instructions in BrickLink Studio's Instruction Maker, you a
 
 ## Edge Cases Handled by Default
 
-Every screenshot below comes directly from real instruction sets generated with default settings—no manual arrow placement, callout drawing, or page layout edits—tested across both a complex articulated train (**MUNI Metro LRV4**, 763 parts) and a simpler bottom-up scene (**Shinkyo Bridge**, 174 parts).
+Every screenshot below comes directly from real instruction sets generated with default settings—no manual arrow placement, callout drawing, or page layout edits—tested across the included Google Drive models (**MUNI Metro LRV4**, **AmeniPOD 3**, and **Noe Valley Toilet 4**).
 
 <table>
   <tr>
@@ -62,10 +62,10 @@ Every screenshot below comes directly from real instruction sets generated with 
       Automatically separates minifigures into an official vertical exploded stack (hair → head → torso → legs) with drop arrows next to the assembled figure.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/edge-adaptive-arrows.png" alt="Color-adaptive green placement arrows over dark red bricks" />
+      <img src="docs/images/guide/desktop/step-generation.png" alt="Automatic Structural Modules slicing on AmeniPOD 3" />
       <br />
-      <strong>Color-Adaptive Placement Arrows</strong><br />
-      Automatically switches placement arrows to high-contrast green when placing dark-red parts onto dark-red bricks so cues stay legible.
+      <strong>Automatic Structural Module Slicing</strong><br />
+      Analyzes physical connectivity on larger builds (like <code>AmeniPOD 3</code>, 400 parts) to propose cohesive structural modules with an interactive exploded 3D preview.
     </td>
   </tr>
 </table>
@@ -114,13 +114,14 @@ npm run dev
 - `npm run typecheck` — Strict TypeScript check (`src/`)
 - `npm test` — Run Vitest unit & runtime safety suite
 - `npm run test:e2e` — Run Playwright Desktop + Mobile UI & feature audit suite
-- `npm run build` — Typecheck, production build, and Neocities file-size/extension compliance check
+- `npm run build` — Typecheck, production build, static User Guide build (`dist/guide/`), and Neocities file-size/extension compliance check
+- `npm run build:guide` — Rebuild only the static HTML User Guide (`dist/guide/`) from `docs/guide/`
 - `npm run detect:design` — Run Impeccable anti-pattern & design quality detector on `src/`
 - `npm run detect:design:dist` — Run Impeccable detector on the built `dist/index.html` bundle
 
 ## Product & Design Documentation
 
-- [User Manual](docs/manual/README.md) — Multi-page illustrated handbook with desktop and mobile screenshots
+- [User Guide](docs/guide/README.md) — Multi-page illustrated guide with Desktop & Mobile screenshots (also built as an interactive static site at `dist/guide/` with persistent Desktop/Mobile tabs)
 - [PRODUCT.md](PRODUCT.md) — Durable product truth, audiences, workflows, and brand commitments
 - [DESIGN.md](DESIGN.md) — Billund Print-Proofing Table visual baseline, design tokens, typography, and component rules
 - All architecture specs and feature design proposals live in [`docs/`](docs/README.md) and are updated as the project evolves:
