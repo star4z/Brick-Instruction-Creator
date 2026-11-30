@@ -9,7 +9,15 @@ import {
   getFreshImportWizardDefaults,
   getWizardSubpageVisibility,
 } from '../engine/importWizard';
-import { createDefaultAppSettings, normalizeAppSettings, resolveImportStartDefaults, saveAppSettings, shouldOpenImportWizard } from '../engine/appSettings';
+import {
+  createDefaultAppSettings,
+  formatDesktopGestureModifierLabel,
+  normalizeAppSettings,
+  resolveImportStartDefaults,
+  saveAppSettings,
+  shouldOpenImportWizard,
+  updateDesktopGestureModifier,
+} from '../engine/appSettings';
 import { readStartupModelHint, writeStartupModelHint } from '../engine/startupLoading';
 import { textureStore } from '../engine/textureStore';
 import { analyzeMissingParts } from '../engine/missingParts';
@@ -7246,6 +7254,24 @@ function renderSettingsModalUI() {
     stylePillBtn(b, act);
   });
 
+  const curTwoFingerMod = deps.getAppSettings().desktopTwoFingerDragModifier || 'shift';
+  document.querySelectorAll('.settings-two-finger-mod-btn').forEach((b: any) => {
+    const mod = b.getAttribute('data-settings-two-finger-mod');
+    const act = mod === curTwoFingerMod;
+    b.textContent = formatDesktopGestureModifierLabel(mod, isMacShortcutsPlatform);
+    b.setAttribute('aria-pressed', act ? 'true' : 'false');
+    stylePillBtn(b, act);
+  });
+
+  const curPinchMod = deps.getAppSettings().desktopPinchDragModifier || 'alt';
+  document.querySelectorAll('.settings-pinch-mod-btn').forEach((b: any) => {
+    const mod = b.getAttribute('data-settings-pinch-mod');
+    const act = mod === curPinchMod;
+    b.textContent = formatDesktopGestureModifierLabel(mod, isMacShortcutsPlatform);
+    b.setAttribute('aria-pressed', act ? 'true' : 'false');
+    stylePillBtn(b, act);
+  });
+
   document.querySelectorAll('.settings-missing-parts-btn').forEach((b: any) => {
     const act = b.getAttribute('data-settings-missing-parts') === deps.getAppSettings().missingPartsPolicy;
     stylePillBtn(b, act);
@@ -7438,6 +7464,20 @@ document.querySelectorAll('.settings-menu-startup-btn').forEach((b: any) => {
       desktopSideMenuStartup: startup,
       lastDesktopSideMenuExpanded: deps.getSideMenuState().desktopExpanded,
     });
+  };
+});
+
+document.querySelectorAll('.settings-two-finger-mod-btn').forEach((b: any) => {
+  b.onclick = () => {
+    const mod = b.getAttribute('data-settings-two-finger-mod');
+    persistAndSyncAppSettings(updateDesktopGestureModifier(deps.getAppSettings(), 'twoFingerDrag', mod));
+  };
+});
+
+document.querySelectorAll('.settings-pinch-mod-btn').forEach((b: any) => {
+  b.onclick = () => {
+    const mod = b.getAttribute('data-settings-pinch-mod');
+    persistAndSyncAppSettings(updateDesktopGestureModifier(deps.getAppSettings(), 'pinchDrag', mod));
   };
 });
 

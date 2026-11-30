@@ -17,26 +17,39 @@ Whole-page pan and zoom are always active by default—no mode switcher required
 
 - Use `<` / `>` or press `←` / `→` to turn pages, and `Home` / `End` to jump to the Cover or Back Cover.
 - Swipe left or right on the center **Page Pill** (even with a mouse) to turn pages without opening the overview.
-- Use the zoom bar (`−`, `100%`, `+`), mouse wheel, or `+` / `−` / `0` keys to inspect tight details, and drag to pan around zoomed pages.
+- Drag to pan around zoomed pages, hold **`Alt` + drag** (`⌥ Option` + drag on macOS, configurable in [App Settings](../reference/app-settings.md)) or use the mouse wheel / zoom bar (`−`, `100%`, `+`) to zoom, and **double-click** blank page space (or press `0`) to snap back to `100%` fit.
 <!-- platform:mobile -->
 #### Mobile
 
 ![Multi-step instruction page for Noe Valley Toilet 4 on Mobile](../../images/guide/mobile/step-page.png)
 
 - Tap `<` / `>` or **swipe left/right directly on the bottom Page Pill** to flip pages smoothly with one thumb.
-- **Pinch to zoom** into any step, drag to pan, and use a **Quick Pinch-In** gesture to snap cleanly back to `100%` fit-to-screen.
+- **Pinch to zoom** into any step, drag to pan, and use a **Quick Pinch-In** gesture or **double-tap** to snap cleanly back to `100%` fit-to-screen.
 <!-- /platform -->
 
 ---
 
 ## Selecting Steps, Parts, Parts Boxes & Notes
 
-Tap directly on any element on the page to interact with it. The top-left pill shows what is selected alongside **Snap** and **Reset** (icon-only on mobile), while the top-right **`?`** button opens Navigation Help and **`⋯`** opens contextual options.
+Click or tap directly on any element on the page to interact with it. The top-left pill shows what is selected alongside **Snap** and **Reset** (icon-only on mobile), while the top-right **`?`** button opens Navigation Help and **`⋯`** opens contextual options.
 
-- **Select a Step** — Tap inside any step (away from new parts) to see `Step N selected`. Pieces from earlier steps fade strongly so the current step stands out clearly. Drag with **1 finger** (or left-drag) to orbit freely; when **Snap** is on, releasing snaps to the nearest Top/Bottom elevation and 90° isometric rotation. **Pinch** to zoom and **2-finger drag** (or right/Shift-drag) to pan inside the step.
-- **Select Pieces Directly** — Tap any highlighted new part on a step (or its chip in the Parts Box) without needing to select the step first. Tap additional parts to multi-select (`2 parts selected`). Drag with **1 finger** to move selected pieces in 3D, **2-finger drag/twist** to adjust depth and tilt (snapping to 1-stud and 15° increments on release when **Snap** is on), or open **`⋯`** for fine nudges, arrow toggle, and splitting/moving steps.
+<!-- platform:desktop -->
+#### Desktop
+
+- **Select a Step** — Click inside any step (away from new parts) to see `Step N selected`. Pieces from earlier steps fade strongly so the current step stands out clearly. **Left-drag** to orbit freely (with **Snap** on, releasing snaps to the nearest Top/Bottom elevation and 90° isometric rotation), **`Alt` + drag** (`⌥ Option` + drag on macOS) or scroll wheel to zoom, and **`Shift` + drag** (or right/middle-drag) to pan inside the step.
+- **Select Pieces Directly** — Click any highlighted new part on a step (or its chip in the Parts Box) without needing to select the step first. Click additional parts to multi-select (`2 parts selected`). **Left-drag** to move selected pieces in 3D, **`Shift` + drag** (or right/middle-drag) to adjust depth, and **`Alt` + drag** (`⌥ Option` + drag) or scroll wheel to tilt. Open **`⋯`** for fine nudges, arrow toggle, and splitting/moving steps.
+- **Select Parts Box or Notes** — Click the Parts Box to resize it from **`⋯`**, or click a note (`Note selected`) to drag it on the page and choose **Edit Note…** from **`⋯`**.
+- **Deselect** — Click the `×` on the selection pill, click outside the page, or press `Esc` to return to whole-page pan and zoom.
+
+> **Tip:** You can customize the **2-Finger Drag Key** (default `Shift`) and **Pinch / Twist Key** (default `Alt` / `⌥ Option`) to `Shift`, `Alt` / `⌥ Option`, `Ctrl` / `⌘ Cmd`, or `Space` in [App Settings](../reference/app-settings.md).
+<!-- platform:mobile -->
+#### Mobile
+
+- **Select a Step** — Tap inside any step (away from new parts) to see `Step N selected`. Pieces from earlier steps fade strongly so the current step stands out clearly. **1-finger drag** to orbit freely (with **Snap** on, releasing snaps to the nearest Top/Bottom elevation and 90° isometric rotation), **2-finger pinch** to zoom, and **2-finger drag** to pan inside the step.
+- **Select Pieces Directly** — Tap any highlighted new part on a step (or its chip in the Parts Box) without needing to select the step first. Tap additional parts to multi-select (`2 parts selected`). **1-finger drag** to move selected pieces in 3D, **2-finger drag** for depth, and **2-finger twist** to tilt (snapping to 1-stud and 15° increments on release when **Snap** is on). Open **`⋯`** for fine nudges, arrow toggle, and splitting/moving steps.
 - **Select Parts Box or Notes** — Tap the Parts Box to resize it from **`⋯`**, or tap a note (`Note selected`) to drag it on the page and choose **Edit Note…** from **`⋯`**.
-- **Deselect** — Tap the `×` on the selection pill, tap outside the page, or press `Esc` to return to whole-page pan and zoom.
+- **Deselect** — Tap the `×` on the selection pill or tap outside the page to return to whole-page pan and zoom.
+<!-- /platform -->
 
 Each step page includes official-style Parts List (PLI) boxes, bold step numbers, clean divider lines, automatic repeated-subassembly callouts (`×2`, `×4`), and a bottom build progress bar that advances monotonically across the entire manual.
 

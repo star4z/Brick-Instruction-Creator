@@ -3,14 +3,17 @@ import {
   APP_SETTINGS_STORAGE_KEY,
   createDefaultAppSettings,
   createDefaultCustomImportDefaults,
+  formatDesktopGestureModifierLabel,
   formatPhysicalDimensionsForUnit,
   loadAppSettings,
+  matchesDesktopGestureModifier,
   normalizeAppSettings,
   resolveImportStartDefaults,
   resolveInitialDesktopSideMenuExpanded,
   saveAppSettings,
   shouldOpenImportWizard,
   summarizeAppSettings,
+  updateDesktopGestureModifier,
 } from '../appSettings';
 
 function createMemoryStorage() {
@@ -254,5 +257,46 @@ describe('App Settings Engine', () => {
     const fallback = normalizeAppSettings({ language: 'xx' as never }, { languages: ['da-DK'], intlLocale: 'da-DK' });
     expect(fallback.language).toBe('da');
     expect(fallback.measurementUnit).toBe('cm');
+  });
+
+  it('configures, swaps without conflict, matches, and formats desktop mouse+key gesture modifiers', () => {
+    const def = createDefaultAppSettings({ intlLocale: 'en-US' });
+    expect(def.desktopTwoFingerDragModifier).toBe('shift');
+    expect(def.desktopPinchDragModifier).toBe('alt');
+
+    // Selecting the other gesture's modifier swaps them automatically so they never collide
+    const swapped = updateDesktopGestureModifier(def, 'twoFingerDrag', 'alt');
+    expect(swapped.desktopTwoFingerDragModifier).toBe('alt');
+    expect(swapped.desktopPinchDragModifier).toBe('shift');
+    expect(summarizeAppSettings(swapped, { intlLocale: 'en-US' })).toBe('Customized');
+
+    // Direct assignment to a distinct modifier preserves the other
+    const custom = updateDesktopGestureModifier(def, 'pinchDrag', 'space');
+    expect(custom.desktopTwoFingerDragModifier).toBe('shift');
+    expect(custom.desktopPinchDragModifier).toBe('space');
+
+    // Normalization prevents persisted collisions
+    const deduped = normalizeAppSettings({
+      desktopTwoFingerDragModifier: 'mod',
+      desktopPinchDragModifier: 'mod',
+    });
+    expect(deduped.desktopTwoFingerDragModifier).toBe('mod');
+    expect(deduped.desktopPinchDragModifier).toBe('alt');
+
+    // Modifier matching respects platform (Cmd on macOS, Ctrl on Windows/Linux) and Space key state
+    expect(matchesDesktopGestureModifier('shift', { shiftKey: true }, false, false)).toBe(true);
+    expect(matchesDesktopGestureModifier('alt', { altKey: true }, false, true)).toBe(true);
+    expect(matchesDesktopGestureModifier('mod', { ctrlKey: true, metaKey: false }, false, false)).toBe(true);
+    expect(matchesDesktopGestureModifier('mod', { ctrlKey: true, metaKey: false }, false, true)).toBe(false);
+    expect(matchesDesktopGestureModifier('mod', { ctrlKey: false, metaKey: true }, false, true)).toBe(true);
+    expect(matchesDesktopGestureModifier('space', {}, true, false)).toBe(true);
+    expect(matchesDesktopGestureModifier('space', {}, false, false)).toBe(false);
+
+    // Label formatting
+    expect(formatDesktopGestureModifierLabel('alt', false)).toBe('Alt');
+    expect(formatDesktopGestureModifierLabel('alt', true)).toBe('⌥ Option');
+    expect(formatDesktopGestureModifierLabel('mod', false)).toBe('Ctrl');
+    expect(formatDesktopGestureModifierLabel('mod', true)).toBe('⌘ Cmd');
+    expect(formatDesktopGestureModifierLabel('space', false)).toBe('Space');
   });
 });

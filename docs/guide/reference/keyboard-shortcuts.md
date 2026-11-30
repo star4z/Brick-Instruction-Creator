@@ -1,14 +1,33 @@
 [User Guide](../README.md) › Settings & Reference
 
-# Keyboard Shortcuts
+# Keyboard Shortcuts & Desktop Gestures
 
-Speed through page navigation, camera adjustments, part nudging, and panels—and rebind any of the 35 actions to match your workflow.
+Speed through page navigation, 3D camera manipulation, part adjustments, and panels using configurable desktop **Mouse + Key Gestures** and customizable **Keyboard Shortcuts**.
+
+---
+
+## Desktop Mouse + Key Gestures (Configurable)
+
+Every multi-touch mobile gesture has a matching **mouse + modifier key** control on desktop so you can zoom, pan 3D steps, and adjust part depth or tilt even without a scroll wheel or touchscreen:
+
+| Action | Mobile Touch | Desktop Mouse + Key (Default) | Alternative |
+| :--- | :--- | :--- | :--- |
+| **Zoom Page** | 2-finger pinch | **`Alt` + drag** up/down (`⌥ Option` + drag) | Scroll wheel / `+` `−` |
+| **Fit Page to 100%** | Quick pinch-in / double-tap | **Double-click** blank page space | `0` |
+| **Orbit 3D Step / Cover** | 1-finger drag | **Left-drag** | `Q` / `E` / `F` |
+| **Zoom 3D Step / Cover** | 2-finger pinch | **`Alt` + drag** up/down (`⌥ Option` + drag) | Scroll wheel |
+| **Pan 3D Step Camera** | 2-finger drag | **`Shift` + drag** | Right-drag / middle-drag |
+| **Move Parts (Screen Plane)** | 1-finger drag | **Left-drag** | `Shift+Arrow` |
+| **Move Parts (Depth)** | 2-finger drag | **`Shift` + drag** up/down | Right-drag / middle-drag |
+| **Tilt Selected Parts** | 2-finger twist | **`Alt` + drag** left/right (`⌥ Option` + drag) | Scroll wheel |
+
+You can rebind both modifier keys (**2-Finger Drag Key** and **Pinch / Twist Key**) to **`Shift`**, **`Alt` / `⌥ Option`**, **`Ctrl` / `⌘ Cmd`**, or **`Space`** in **Settings → Editor & Workspace**. Your chosen keys are also reflected live in the **`?` Navigation & Controls** dialog.
 
 ---
 
 ## Viewing & Customizing Shortcuts
 
-Open **Keyboard Shortcuts** from the Side Menu—or press `?` anytime on desktop or hardware keyboards:
+Open **Keyboard Shortcuts** from **Settings → Editor & Workspace**—or press `?` anytime on desktop or hardware keyboards:
 
 <!-- platform:desktop -->
 #### Desktop

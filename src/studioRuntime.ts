@@ -3105,6 +3105,24 @@ let renderAll = pageRenderer.renderAll;
 // =========================================================================
 // 7. DIRECT CANVAS INTERACTIONS (Delegated to src/runtime/canvasInteractions.ts)
 // =========================================================================
+let spaceGestureKeyDown = false;
+window.addEventListener('keydown', (e: any) => {
+  if (e.code === 'Space' || e.key === ' ') {
+    const tag = String(e.target?.tagName || '').toLowerCase();
+    const isEditable = tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(e.target?.isContentEditable);
+    if (!isEditable) {
+      spaceGestureKeyDown = true;
+      if (state.model && (appSettings.desktopTwoFingerDragModifier === 'space' || appSettings.desktopPinchDragModifier === 'space')) {
+        e.preventDefault();
+      }
+    }
+  }
+});
+window.addEventListener('keyup', (e: any) => {
+  if (e.code === 'Space' || e.key === ' ') spaceGestureKeyDown = false;
+});
+window.addEventListener('blur', () => { spaceGestureKeyDown = false; });
+
 const {
   positionVisibleStepRotationBadges,
   bindHeroCameraInteractions,
@@ -3112,6 +3130,7 @@ const {
 } = createCanvasInteractions({
   buildMeshBuffers,
   computeWorldBox,
+  getAppSettings: () => appSettings,
   getCurrentCoverHeroInfo: () => stageZoomPan.getCurrentCoverHeroInfo(),
   getCurrentSlotRenderInfo: () => currentSlotRenderInfo,
   deviceGpuBudget,
@@ -3122,6 +3141,8 @@ const {
   getRenderNewPartsForStep,
   getStepCamera,
   getStudioPhotoEngine,
+  isMacPlatform: isMacShortcutsPlatform,
+  isSpaceKeyDown: () => spaceGestureKeyDown,
   overviewThumbCache,
   pushUndo,
   renderAll: (...a: any[]) => (renderAll as any)(...a),
@@ -3180,12 +3201,14 @@ const {
   getActiveStepObj,
   getActiveTheme,
   getAllSteps,
+  getAppSettings: () => appSettings,
   getBaseDefaultPartOffsets,
   getEffectiveMinifigStyle,
   getPoseOverlayOptsForStep,
   getPreviousPartsForStep,
   getRenderNewPartsForStep,
   getStepCamera,
+  isMacPlatform: isMacShortcutsPlatform,
   setLastPageNavDirection: (v: any) => { lastPageNavDirection = v; },
   openBomSetupModal: (...a: any[]) => (openBomSetupModal as any)(...a),
   openCoverImagePicker: (...a: any[]) => (openCoverImagePicker as any)(...a),
@@ -3302,8 +3325,11 @@ initStageGestures({
   animateResetZoom,
   applyStageTransform,
   cancelStageZoomAnimation,
+  getAppSettings: () => appSettings,
   getStageOrigin,
+  isMacPlatform: isMacShortcutsPlatform,
   isPanGestureEnabled,
+  isSpaceKeyDown: () => spaceGestureKeyDown,
   openConfirmActionDialog,
   setZoom,
   state,

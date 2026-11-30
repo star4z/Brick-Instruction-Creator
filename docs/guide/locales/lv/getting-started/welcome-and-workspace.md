@@ -31,7 +31,7 @@ Kad modelis ir uzģenerēts, renderētā instrukcijas lapa aizņem galveno lauku
 
 ### 1. Sakļaujamā sānu izvēlne (`M`)
 
-- Darbvirsmā (`>= 1024 px`) tā ir izvērsta un piestiprināta, nepārklājot instrukcijas lapu; noklikšķiniet uz izvēlnes ikonas augšējā kreisajā stūrī (vai nospiediet `M`), lai to jebkurā laikā sakļautu vai izvērstu.
+- Darbvirsmā tā ir izvērsta un piestiprināta, nepārklājot instrukcijas lapu; noklikšķiniet uz izvēlnes ikonas augšējā kreisajā stūrī (vai nospiediet `M`), lai to jebkurā laikā sakļautu vai izvērstu.
 - Rāda aktīvā modeļa kopsavilkumu (**detaļas**, **soļi**, **lapas** un **Aizvērt modeli**), failu darbības (**Importēt modeli vai projektu…**, **Eksportēt projektu (.biw)** un **Modeļa problēmas**, ja ir brīdinājumi), **Lapas un eksporta** saīsnes, **Soļu ģenerēšanu**, **Klucīšu bibliotēku**, **Tastatūras saīsnes** un **Iestatījumus**.
 
 ### 2. Augšējā labā stūra darbību josla

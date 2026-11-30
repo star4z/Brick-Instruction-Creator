@@ -31,7 +31,7 @@ När en modell har skapats fyller den renderade manualsidan mitten av skärmen m
 
 ### 1. Infällbar sidomeny (`M`)
 
-- Utfälld och dockad på dator (`>= 1024 px`) utan att överlappa manualsidan; klicka på menyikonen uppe till vänster (eller tryck på `M`) för att fälla in eller ut den när som helst.
+- Utfälld och dockad på dator utan att överlappa manualsidan; klicka på menyikonen uppe till vänster (eller tryck på `M`) för att fälla in eller ut den när som helst.
 - Visar sammanfattning av aktiv modell (**delar**, **steg**, **sidor** och **Stäng modell**), filåtgärder (**Importera modell eller projekt…**, **Exportera projekt (.biw)** och **Modellproblem** när varningar finns), genvägar för **Sida och export**, **Steggenerering**, **Klossbibliotek**, **Kortkommandon** och **Inställningar**.
 
 ### 2. Övre högra åtgärdsfältet

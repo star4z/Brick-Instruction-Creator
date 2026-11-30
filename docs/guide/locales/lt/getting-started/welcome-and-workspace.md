@@ -31,7 +31,7 @@ Sugeneravus modelį, atvaizduotas instrukcijos puslapis užpildo centrinę srit�
 
 ### 1. Sutraukiamas šoninis meniu (`M`)
 
-- Darbalaukyje (`>= 1024 px`) išskleistas ir prijungtas neuždengiant instrukcijos puslapio; spustelėkite viršutinę kairiąją meniu piktogramą (arba paspauskite `M`), kad jį bet kada sutrauktumėte ar išskleistumėte.
+- Darbalaukyje išskleistas ir prijungtas neuždengiant instrukcijos puslapio; spustelėkite viršutinę kairiąją meniu piktogramą (arba paspauskite `M`), kad jį bet kada sutrauktumėte ar išskleistumėte.
 - Rodo aktyvaus modelio santrauką (**detalės**, **žingsniai**, **puslapiai** ir **Uždaryti modelį**), failų veiksmus (**Importuoti modelį arba projektą…**, **Eksportuoti projektą (.biw)** ir **Modelio problemos**, kai yra įspėjimų), **Puslapio ir eksportavimo** nuorodas, **Žingsnių generavimą**, **Kaladėlių biblioteką**, **Sparčiuosius klavišus** ir **Nustatymus**.
 
 ### 2. Viršutinė dešinioji veiksmų juosta

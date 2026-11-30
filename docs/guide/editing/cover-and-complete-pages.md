@@ -2,50 +2,54 @@
 
 # Front Cover & Build Complete Pages
 
-Frame the hero 3D model render and customize title text, subtitles, creator logos, series logos, and custom cover artwork on your **Front Cover** and **Build Complete** pages.
+Frame the 3D model render and customize title text, subtitles, creator logos, series logos, and custom cover artwork on your **Front Cover** and **Build Complete** pages.
 
 ---
 
-## Framing the Hero 3D Model (`Camera` Mode)
+## Framing the Cover 3D Model
 
 1. Navigate to the **Cover** page (Page 1) or the **Build Complete** page near the end of your manual.
-2. Select **Camera** in the bottom Mode Dock (or press `3` on desktop):
+2. Click or tap directly on the 3D model render to select it (`Cover selected` / `Model selected`):
 
 <!-- platform:desktop -->
 #### Desktop
 
-![Front Cover with Camera Mode active on Desktop](../../images/guide/desktop/cover-camera-mode.png)
+![Front Cover with 3D model selected on Desktop](../../images/guide/desktop/cover-camera-mode.png)
+
+- **Orbit 3D model** — **Left-drag** directly on the render to pick the most flattering angle. With **Snap** on (default), releasing snaps to the nearest Top/Bottom perspective and standard 90° isometric rotation.
+- **Zoom 3D model** — Hold **`Alt` + drag** up/down (`⌥ Option` + drag on macOS, configurable in [App Settings](../reference/app-settings.md)) or scroll the **mouse wheel** over the model.
+- **Optional keyboard shortcuts** — Press `Q` / `E` to rotate `−90°` / `+90°`, `F` to flip Top / Bottom, `R` to reset, and `Esc` to deselect.
 <!-- platform:mobile -->
 #### Mobile
 
-![Front Cover with Camera Mode active on Mobile](../../images/guide/mobile/cover-camera-mode.png)
-<!-- /platform -->
+![Front Cover with 3D model selected on Mobile](../../images/guide/mobile/cover-camera-mode.png)
 
-- **Drag 3D model to orbit** directly on the page to pick the most flattering hero angle.
-- Use **Top / Bottom** (`F`), **Rotate `−90°` / `+90°`** (`Q` / `E`), and **Zoom `−` / `+`** to fine-tune framing.
-- Select **Reset** (`R`) whenever you want to restore the default hero viewpoint.
+- **Orbit 3D model** — **1-finger drag** directly on the render to pick the most flattering angle. With **Snap** on (default), releasing snaps to the nearest Top/Bottom perspective and standard 90° isometric rotation.
+- **Zoom 3D model** — **2-finger pinch** directly on the selected model to zoom in or out.
+- **Reset & Done** — Tap the **Reset** icon next to **Snap** to restore the default viewpoint, or tap outside the page when finished.
+<!-- /platform -->
 
 ---
 
-## Customizing Cover Text, Logos & Background (`Page` Mode)
+## Customizing Cover Text, Logos & Background
 
-Select **Page** in the bottom Mode Dock (or press `4` on desktop) on the Cover page to open the Cover Page customization card:
+On the Cover or Build Complete page, open **`⋯`** in the top-right corner of the stage to customize the page:
 
 <!-- platform:desktop -->
 #### Desktop
 
-![Front Cover with Page Mode active on Desktop](../../images/guide/desktop/cover-page-mode.png)
+![Front Cover customization menu on Desktop](../../images/guide/desktop/cover-page-mode.png)
 <!-- platform:mobile -->
 #### Mobile
 
-![Front Cover with Page Mode active on Mobile](../../images/guide/mobile/cover-page-mode.png)
+![Front Cover customization menu on Mobile](../../images/guide/mobile/cover-page-mode.png)
 <!-- /platform -->
 
 - **Title Text** — Toggle cover text visibility (hidden by default in Wordless mode) and edit the manual title, subtitle, set number, or metadata line.
 - **Creator Logo** — Upload a personal or studio logo image to appear on the cover (you can also save a default logo for all future manuals in [App Settings](../reference/app-settings.md)).
 - **Series / Theme Logo** — Add an optional theme or series badge.
-- **Background Image** — Place a custom photo, gradient, or backdrop behind the hero 3D render.
-- Quick links at the bottom of the card jump directly to [Page Setup](../styling-and-layout/page-setup.md) or [Style & Themes](../styling-and-layout/themes-and-styles.md).
+- **Background Image** — Place a custom photo, gradient, or backdrop behind the 3D render.
+- Quick links jump directly to [Page Setup](../styling-and-layout/page-setup.md) or [Style & Themes](../styling-and-layout/themes-and-styles.md).
 
 > **Note:** Front Cover and Back Cover pages include the fixed **Made with Brick Instruction Works** attribution and QR code badge (clickable in exported PDFs).
 

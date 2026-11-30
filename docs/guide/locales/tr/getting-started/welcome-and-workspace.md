@@ -31,7 +31,7 @@ Bir model oluşturulduktan sonra, işlenen kılavuz sayfası kenarlardaki minima
 
 ### 1. Daraltılabilir Yan Menü (`M`)
 
-- Masaüstünde (`>= 1024 px`) kılavuz sayfanızın üstünü örtmeden genişletilmiş ve sabitlenmiş olarak açılır; istediğiniz zaman daraltmak veya genişletmek için sol üst menü simgesine tıklayın (veya `M` tuşuna basın).
+- Masaüstünde kılavuz sayfanızın üstünü örtmeden genişletilmiş ve sabitlenmiş olarak açılır; istediğiniz zaman daraltmak veya genişletmek için sol üst menü simgesine tıklayın (veya `M` tuşuna basın).
 - Etkin model özetini (**parça**, **adım**, **sayfa** ve **Modeli Kapat**), dosya işlemlerini (**Model veya Proje İçe Aktar…**, **Projeyi Dışa Aktar (.biw)** ve uyarı varsa **Model Sorunları**), **Sayfa ve Dışa Aktarma** kısayollarını, **Adım Oluşturma**, **Parça Kütüphanesi**, **Klavye Kısayolları** ve **Ayarlar** bölümlerini gösterir.
 
 ### 2. Sağ Üst İşlem Çubuğu

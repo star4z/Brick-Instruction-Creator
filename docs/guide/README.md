@@ -22,19 +22,19 @@
 
 Learn the workspace, bring in a brick model, choose how steps are generated, and move smoothly through your instruction manual.
 
-- [Welcome & Workspace Tour](./getting-started/welcome-and-workspace.md) — The Welcome screen, Side Menu, top action bar, and bottom dock.
+- [Welcome & Workspace Tour](./getting-started/welcome-and-workspace.md) — The Welcome screen, Side Menu, top action bar, contextual selection bar, and bottom page bar.
 - [Importing Models & the Import Wizard](./getting-started/importing-models.md) — Opening `.io`, `.ldr`, `.mpd`, and `.biw` files, handling Missing Parts, and reviewing project defaults.
 - [Step Generation & Slicing](./getting-started/step-generation.md) — Organizing large models into structural modules or layers, preserving existing `STEP` markers, and configuring minifigure builds.
-- [Navigating Pages & Steps](./getting-started/navigating-pages.md) — Turning pages, swiping, zooming, and jumping through the Pages & Steps Overview.
+- [Navigating Pages & Steps](./getting-started/navigating-pages.md) — Turning pages, direct tap-to-select, zooming, and jumping through the Pages & Steps Overview.
 
 ## Editing Your Manual
 
-Refine individual steps, cameras, parts, and hero pages non-destructively without breaking later pages.
+Refine individual steps, cameras, parts, and cover pages non-destructively without breaking later pages.
 
-- [Step Camera & Framing](./editing/camera-and-framing.md) — Live 3D drag-to-orbit, `−90°` / `+90°` rotation, underside flips, framing modes, and applying a camera to multiple steps.
-- [Page Breaks, Merging & Step Notes](./editing/page-breaks-and-layout.md) — Pinning page breaks, resizing Parts Boxes, inserting divider pages, merging steps, and adding notes.
-- [Parts, Offsets, Arrows & Hinges](./editing/parts-and-offsets.md) — Selecting parts in 3D, nudging exploded `X/Y/Z` offsets, toggling placement arrows, articulating hinges, and splitting steps.
-- [Front Cover & Build Complete Pages](./editing/cover-and-complete-pages.md) — Framing hero renders and customizing titles, subtitles, and creator logos.
+- [Step Camera & Framing](./editing/camera-and-framing.md) — Direct 3D orbit, pinch/drag zoom, 3D pan, Snap & Reset, framing modes, and applying a camera to multiple steps.
+- [Page Breaks, Merging & Step Notes](./editing/page-breaks-and-layout.md) — Pinning page breaks, resizing Parts Boxes, inserting blank or divider pages, merging steps, and adding notes or images.
+- [Parts, Offsets, Arrows & Hinges](./editing/parts-and-offsets.md) — Tapping parts directly in 3D, dragging exploded offsets and tilt, toggling placement arrows, articulating hinges, and splitting steps.
+- [Front Cover & Build Complete Pages](./editing/cover-and-complete-pages.md) — Framing the cover 3D model and customizing titles, subtitles, and creator logos.
 
 ## Styling & Page Layout
 
@@ -54,9 +54,9 @@ Manage your local LDraw parts library, save portable projects, and export print-
 
 ## Settings & Reference
 
-Tailor workspace defaults, master keyboard and touch controls, and resolve model diagnostics.
+Tailor workspace defaults, configure desktop mouse + key gestures and keyboard shortcuts, and resolve model diagnostics.
 
-- [App Settings](./reference/app-settings.md) — New manual defaults, Import Wizard policy, appearance, default creator logo, measurement units, and missing-parts policy.
-- [Keyboard Shortcuts](./reference/keyboard-shortcuts.md) — Customizing shortcuts and full Windows/Linux & macOS default keymap.
+- [App Settings](./reference/app-settings.md) — New manual defaults, Import Wizard policy, appearance, default creator logo, measurement units, desktop mouse + key gestures, and missing-parts policy.
+- [Keyboard Shortcuts & Desktop Gestures](./reference/keyboard-shortcuts.md) — Configurable desktop mouse + key gestures, customizing shortcuts, and full Windows/Linux & macOS default keymap.
 - [Mobile & Touch Ergonomics](./reference/mobile-and-touch.md) — Compact phone/tablet chrome, Quick Pinch to Fit, swipe page turns, and iOS Safari tips.
 - [Troubleshooting & Model Issues](./reference/troubleshooting.md) — Inspecting floating or missing parts, print scale warnings, and refreshing guide screenshots.

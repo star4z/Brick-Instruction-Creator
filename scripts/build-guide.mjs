@@ -263,12 +263,24 @@ function renderMarkdownBlocks(md, isSubpage) {
 
     // Blockquote / callout
     if (line.startsWith('>')) {
-      const qLines = [];
+      const qParagraphs = [[]];
       while (i < lines.length && lines[i].startsWith('>')) {
-        qLines.push(lines[i].replace(/^>\s?/, ''));
+        const text = lines[i].replace(/^>\s?/, '').trim();
+        if (text === '') {
+          if (qParagraphs[qParagraphs.length - 1].length > 0) qParagraphs.push([]);
+        } else {
+          qParagraphs[qParagraphs.length - 1].push(text);
+        }
         i++;
       }
-      html.push(`<blockquote class="guide-callout">${renderInline(qLines.join(' '), isSubpage)}</blockquote>`);
+      const nonEmpty = qParagraphs.filter((p) => p.length > 0);
+      if (nonEmpty.length <= 1) {
+        const content = nonEmpty[0] ? renderInline(nonEmpty[0].join(' '), isSubpage) : '';
+        html.push(`<blockquote class="guide-callout">${content}</blockquote>`);
+      } else {
+        const inner = nonEmpty.map((p) => `<p>${renderInline(p.join(' '), isSubpage)}</p>`).join('');
+        html.push(`<blockquote class="guide-callout">${inner}</blockquote>`);
+      }
       continue;
     }
 
@@ -662,6 +674,8 @@ a:hover { text-decoration: underline; }
   margin: 16px 0 18px; padding: 12px 16px; border-radius: 10px;
   background: var(--primary-soft); border-left: 3px solid var(--primary); color: var(--fg);
 }
+.guide-callout p { margin: 0 0 10px; }
+.guide-callout p:last-child { margin-bottom: 0; }
 
 .guide-figure { margin: 16px 0 22px; text-align: center; }
 .guide-shot {

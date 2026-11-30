@@ -31,7 +31,7 @@ Po wygenerowaniu modelu wyrenderowana strona instrukcji zajmuje środek ekranu, 
 
 ### 1. Zwijane menu boczne (`M`)
 
-- Rozwinięte i zadokowane na komputerze (`>= 1024 px`) bez zasłaniania strony instrukcji; kliknij ikonę menu w lewym górnym rogu (lub naciśnij `M`), aby w dowolnym momencie je zwinąć lub rozwinąć.
+- Rozwinięte i zadokowane na komputerze bez zasłaniania strony instrukcji; kliknij ikonę menu w lewym górnym rogu (lub naciśnij `M`), aby w dowolnym momencie je zwinąć lub rozwinąć.
 - Wyświetla podsumowanie aktywnego modelu (**elementy**, **kroki**, **strony** i **Zamknij model**), akcje plików (**Importuj model lub projekt…**, **Eksportuj projekt (.biw)** oraz **Problemy modelu**, gdy występują ostrzeżenia), skróty **Strona i eksport**, **Generowanie kroków**, **Bibliotekę klocków**, **Skróty klawiszowe** i **Ustawienia**.
 
 ### 2. Górny prawy pasek akcji

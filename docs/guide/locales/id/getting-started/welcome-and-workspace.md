@@ -31,7 +31,7 @@ Setelah model dibuat, halaman manual yang dirender memenuhi panggung utama denga
 
 ### 1. Menu Samping yang Dapat Diciutkan (`M`)
 
-- Dibentangkan dan disematkan di desktop (`>= 1024 px`) tanpa menutupi halaman manual Anda; klik ikon menu kiri atas (atau tekan `M`) untuk menciutkan atau membentangkannya kapan saja.
+- Dibentangkan dan disematkan di desktop tanpa menutupi halaman manual Anda; klik ikon menu kiri atas (atau tekan `M`) untuk menciutkan atau membentangkannya kapan saja.
 - Menampilkan ringkasan model aktif (**komponen**, **langkah**, **halaman**, dan **Tutup Model**), tindakan file (**Impor Model atau Proyek…**, **Ekspor proyek (.biw)**, dan **Masalah Model** saat ada peringatan), pintasan **Halaman & Ekspor**, **Pembuatan Langkah**, **Pustaka Bata**, **Pintasan Keyboard**, dan **Pengaturan**.
 
 ### 2. Bilah Tindakan Kanan Atas

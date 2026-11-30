@@ -31,7 +31,7 @@ A modell generálása után a renderelt útmutatóoldal tölti ki a képernyő k
 
 ### 1. Összecsukható oldalsó menü (`M`)
 
-- Asztali gépen (`>= 1024 px`) kibontva és dokkolva jelenik meg anélkül, hogy kitakarná az útmutató oldalt; a bal felső menüikonra kattintva (vagy az `M` gombbal) bármikor összecsukható vagy kibontható.
+- Asztali gépen kibontva és dokkolva jelenik meg anélkül, hogy kitakarná az útmutató oldalt; a bal felső menüikonra kattintva (vagy az `M` gombbal) bármikor összecsukható vagy kibontható.
 - Megjeleníti az aktív modell összefoglalóját (**elemek**, **lépések**, **oldalak** és **Modell bezárása**), a fájlműveleteket (**Modell vagy projekt importálása…**, **Projekt exportálása (.biw)** és **Modellhibák**, ha van figyelmeztetés), az **Oldal és exportálás** parancsokat, a **Lépések generálása**, **Kockakönyvtár**, **Billentyűparancsok** és **Beállítások** elemeket.
 
 ### 2. Jobb felső műveletsáv

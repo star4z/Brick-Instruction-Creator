@@ -11,13 +11,13 @@ Get oriented with the Welcome screen and the main editing workspace in **Brick I
 <!-- platform:desktop -->
 #### Desktop
 
-On desktop (`>= 1024 px`), the left **Side Menu** starts expanded and docked beside the Welcome sheet without overlapping it:
+On desktop, the left **Side Menu** starts expanded and docked beside the Welcome sheet without overlapping it:
 
 ![Welcome screen on Desktop with docked side menu and import actions](../../images/guide/desktop/welcome.png)
 
 - Click **Import Model File** to open a BrickLink Studio (`.io`) or LDraw (`.ldr`, `.mpd`) file, or **Import Project** to reopen a `.biw` project.
 - You can also **drag and drop** any `.io`, `.ldr`, `.mpd`, or `.biw` file anywhere onto the Welcome sheet.
-- Use the left Side Menu (toggleable anytime with `M`) to open **Bricks Library** (`K`), **Keyboard Shortcuts** (`?`), or **Settings** before loading a model.
+- Use the left Side Menu (toggleable anytime with `M`) to open **Settings** (which also includes **Bricks Library** and **Keyboard Shortcuts**) or the **User Guide** before loading a model.
 <!-- platform:mobile -->
 #### Mobile
 
@@ -27,7 +27,7 @@ On phones and narrow tablets, the Side Menu stays tucked behind the top-left men
 
 - Tap **Import Model File** to pick a `.io`, `.ldr`, or `.mpd` file from your device or cloud storage (iCloud Drive, Files, Google Drive).
 - Tap **Import Project** to reopen a saved `.biw` project archive.
-- Tap the top-left menu icon to slide open the drawer for **Bricks Library**, **Keyboard Shortcuts**, and **Settings**.
+- Tap the top-left menu icon to slide open the drawer for **Settings** (including **Bricks Library** and **Keyboard Shortcuts**) and the **User Guide**.
 <!-- /platform -->
 
 > **Note:** Everything runs 100% locally in your browser—models, custom themes, and exports are never uploaded to a server.
@@ -36,29 +36,29 @@ On phones and narrow tablets, the Side Menu stays tucked behind the top-left men
 
 ## Workspace Anatomy
 
-Once a model is generated, your instruction manual page becomes the hero of the workspace:
+Once a model is generated, your instruction manual page fills the center of the workspace:
 
 <!-- platform:desktop -->
 #### Desktop
 
-![Front Cover page on Desktop showing docked side menu, top-right quick actions, mode dock, and bottom page bar](../../images/guide/desktop/cover-page.png)
+![Front Cover page on Desktop showing docked side menu, top-right quick actions, contextual bar, and bottom page bar](../../images/guide/desktop/cover-page.png)
 
-1. **Docked Side Menu (`M`)** — Shows the active model summary (**parts**, **steps**, **pages**, and **Close Model**), file actions, **Page & Export** links, **Step Generation**, **Bricks Library**, **Keyboard Shortcuts**, and **Settings**.
+1. **Docked Side Menu (`M`)** — Shows the active model summary (**parts**, **steps**, **pages**, and **Close Model**), file actions, **Page & Export** links, **Step Generation**, **Settings** (including **Bricks Library** and **Keyboard Shortcuts**), and **User Guide**.
 2. **Top-Right Action Bar** — Quick access to **Undo / Redo** (`Ctrl+Z` / `Ctrl+Shift+Z`, or `⌘Z` / `⇧⌘Z`), **Style** (`T`), and **Export** (`Ctrl/⌘+P`).
-3. **Mode Dock** — Switches between `Pan` (`1`) | `Camera` (`3`) | `Page` (`4`) on hero pages, or `Pan` (`1`) | `Parts` (`2`) | `Step` (`3`) on step pages.
+3. **Contextual Selection Row** — Appears cleanly beneath the top bar. On the left, selecting a step, part, Parts Box, note, or cover model shows a selection pill with **Snap** and **Reset**. On the right, **`?` Help** opens Navigation & Controls and **`⋯`** opens contextual editing actions for the active page or selection.
 4. **Bottom Navigation & Zoom Bar** — Turn pages (`←` / `→`, `Home` / `End`), swipe or click the center **Page Pill** (`G`), and adjust zoom (`−`, `100%`, `+`).
 <!-- platform:mobile -->
 #### Mobile
 
-![Front Cover page on Mobile showing compact top bar, full-bleed page stage, mode dock, and thumb navigation bar](../../images/guide/mobile/cover-page.png)
+![Front Cover page on Mobile showing compact top bar, full-bleed page stage, contextual buttons, and thumb navigation bar](../../images/guide/mobile/cover-page.png)
 
-1. **Compact Top Bar** — Top-left menu drawer toggle and brand pill, plus quick **Undo / Redo**, **Style** palette, and **Export** icon buttons.
-2. **Full-Screen Stage** — Pinch to zoom, drag to pan, and use a quick pinch-in gesture to snap back to fit-to-screen.
-3. **Bottom Mode Dock** — One-thumb switching between `Pan`, `Camera`, and `Page` (on hero pages) or `Pan`, `Parts`, and `Step` (on step pages).
+1. **Compact Top Bar** — Top-left menu drawer button and brand mark, plus quick **Undo / Redo**, **Style** palette, and **Export** buttons.
+2. **Contextual Selection Row** — Tap directly on any step, part, Parts Box, note, or cover model to select it; **Snap** and an icon-only **Reset** appear on the left, while **`?`** (Navigation Help) and **`⋯`** (contextual options) stay reachable on the right.
+3. **Full-Screen Stage** — Pinch to zoom, drag to pan, and use a quick pinch-in gesture to snap back to fit-to-screen.
 4. **Bottom Page Bar** — Tap arrows or swipe left/right directly on the center **Page Pill** to flip pages, or tap the pill to open **Pages & Steps Overview**.
 <!-- /platform -->
 
-> **Tip:** Click or tap any blank stage space outside the manual page (or press `Esc` on desktop) to return quickly to **Pan** mode.
+> **Tip:** Click or tap any blank space outside the manual page (or press `Esc` on desktop) to clear your selection and return to whole-page pan and zoom.
 
 ---
 

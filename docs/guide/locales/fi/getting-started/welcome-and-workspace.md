@@ -31,7 +31,7 @@ Kun malli on luotu, renderöity ohjesivu täyttää keskinäkymän ja reunoilla 
 
 ### 1. Pienennettävä sivuvalikko (`M`)
 
-- Laajennettu ja telakoitu tietokoneella (`>= 1024 px`) peittämättä ohjesivua; napsauta vasemman yläkulman valikkokuvaketta (tai paina `M`) pienentääksesi tai laajentaaksesi sen milloin tahansa.
+- Laajennettu ja telakoitu tietokoneella peittämättä ohjesivua; napsauta vasemman yläkulman valikkokuvaketta (tai paina `M`) pienentääksesi tai laajentaaksesi sen milloin tahansa.
 - Näyttää aktiivisen mallin yhteenvedon (**osat**, **vaiheet**, **sivut** ja **Sulje malli**), tiedostotoiminnot (**Tuo malli tai projekti…**, **Vie projekti (.biw)** ja **Mallin ongelmat**, kun varoituksia on), **Sivu ja vienti** -pikanäppäimet, **Vaiheiden luonti**, **Palikkakirjasto**, **Pikanäppäimet** ja **Asetukset**.
 
 ### 2. Oikean yläkulman toimintopalkki

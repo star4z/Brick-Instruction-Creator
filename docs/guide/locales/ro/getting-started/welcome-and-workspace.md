@@ -31,7 +31,7 @@ După generarea unui model, pagina randată a manualului ocupă centrul ecranulu
 
 ### 1. Meniul lateral pliabil (`M`)
 
-- Extins și andocat pe desktop (`>= 1024 px`) fără a acoperi pagina manualului; fă clic pe pictograma de meniu din stânga sus (sau apasă `M`) pentru a-l restrânge sau extinde oricând.
+- Extins și andocat pe desktop fără a acoperi pagina manualului; fă clic pe pictograma de meniu din stânga sus (sau apasă `M`) pentru a-l restrânge sau extinde oricând.
 - Afișează rezumatul modelului activ (**piese**, **pași**, **pagini** și **Închide modelul**), acțiuni de fișier (**Importă model sau proiect…**, **Exportă proiect (.biw)** și **Probleme model** când există avertizări), scurtături **Pagină și export**, **Generare pași**, **Bibliotecă cărămizi**, **Scurtături tastatură** și **Setări**.
 
 ### 2. Bara de acțiuni dreapta sus

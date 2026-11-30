@@ -31,7 +31,7 @@ Zodra een model is gegenereerd, vult de gerenderde handleidingpagina het midden 
 
 ### 1. Inklapbaar zijmenu (`M`)
 
-- Uitgevouwen en vastgezet op desktop (`>= 1024 px`) zonder je handleidingpagina te overlappen; klik op het menupictogram linksboven (of druk op `M`) om het op elk moment in of uit te klappen.
+- Uitgevouwen en vastgezet op desktop zonder je handleidingpagina te overlappen; klik op het menupictogram linksboven (of druk op `M`) om het op elk moment in of uit te klappen.
 - Toont het overzicht van het actieve model (**onderdelen**, **stappen**, **pagina's** en **Model sluiten**), bestandsacties (**Model of project importeren…**, **Project exporteren (.biw)** en **Modelproblemen** bij waarschuwingen), snelkoppelingen voor **Pagina en export**, **Stapgeneratie**, **Stenenbibliotheek**, **Sneltoetsen** en **Instellingen**.
 
 ### 2. Actiebalk rechtsboven

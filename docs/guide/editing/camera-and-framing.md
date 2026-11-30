@@ -14,28 +14,29 @@ When your manual is generated, Brick Instruction Works runs global Viterbi optim
 
 ## Adjusting a Single Step's Camera
 
-1. Navigate to a step page and select **Step** in the bottom Mode Dock (or press `3` on desktop).
-2. On multi-step pages, select a step chip (`Step 12`, `Step 13`, …) or press `[` / `]` to choose which step to edit.
-3. Make sure the **Camera** tab is selected:
+Click or tap directly inside any step (away from its newly added parts) to select it (`Step N selected`). Pieces from earlier steps fade strongly so the active step stands out clearly, and live 3D camera controls activate right on the step:
 
 <!-- platform:desktop -->
 #### Desktop
 
-![Step Mode Camera tab on Desktop](../../images/guide/desktop/step-mode.png)
+![Selected step with live 3D camera controls on Desktop](../../images/guide/desktop/step-mode.png)
+
+- **Orbit 3D model** — **Left-drag** directly on the step to orbit freely. When **Snap** is on (default), releasing snaps to the nearest Top/Bottom elevation and standard 90° isometric angle (`38°`, `142°`, `218°`, `322°`). Turn **Snap** off to lock any custom angle.
+- **Zoom 3D model** — Hold **`Alt` + drag** up/down (`⌥ Option` + drag on macOS, configurable in [App Settings](../reference/app-settings.md)) or scroll the **mouse wheel** over the step.
+- **Pan 3D camera** — Hold **`Shift` + drag** (configurable in [App Settings](../reference/app-settings.md)) or **right-drag / middle-drag** inside the step.
+- **Optional keyboard shortcuts** — Press `Q` / `E` to rotate `−90°` / `+90°`, `F` to flip Top / Bottom, `[` / `]` to switch steps on multi-step pages, `R` to reset, and `Esc` to deselect.
+- **Framing & Reset** — Click **Reset** in the top selection bar to restore the automatic camera, or open **`⋯`** in the top-right to switch **Framing** (**Auto**, **Close-Up**, **Regional Crop**, or **Full Model**).
 <!-- platform:mobile -->
 #### Mobile
 
-![Step Mode Camera tab on Mobile](../../images/guide/mobile/step-mode.png)
+![Selected step with live 3D camera controls on Mobile](../../images/guide/mobile/step-mode.png)
+
+- **Orbit 3D model** — **1-finger drag** directly on the step to orbit freely. When **Snap** is on (default), releasing snaps to the nearest Top/Bottom elevation and standard 90° isometric angle. Turn **Snap** off to lock any custom angle.
+- **Zoom 3D model** — **2-finger pinch** in or out directly on the selected step.
+- **Pan 3D camera** — **2-finger drag** inside the selected step to shift the framing.
+- **Framing & Reset** — Tap the **Reset** icon next to **Snap** to restore the automatic camera, or tap **`⋯`** in the top-right to switch **Framing** (**Auto**, **Close-Up**, **Regional Crop**, or **Full Model**).
+- **Done** — Tap the `×` on the selection pill or tap blank space outside the page to return to whole-page pan and zoom.
 <!-- /platform -->
-
-From the **Camera** tab, you can:
-
-- **Drag 3D model to orbit** — Drag directly on the step's 3D build to lock any custom angle.
-- **View (`Top` / `Bottom`)** (`F`) — Flip between top (`+30°`) and underside (`−30°`) viewpoints.
-- **Rotate (`−90°` / `+90°`)** (`Q` / `E`) — Rotate cleanly between canonical 90° isometric viewpoints.
-- **Zoom (`−` / `+`)** — Zoom the active build closer or further inside its step slot.
-- **Framing** — Choose **Auto**, **Close-Up**, **Regional Crop** (focuses tightly on where new parts attach), or **Full Model**.
-- **Reset** (`R`) — Appears beside the rotation buttons whenever a custom camera override is active to restore the automatic camera.
 
 > **Note:** Camera edits stay bound to that step's semantic `StepId`, so adding or splitting earlier steps never shifts your camera override onto the wrong step.
 
@@ -43,7 +44,7 @@ From the **Camera** tab, you can:
 
 ## Applying a Camera Across Multiple Steps
 
-To keep a consistent angle across a sequence of steps, select **Apply Camera to Steps…** at the bottom of the Camera card (on mobile, tap **More ⌄** first to reveal Zoom, Framing, and Apply Camera to Steps):
+To keep a consistent angle across a sequence of steps, select a step, open **`⋯`** in the top-right, and choose **Apply Camera to Steps…**:
 
 <!-- platform:desktop -->
 #### Desktop
@@ -55,7 +56,7 @@ To keep a consistent angle across a sequence of steps, select **Apply Camera to 
 ![Apply Camera to Steps dialog on Mobile](../../images/guide/mobile/apply-camera-range.png)
 <!-- /platform -->
 
-- Use the **dual-handle range slider**, quick-select buttons (**This Step Onward**, **This Submodel**, **All Steps**), or toggle individual step rows (hold `Shift` on desktop for quick ranges).
+- Use the **dual-handle range slider**, quick-select buttons (**This Step Onward**, **This Submodel**, **All Steps**), or toggle individual step rows.
 - Optionally check **Also copy Zoom & Framing** to replicate both viewpoint and framing across the selected steps.
 - Confirm to apply in one undoable action.
 

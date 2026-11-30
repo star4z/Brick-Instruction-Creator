@@ -31,7 +31,7 @@ Une fois un modèle généré, la page du manuel occupe le centre de l'écran av
 
 ### 1. Menu latéral repliable (`M`)
 
-- Déplié et ancré sur ordinateur (`>= 1024 px`) sans recouvrir la page du manuel ; cliquez sur l'icône de menu en haut à gauche (ou appuyez sur `M`) pour le replier ou le déplier à tout moment.
+- Déplié et ancré sur ordinateur sans recouvrir la page du manuel ; cliquez sur l'icône de menu en haut à gauche (ou appuyez sur `M`) pour le replier ou le déplier à tout moment.
 - Affiche le résumé du modèle actif (**pièces**, **étapes**, **pages** et **Fermer le modèle**), les actions de fichier (**Importer un modèle ou projet…**, **Exporter le projet (.biw)** et **Problèmes du modèle** en cas d'avertissement), les raccourcis **Page et exportation**, **Génération d'étapes**, **Bibliothèque de briques**, **Raccourcis clavier** et **Paramètres**.
 
 ### 2. Barre d'actions en haut à droite

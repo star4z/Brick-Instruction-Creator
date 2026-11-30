@@ -31,7 +31,7 @@ Når en model er genereret, fylder den gengivne manualside midten af skærmen me
 
 ### 1. Sammenklappelig sidemenu (`M`)
 
-- Udvidet og fastgjort på desktop (`>= 1024 px`) uden at overlappe din manualside; klik på menuikonet øverst til venstre (eller tryk `M`) for at skjule eller udvide den når som helst.
+- Udvidet og fastgjort på desktop uden at overlappe din manualside; klik på menuikonet øverst til venstre (eller tryk `M`) for at skjule eller udvide den når som helst.
 - Viser oversigten over den aktive model (**dele**, **trin**, **sider** og **Luk model**), filhandlinger (**Importér model eller projekt…**, **Eksportér projekt (.biw)** og **Modelproblemer**, når der findes advarsler), genveje til **Side og eksport**, **Tringenerering**, **Klodsbibliotek**, **Tastaturgenveje** og **Indstillinger**.
 
 ### 2. Handlingslinje øverst til højre

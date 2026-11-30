@@ -3207,6 +3207,24 @@
                 <button type="button" data-settings-menu-startup="remember" class="settings-menu-startup-btn py-2 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Remember</button>
               </div>
             </div>
+            <div class="space-y-2 pt-1">
+              <div class="text-xs font-medium text-[var(--foreground)]">2-Finger Drag Key (Pan 3D / Part Depth)</div>
+              <div class="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Desktop two-finger drag modifier key">
+                <button type="button" data-settings-two-finger-mod="shift" class="settings-two-finger-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Shift</button>
+                <button type="button" data-settings-two-finger-mod="alt" class="settings-two-finger-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Alt</button>
+                <button type="button" data-settings-two-finger-mod="mod" class="settings-two-finger-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Ctrl</button>
+                <button type="button" data-settings-two-finger-mod="space" class="settings-two-finger-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Space</button>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div class="text-xs font-medium text-[var(--foreground)]">Pinch / Twist Key (Zoom / Part Tilt)</div>
+              <div class="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Desktop pinch and twist modifier key">
+                <button type="button" data-settings-pinch-mod="shift" class="settings-pinch-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Shift</button>
+                <button type="button" data-settings-pinch-mod="alt" class="settings-pinch-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Alt</button>
+                <button type="button" data-settings-pinch-mod="mod" class="settings-pinch-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Ctrl</button>
+                <button type="button" data-settings-pinch-mod="space" class="settings-pinch-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Space</button>
+              </div>
+            </div>
             <div class="pt-1">
               <button id="btnSettingsShortcuts" type="button" class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
                 <span class="flex items-center gap-2 min-w-0">
@@ -3274,8 +3292,8 @@
           <div class="space-y-1.5">
             <div class="font-bold text-[var(--foreground)]">Page View (Default)</div>
             <ul class="space-y-1 text-[var(--muted-foreground)] list-disc pl-4">
-              <li><strong class="text-[var(--foreground)]">Drag</strong> anywhere to pan the page, and <strong class="text-[var(--foreground)]">pinch</strong> (or scroll wheel) to zoom.</li>
-              <li><strong class="text-[var(--foreground)]">Quick pinch-in</strong> or <strong class="text-[var(--foreground)]">double-tap</strong> snaps the page back to 100% fit.</li>
+              <li><strong class="text-[var(--foreground)]">Drag</strong> anywhere to pan the page, and <strong class="text-[var(--foreground)]">pinch</strong> (or <span data-nav-pinch-mod class="font-semibold text-[var(--foreground)]">Alt</span>+drag / scroll wheel) to zoom.</li>
+              <li><strong class="text-[var(--foreground)]">Quick pinch-in</strong> or <strong class="text-[var(--foreground)]">double-tap / double-click</strong> snaps the page back to 100% fit.</li>
               <li>Tap outside the page or press <kbd class="px-1 py-0.5 rounded bg-[var(--surface-sunken)] border border-[var(--border)] font-mono text-[10px]">Esc</kbd> to clear your selection.</li>
             </ul>
           </div>
@@ -3284,8 +3302,8 @@
             <ul class="space-y-1 text-[var(--muted-foreground)] list-disc pl-4">
               <li><strong class="text-[var(--foreground)]">Tap inside a step</strong> (not on a new part) or tap the Cover model to select it.</li>
               <li><strong class="text-[var(--foreground)]">1-finger drag</strong> (or left-click drag) orbits the 3D angle.</li>
-              <li><strong class="text-[var(--foreground)]">Pinch</strong> (or mouse wheel) zooms the 3D model.</li>
-              <li><strong class="text-[var(--foreground)]">2-finger drag</strong> (or Shift+drag / right-drag) pans the 3D model.</li>
+              <li><strong class="text-[var(--foreground)]">Pinch</strong> (or <span data-nav-pinch-mod class="font-semibold text-[var(--foreground)]">Alt</span>+drag / mouse wheel) zooms the 3D model.</li>
+              <li><strong class="text-[var(--foreground)]">2-finger drag</strong> (or <span data-nav-two-finger-mod class="font-semibold text-[var(--foreground)]">Shift</span>+drag / right-drag) pans the 3D step model.</li>
               <li><strong class="text-[var(--foreground)]">Snap</strong> (on by default) snaps to the nearest Top/Bottom perspective and standard 90° isometric rotation when you release. Use <strong class="text-[var(--foreground)]">Reset</strong> to restore defaults.</li>
             </ul>
           </div>
@@ -3293,7 +3311,7 @@
             <div class="font-bold text-[var(--foreground)]">Parts, Parts Box &amp; Notes</div>
             <ul class="space-y-1 text-[var(--muted-foreground)] list-disc pl-4">
               <li><strong class="text-[var(--foreground)]">Tap any new part</strong> directly (in the 3D build or Parts Box) to select it. Tap additional parts to multi-select.</li>
-              <li><strong class="text-[var(--foreground)]">Drag selected parts</strong> with 1 finger to move them, or use 2 fingers to adjust depth &amp; tilt. Fine controls and split/move options are in <strong class="text-[var(--foreground)]">⋯</strong>.</li>
+              <li><strong class="text-[var(--foreground)]">Drag selected parts</strong> with 1 finger (or left-drag) to move them, <strong class="text-[var(--foreground)]">2-finger drag</strong> (or <span data-nav-two-finger-mod class="font-semibold text-[var(--foreground)]">Shift</span>+drag) for depth, and <strong class="text-[var(--foreground)]">2-finger twist</strong> (or <span data-nav-pinch-mod class="font-semibold text-[var(--foreground)]">Alt</span>+drag / wheel) to tilt. Fine controls and split/move options are in <strong class="text-[var(--foreground)]">⋯</strong>.</li>
               <li><strong class="text-[var(--foreground)]">Tap the Parts Box</strong> background to select it and resize or reset it.</li>
               <li><strong class="text-[var(--foreground)]">Tap a Note</strong> on a step to drag it or pick <strong class="text-[var(--foreground)]">Edit Note…</strong> from the <strong class="text-[var(--foreground)]">⋯</strong> menu.</li>
               <li>Open <strong class="text-[var(--foreground)]">⋯</strong> in the top-right for Parts Box size, Page Breaks, Insert Blank / Divider Page, Notes, and page options.</li>

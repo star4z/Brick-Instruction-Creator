@@ -31,7 +31,7 @@ Una volta generato un modello, la pagina del manuale renderizzata riempie il cen
 
 ### 1. Menu laterale richiudibile (`M`)
 
-- Espanso e ancorato su desktop (`>= 1024 px`) senza sovrapporsi alla pagina del manuale; fai clic sull'icona del menu in alto a sinistra (o premi `M`) per comprimerlo o espanderlo in qualsiasi momento.
+- Espanso e ancorato su desktop senza sovrapporsi alla pagina del manuale; fai clic sull'icona del menu in alto a sinistra (o premi `M`) per comprimerlo o espanderlo in qualsiasi momento.
 - Mostra il riepilogo del modello attivo (**pezzi**, **passaggi**, **pagine** e **Chiudi modello**), le azioni sui file (**Importa modello o progetto…**, **Esporta progetto (.biw)** e **Problemi modello** quando sono presenti avvisi), le scorciatoie **Pagina ed esportazione**, **Generazione passaggi**, **Libreria mattoncini**, **Scorciatoie da tastiera** e **Impostazioni**.
 
 ### 2. Barra delle azioni in alto a destra

@@ -31,7 +31,7 @@ Når en modell er generert, fyller den rendrede veiledningssiden hovedscenen med
 
 ### 1. Sammenleggbar sidemeny (`M`)
 
-- Utvidet og forankret på datamaskin (`>= 1024 px`) uten å dekke veiledningssiden; klikk på menyikonet øverst til venstre (eller trykk `M`) for å skjule eller utvide den når som helst.
+- Utvidet og forankret på datamaskin uten å dekke veiledningssiden; klikk på menyikonet øverst til venstre (eller trykk `M`) for å skjule eller utvide den når som helst.
 - Viser oppsummering av aktiv modell (**deler**, **trinn**, **sider** og **Lukk modell**), filhandlinger (**Importer modell eller prosjekt…**, **Eksporter prosjekt (.biw)** og **Modellproblemer** når det finnes advarsler), snarveier til **Side og eksport**, **Trinngenerering**, **Klossebibliotek**, **Hurtigtaster** og **Innstillinger**.
 
 ### 2. Handlingslinje øverst til høyre

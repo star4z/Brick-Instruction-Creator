@@ -49,12 +49,14 @@ Open **Settings** from the Side Menu (available both on the Welcome screen and w
 - **Appearance** — Switch editor chrome between **System**, **Light**, and **Dark** (independent of your manual's page theme).
 - **Measurement Units** — Choose **Inches (`in`)** or **Centimeters (`cm`)** for paper size readouts and custom dimensions. On first visit, this automatically defaults to **Inches (`in`)** in imperial regions (such as the United States) and **Centimeters (`cm`)** in metric regions.
 - **Desktop Side Menu on Startup** — Choose **Expanded**, **Collapsed**, or **Remember**.
+- **2-Finger Drag Key (Pan 3D / Part Depth)** — Choose which modifier key + mouse drag (`Shift`, `Alt` / `⌥ Option`, `Ctrl` / `⌘ Cmd`, or `Space`; default `Shift`) pans the 3D step camera and moves selected parts in depth on desktop.
+- **Pinch / Twist Key (Zoom / Part Tilt)** — Choose which modifier key + mouse drag (`Shift`, `Alt` / `⌥ Option`, `Ctrl` / `⌘ Cmd`, or `Space`; default `Alt` / `⌥ Option`) zooms the manual page, 3D step model, or Cover model (drag up/down) and tilts selected parts (drag left/right) on desktop. Picking the same key as the other gesture automatically swaps them to prevent conflicts.
+- **Keyboard Shortcuts** — Opens the customizable [Keyboard Shortcuts](./keyboard-shortcuts.md) dialog.
 
-### Missing Parts on Import
+### Bricks Library & Missing Parts
 
-- **Ask First** *(default)* — Show the Missing Parts prompt before step generation.
-- **Fetch Automatically** — Download missing fetchable shapes automatically during import.
-- **Never Fetch** — Skip the prompt and stay completely offline on import.
+- **Bricks Library** — Opens the local [Bricks Library](../library-and-export/bricks-library.md) to browse, preview, fetch, or import LDraw parts.
+- **Missing Parts on Import** — Choose **Ask First** *(default)*, **Fetch Automatically**, or **Never Fetch** when an imported model references parts not yet cached locally.
 
 ### Reset Settings
 

@@ -26,6 +26,14 @@ export type MeasurementUnit = 'in' | 'cm';
 export type AppAppearanceMode = 'system' | 'light' | 'dark';
 export type PageDensityMode = 'compact' | 'balanced' | 'spacious';
 export type PageOrientationMode = 'landscape' | 'portrait';
+export type DesktopGestureModifier = 'shift' | 'alt' | 'mod' | 'space';
+
+export const DESKTOP_GESTURE_MODIFIERS: readonly DesktopGestureModifier[] = [
+  'shift',
+  'alt',
+  'mod',
+  'space',
+];
 
 export interface CustomImportDefaults {
   themeId: string;
@@ -53,6 +61,8 @@ export interface AppSettings {
   measurementUnit: MeasurementUnit;
   desktopSideMenuStartup: DesktopSideMenuStartup;
   lastDesktopSideMenuExpanded: boolean;
+  desktopTwoFingerDragModifier: DesktopGestureModifier;
+  desktopPinchDragModifier: DesktopGestureModifier;
   missingPartsPolicy: MissingPartsFetchPolicy;
 }
 
@@ -64,6 +74,7 @@ const VALID_APPEARANCE_MODES = new Set<AppAppearanceMode>(['system', 'light', 'd
 const VALID_UNITS = new Set<MeasurementUnit>(['in', 'cm']);
 const VALID_DENSITIES = new Set<PageDensityMode>(['compact', 'balanced', 'spacious']);
 const VALID_ORIENTATIONS = new Set<PageOrientationMode>(['landscape', 'portrait']);
+const VALID_DESKTOP_GESTURE_MODIFIERS = new Set<DesktopGestureModifier>(DESKTOP_GESTURE_MODIFIERS);
 const VALID_PAPER_FORMATS = new Set<string>([
   'screen',
   'letter',
@@ -115,6 +126,8 @@ export function createDefaultAppSettings(env?: LocaleDetectionEnv): AppSettings 
     measurementUnit: detectDefaultMeasurementUnit(env),
     desktopSideMenuStartup: 'expanded',
     lastDesktopSideMenuExpanded: true,
+    desktopTwoFingerDragModifier: 'shift',
+    desktopPinchDragModifier: 'alt',
     missingPartsPolicy: 'ask',
   };
 }
@@ -201,6 +214,20 @@ export function normalizeAppSettings(
       ? raw.defaultCoverSubtitle.slice(0, 120)
       : def.defaultCoverSubtitle;
 
+  const desktopTwoFingerDragModifier = VALID_DESKTOP_GESTURE_MODIFIERS.has(
+    raw.desktopTwoFingerDragModifier as DesktopGestureModifier,
+  )
+    ? (raw.desktopTwoFingerDragModifier as DesktopGestureModifier)
+    : def.desktopTwoFingerDragModifier;
+  let desktopPinchDragModifier = VALID_DESKTOP_GESTURE_MODIFIERS.has(
+    raw.desktopPinchDragModifier as DesktopGestureModifier,
+  )
+    ? (raw.desktopPinchDragModifier as DesktopGestureModifier)
+    : def.desktopPinchDragModifier;
+  if (desktopPinchDragModifier === desktopTwoFingerDragModifier) {
+    desktopPinchDragModifier = desktopTwoFingerDragModifier === 'alt' ? 'shift' : 'alt';
+  }
+
   return {
     defaultsMode,
     customDefaults: normalizeCustomImportDefaults(raw.customDefaults),
@@ -215,6 +242,8 @@ export function normalizeAppSettings(
       typeof raw.lastDesktopSideMenuExpanded === 'boolean'
         ? raw.lastDesktopSideMenuExpanded
         : def.lastDesktopSideMenuExpanded,
+    desktopTwoFingerDragModifier,
+    desktopPinchDragModifier,
     missingPartsPolicy,
   };
 }
@@ -310,6 +339,74 @@ export function formatPhysicalDimensionsForUnit(
   return `${wIn.toFixed(1)} × ${hIn.toFixed(1)} in`;
 }
 
+export function matchesDesktopGestureModifier(
+  modifier: DesktopGestureModifier,
+  event: { shiftKey?: boolean; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean },
+  spaceKeyDown = false,
+  isMac = false,
+): boolean {
+  switch (modifier) {
+    case 'shift':
+      return Boolean(event.shiftKey);
+    case 'alt':
+      return Boolean(event.altKey);
+    case 'mod':
+      return isMac ? Boolean(event.metaKey) : Boolean(event.ctrlKey);
+    case 'space':
+      return Boolean(spaceKeyDown);
+    default:
+      return false;
+  }
+}
+
+export function formatDesktopGestureModifierLabel(
+  modifier: DesktopGestureModifier,
+  isMac = false,
+): string {
+  switch (modifier) {
+    case 'shift':
+      return 'Shift';
+    case 'alt':
+      return isMac ? '⌥ Option' : 'Alt';
+    case 'mod':
+      return isMac ? '⌘ Cmd' : 'Ctrl';
+    case 'space':
+      return 'Space';
+    default:
+      return 'Shift';
+  }
+}
+
+export function updateDesktopGestureModifier(
+  settings: AppSettings,
+  target: 'twoFingerDrag' | 'pinchDrag',
+  nextModifier: DesktopGestureModifier,
+): AppSettings {
+  if (!VALID_DESKTOP_GESTURE_MODIFIERS.has(nextModifier)) return settings;
+  if (target === 'twoFingerDrag') {
+    if (nextModifier === settings.desktopTwoFingerDragModifier) return settings;
+    const nextPinch =
+      nextModifier === settings.desktopPinchDragModifier
+        ? settings.desktopTwoFingerDragModifier
+        : settings.desktopPinchDragModifier;
+    return {
+      ...settings,
+      desktopTwoFingerDragModifier: nextModifier,
+      desktopPinchDragModifier: nextPinch,
+    };
+  }
+  if (nextModifier === settings.desktopPinchDragModifier) return settings;
+  const nextTwoFinger =
+    nextModifier === settings.desktopTwoFingerDragModifier
+      ? settings.desktopPinchDragModifier
+      : settings.desktopTwoFingerDragModifier;
+  return {
+    ...settings,
+    desktopTwoFingerDragModifier: nextTwoFinger,
+    desktopPinchDragModifier: nextModifier,
+  };
+}
+
 export function summarizeAppSettings(
   settings: AppSettings,
   env?: LocaleDetectionEnv,
@@ -324,6 +421,8 @@ export function summarizeAppSettings(
     settings.appearance !== def.appearance ||
     settings.measurementUnit !== def.measurementUnit ||
     settings.desktopSideMenuStartup !== def.desktopSideMenuStartup ||
+    settings.desktopTwoFingerDragModifier !== def.desktopTwoFingerDragModifier ||
+    settings.desktopPinchDragModifier !== def.desktopPinchDragModifier ||
     settings.missingPartsPolicy !== def.missingPartsPolicy;
 
   if (!isModified) return 'Defaults';

@@ -132,6 +132,9 @@ function resolveChromiumExecutable() {
 
 async function settle(page, ms = 500) {
   await page.evaluate(async () => {
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
+    }
     const anims = document.body.getAnimations({ subtree: true }).filter((a) => {
       const timing = a.effect?.getComputedTiming();
       return timing && Number.isFinite(timing.iterations) && timing.iterations < 10;
@@ -213,9 +216,14 @@ async function capturePlatform(browser, platform) {
   // 1. Welcome screen
   await shoot(page, outDir, 'welcome.png');
 
-  // 2. Bricks Library (Browse + Fetch & Import)
+  // 2. App Settings
   await ensureMenuOpen(page, isMobile);
-  await page.locator('#menuBricksLibBtn').click();
+  await page.locator('#menuSettingsBtn').click();
+  await page.locator('#settingsModal').waitFor({ state: 'visible' });
+  await shoot(page, outDir, 'settings.png');
+
+  // 3. Bricks Library (Browse + Fetch & Import) launched from Settings
+  await page.locator('#btnSettingsBricksLib').click();
   await page.locator('#bricksLibraryModal').waitFor({ state: 'visible' });
   const builtInFilter = page.locator('#bricksLibraryModal button').filter({ hasText: /^Built-in/i }).first();
   if (await builtInFilter.isVisible()) await builtInFilter.click();
@@ -237,21 +245,21 @@ async function capturePlatform(browser, platform) {
   await page.locator('#btnCloseBricksLib').click();
   await page.locator('#bricksLibraryModal').waitFor({ state: 'hidden' });
 
-  // 3. App Settings
-  await ensureMenuOpen(page, isMobile);
-  await page.locator('#menuSettingsBtn').click();
-  await page.locator('#settingsModal').waitFor({ state: 'visible' });
-  await shoot(page, outDir, 'settings.png');
-  await page.locator('#btnCloseSettings').click();
-  await page.locator('#settingsModal').waitFor({ state: 'hidden' });
-
-  // 4. Keyboard Shortcuts
-  await ensureMenuOpen(page, isMobile);
-  await page.locator('#menuShortcutsBtn').click();
+  // 4. Keyboard Shortcuts launched from Settings
+  if (!(await page.locator('#settingsModal').isVisible())) {
+    await ensureMenuOpen(page, isMobile);
+    await page.locator('#menuSettingsBtn').click();
+    await page.locator('#settingsModal').waitFor({ state: 'visible' });
+  }
+  await page.locator('#btnSettingsShortcuts').click();
   await page.locator('#shortcutsModal').waitFor({ state: 'visible' });
   await shoot(page, outDir, 'keyboard-shortcuts.png');
   await page.locator('#btnCloseShortcuts').click();
   await page.locator('#shortcutsModal').waitFor({ state: 'hidden' });
+  if (await page.locator('#settingsModal').isVisible()) {
+    await page.locator('#btnCloseSettings').click();
+    await page.locator('#settingsModal').waitFor({ state: 'hidden' });
+  }
 
   // 5. Missing Parts modal
   await closeMenuOnMobile(page, isMobile);
@@ -304,22 +312,23 @@ async function capturePlatform(browser, platform) {
   // 8. Front Cover Page
   await shoot(page, outDir, 'cover-page.png');
 
-  // 9. Front Cover Camera Mode
-  const coverCamBtn = page.locator('#modePill [data-mode="camera"]');
-  if (await coverCamBtn.isVisible()) {
-    await coverCamBtn.click();
-    await page.locator('#contextOverlay').waitFor({ state: 'visible' });
+  // 9. Front Cover 3D Model Selected (Direct Camera)
+  const coverHeroPick = page.locator('#pageFrame [data-hero-pick="true"]').first();
+  if (await coverHeroPick.isVisible()) {
+    await coverHeroPick.click();
+    await page.waitForTimeout(450);
     await shoot(page, outDir, 'cover-camera-mode.png');
   }
 
-  // 10. Front Cover Page Mode
-  const coverPageBtn = page.locator('#modePill [data-mode="page"]');
-  if (await coverPageBtn.isVisible()) {
-    await coverPageBtn.click();
-    await page.locator('#contextOverlay').waitFor({ state: 'visible' });
-    await shoot(page, outDir, 'cover-page-mode.png');
-  }
-  await page.locator('#modePill [data-mode="pan"]').click();
+  // 10. Front Cover Customization Menu (⋯)
+  await page.locator('#btnContextMenu').click();
+  await page.locator('#contextOverflowMenu').waitFor({ state: 'visible' });
+  await page.waitForTimeout(250);
+  await shoot(page, outDir, 'cover-page-mode.png');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
 
   // Navigate to a rich mid-build step page (page ~4 or 5)
   for (let i = 0; i < 5; i++) {
@@ -339,30 +348,29 @@ async function capturePlatform(browser, platform) {
   }
   await page.waitForTimeout(700);
 
-  // 11. Step Page (Pan mode)
+  // 11. Step Page (Default Pan & Zoom)
   await shoot(page, outDir, 'step-page.png');
 
-  // 12. Step Mode (Camera tab)
-  await page.locator('#modePill [data-mode="step"]').click();
-  await page.locator('#contextOverlay').waitFor({ state: 'visible' });
-  await shoot(page, outDir, 'step-mode.png');
-
-  // 13. Step Mode (Layout tab)
-  const stepLayoutTab = page.locator('#contextOverlay button').filter({ hasText: /^Layout$/i }).first();
-  if (await stepLayoutTab.isVisible()) {
-    await stepLayoutTab.click();
-    await shoot(page, outDir, 'step-mode-layout.png');
-    const stepCamTab = page.locator('#contextOverlay button').filter({ hasText: /^Camera$/i }).first();
-    if (await stepCamTab.isVisible()) await stepCamTab.click();
+  // 12. Step Selected (Live 3D Camera)
+  const firstStepSlot = page.locator('#pageFrame .step-slot').first();
+  if (await firstStepSlot.isVisible()) {
+    const slotBox = await firstStepSlot.boundingBox();
+    const clickPos = slotBox
+      ? { x: Math.max(8, Math.min(20, slotBox.width * 0.1)), y: Math.max(24, slotBox.height - 16) }
+      : { x: 16, y: 120 };
+    await firstStepSlot.click({ position: clickPos });
+    await page.waitForTimeout(450);
+    await shoot(page, outDir, 'step-mode.png');
   }
+
+  // 13. Step Contextual Overflow Menu (⋯)
+  await page.locator('#btnContextMenu').click();
+  await page.locator('#contextOverflowMenu').waitFor({ state: 'visible' });
+  await page.waitForTimeout(250);
+  await shoot(page, outDir, 'step-mode-layout.png');
 
   // 14. Apply Camera to Steps dialog
-  const moreBtn = page.locator('#contextOverlay button').filter({ hasText: /^More/i }).first();
-  if (await moreBtn.isVisible()) {
-    await moreBtn.click();
-    await page.waitForTimeout(250);
-  }
-  const applyCameraBtn = page.locator('#btnApplyAngleRange');
+  const applyCameraBtn = page.locator('#menuApplyAngleBtn');
   if (await applyCameraBtn.isVisible()) {
     await applyCameraBtn.click();
     await page.locator('#applyAngleModal').waitFor({ state: 'visible' });
@@ -370,13 +378,19 @@ async function capturePlatform(browser, platform) {
     await shoot(page, outDir, 'apply-camera-range.png');
     await page.locator('#btnCancelApplyAngle').click();
     await page.locator('#applyAngleModal').waitFor({ state: 'hidden' });
+  } else {
+    await page.keyboard.press('Escape');
   }
 
-  // 15. Parts Mode
-  await page.locator('#modePill [data-mode="parts"]').click();
-  await page.locator('#contextOverlay').waitFor({ state: 'visible' });
-  await shoot(page, outDir, 'parts-mode.png');
-  await page.locator('#modePill [data-mode="pan"]').click();
+  // 15. Selected Parts (tap a PLI chip directly)
+  const firstPliChip = page.locator('#pageFrame .pli-chip').first();
+  if (await firstPliChip.isVisible()) {
+    await firstPliChip.click();
+    await page.waitForTimeout(450);
+    await shoot(page, outDir, 'parts-mode.png');
+  }
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
 
   // 16. Pages & Steps Overview
   await page.locator('#btnPageOverview').click();
@@ -406,8 +420,8 @@ async function capturePlatform(browser, platform) {
   await page.locator('#pageSetupModal').waitFor({ state: 'hidden' });
 
   // 19. Parts List Setup
-  await ensureMenuOpen(page, isMobile);
-  await page.locator('#menuBomSetupBtn').click();
+  await closeMenuOnMobile(page, isMobile);
+  await page.keyboard.press('l');
   await page.locator('#bomSetupModal').waitFor({ state: 'visible' });
   await shoot(page, outDir, 'parts-list-setup.png');
   await page.locator('#btnCloseBomSetup').click();
@@ -418,7 +432,7 @@ async function capturePlatform(browser, platform) {
   await page.locator('#btnHeaderExport').click();
   await page.locator('#exportModal').waitFor({ state: 'visible' });
   await shoot(page, outDir, 'export-modal.png');
-  await page.locator('#btnCloseExport').click();
+  await page.keyboard.press('Escape');
   await page.locator('#exportModal').waitFor({ state: 'hidden' });
 
   await ctx.close();
@@ -443,6 +457,7 @@ async function main() {
         '--enable-webgl',
         '--ignore-gpu-blocklist',
         '--disable-dev-shm-usage',
+        '--font-render-hinting=none',
       ],
     });
     try {

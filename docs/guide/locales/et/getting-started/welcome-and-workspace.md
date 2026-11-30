@@ -31,7 +31,7 @@ Kui mudel on loodud, täidab renderdatud juhendileht ekraani keskosa ning äärt
 
 ### 1. Ahendatav külgmenüü (`M`)
 
-- Töölaual (`>= 1024 px`) on see avatud ja dokitud ilma juhendilehte katmata; klõpsa ülal vasakul menüüikooni (või vajuta `M`), et seda igal ajal ahendada või laiendada.
+- Töölaual on see avatud ja dokitud ilma juhendilehte katmata; klõpsa ülal vasakul menüüikooni (või vajuta `M`), et seda igal ajal ahendada või laiendada.
 - Kuvab aktiivse mudeli kokkuvõtte (**osad**, **sammud**, **lehed** ja **Sulge mudel**), failitoimingud (**Impordi mudel või projekt…**, **Ekspordi projekt (.biw)** ning hoiatuste korral **Mudeli probleemid**), **Lehe ja ekspordi** otseteed, **Sammude loomise**, **Klotside kogu**, **Kiirklahvid** ja **Seaded**.
 
 ### 2. Ülemine parem toiminguriba

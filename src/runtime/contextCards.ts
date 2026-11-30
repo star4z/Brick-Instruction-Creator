@@ -16,6 +16,7 @@ import { getApplyCameraDestructiveNotice, getPartsMoveStepDestructiveNotice, has
 import { createDefaultCompleteMeta, createDefaultCoverMeta, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
 import { formatAbsRange, formatDualStepLabel, formatStepRangeSpans, getAbsStepNum, getChapterAbsRange, getSectionAbsRange, stepSetToRangeSpans } from '../engine/stepNumbering';
 import { clickStepInSelection, computeDragRangeSelection, createStepRangeSelection, resolveDragRangeAction, setStepRangeSelectionSpan } from '../engine/stepRangeSelection';
+import { formatDesktopGestureModifierLabel } from '../engine/appSettings';
 
 
 export function createContextCards(deps: Record<string, any>) {
@@ -253,7 +254,15 @@ function setContextMenuOpen(open: boolean) {
 function openNavHelpModal() {
   setContextMenuOpen(false);
   const modal: any = document.getElementById('navHelpModal');
-  if (modal) modal.classList.remove('hidden');
+  if (modal) {
+    const settings = deps.getAppSettings?.();
+    const isMac = Boolean(deps.isMacPlatform);
+    const pinchLabel = formatDesktopGestureModifierLabel(settings?.desktopPinchDragModifier || 'alt', isMac);
+    const twoFingerLabel = formatDesktopGestureModifierLabel(settings?.desktopTwoFingerDragModifier || 'shift', isMac);
+    modal.querySelectorAll('[data-nav-pinch-mod]').forEach((el: any) => { el.textContent = pinchLabel; });
+    modal.querySelectorAll('[data-nav-two-finger-mod]').forEach((el: any) => { el.textContent = twoFingerLabel; });
+    modal.classList.remove('hidden');
+  }
 }
 
 function closeNavHelpModal() {

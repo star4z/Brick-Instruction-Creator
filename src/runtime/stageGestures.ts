@@ -5,14 +5,18 @@
 import { createQuickPinchTracker, recordQuickPinchSample, shouldTriggerQuickPinchFit } from '../engine/stageGestures';
 import { isBlankStageClickTarget, shouldResetModeOnBlankStageClick } from '../engine/stepToolbar';
 import { getDocumentLinkConfirmDialog } from '../engine/destructiveActions';
+import { matchesDesktopGestureModifier } from '../engine/appSettings';
 
 
 export interface StageGesturesDeps {
   animateResetZoom: () => void;
   applyStageTransform: () => void;
   cancelStageZoomAnimation: () => void;
+  getAppSettings?: () => any;
   getStageOrigin: () => any;
+  isMacPlatform?: boolean;
   isPanGestureEnabled: () => boolean;
+  isSpaceKeyDown?: () => boolean;
   openConfirmActionDialog: (spec: any) => Promise<boolean>;
   setZoom: (...args: any[]) => void;
   state: any;
@@ -33,6 +37,15 @@ export function initStageGestures(deps: StageGesturesDeps): void {
     state,
     switchStudioMode,
   } = deps;
+  const isMac = Boolean(deps.isMacPlatform);
+  const isPinchModifierActive = (e: any) => {
+    const mod = deps.getAppSettings?.()?.desktopPinchDragModifier || 'alt';
+    return matchesDesktopGestureModifier(mod, e, Boolean(deps.isSpaceKeyDown?.()), isMac);
+  };
+  const isTwoFingerModifierActive = (e: any) => {
+    const mod = deps.getAppSettings?.()?.desktopTwoFingerDragModifier || 'shift';
+    return matchesDesktopGestureModifier(mod, e, Boolean(deps.isSpaceKeyDown?.()), isMac);
+  };
 // 10. STAGE GESTURES (Zero-Jitter Native Touch Pinch/Pan + Focal Wheel Zoom)
 // =========================================================================
 (function setupStageGestures() {
@@ -176,18 +189,25 @@ export function initStageGestures(deps: StageGesturesDeps): void {
   stage.addEventListener('touchend', endTouch, { passive: true });
   stage.addEventListener('touchcancel', endTouch, { passive: true });
 
-  // Desktop mouse drag panning (default page view or when parts/partsBox selected)
+  // Desktop mouse drag panning & configurable modifier+drag pinch-zoom
   let mouseDragging = false;
+  let mouseDragKind: 'pan' | 'pinch-zoom' = 'pan';
   let mousePanMoved = false;
   stage.addEventListener('mousedown', (e: any) => {
-    if (!state.model || !isPanGestureEnabled() || e.button !== 0) return;
+    if (!state.model || e.button !== 0) return;
     if (e.target?.closest?.('a[href]')) return;
     if (isDirectInteractiveTarget(e.target)) return;
+    const wantPinchZoom = isPinchModifierActive(e);
+    const wantTwoFingerPan = isTwoFingerModifierActive(e);
+    if (!wantPinchZoom && !wantTwoFingerPan && !isPanGestureEnabled()) return;
     cancelStageZoomAnimation();
     mouseDragging = true;
+    mouseDragKind = wantPinchZoom ? 'pinch-zoom' : 'pan';
     mousePanMoved = false;
+    startZoom = state.zoom;
     startPanX = state.panX; startPanY = state.panY;
     startX = e.clientX; startY = e.clientY;
+    if (wantPinchZoom) e.preventDefault();
   });
   window.addEventListener('mousemove', (e: any) => {
     if (!mouseDragging) return;
@@ -199,9 +219,19 @@ export function initStageGestures(deps: StageGesturesDeps): void {
       stage.classList.add('is-panning');
       window.getSelection?.()?.removeAllRanges?.();
     }
-    state.panX = startPanX + dx;
-    state.panY = startPanY + dy;
-    applyStageTransform();
+    if (mouseDragKind === 'pinch-zoom') {
+      const nextZoom = Math.max(0.45, Math.min(4.5, startZoom * Math.exp(-dy * 0.006)));
+      const { cx, cy } = getStageOrigin();
+      const ratio = nextZoom / startZoom;
+      state.zoom = nextZoom;
+      state.panX = (startX - cx) - ((startX - cx) - startPanX) * ratio;
+      state.panY = (startY - cy) - ((startY - cy) - startPanY) * ratio;
+      applyStageTransform();
+    } else {
+      state.panX = startPanX + dx;
+      state.panY = startPanY + dy;
+      applyStageTransform();
+    }
   });
   window.addEventListener('mouseup', () => {
     if (mousePanMoved) {
@@ -210,6 +240,15 @@ export function initStageGestures(deps: StageGesturesDeps): void {
     }
     mouseDragging = false;
     mousePanMoved = false;
+  });
+
+  // Desktop double-click on stage resets page zoom to 100% fit (matches mobile double-tap / quick pinch-in)
+  stage.addEventListener('dblclick', (e: any) => {
+    if (!state.model || state.selectionKind !== 'none') return;
+    if (e.target?.closest?.('a[href], button, input, select, textarea')) return;
+    if (isDirectInteractiveTarget(e.target)) return;
+    e.preventDefault();
+    animateResetZoom();
   });
 
   // Suppress synthetic click immediately following a drag-pan so panning never accidentally selects

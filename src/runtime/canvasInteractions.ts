@@ -23,12 +23,14 @@ import { isDarkHexColor, sanitizePlacementArrowStyle, toHexColor } from '../them
 import { clampCoverElevation, clampCoverZoom, computeCameraBasis } from '../cover/coverLayout';
 import { getRotationCueDisplay } from '../engine/wordlessMode';
 import { computeRotationBadgeMetrics, computeRotationBadgePlacement } from '../engine/rotationBadgeLayout';
+import { matchesDesktopGestureModifier } from '../engine/appSettings';
 import { projectWorldToNdc } from './math3d';
 
 
 export interface CanvasInteractionsDeps {
   buildMeshBuffers: (...args: any[]) => any;
   computeWorldBox: (part: any) => any;
+  getAppSettings?: () => any;
   getCurrentCoverHeroInfo: () => any;
   getCurrentSlotRenderInfo: () => any;
   deviceGpuBudget: any;
@@ -39,6 +41,8 @@ export interface CanvasInteractionsDeps {
   getRenderNewPartsForStep: (...args: any[]) => any;
   getStepCamera: (...args: any[]) => any;
   getStudioPhotoEngine: () => any;
+  isMacPlatform?: boolean;
+  isSpaceKeyDown?: () => boolean;
   overviewThumbCache: any;
   pushUndo: (...args: any[]) => void;
   renderAll: (...args: any[]) => void;
@@ -73,6 +77,15 @@ export function createCanvasInteractions(deps: CanvasInteractionsDeps) {
   } = deps;
   const getCoverInfo = () => deps.getCurrentCoverHeroInfo();
   const getSlotInfo = () => deps.getCurrentSlotRenderInfo();
+  const isMac = Boolean(deps.isMacPlatform);
+  const isTwoFingerModifierActive = (e: any) => {
+    const mod = deps.getAppSettings?.()?.desktopTwoFingerDragModifier || 'shift';
+    return matchesDesktopGestureModifier(mod, e, Boolean(deps.isSpaceKeyDown?.()), isMac);
+  };
+  const isPinchModifierActive = (e: any) => {
+    const mod = deps.getAppSettings?.()?.desktopPinchDragModifier || 'alt';
+    return matchesDesktopGestureModifier(mod, e, Boolean(deps.isSpaceKeyDown?.()), isMac);
+  };
 // 7. DIRECT CANVAS INTERACTIONS (Part Picking, Step Orbit, Notes Drag)
 // =========================================================================
 function positionStepRotationBadge(sid: any, sInfo: any, frame: any) {
@@ -337,7 +350,7 @@ function bindHeroCameraInteractions(page: any) {
   drawLiveHero(az, el, false);
 
   const activePointers = new Map<number, { x: number; y: number }>();
-  let gestureMode: 'none' | 'orbit' | 'pinch' = 'none';
+  let gestureMode: 'none' | 'orbit' | 'pinch' | 'pinch-drag' = 'none';
   let moved = false;
   let orbited = false;
   let pushedUndo = false;
@@ -362,7 +375,8 @@ function bindHeroCameraInteractions(page: any) {
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { liveCanvas.setPointerCapture(e.pointerId); } catch (_: any) {}
     if (activePointers.size === 1) {
-      gestureMode = 'orbit';
+      const isDesktopPinchZoom = e.pointerType === 'mouse' && isPinchModifierActive(e);
+      gestureMode = isDesktopPinchZoom ? 'pinch-drag' : 'orbit';
       moved = false;
       orbited = false;
       pushedUndo = false;
@@ -371,6 +385,7 @@ function bindHeroCameraInteractions(page: any) {
       const curMeta = getHeroMeta();
       rawAz = curMeta?.az ?? az;
       rawEl = curMeta?.el ?? el;
+      pinchStartZoom = clampCoverZoom(curMeta?.zoom ?? 1.0);
     } else if (activePointers.size === 2) {
       gestureMode = 'pinch';
       const pts = Array.from(activePointers.values());
@@ -390,6 +405,19 @@ function bindHeroCameraInteractions(page: any) {
       if (!pushedUndo) { pushUndo(); pushedUndo = true; }
       moved = true;
       const nextZoom = clampCoverZoom(pinchStartZoom * (dist / pinchStartDist));
+      const curMeta = getHeroMeta();
+      if (curMeta) curMeta.zoom = nextZoom;
+      info.zoom = nextZoom;
+      scheduleDraw(true);
+      return;
+    }
+
+    if (gestureMode === 'pinch-drag' && activePointers.size === 1) {
+      const dyTotal = e.clientY - startY;
+      if (!moved && Math.hypot(e.clientX - startX, dyTotal) < 2) return;
+      if (!pushedUndo) { pushUndo(); pushedUndo = true; }
+      moved = true;
+      const nextZoom = clampCoverZoom(pinchStartZoom * Math.exp(-dyTotal * 0.006));
       const curMeta = getHeroMeta();
       if (curMeta) curMeta.zoom = nextZoom;
       info.zoom = nextZoom;
@@ -780,7 +808,7 @@ function bindStepPageInteractions(page: any) {
       drawLiveStep(az, el, modelScale, camPanX, camPanY, false);
 
       const activePointers = new Map<number, { x: number; y: number }>();
-      let gestureMode: 'none' | 'orbit' | 'pan' | 'two-finger' | 'part-move' | 'part-depth' | 'part-two-finger' = 'none';
+      let gestureMode: 'none' | 'orbit' | 'pan' | 'pinch-drag' | 'two-finger' | 'part-move' | 'part-depth' | 'part-tilt' | 'part-two-finger' = 'none';
       let moved = false;
       let orbited = false;
       let pushedUndo = false;
@@ -936,8 +964,9 @@ function bindStepPageInteractions(page: any) {
         try { liveCanvas.setPointerCapture(e.pointerId); } catch (_: any) {}
         if (isLivePartsManipulation) {
           if (activePointers.size === 1) {
-            const isDepthDrag = e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || e.shiftKey);
-            gestureMode = isDepthDrag ? 'part-depth' : 'part-move';
+            const isTiltDrag = e.pointerType === 'mouse' && isPinchModifierActive(e);
+            const isDepthDrag = e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || isTwoFingerModifierActive(e));
+            gestureMode = isTiltDrag ? 'part-tilt' : (isDepthDrag ? 'part-depth' : 'part-move');
             moved = false;
             pushedUndo = false;
             startX = lx = e.clientX;
@@ -954,8 +983,9 @@ function bindStepPageInteractions(page: any) {
           return;
         }
         if (activePointers.size === 1) {
-          const isDesktopPan = e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || e.shiftKey);
-          gestureMode = isDesktopPan ? 'pan' : 'orbit';
+          const isDesktopZoom = e.pointerType === 'mouse' && isPinchModifierActive(e);
+          const isDesktopPan = e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || isTwoFingerModifierActive(e));
+          gestureMode = isDesktopZoom ? 'pinch-drag' : (isDesktopPan ? 'pan' : 'orbit');
           moved = false;
           orbited = false;
           pushedUndo = false;
@@ -963,6 +993,7 @@ function bindStepPageInteractions(page: any) {
           startY = ly = e.clientY;
           rawAz = az;
           rawEl = el;
+          pinchStartScale = modelScale;
         } else if (activePointers.size === 2) {
           gestureMode = 'two-finger';
           const pts = Array.from(activePointers.values());
@@ -1018,7 +1049,14 @@ function bindStepPageInteractions(page: any) {
           if (!moved && Math.hypot(e.clientX - startX, e.clientY - startY) < 3) return;
           if (!pushedUndo) { pushUndo(); pushedUndo = true; }
           moved = true;
-          if (gestureMode === 'part-depth') {
+          if (gestureMode === 'part-tilt') {
+            const rawTiltDelta = (e.clientX - startX) * 0.55;
+            const baseTilt = primaryDragStartOffset?.tilt || 0;
+            const tiltDelta = snapEnabled
+              ? snapPartTiltDeg(baseTilt + rawTiltDelta, 15) - baseTilt
+              : rawTiltDelta;
+            applyPartOffsetsFromStart(0, 0, 0, tiltDelta);
+          } else if (gestureMode === 'part-depth') {
             const depthRes = computeSnappedPartDepthDelta({
               depthLdu: -(e.clientY - startY) * lduPerPx,
               forward,
@@ -1073,7 +1111,10 @@ function bindStepPageInteractions(page: any) {
         if (!pushedUndo) { pushUndo(); pushedUndo = true; }
         moved = true;
 
-        if (gestureMode === 'pan') {
+        if (gestureMode === 'pinch-drag') {
+          const dyTotal = e.clientY - startY;
+          modelScale = clampStepModelScale(pinchStartScale * Math.exp(-dyTotal * 0.006));
+        } else if (gestureMode === 'pan') {
           const rect = liveCanvas.getBoundingClientRect();
           const cssW = Math.max(80, rect.width);
           const cssH = Math.max(80, rect.height);

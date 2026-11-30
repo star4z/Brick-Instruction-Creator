@@ -31,7 +31,7 @@ Po vygenerování modelu vyplní vykreslená stránka návodu střed obrazovky a
 
 ### 1. Sbalitelná boční nabídka (`M`)
 
-- Na počítači (`>= 1024 px`) je rozbalená a ukotvená bez překrývání stránky návodu; kliknutím na ikonu nabídky vlevo nahoře (nebo stisknutím `M`) ji můžete kdykoli sbalit nebo rozbalit.
+- Na počítači je rozbalená a ukotvená bez překrývání stránky návodu; kliknutím na ikonu nabídky vlevo nahoře (nebo stisknutím `M`) ji můžete kdykoli sbalit nebo rozbalit.
 - Zobrazuje přehled aktivního modelu (**dílky**, **kroky**, **stránky** a **Zavřít model**), akce se soubory (**Importovat model nebo projekt…**, **Exportovat projekt (.biw)** a **Problémy modelu**, pokud existují upozornění), zkratky **Stránka a export**, **Generování kroků**, **Knihovnu kostek**, **Klávesové zkratky** a **Nastavení**.
 
 ### 2. Horní pravá lišta akcí

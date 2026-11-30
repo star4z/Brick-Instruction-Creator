@@ -31,7 +31,7 @@ Una vez generado el modelo, la página renderizada del manual ocupa el centro co
 
 ### 1. Menú lateral plegable (`M`)
 
-- Expandido y acoplado en escritorio (`>= 1024 px`) sin superponerse a la página del manual; haz clic en el icono de menú arriba a la izquierda (o pulsa `M`) para plegarlo o expandirlo en cualquier momento.
+- Expandido y acoplado en escritorio sin superponerse a la página del manual; haz clic en el icono de menú arriba a la izquierda (o pulsa `M`) para plegarlo o expandirlo en cualquier momento.
 - Muestra el resumen del modelo activo (**piezas**, **pasos**, **páginas** y **Cerrar modelo**), acciones de archivo (**Importar modelo o proyecto…**, **Exportar proyecto (.biw)** y **Problemas del modelo** cuando haya advertencias), accesos directos de **Página y exportación**, **Generación de pasos**, **Biblioteca de ladrillos**, **Atajos de teclado** y **Ajustes**.
 
 ### 2. Barra superior derecha de acciones

@@ -31,7 +31,7 @@ Sobald ein Modell generiert wurde, füllt die gerenderte Anleitungsseite die Mit
 
 ### 1. Einklappbares Seitenmenü (`M`)
 
-- Auf dem Desktop (`>= 1024 px`) ausgeklappt und angedockt, ohne die Anleitungsseite zu überdecken; klicke oben links auf das Menüsymbol (oder drücke `M`), um es jederzeit ein- oder auszuklappen.
+- Auf dem Desktop ausgeklappt und angedockt, ohne die Anleitungsseite zu überdecken; klicke oben links auf das Menüsymbol (oder drücke `M`), um es jederzeit ein- oder auszuklappen.
 - Zeigt die Zusammenfassung des aktiven Modells (**Teile**, **Schritte**, **Seiten** und **Modell schließen**), Dateiaktionen (**Modell oder Projekt importieren…**, **Projekt exportieren (.biw)** sowie **Modellprobleme** bei vorhandenen Warnungen), Schnellzugriffe für **Seite & Export**, **Schritterstellung**, **Steinebibliothek**, **Tastaturkürzel** und **Einstellungen**.
 
 ### 2. Aktionsleiste oben rechts

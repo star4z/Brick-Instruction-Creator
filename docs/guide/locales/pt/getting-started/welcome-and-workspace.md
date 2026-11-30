@@ -31,7 +31,7 @@ Assim que um modelo é gerado, a página do manual renderizada ocupa o centro do
 
 ### 1. Menu lateral recolhível (`M`)
 
-- Expandido e fixo em computador (`>= 1024 px`) sem sobrepor a página do manual; clique no ícone de menu no canto superior esquerdo (ou prima `M`) para recolher ou expandir em qualquer momento.
+- Expandido e fixo em computador sem sobrepor a página do manual; clique no ícone de menu no canto superior esquerdo (ou prima `M`) para recolher ou expandir em qualquer momento.
 - Mostra o resumo do modelo ativo (**peças**, **passos**, **páginas** e **Fechar modelo**), ações de ficheiro (**Importar modelo ou projeto…**, **Exportar projeto (.biw)** e **Problemas do modelo** quando existem avisos), atalhos de **Página e exportação**, **Geração de passos**, **Biblioteca de peças**, **Atalhos de teclado** e **Definições**.
 
 ### 2. Barra de ações superior direita

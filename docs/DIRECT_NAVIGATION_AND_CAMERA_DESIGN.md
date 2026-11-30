@@ -8,8 +8,8 @@ Brick Instruction Works uses a **direct tap-to-select** navigation model across 
 
 ### 1. Default State — Page Pan & Zoom (`selectionKind = 'none'`)
 - **Drag** (1-finger touch or mouse drag) pans the full manual page.
-- **Pinch** (2-finger touch) or **mouse wheel** zooms the full manual page.
-- **Quick Pinch to Fit** or **double-tap** animates the page back to 100% centered fit.
+- **Pinch** (2-finger touch), **configurable Pinch/Twist key + mouse drag** (default `Alt+drag` / `⌥+drag`), or **mouse wheel** zooms the full manual page around the pointer focal point.
+- **Quick Pinch to Fit**, **double-tap**, or **double-click** animates the page back to 100% centered fit.
 - **Tap blank space outside the page** or press `Esc` to clear any active selection and return to Page Pan & Zoom.
 
 ### 2. Tap-to-Select Targets
@@ -18,21 +18,24 @@ Brick Instruction Works uses a **direct tap-to-select** navigation model across 
   - Tapping additional parts adds/toggles them in the multi-part selection.
   - Activates live 3D piece manipulation directly on `#liveRotateCanvas`:
     - **1-finger drag** (or left-click drag): Moves selected piece(s) smoothly along the camera screen plane.
-    - **2-finger drag / twist** (or Shift/right-drag & mouse wheel): Moves selected piece(s) in depth and adjusts tilt.
+    - **2-finger drag** (or configurable **2-Finger Drag key + mouse drag**, default `Shift+drag`, or right/middle-drag): Moves selected piece(s) in depth.
+    - **2-finger twist** (or configurable **Pinch/Twist key + mouse drag**, default `Alt+drag` / `⌥+drag`, or mouse wheel): Adjusts part tilt.
     - **Snap on release**: When **Snap** is on, releasing snaps position offsets to 1-stud (20 LDU) increments and tilt to 15° increments.
   - Additional precision nudges, arrow toggle, split step, move to step, and make submodel live at the top of the **`⋯`** dropdown menu (no bottom sheet).
 - **Step** (tapped inside a step slot, away from new parts):
   - Enters `step` selection (`Step N selected`), strongly fades pieces from earlier steps (`fadeOpacity ≤ 0.22`) so the active step stands out clearly, and activates live 3D camera manipulation directly on `#liveRotateCanvas`:
     - **1-finger drag** (or left-click drag): Orbits freely; when **Snap** is on, releasing snaps to the nearest Top/Bottom elevation and nearest standard 90° isometric rotation (`38°`, `142°`, `218°`, `322°`).
-    - **2-finger pinch** (or mouse wheel over the step): Zooms 3D step model (`modelScale`).
-    - **2-finger drag** (or Shift+drag / right-drag / middle-drag): Pans 3D step camera (`camPanX`, `camPanY`).
+    - **2-finger pinch** (or configurable **Pinch/Twist key + mouse drag**, default `Alt+drag` / `⌥+drag`, or mouse wheel over the step): Zooms 3D step model (`modelScale`).
+    - **2-finger drag** (or configurable **2-Finger Drag key + mouse drag**, default `Shift+drag`, or right/middle-drag): Pans 3D step camera (`camPanX`, `camPanY`).
 - **Parts Box** (tapped on the Parts Box container outside individual part chips):
   - Highlights the Parts Box (`Parts Box selected`) so its size can be adjusted in `⋯` or reset with **Reset**.
 - **Note / Image Callout** (tapped directly on a step):
   - Highlights the note (`Note selected`) and enables direct 1-finger/mouse dragging to reposition it.
   - Opening `⋯` surfaces **Edit Note…** at the top, opening `#stepNoteDialogModal` with text editing, image import/removal, corner placement, scale, and delete.
-- **Cover / Build Complete 3D Hero Model** (tapped directly on the hero render):
-  - Enters `hero` selection (`Cover selected` / `Model selected`) for live 1-finger orbit (with snap-on-release) and 2-finger pinch / mouse-wheel zoom.
+- **Cover / Build Complete 3D Model** (tapped directly on the render):
+  - Enters `hero` selection (`Cover selected` / `Model selected`) for live 1-finger/left-drag orbit (with snap-on-release) and 2-finger pinch / configurable **Pinch/Twist key + mouse drag** / mouse-wheel zoom.
+
+> **Configurable Desktop Modifier Keys**: Both desktop mouse+key gesture modifiers (**2-Finger Drag Key**, default `Shift`; and **Pinch / Twist Key**, default `Alt` / `⌥ Option`) are configurable in **Settings → Editor & Workspace** (`Shift`, `Alt`/`⌥ Option`, `Ctrl`/`⌘ Cmd`, or `Space`), automatically swapping if assigned the same key, and reflected live in `#navHelpModal`.
 
 ### 3. Top Contextual Bar (`#selectionBar`)
 Positioned cleanly below the main header row so it never collides with the Menu button or Undo/Redo/Style/Export pills:
