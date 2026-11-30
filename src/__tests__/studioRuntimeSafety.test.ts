@@ -393,7 +393,6 @@ describe('studioRuntime safety checks', () => {
 
     for (const fnName of [
       'getApplyCameraDestructiveNotice(',
-      'getWordlessToggleDestructiveNotice(',
       'getPartsMoveStepDestructiveNotice(',
       'getStepGenerationDestructiveNotice(',
       'getStepRegenerationPageBreakDialog(',

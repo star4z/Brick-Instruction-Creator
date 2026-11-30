@@ -22,6 +22,55 @@ const GUIDE_SRC = path.join(ROOT, 'docs', 'guide');
 const IMG_SRC = path.join(ROOT, 'docs', 'images', 'guide');
 const GUIDE_OUT = path.join(ROOT, 'dist', 'guide');
 
+const LOCALES_DIR = path.join(ROOT, 'src', 'i18n', 'locales');
+
+const GUIDE_LANGUAGES = [
+  { code: 'en', nativeName: 'English', dir: 'ltr' },
+  { code: 'da', nativeName: 'Dansk', dir: 'ltr' },
+  { code: 'de', nativeName: 'Deutsch', dir: 'ltr' },
+  { code: 'es', nativeName: 'Español', dir: 'ltr' },
+  { code: 'fr', nativeName: 'Français', dir: 'ltr' },
+  { code: 'it', nativeName: 'Italiano', dir: 'ltr' },
+  { code: 'nl', nativeName: 'Nederlands', dir: 'ltr' },
+  { code: 'pt', nativeName: 'Português', dir: 'ltr' },
+  { code: 'sv', nativeName: 'Svenska', dir: 'ltr' },
+  { code: 'nb', nativeName: 'Norsk bokmål', dir: 'ltr' },
+  { code: 'fi', nativeName: 'Suomi', dir: 'ltr' },
+  { code: 'pl', nativeName: 'Polski', dir: 'ltr' },
+  { code: 'cs', nativeName: 'Čeština', dir: 'ltr' },
+  { code: 'sk', nativeName: 'Slovenčina', dir: 'ltr' },
+  { code: 'hu', nativeName: 'Magyar', dir: 'ltr' },
+  { code: 'ro', nativeName: 'Română', dir: 'ltr' },
+  { code: 'el', nativeName: 'Ελληνικά', dir: 'ltr' },
+  { code: 'tr', nativeName: 'Türkçe', dir: 'ltr' },
+  { code: 'ru', nativeName: 'Русский', dir: 'ltr' },
+  { code: 'uk', nativeName: 'Українська', dir: 'ltr' },
+  { code: 'et', nativeName: 'Eesti', dir: 'ltr' },
+  { code: 'lv', nativeName: 'Latviešu', dir: 'ltr' },
+  { code: 'lt', nativeName: 'Lietuvių', dir: 'ltr' },
+  { code: 'ja', nativeName: '日本語', dir: 'ltr' },
+  { code: 'ko', nativeName: '한국어', dir: 'ltr' },
+  { code: 'zh-CN', nativeName: '简体中文', dir: 'ltr' },
+  { code: 'zh-TW', nativeName: '繁體中文', dir: 'ltr' },
+  { code: 'id', nativeName: 'Bahasa Indonesia', dir: 'ltr' },
+  { code: 'ar', nativeName: 'العربية', dir: 'rtl' },
+];
+
+function loadLocaleDict(code) {
+  if (code === 'en') return null;
+  const p = path.join(LOCALES_DIR, `${code}.json`);
+  if (!fs.existsSync(p)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(p, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function tr(dict, text) {
+  return (dict && dict[text]) || text;
+}
+
 const NAV_SECTIONS = [
   {
     title: 'Getting Started',
@@ -85,12 +134,17 @@ function slugifyHeading(text) {
     .replace(/\s+/g, '-');
 }
 
+let activeSharedAssetsPrefix = './';
+
 function rewriteLinkTarget(href, isSubpage) {
   if (/^(https?:\/\/|mailto:|#)/i.test(href)) return href;
   const [rawPath, hash] = href.split('#');
   let out = rawPath;
-  // Rewrite guide image paths from docs/images/guide/... -> images/...
-  out = out.replace(/^(?:\.\.\/)+images\/guide\//, isSubpage ? '../images/' : './images/');
+  // Rewrite guide image paths from docs/images/guide/... -> <activeSharedAssetsPrefix>images/...
+  out = out.replace(/^(?:\.\.\/)+images\/guide\//, `${activeSharedAssetsPrefix}images/`);
+  // Rewrite docs/guide/locales/<lang>/README.md links -> <lang>/index.html
+  out = out.replace(/^\.\/locales\/([^/]+)\/README\.md$/, './$1/index.html');
+  out = out.replace(/^\.\.\/\.\.\/README\.md$/, '../index.html');
   // Rewrite Markdown links to HTML
   if (out.endsWith('/README.md')) {
     out = out.slice(0, -'README.md'.length) + 'index.html';
@@ -342,41 +396,61 @@ function renderGuideMarkdown(rawMd, isSubpage) {
   return parts.join('\n');
 }
 
-function renderShell({ title, sectionTitle, slug, bodyHtml, prevItem, nextItem }) {
+function renderShell({
+  title,
+  sectionTitle,
+  slug,
+  bodyHtml,
+  prevItem,
+  nextItem,
+  lang = 'en',
+  dir = 'ltr',
+  dict = null,
+}) {
   const isSubpage = Boolean(slug);
+  const isNestedLocale = lang !== 'en';
   const rootPrefix = isSubpage ? '../' : './';
-  const appPrefix = isSubpage ? '../../' : '../';
+  const sharedAssetsPrefix = isNestedLocale ? (isSubpage ? '../../' : '../') : (isSubpage ? '../' : './');
+  const appPrefix = isNestedLocale ? (isSubpage ? '../../../' : '../../') : (isSubpage ? '../../' : '../');
 
   const navHtml = NAV_SECTIONS.map((sec) => {
     const links = sec.items
       .map((item) => {
         const href = `${rootPrefix}${item.slug}.html`;
         const active = item.slug === slug ? ' aria-current="page" class="nav-link active"' : ' class="nav-link"';
-        return `<li><a href="${href}"${active}>${escapeHtml(item.title)}</a></li>`;
+        return `<li><a href="${href}"${active}>${escapeHtml(tr(dict, item.title))}</a></li>`;
       })
       .join('');
-    return `<div class="nav-group"><div class="nav-group-title">${escapeHtml(sec.title)}</div><ul>${links}</ul></div>`;
+    return `<div class="nav-group"><div class="nav-group-title">${escapeHtml(tr(dict, sec.title))}</div><ul>${links}</ul></div>`;
+  }).join('');
+
+  const langOptionsHtml = GUIDE_LANGUAGES.map((l) => {
+    const targetPath = l.code === 'en'
+      ? `${sharedAssetsPrefix}${slug ? `${slug}.html` : 'index.html'}`
+      : `${sharedAssetsPrefix}${l.code}/${slug ? `${slug}.html` : 'index.html'}`;
+    const selected = l.code === lang ? ' selected' : '';
+    return `<option value="${escapeHtml(targetPath)}"${selected}>${escapeHtml(l.nativeName)}</option>`;
   }).join('');
 
   const breadcrumbHtml = isSubpage
-    ? `<nav class="breadcrumb" aria-label="Breadcrumb"><a href="${rootPrefix}index.html">User Guide</a> <span aria-hidden="true">›</span> <span>${escapeHtml(sectionTitle)}</span></nav>`
+    ? `<nav class="breadcrumb" aria-label="Breadcrumb"><a href="${rootPrefix}index.html">${escapeHtml(tr(dict, 'User Guide'))}</a> <span aria-hidden="true">›</span> <span>${escapeHtml(tr(dict, sectionTitle))}</span></nav>`
     : '';
 
   const pagerHtml =
     prevItem || nextItem
       ? `<nav class="pager" aria-label="Guide pagination">
-          ${prevItem ? `<a class="pager-link pager-prev" href="${rootPrefix}${prevItem.slug ? `${prevItem.slug}.html` : 'index.html'}"><span class="pager-dir">← Previous</span><span class="pager-title">${escapeHtml(prevItem.title)}</span></a>` : '<span></span>'}
-          ${nextItem ? `<a class="pager-link pager-next" href="${rootPrefix}${nextItem.slug}.html"><span class="pager-dir">Next →</span><span class="pager-title">${escapeHtml(nextItem.title)}</span></a>` : '<span></span>'}
+          ${prevItem ? `<a class="pager-link pager-prev" href="${rootPrefix}${prevItem.slug ? `${prevItem.slug}.html` : 'index.html'}"><span class="pager-dir">← ${escapeHtml(tr(dict, 'Previous'))}</span><span class="pager-title">${escapeHtml(tr(dict, prevItem.title))}</span></a>` : '<span></span>'}
+          ${nextItem ? `<a class="pager-link pager-next" href="${rootPrefix}${nextItem.slug}.html"><span class="pager-dir">${escapeHtml(tr(dict, 'Next'))} →</span><span class="pager-title">${escapeHtml(tr(dict, nextItem.title))}</span></a>` : '<span></span>'}
         </nav>`
       : '';
 
   return `<!DOCTYPE html>
-<html lang="en" data-platform="desktop">
+<html lang="${escapeHtml(lang)}" dir="${escapeHtml(dir)}" data-platform="desktop">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${escapeHtml(title)} — Brick Instruction Works User Guide</title>
-  <link rel="stylesheet" href="${rootPrefix}guide.css" />
+  <title>${escapeHtml(tr(dict, title))} — Brick Instruction Works ${escapeHtml(tr(dict, 'User Guide'))}</title>
+  <link rel="stylesheet" href="${sharedAssetsPrefix}guide.css" />
   <script>
     (function () {
       var KEY = 'biw_guide_platform_v1';
@@ -405,10 +479,11 @@ function renderShell({ title, sectionTitle, slug, bodyHtml, prevItem, nextItem }
       <a href="${rootPrefix}index.html" class="brand-link">
         <img src="${appPrefix}logo.svg" alt="" width="22" height="22" class="brand-logo" />
         <span class="brand-title">Brick Instruction Works</span>
-        <span class="brand-badge">Guide</span>
+        <span class="brand-badge">${escapeHtml(tr(dict, 'User Guide'))}</span>
       </a>
     </div>
     <div class="topbar-right">
+      <select id="guideLangSelect" class="lang-select" aria-label="${escapeHtml(tr(dict, 'Language'))}">${langOptionsHtml}</select>
       <div class="platform-switch" role="group" aria-label="Guide platform">
         <button type="button" class="platform-switch-btn" data-platform-set="desktop" aria-pressed="true">Desktop</button>
         <button type="button" class="platform-switch-btn" data-platform-set="mobile" aria-pressed="false">Mobile</button>
@@ -422,7 +497,7 @@ function renderShell({ title, sectionTitle, slug, bodyHtml, prevItem, nextItem }
   <div class="guide-shell">
     <aside id="guideSidebar" class="guide-sidebar" aria-label="Guide navigation">
       <div class="sidebar-inner">
-        <a href="${rootPrefix}index.html" class="nav-home${!isSubpage ? ' active' : ''}"${!isSubpage ? ' aria-current="page"' : ''}>User Guide Home</a>
+        <a href="${rootPrefix}index.html" class="nav-home${!isSubpage ? ' active' : ''}"${!isSubpage ? ' aria-current="page"' : ''}>${escapeHtml(tr(dict, 'User Guide'))}</a>
         ${navHtml}
       </div>
     </aside>
@@ -439,7 +514,7 @@ function renderShell({ title, sectionTitle, slug, bodyHtml, prevItem, nextItem }
     </main>
   </div>
 
-  <script src="${rootPrefix}guide.js"></script>
+  <script src="${sharedAssetsPrefix}guide.js"></script>
 </body>
 </html>
 `;
@@ -640,6 +715,19 @@ th { background: var(--surface-sunken); font-weight: 700; }
   .brand-title { display: none; }
   .open-app-btn { padding: 6px 10px; }
 }
+.lang-select {
+  height: 30px;
+  max-width: 140px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lang-select:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
 `;
 
 const GUIDE_JS = `(function () {
@@ -679,6 +767,14 @@ const GUIDE_JS = `(function () {
       el.textContent = resolvedAppUrl;
     }
   });
+
+  // Language switcher
+  var langSelect = document.getElementById('guideLangSelect');
+  if (langSelect) {
+    langSelect.addEventListener('change', function () {
+      if (langSelect.value) window.location.href = langSelect.value;
+    });
+  }
 
   // Initialize platform tabs from <html data-platform> set in <head>
   var initial = document.documentElement.getAttribute('data-platform') || 'desktop';
@@ -728,7 +824,7 @@ function main() {
   }
 
   // Build flat page order for Previous / Next navigation
-  const flatPages = [{ title: 'User Guide Home', slug: '', sectionTitle: '' }];
+  const flatPages = [{ title: 'User Guide', slug: '', sectionTitle: '' }];
   for (const sec of NAV_SECTIONS) {
     for (const item of sec.items) {
       flatPages.push({ ...item, sectionTitle: sec.title });
@@ -736,33 +832,49 @@ function main() {
   }
 
   let builtCount = 0;
-  for (let idx = 0; idx < flatPages.length; idx++) {
-    const page = flatPages[idx];
-    const srcPath = page.slug
-      ? path.join(GUIDE_SRC, `${page.slug}.md`)
-      : path.join(GUIDE_SRC, 'README.md');
-    if (!fs.existsSync(srcPath)) {
-      throw new Error(`Missing guide source file: ${path.relative(ROOT, srcPath)}`);
+  let builtLanguages = 0;
+
+  for (const langMeta of GUIDE_LANGUAGES) {
+    const isEn = langMeta.code === 'en';
+    const langSrcDir = isEn ? GUIDE_SRC : path.join(GUIDE_SRC, 'locales', langMeta.code);
+    if (!fs.existsSync(langSrcDir)) continue;
+    const langOutDir = isEn ? GUIDE_OUT : path.join(GUIDE_OUT, langMeta.code);
+    const dict = loadLocaleDict(langMeta.code);
+    builtLanguages++;
+
+    for (let idx = 0; idx < flatPages.length; idx++) {
+      const page = flatPages[idx];
+      const srcPath = page.slug
+        ? path.join(langSrcDir, `${page.slug}.md`)
+        : path.join(langSrcDir, 'README.md');
+      if (!fs.existsSync(srcPath)) {
+        throw new Error(`Missing guide source file: ${path.relative(ROOT, srcPath)}`);
+      }
+      const isSubpage = Boolean(page.slug);
+      activeSharedAssetsPrefix = isEn ? (isSubpage ? '../' : './') : (isSubpage ? '../../' : '../');
+      const rawMd = fs.readFileSync(srcPath, 'utf8');
+      const bodyHtml = renderGuideMarkdown(rawMd, isSubpage);
+      const html = renderShell({
+        title: page.title,
+        sectionTitle: page.sectionTitle,
+        slug: page.slug,
+        bodyHtml,
+        prevItem: idx > 0 ? flatPages[idx - 1] : null,
+        nextItem: idx < flatPages.length - 1 ? flatPages[idx + 1] : null,
+        lang: langMeta.code,
+        dir: langMeta.dir,
+        dict,
+      });
+      const outPath = page.slug
+        ? path.join(langOutDir, `${page.slug}.html`)
+        : path.join(langOutDir, 'index.html');
+      fs.mkdirSync(path.dirname(outPath), { recursive: true });
+      fs.writeFileSync(outPath, html, 'utf8');
+      builtCount++;
     }
-    const rawMd = fs.readFileSync(srcPath, 'utf8');
-    const bodyHtml = renderGuideMarkdown(rawMd, Boolean(page.slug));
-    const html = renderShell({
-      title: page.title,
-      sectionTitle: page.sectionTitle,
-      slug: page.slug,
-      bodyHtml,
-      prevItem: idx > 0 ? flatPages[idx - 1] : null,
-      nextItem: idx < flatPages.length - 1 ? flatPages[idx + 1] : null,
-    });
-    const outPath = page.slug
-      ? path.join(GUIDE_OUT, `${page.slug}.html`)
-      : path.join(GUIDE_OUT, 'index.html');
-    fs.mkdirSync(path.dirname(outPath), { recursive: true });
-    fs.writeFileSync(outPath, html, 'utf8');
-    builtCount++;
   }
 
-  console.log(`Built static User Guide: ${builtCount} HTML pages -> dist/guide/`);
+  console.log(`Built static User Guide: ${builtCount} HTML pages across ${builtLanguages} languages -> dist/guide/`);
 }
 
 main();

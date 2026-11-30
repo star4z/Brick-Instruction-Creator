@@ -2,6 +2,12 @@
 // Compiled & bundled locally by Vite for GitHub Pages and Neocities deployment.
 
 import { loadAppSettings, resolveInitialDesktopSideMenuExpanded } from './engine/appSettings';
+import {
+  getGuideUrlForLanguage,
+  setAppLanguage,
+  startDomTranslationObserver,
+  type AppLanguageCode,
+} from './i18n/index';
 import { compileDatEntry as compileLDrawDatEntry } from './engine/datCompiler';
 import { textureStore } from './engine/textureStore';
 import { getMenuIconErrorBadgeCount } from './engine/diagnosticsBadge';
@@ -1635,8 +1641,18 @@ function applyAppAppearance(mode: 'system' | 'light' | 'dark') {
   }
 }
 
+function applyAppLanguage(lang: AppLanguageCode): Promise<AppLanguageCode> {
+  const guideLink = document.getElementById('menuUserGuideLink') as HTMLAnchorElement | null;
+  if (guideLink) {
+    guideLink.href = getGuideUrlForLanguage(lang);
+  }
+  return setAppLanguage(lang);
+}
+
 let appSettings = loadAppSettings();
 applyAppAppearance(appSettings.appearance);
+startDomTranslationObserver();
+void applyAppLanguage(appSettings.language);
 const initialWordlessDefaults = getWordlessSurfaceDefaults(DEFAULT_WORDLESS_MODE);
 const state: any = {
   model: null,
@@ -3577,6 +3593,7 @@ const {
   applyActiveThemeStyleToState,
   applyAngleState,
   applyAppAppearance,
+  applyAppLanguage,
   applyDestructiveNoticeToEl,
   applyHistorySnap,
   applyLibColorFilter,

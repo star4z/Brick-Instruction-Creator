@@ -15,6 +15,7 @@ import { analyzeMissingParts } from '../engine/missingParts';
 import { collectLeafPartIdsFromChapters } from '../engine/sessionCache';
 import { formatMenuIconErrorBadge, getMenuIconErrorBadgeCount } from '../engine/diagnosticsBadge';
 import { closeSideMenuOverlayState, toggleSideMenuState } from '../engine/sideMenuState';
+import { isSupportedLanguage, t } from '../i18n/index';
 import {
   computePageLabelSwipeVisualOffset,
   computePageNavigationState,
@@ -73,6 +74,7 @@ export function createEventWiring(deps: Record<string, any>) {
     applyActiveThemeStyleToState,
     applyAngleState,
     applyAppAppearance,
+    applyAppLanguage,
     applyDestructiveNoticeToEl,
     applyHistorySnap,
     applyLibColorFilter,
@@ -7096,11 +7098,20 @@ async function handleIncomingModelFile(file: any) {
 // APP SETTINGS MODAL
 // ============================================================================
 function persistAndSyncAppSettings(next: any) {
+  const prevLang = deps.getAppSettings().language;
   deps.setAppSettings(normalizeAppSettings(next));
-  applyAppAppearance(deps.getAppSettings().appearance);
-  saveAppSettings(deps.getAppSettings());
+  const cur = deps.getAppSettings();
+  applyAppAppearance(cur.appearance);
+  saveAppSettings(cur);
   syncMenuControls();
   renderSettingsModalUI();
+  if (cur.language !== prevLang) {
+    void applyAppLanguage(cur.language).then(() => {
+      syncMenuControls();
+      renderSettingsModalUI();
+      if (state.model) renderAll();
+    });
+  }
 }
 
 function renderSettingsModalUI() {
@@ -7204,12 +7215,17 @@ function renderSettingsModalUI() {
   const logoClearBtn: any = document.getElementById('btnSettingsClearLogo');
   if (logoWrap) logoWrap.classList.toggle('hidden', !hasLogo);
   if (logoImg && hasLogo) logoImg.src = deps.getAppSettings().defaultCreatorLogoSrc;
-  if (logoStatus) logoStatus.textContent = hasLogo ? 'Saved for all new manuals' : 'None set';
+  if (logoStatus) logoStatus.textContent = hasLogo ? t('Saved for all new manuals') : t('None set');
   if (logoClearBtn) logoClearBtn.classList.toggle('hidden', !hasLogo);
 
   const subInput: any = document.getElementById('settingsDefCoverSubtitle');
   if (subInput && document.activeElement !== subInput) {
     subInput.value = deps.getAppSettings().defaultCoverSubtitle || '';
+  }
+
+  const langSelect: any = document.getElementById('settingsLanguage');
+  if (langSelect) {
+    langSelect.value = deps.getAppSettings().language;
   }
 
   document.querySelectorAll('.settings-appearance-btn').forEach((b: any) => {
@@ -7376,6 +7392,15 @@ if (settingsDefCoverSubtitleEl) {
   };
 }
 
+const settingsLanguageEl: any = document.getElementById('settingsLanguage');
+if (settingsLanguageEl) {
+  settingsLanguageEl.onchange = (e: any) => {
+    const nextLang = e.target?.value;
+    if (!isSupportedLanguage(nextLang)) return;
+    persistAndSyncAppSettings({ ...deps.getAppSettings(), language: nextLang });
+  };
+}
+
 document.querySelectorAll('.settings-appearance-btn').forEach((b: any) => {
   b.onclick = () => {
     const mode = b.getAttribute('data-settings-appearance');
@@ -7427,18 +7452,18 @@ const btnSettingsResetEl: any = document.getElementById('btnSettingsReset');
 if (btnSettingsResetEl) {
   btnSettingsResetEl.onclick = async () => {
     const ok = await openConfirmActionDialog({
-      title: 'Reset App Settings?',
-      message: 'This resets your new-manual defaults, creator logo, units, side menu preference, and missing-parts policy back to built-in defaults.',
-      detail: 'Your saved Bricks Library shapes, custom themes, and keyboard shortcuts will not be affected.',
-      confirmLabel: 'Reset Settings',
-      cancelLabel: 'Cancel',
+      title: t('Reset App Settings?'),
+      message: t('This resets your new-manual defaults, creator logo, language, units, side menu preference, and missing-parts policy back to built-in defaults.'),
+      detail: t('Your saved Bricks Library shapes, custom themes, and keyboard shortcuts will not be affected.'),
+      confirmLabel: t('Reset Settings'),
+      cancelLabel: t('Cancel'),
     });
     if (!ok) return;
     const reset = createDefaultAppSettings();
     state.customUnit = reset.measurementUnit;
     persistAndSyncAppSettings(reset);
     if (state.model) renderAll();
-    showToast('App settings reset to defaults.');
+    showToast(t('App settings reset to defaults.'));
   };
 }
 

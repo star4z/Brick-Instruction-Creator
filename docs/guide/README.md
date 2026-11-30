@@ -3,6 +3,8 @@
 **Brick Instruction Works** converts BrickLink Studio (`.io`) and LDraw (`.ldr` / `.mpd`) brick models into clean, buildable, publication-ready instruction manuals directly in your browser. Every camera angle, presentation offset, callout, and page break binds to a stable semantic step ID rather than a page index—so editing an early step or re-importing an updated model never scrambles downstream pages.
 
 > **Launch the App:** {{APP_URL}}
+>
+> **Languages:** **English** · [Dansk](./locales/da/README.md) · [Deutsch](./locales/de/README.md) · [Español](./locales/es/README.md) · [Français](./locales/fr/README.md) · [Italiano](./locales/it/README.md) · [Nederlands](./locales/nl/README.md) · [Português](./locales/pt/README.md) · [Svenska](./locales/sv/README.md) · [Norsk bokmål](./locales/nb/README.md) · [Suomi](./locales/fi/README.md) · [Polski](./locales/pl/README.md) · [Čeština](./locales/cs/README.md) · [Slovenčina](./locales/sk/README.md) · [Magyar](./locales/hu/README.md) · [Română](./locales/ro/README.md) · [Ελληνικά](./locales/el/README.md) · [Türkçe](./locales/tr/README.md) · [Русский](./locales/ru/README.md) · [Українська](./locales/uk/README.md) · [Eesti](./locales/et/README.md) · [Latviešu](./locales/lv/README.md) · [Lietuvių](./locales/lt/README.md) · [日本語](./locales/ja/README.md) · [한국어](./locales/ko/README.md) · [简体中文](./locales/zh-CN/README.md) · [繁體中文](./locales/zh-TW/README.md) · [Bahasa Indonesia](./locales/id/README.md) · [العربية](./locales/ar/README.md)
 
 <!-- platform:desktop -->
 #### Desktop

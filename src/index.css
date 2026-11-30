@@ -1166,3 +1166,21 @@ body {
   }
 }
 
+/* RTL Language Support (Arabic) */
+html[dir="rtl"] #pageStageViewport,
+html[dir="rtl"] #pageFrame,
+html[dir="rtl"] #printAllPagesContainer {
+  direction: ltr;
+}
+
+html[dir="rtl"] #menuDrawer button.text-left {
+  text-align: right;
+}
+
+html[dir="rtl"] #menuDrawer .menu-chevron,
+html[dir="rtl"] #menuDrawer svg[viewBox="0 0 24 24"] path[d="m9 18 6-6-6-6"] {
+  transform: scaleX(-1);
+  transform-origin: center;
+}
+
+

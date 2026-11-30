@@ -217,4 +217,42 @@ describe('App Settings Engine', () => {
     expect(formatPhysicalDimensionsForUnit(11, 8.5, 'in')).toBe('11.0 × 8.5 in');
     expect(formatPhysicalDimensionsForUnit(11, 8.5, 'cm')).toBe('27.9 × 21.6 cm');
   });
+
+  it('automatically sets language and measurement unit defaults from the user region and persists overrides', () => {
+    const usDef = createDefaultAppSettings({ languages: ['en-US'], intlLocale: 'en-US' });
+    expect(usDef.language).toBe('en');
+    expect(usDef.measurementUnit).toBe('in');
+
+    const ukDef = createDefaultAppSettings({ languages: ['en-GB'], intlLocale: 'en-GB' });
+    expect(ukDef.language).toBe('en');
+    expect(ukDef.measurementUnit).toBe('cm');
+
+    const deDef = createDefaultAppSettings({ languages: ['de-DE'], intlLocale: 'de-DE' });
+    expect(deDef.language).toBe('de');
+    expect(deDef.measurementUnit).toBe('cm');
+
+    const jpDef = createDefaultAppSettings({ languages: ['ja-JP'], intlLocale: 'ja-JP' });
+    expect(jpDef.language).toBe('ja');
+    expect(jpDef.measurementUnit).toBe('cm');
+
+    const twDef = createDefaultAppSettings({ languages: ['zh-TW'], intlLocale: 'zh-TW' });
+    expect(twDef.language).toBe('zh-TW');
+    expect(twDef.measurementUnit).toBe('cm');
+
+    const qaDef = createDefaultAppSettings({ languages: ['ar-QA'], intlLocale: 'ar-QA' });
+    expect(qaDef.language).toBe('ar');
+    expect(qaDef.measurementUnit).toBe('cm');
+
+    const store = createMemoryStorage();
+    const saved = normalizeAppSettings({ language: 'fr', measurementUnit: 'cm' }, { intlLocale: 'en-US' });
+    expect(saved.language).toBe('fr');
+    expect(summarizeAppSettings(saved, { intlLocale: 'en-US' })).toBe('Customized');
+    saveAppSettings(saved, store);
+    expect(loadAppSettings(store, { intlLocale: 'en-US' }).language).toBe('fr');
+
+    // Invalid language falls back to region-detected default
+    const fallback = normalizeAppSettings({ language: 'xx' as never }, { languages: ['da-DK'], intlLocale: 'da-DK' });
+    expect(fallback.language).toBe('da');
+    expect(fallback.measurementUnit).toBe('cm');
+  });
 });

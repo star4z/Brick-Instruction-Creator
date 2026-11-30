@@ -8,6 +8,13 @@ import {
   normalizePageNumberPosition,
   type PageNumberPosition,
 } from './pageLayout';
+import {
+  detectDefaultLanguage,
+  detectDefaultMeasurementUnit,
+  isSupportedLanguage,
+  type AppLanguageCode,
+  type LocaleDetectionEnv,
+} from '../i18n/index';
 
 export const APP_SETTINGS_STORAGE_KEY = 'bic_app_settings_v1';
 
@@ -41,6 +48,7 @@ export interface AppSettings {
   importWizardMode: ImportWizardPromptMode;
   defaultCreatorLogoSrc: string | null;
   defaultCoverSubtitle: string;
+  language: AppLanguageCode;
   appearance: AppAppearanceMode;
   measurementUnit: MeasurementUnit;
   desktopSideMenuStartup: DesktopSideMenuStartup;
@@ -95,15 +103,16 @@ export function createDefaultCustomImportDefaults(): CustomImportDefaults {
   };
 }
 
-export function createDefaultAppSettings(): AppSettings {
+export function createDefaultAppSettings(env?: LocaleDetectionEnv): AppSettings {
   return {
     defaultsMode: 'builtin',
     customDefaults: createDefaultCustomImportDefaults(),
     importWizardMode: 'always',
     defaultCreatorLogoSrc: null,
     defaultCoverSubtitle: '',
+    language: detectDefaultLanguage(env),
     appearance: 'system',
-    measurementUnit: 'in',
+    measurementUnit: detectDefaultMeasurementUnit(env),
     desktopSideMenuStartup: 'expanded',
     lastDesktopSideMenuExpanded: true,
     missingPartsPolicy: 'ask',
@@ -150,8 +159,9 @@ export function normalizeCustomImportDefaults(
 
 export function normalizeAppSettings(
   raw: Partial<AppSettings> | null | undefined,
+  env?: LocaleDetectionEnv,
 ): AppSettings {
-  const def = createDefaultAppSettings();
+  const def = createDefaultAppSettings(env);
   if (!raw || typeof raw !== 'object') return def;
 
   const defaultsMode = VALID_DEFAULTS_MODES.has(raw.defaultsMode as ImportDefaultsMode)
@@ -170,6 +180,9 @@ export function normalizeAppSettings(
   )
     ? (raw.missingPartsPolicy as MissingPartsFetchPolicy)
     : def.missingPartsPolicy;
+  const language = isSupportedLanguage(raw.language)
+    ? raw.language
+    : def.language;
   const appearance = VALID_APPEARANCE_MODES.has(raw.appearance as AppAppearanceMode)
     ? (raw.appearance as AppAppearanceMode)
     : def.appearance;
@@ -194,6 +207,7 @@ export function normalizeAppSettings(
     importWizardMode,
     defaultCreatorLogoSrc,
     defaultCoverSubtitle,
+    language,
     appearance,
     measurementUnit,
     desktopSideMenuStartup,
@@ -205,15 +219,18 @@ export function normalizeAppSettings(
   };
 }
 
-export function loadAppSettings(storage?: Pick<Storage, 'getItem'> | null): AppSettings {
+export function loadAppSettings(
+  storage?: Pick<Storage, 'getItem'> | null,
+  env?: LocaleDetectionEnv,
+): AppSettings {
   try {
     const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null);
-    if (!store) return createDefaultAppSettings();
+    if (!store) return createDefaultAppSettings(env);
     const raw = store.getItem(APP_SETTINGS_STORAGE_KEY);
-    if (!raw) return createDefaultAppSettings();
-    return normalizeAppSettings(JSON.parse(raw));
+    if (!raw) return createDefaultAppSettings(env);
+    return normalizeAppSettings(JSON.parse(raw), env);
   } catch {
-    return createDefaultAppSettings();
+    return createDefaultAppSettings(env);
   }
 }
 
@@ -293,13 +310,17 @@ export function formatPhysicalDimensionsForUnit(
   return `${wIn.toFixed(1)} × ${hIn.toFixed(1)} in`;
 }
 
-export function summarizeAppSettings(settings: AppSettings): string {
-  const def = createDefaultAppSettings();
+export function summarizeAppSettings(
+  settings: AppSettings,
+  env?: LocaleDetectionEnv,
+): string {
+  const def = createDefaultAppSettings(env);
   const isModified =
     settings.defaultsMode !== def.defaultsMode ||
     settings.importWizardMode !== def.importWizardMode ||
     Boolean(settings.defaultCreatorLogoSrc) ||
     settings.defaultCoverSubtitle.trim().length > 0 ||
+    settings.language !== def.language ||
     settings.appearance !== def.appearance ||
     settings.measurementUnit !== def.measurementUnit ||
     settings.desktopSideMenuStartup !== def.desktopSideMenuStartup ||

@@ -210,6 +210,28 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('html')).toHaveAttribute('data-appearance', 'light');
     await page.locator('[data-settings-appearance="system"]').click();
     await expect(page.locator('html')).not.toHaveAttribute('data-appearance', /.+/);
+
+    // Language setting: all 29 LEGO languages + live switching (including RTL Arabic)
+    await expect(page.locator('#settingsLanguage option')).toHaveCount(29);
+    await page.locator('#settingsLanguage').selectOption('de');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await expect(page.locator('#settingsModalTitle')).not.toHaveText('Settings');
+    await expect(page.locator('#menuUserGuideLink')).toHaveAttribute('href', /\.\/guide\/de\/$/);
+
+    await page.locator('#settingsLanguage').selectOption('ar');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await auditSurface(page, `${testInfo.project.name}: App Settings Modal (Arabic RTL)`, {
+      activeContainerSelector: '#settingsModal',
+    });
+
+    await page.locator('#settingsLanguage').selectOption('en');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await expect(page.locator('#settingsModalTitle')).toHaveText('Settings');
+    await expect(page.locator('#menuUserGuideLink')).toHaveAttribute('href', /\.\/guide\/$/);
+
     await page.locator('#btnCloseSettings').click();
     await expect(page.locator('#settingsModal')).toBeHidden();
 

@@ -23,8 +23,9 @@ The **App Settings** modal (`#settingsModal`), accessible from the Side Menu (`#
 - **Default Cover Subtitle**: Optional default subtitle string applied to `coverMeta.subtitle` on new manuals (automatically enables Front Cover title text when non-empty).
 
 ### 2.3 Editor & Workspace
+- **Language**: Select from all 29 languages officially supported by LEGO (`en`, `da`, `de`, `es`, `fr`, `it`, `nl`, `pt`, `sv`, `nb`, `fi`, `pl`, `cs`, `sk`, `hu`, `ro`, `el`, `tr`, `ru`, `uk`, `et`, `lv`, `lt`, `ja`, `ko`, `zh-CN`, `zh-TW`, `id`, `ar`). Automatically defaults based on the user's browser language/region on first visit and on reset. Updates `<html lang dir>` live (including RTL support for Arabic) and points the Side Menu **User Guide** link to the matching translated guide.
 - **Appearance**: `System` *(default)*, `Light`, or `Dark`.
-- **Measurement Units**: `Inches (in)` *(default)* or `Centimeters (cm)` — sets the default unit for custom page dimensions and orders physical page size readouts with the preferred unit first.
+- **Measurement Units**: `Inches (in)` or `Centimeters (cm)` — automatically defaults from the user's region (`in` for US/LR/MM imperial regions, `cm` for metric regions). Sets the default unit for custom page dimensions and orders physical page size readouts with the preferred unit first.
 - **Desktop Side Menu on Startup**: `Expanded` *(default)*, `Collapsed`, or `Remember` (persists the last desktop expanded/collapsed state).
 - **Keyboard Shortcuts** (`#btnSettingsShortcuts`): Opens `#shortcutsModal` with Back-to-Settings navigation (`#btnBackShortcutsSettings` / `Back to Settings`) and displays `#settingsShortcutsCustomBadge` when custom bindings exist.
 
