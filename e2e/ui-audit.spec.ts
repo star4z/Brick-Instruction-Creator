@@ -717,10 +717,24 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
 
     // Page Setup Modal (Paper formats + Custom size + Orientation + Step Dividers & Flow Priority + Page Number Position)
     await ensureMenuOpen(page);
+    await expect(page.locator('#menuStepGenBtn')).toHaveText(/^\s*Step Generation\s*$/);
     await expect(page.locator('#menuPageSetupBtn')).toHaveText(/^\s*Page Setup\s*$/);
     await expect(page.locator('#menuStyleBtn')).toHaveText(/^\s*Style\s*$/);
-    await expect(page.locator('#menuBomSetupBtn')).toHaveText(/^\s*Parts List Setup\s*$/);
-    await expect(page.locator('#menuStepGenBtn')).toHaveText(/^\s*Step Generation\s*$/);
+    await expect(page.locator('#menuBomSetupBtn')).toHaveCount(0);
+    const menuLayout = await page.evaluate(() => {
+      const imp = document.getElementById('menuImportBtn');
+      const exp = document.getElementById('menuPrintBtn');
+      const stepGen = document.getElementById('menuStepGenBtn');
+      const pageSetup = document.getElementById('menuPageSetupBtn');
+      return {
+        impFont: imp ? window.getComputedStyle(imp).fontSize : '',
+        expFont: exp ? window.getComputedStyle(exp).fontSize : '',
+        stepGenTop: stepGen ? stepGen.getBoundingClientRect().top : -1,
+        pageSetupTop: pageSetup ? pageSetup.getBoundingClientRect().top : -1,
+      };
+    });
+    expect(menuLayout.impFont).toBe(menuLayout.expFont);
+    expect(menuLayout.stepGenTop).toBeLessThan(menuLayout.pageSetupTop);
     await page.locator('#menuPageSetupBtn').click();
     await expect(page.locator('#pageSetupModal')).toBeVisible();
     for (const sel of ['#toggleShowSpecSheet', '#toggleShowBrickSeparator', '#toggleShowBuildRoadmap', '#toggleShowPlayFeatures']) {
@@ -870,9 +884,11 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await page.locator('#btnCloseOpenModel').click();
     await expect(page.locator('#openModelModal')).toBeHidden();
 
-    // 1. Parts List (BOM) Setup Modal (Grid Auto, Grid Custom, Table)
+    // 1. Parts List (BOM) Setup Modal (Grid Auto, Grid Custom, Table) via Page Setup -> Parts List Settings
     await ensureMenuOpen(page);
-    await page.locator('#menuBomSetupBtn').click();
+    await page.locator('#menuPageSetupBtn').click();
+    await expect(page.locator('#pageSetupModal')).toBeVisible();
+    await page.locator('#btnOpenPartsListSettings').click();
     await expect(page.locator('#bomSetupModal')).toBeVisible();
     const minSizeMetrics = await page.locator('.bom-minsize-btn').evaluateAll((buttons) =>
       buttons.map((btn) => {

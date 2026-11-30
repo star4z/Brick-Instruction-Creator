@@ -761,7 +761,6 @@ function syncMenuControls() {
   setVisible('menuPagePrintSection', vis.showPagePrintSection);
   setVisible('menuPageSetupBtn', vis.showPageSetup);
   setVisible('menuStyleBtn', vis.showStyle);
-  setVisible('menuBomSetupBtn', vis.showBomSetup);
   setVisible('menuFetchLibWrap', vis.showFetchLibrary);
   setVisible('menuClearLibBtn', vis.showClearLibrary);
   setVisible('menuAutoGenSection', vis.showAutoGenerateSection);

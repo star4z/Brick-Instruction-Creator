@@ -1844,7 +1844,6 @@ function syncShortcutTooltips() {
   setTitle('btnExpProjectBiw', 'exportProject', 'Export as Project (.biw)');
   setTitle('menuPageSetupBtn', 'openPageSetup', 'Page Setup');
   setTitle('menuStyleBtn', 'toggleStyle', 'Style & Themes');
-  setTitle('menuBomSetupBtn', 'openBomSetup', 'Parts List Setup');
   setTitle('menuPrintBtn', 'openExport', 'Export & Print');
   setTitle('menuBricksLibBtn', 'openBricksLibrary', 'Bricks Library');
   setTitle('menuShortcutsBtn', 'openShortcuts', 'Customize Shortcuts');
@@ -4501,7 +4500,6 @@ if (btnBackPageSetupWizardEl) btnBackPageSetupWizardEl.onclick = closePageSetupM
 (document.getElementById('pageSetupDoneBtn') as any).onclick = closePageSetupModal;
 (document.getElementById('pageSetupModal') as any).onclick = (e: any) => { if (e.target.id === 'pageSetupModal') closePageSetupModal(); };
 
-(document.getElementById('menuBomSetupBtn') as any).onclick = openBomSetupModal;
 (document.getElementById('btnCloseBomSetup') as any).onclick = closeBomSetupModal;
 (document.getElementById('bomSetupDoneBtn') as any).onclick = closeBomSetupModal;
 (document.getElementById('bomSetupModal') as any).onclick = (e: any) => { if (e.target.id === 'bomSetupModal') closeBomSetupModal(); };
