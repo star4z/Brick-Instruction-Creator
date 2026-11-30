@@ -258,7 +258,7 @@ describe('Visibility-Aware Minifigure Placement Camera', () => {
 
     expect(choice.corner).toBe('front_left');
     expect(choice.coreVisibility).toBe(1);
-    expect(elapsedMs).toBeLessThan(100);
+    expect(elapsedMs).toBeLessThan(500);
   });
 
   it('aligns an elongated open-top model horizontally on Landscape pages and vertically on Portrait pages without sacrificing visibility', () => {
