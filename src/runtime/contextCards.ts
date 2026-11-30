@@ -9,6 +9,7 @@ import {
   normalizeMinifigPlacementMode,
 } from '../engine/minifigPlacement';
 import { clearAllStepPageBreaks, computeHelpTooltipPosition, countStepPageBreaks, findPageIndexForStep, getPageBreakHelpExplanation, getStepBreakFeedbackMessage, hasStepPageBreak, isStepBreakContinuationSlice, toggleStepPageBreakOverride } from '../engine/pageBreaks';
+import { clearAllStepBagBreaks, countStepBagBreaks, getStepBagBreakFeedbackMessage, hasStepBagBreak, toggleStepBagBreakOverride } from '../engine/bags';
 import { CAMERA_ROTATION_STEPS, FOCUS_MODE_OPTIONS, MINIFIG_STYLE_OPTIONS, clampStepModelScale, clearStepCameraOverride, findMatchingCameraPreset, resolveStepToolbarCapabilities, rotateCameraAzimuth } from '../engine/stepToolbar';
 import { CAMERA_SNAP_TOOLTIP } from '../engine/cameraSnap';
 import { getApplyCameraDestructiveNotice, getPartsMoveStepDestructiveNotice, hasCameraAngleOverride, hasCameraFramingOverride, hasCameraZoomOverride, summarizeManualEdits } from '../engine/destructiveActions';
@@ -783,6 +784,9 @@ function renderContextOverflowMenu(page: any) {
   const isSeqCont = isStepBreakContinuationSlice(activeSlot);
   const hasBreak = !isSeqCont && hasStepPageBreak(state.overrides, step.id, activeSlot);
   const breakCount = countStepPageBreaks(state.model?.chapters, state.overrides);
+  const hasBagBreak = !isSeqCont && hasStepBagBreak(state.overrides, step.id, activeSlot);
+  const bagBreakCount = countStepBagBreaks(state.model?.chapters, state.overrides);
+  const stepBagNum = state.manualBags?.bagStartByStepId?.get(step.id) ?? null;
   const hasDividerAfter = Boolean(page?.id && state.dividerAfter[page.id]);
   const cam = getStepCamera(step);
   const fMode = ov.focusMode || 'auto';
@@ -810,6 +814,14 @@ function renderContextOverflowMenu(page: any) {
         ${breakCount > 0 ? `
           <button type="button" id="menuClearBreaksBtn" role="menuitem" class="w-full px-2.5 py-1.5 rounded-lg hover:bg-[var(--surface-hover)] text-[var(--primary)] font-semibold text-left transition-colors cursor-pointer">
             Clear All Page Breaks (${breakCount})
+          </button>` : ''}
+        <button type="button" id="menuBagBreakBtn" role="menuitem" aria-pressed="${hasBagBreak ? 'true' : 'false'}" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
+          <span>New Bag at Step ${step.num}</span>
+          <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${hasBagBreak ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] text-[var(--muted-foreground)]'}">${hasBagBreak && stepBagNum != null ? `Bag ${stepBagNum}` : 'Off'}</span>
+        </button>
+        ${bagBreakCount > 0 ? `
+          <button type="button" id="menuClearBagBreaksBtn" role="menuitem" class="w-full px-2.5 py-1.5 rounded-lg hover:bg-[var(--surface-hover)] text-[var(--primary)] font-semibold text-left transition-colors cursor-pointer">
+            Clear All Bag Starts (${bagBreakCount})
           </button>` : ''}` : ''}
 
       ${caps.canInsertDividerAfterPage ? `
@@ -913,6 +925,28 @@ function renderContextOverflowMenu(page: any) {
       setContextMenuOpen(false);
       renderAll({ skipRebuildPages: true });
       showToast('Cleared all page breaks.');
+    };
+  }
+  const bagBtn: any = menuEl.querySelector('#menuBagBreakBtn');
+  if (bagBtn) bagBtn.onclick = () => { toggleStepBagBreak(step, { ch, followToggledStep: true }); setContextMenuOpen(false); };
+  const clearBagBtn: any = menuEl.querySelector('#menuClearBagBreaksBtn');
+  if (clearBagBtn) {
+    clearBagBtn.onclick = () => {
+      const anchorStepId = step.id;
+      pushUndo();
+      const cleared = clearAllStepBagBreaks(state.overrides);
+      state.overrides = cleared.overrides;
+      rebuildPages();
+      const anchorIdx = findPageIndexForStep(state.pages, anchorStepId);
+      if (anchorIdx >= 0) state.pageIdx = anchorIdx;
+      state.selectedStepId = anchorStepId;
+      setContextMenuOpen(false);
+      renderAll({ skipRebuildPages: true });
+      const ovModal: any = document.getElementById('overviewModal');
+      if (ovModal && !ovModal.classList.contains('hidden')) {
+        renderOverviewModal();
+      }
+      showToast('Cleared all bag starts.');
     };
   }
   const insDivBtn: any = menuEl.querySelector('#menuInsertDividerBtn');
@@ -1880,6 +1914,51 @@ function toggleStepPageBreak(step: any, opts: any = {}) {
   }));
 }
 
+function toggleStepBagBreak(step: any, opts: any = {}) {
+  if (!step) return;
+  hidePageBreakHelpTooltip();
+  const { ch = null, followToggledStep = false, refreshOverview = false } = opts;
+  const currentPage = state.pages[state.pageIdx];
+  const anchorStepId = state.selectedStepId || currentPage?.slots?.[0]?.step?.id || null;
+  const prevPageIdx = findPageIndexForStep(state.pages, step.id);
+  const prevPage = prevPageIdx >= 0 ? state.pages[prevPageIdx] : null;
+  const prevSlotIdx = prevPage?.slots ? prevPage.slots.findIndex((sl: any) => sl.step.id === step.id) : 0;
+  const toggledWasSelectedOnCurrentPage = Boolean(
+    currentPage?.slots?.some((sl: any) => sl.step.id === step.id) && state.selectedStepId === step.id,
+  );
+
+  pushUndo();
+  const res = toggleStepBagBreakOverride(state.overrides, step.id);
+  state.overrides = res.overrides;
+  rebuildPages();
+
+  const targetIdx = findPageIndexForStep(state.pages, step.id);
+  if (followToggledStep || toggledWasSelectedOnCurrentPage) {
+    if (targetIdx >= 0) state.pageIdx = targetIdx;
+    state.selectedStepId = step.id;
+  } else if (anchorStepId) {
+    const anchorIdx = findPageIndexForStep(state.pages, anchorStepId);
+    if (anchorIdx >= 0) state.pageIdx = anchorIdx;
+  }
+
+  renderAll({ skipRebuildPages: true });
+  const ovModal: any = document.getElementById('overviewModal');
+  if (refreshOverview || (ovModal && !ovModal.classList.contains('hidden'))) {
+    renderOverviewModal();
+  }
+
+  const targetPg = targetIdx >= 0 ? state.pages[targetIdx] : null;
+  const movedToNewPage = res.bagBreak && prevSlotIdx > 0;
+  const bagNum = state.manualBags?.bagStartByStepId?.get(step.id) ?? null;
+  showToast(getStepBagBreakFeedbackMessage({
+    stepLabel: getStepShortLabel(step, ch),
+    isBagStart: res.bagBreak,
+    bagNumber: bagNum,
+    movedToNewPage,
+    targetPageNum: targetPg?.num ?? null,
+  }));
+}
+
 function applyMinifigStyleChange(rawStyle: any, anchorStepId: any = null) {
   const nextStyle = normalizeMinifigStepStyle(rawStyle);
   const currentStepId = anchorStepId || state.pages[state.pageIdx]?.slots?.[0]?.step?.id || null;
@@ -1963,6 +2042,7 @@ function syncMinifigPlacementButtonsUI(rawMode = state.minifigPlacement) {
     showPageBreakHelpTooltip,
     scheduleHidePageBreakHelpTooltip,
     toggleStepPageBreak,
+    toggleStepBagBreak,
     applyMinifigStyleChange,
     syncMinifigStyleButtonsUI,
     applyMinifigPlacementChange,

@@ -3436,7 +3436,12 @@ for (const [chkId, key] of [
   ['toggleShowBackCover', 'showBackCover'],
 ]) {
   const el: any = document.getElementById(chkId);
-  if (el) el.onchange = (e: any) => toggleExtraPage(key, e.target.checked);
+  if (el) el.onchange = (e: any) => {
+    toggleExtraPage(key, e.target.checked);
+    if (key === 'showBuildRoadmap' && e.target.checked && !(state.manualBags?.bags?.length > 0)) {
+      showToast('Mark bag starts in the Step Editor to populate the Build Roadmap.');
+    }
+  };
 }
 for (const [btnId, kind] of [
   ['btnOpenCoverSettings', 'cover'],
@@ -4041,28 +4046,50 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
           },
         });
       } else if (pg.kind === 'play_features' || pg.kind === 'roadmap' || pg.kind === 'brick_separator') {
-        const az = pg.kind === 'play_features' ? -38 : 35;
-        const el = 24;
+        const az = pg.kind === 'play_features' ? -38 : (pg.kind === 'roadmap' ? 38 : 35);
+        const el = pg.kind === 'roadmap' ? 28 : 24;
         const zoom = 1.0;
-        const pgParts = pg.kind === 'roadmap' && pg.roadmapPage?.stages?.length
-          ? (pg.roadmapPage.stages[pg.roadmapPage.stages.length - 1].cumulativeParts || allParts)
+        const lastStage = pg.kind === 'roadmap' && pg.roadmapPage?.stages?.length
+          ? pg.roadmapPage.stages[pg.roadmapPage.stages.length - 1]
+          : null;
+        const pgPrevParts = lastStage && Array.isArray(lastStage.prevParts) ? lastStage.prevParts : [];
+        const pgNewParts = lastStage
+          ? ((Array.isArray(lastStage.newParts) && lastStage.newParts.length > 0)
+              ? lastStage.newParts
+              : (lastStage.resultParts || lastStage.cumulativeParts || allParts))
           : allParts;
-        const pgPartIdx = pgParts.flatMap((p: any) => registerPartLeaves(p));
+        const pgPrevIdx = pgPrevParts.flatMap((p: any) => registerPartLeaves(p));
+        const pgNewIdx = pgNewParts.flatMap((p: any) => registerPartLeaves(p));
+        const totalBags = Number(pg.totalBags) || (pg.roadmapPage?.stages?.length || 0);
+        const rmRenderOpts = pg.kind === 'roadmap'
+          ? {
+              highlightNew: state.highlightNew,
+              highlightColor: state.highlightColor,
+              highlightLineWeight: state.highlightLineWeight,
+              fadePrev: state.fadePrev,
+              fadeOpacity: state.fadeOpacity,
+              stepLighting: state.stepLighting,
+              unlit: state.stepLighting === 'none',
+              highQualityStepRender: state.highQualityStepRender,
+              starkBlackOutlines: state.starkBlackOutlines,
+              outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+            }
+          : { highlightNew: false, fadePrev: false };
         exportPages.push({
           id: pg.id,
           kind: 'divider',
           num: pg.num,
           label: pg.label || 'Overview',
           title: wordless ? '' : (pg.label || 'Overview'),
-          subtitle: wordless ? '' : (pg.kind === 'play_features' ? 'Interactive 3D Play & Display Showcase' : pg.kind === 'roadmap' ? 'Cumulative Build Stages' : 'Lift plates · Pry tiles · Push axles · Separate below'),
-          previewUrl: renderFallbackPreview([], pgParts, az, el, zoom, { highlightNew: false, fadePrev: false }),
+          subtitle: wordless ? '' : (pg.kind === 'play_features' ? 'Interactive 3D Play & Display Showcase' : pg.kind === 'roadmap' ? `${totalBags} Bag${totalBags === 1 ? '' : 's'}` : 'Lift plates · Pry tiles · Push axles · Separate below'),
+          previewUrl: renderFallbackPreview(pgPrevParts, pgNewParts, az, el, zoom, rmRenderOpts),
           scene: {
-            prevPartIdx: [],
-            newPartIdx: pgPartIdx,
+            prevPartIdx: pgPrevIdx,
+            newPartIdx: pgNewIdx,
             az,
             el,
             zoom,
-            hero: true,
+            hero: pg.kind !== 'roadmap',
           },
         });
       } else if (pg.kind === 'complete') {

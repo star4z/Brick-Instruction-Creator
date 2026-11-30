@@ -522,7 +522,8 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     expect(overviewCloseAlign!.btnRightInsideSheet).toBeGreaterThanOrEqual(0);
     expect(overviewCloseAlign!.deltaFromCardRight).toBeLessThanOrEqual(3);
 
-    // Toggle Select Range mode inside Overview Modal and verify discontinuous click + Shift+click selection
+    // Toggle Select mode inside Overview Modal and verify discontinuous click + Shift+click selection
+    await expect(page.locator('#btnOverviewRangeMode')).toHaveText('Select');
     await page.locator('#btnOverviewRangeMode').click();
     await expect(page.locator('#overviewRangeBar')).toBeVisible();
     const ovStepRows = page.locator('#overviewList [data-abs-step]');
@@ -1558,6 +1559,57 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await page.locator('#btnContextMenu').click();
 
     runtime.assertClean(`${testInfo.project.name}: Step Regeneration Page Break Warning`);
+  });
+
+  test('Step Editor bag markers and bag-driven Build Roadmap', async ({ page }, testInfo) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+
+    await page.goto('/');
+    await loadCleanManual(page);
+    await closeMenuOnMobile(page);
+
+    // Jump to a middle step via Pages & Steps Overview
+    await page.locator('#btnPageOverview').click();
+    await expect(page.locator('#overviewModal')).toBeVisible();
+    await expect(page.locator('#btnOverviewRangeMode')).toHaveText('Select');
+    const stepRows = page.locator('#overviewList [data-abs-step]');
+    const rowCount = await stepRows.count();
+    await stepRows.nth(Math.min(2, Math.max(0, rowCount - 1))).click();
+    await expect(page.locator('#overviewModal')).toBeHidden();
+
+    // Open Step context menu and toggle a Bag start
+    await page.locator('#btnContextMenu').click();
+    const menuBagBreakBtn = page.locator('#menuBagBreakBtn');
+    await expect(menuBagBreakBtn).toBeVisible();
+    await expect(menuBagBreakBtn).toHaveAttribute('aria-pressed', 'false');
+    await menuBagBreakBtn.click();
+    await page.locator('#btnContextMenu').click();
+    await expect(page.locator('#menuBagBreakBtn')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#menuBagBreakBtn')).toContainText('Bag 2');
+    await page.locator('#btnContextMenu').click();
+
+    // Enable Build Roadmap in Page Setup and navigate to it via Pages & Steps
+    await ensureMenuOpen(page);
+    await page.locator('#menuPageSetupBtn').click();
+    await expect(page.locator('#pageSetupModal')).toBeVisible();
+    const rmChk = page.locator('#toggleShowBuildRoadmap');
+    if (!(await rmChk.isChecked())) await rmChk.click();
+    await page.locator('#btnClosePageSetup').click();
+    await expect(page.locator('#pageSetupModal')).toBeHidden();
+    await closeMenuOnMobile(page);
+
+    await page.locator('#btnPageOverview').click();
+    await expect(page.locator('#overviewModal')).toBeVisible();
+    const roadmapRow = page.locator('#overviewList').getByText('Build Roadmap', { exact: false }).first();
+    await expect(roadmapRow).toBeVisible();
+    await roadmapRow.click();
+    await expect(page.locator('#overviewModal')).toBeHidden();
+    await expect(page.locator('#pageFrame canvas, #pageFrame img')).toHaveCount(2);
+    await expect(page.locator('#pageFrame canvas, #pageFrame img').first()).toBeVisible();
+    await expect(page.locator('#pageFrame canvas, #pageFrame img').nth(1)).toBeVisible();
+    await auditSurface(page, `${testInfo.project.name}: Bag Build Roadmap`);
+
+    runtime.assertClean(`${testInfo.project.name}: Step Editor Bags & Build Roadmap`);
   });
 
   test('Hash URL routing addresses manual pages and app views with reload stability and fallback', async ({

@@ -1152,40 +1152,76 @@ function renderAll(renderOpts: any = {}) {
         </div>
       </div>`;
   } else if (page.kind === 'roadmap') {
-    const rp = page.roadmapPage || { cols: 2, rows: 2, stages: [] };
-    const rmSnaps = (rp.stages || []).map((stg: any) => renderSnapshot([], stg.cumulativeParts || allParts || [], 38, 28, 640, 480, 1.0, {
-      highlightNew: false, fadePrev: false, showArrows: false,
-      stepLighting: state.stepLighting, highQualityStepRender: state.highQualityStepRender,
-      starkBlackOutlines: state.starkBlackOutlines, outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
-      darkBackground: isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff')), accent: theme.accent,
-    }));
+    const rp = page.roadmapPage || { cols: 2, rows: 1, stages: [] };
+    const isPortraitPage = dims.height > dims.width;
+    const rmCols = (isPortraitPage && (rp.stages || []).length === 2) ? 1 : rp.cols;
+    const rmRows = Math.max(1, Math.ceil((rp.stages || []).length / Math.max(1, rmCols)));
+    const totalBags = Number(page.totalBags) || (rp.stages || []).length;
+    const headerReserve = wordless ? 0 : Math.round(typo.pt(28));
+    const gapPx = Math.round(typo.pt(9));
+    const cardW = Math.max(180, Math.round((dims.width - padPx * 2 - (rmCols - 1) * gapPx) / Math.max(1, rmCols)));
+    const cardH = Math.max(160, Math.round((dims.height - padPx * 2 - footerH - headerReserve - (rmRows - 1) * gapPx) / Math.max(1, rmRows)));
+    const resScale = getPreviewResolutionScale();
+    const maxGpuDim = state.highQualityStepRender ? getCoverHeroGpuMaxDim() : (snapshotEngine.maxDim || 1600);
+    const snapW = Math.min(maxGpuDim, Math.max(480, Math.round(cardW * Math.min(2, resScale))));
+    const snapH = Math.min(maxGpuDim, Math.max(360, Math.round(cardH * Math.min(2, resScale))));
+    const darkThemeBg = isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff'));
+    const roadmapRenderOpts = {
+      highlightNew: state.highlightNew,
+      highlightColor: state.highlightColor,
+      highlightLineWeight: state.highlightLineWeight,
+      fadePrev: state.fadePrev,
+      fadeOpacity: state.fadeOpacity,
+      stepLighting: state.stepLighting,
+      unlit: state.stepLighting === 'none',
+      highQualityStepRender: state.highQualityStepRender,
+      starkBlackOutlines: state.starkBlackOutlines,
+      outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+      darkBackground: darkThemeBg,
+      showArrows: false,
+      accent: theme.accent,
+    };
+    const rmSnaps = (rp.stages || []).map((stg: any) => {
+      const prevParts = Array.isArray(stg.prevParts) ? stg.prevParts : [];
+      const newParts = Array.isArray(stg.newParts) && stg.newParts.length > 0
+        ? stg.newParts
+        : (stg.resultParts || stg.cumulativeParts || []);
+      return renderSnapshot(prevParts, newParts, 38, 28, snapW, snapH, 1.0, roadmapRenderOpts);
+    });
+    const bagIconH = Math.max(36, Math.round(typo.pt(rmRows >= 3 ? 28 : 34)));
     frame.innerHTML = `
       <div class="relative w-full h-full flex flex-col overflow-hidden" style="padding:${padPx}px;padding-bottom:${padPx + footerH}px;gap:${Math.round(typo.pt(8))}px">
         ${wordless ? '' : `
           <div class="shrink-0 flex items-center justify-between">
             <div class="font-extrabold tracking-tight" style="font-size:${Math.round(typo.pt(15))}px;color:${theme.text}">Build Roadmap</div>
-            <span class="text-xs font-bold opacity-65" style="color:${theme.muted}">${rp.stages.length} Stages</span>
+            <span class="text-xs font-bold opacity-65" style="color:${theme.muted}">${totalBags} Bag${totalBags === 1 ? '' : 's'}</span>
           </div>`}
-        <div class="flex-1 min-h-0 grid" style="grid-template-columns:repeat(${rp.cols},minmax(0,1fr));grid-template-rows:repeat(${rp.rows},minmax(0,1fr));gap:${Math.round(typo.pt(9))}px">
-          ${(rp.stages || []).map((stg: any, idx: any) => `
+        <div class="flex-1 min-h-0 grid" style="grid-template-columns:repeat(${rmCols},minmax(0,1fr));grid-template-rows:repeat(${rmRows},minmax(0,1fr));gap:${gapPx}px">
+          ${(rp.stages || []).map((stg: any, idx: any) => {
+            const bagNum = stg.bagNumber || stg.stageNumber || (idx + 1);
+            return `
             <div class="relative rounded-xl overflow-hidden flex flex-col p-2" style="background:${theme.calloutBg};border:1.5px solid ${theme.calloutBorder}">
-              <div class="shrink-0 flex items-center justify-between gap-1.5">
-                <span class="inline-flex items-center justify-center rounded-full font-black text-white tabular-nums" style="background:${theme.accent};min-width:${Math.round(typo.pt(20))}px;height:${Math.round(typo.pt(20))}px;padding:0 ${Math.round(typo.pt(6))}px;font-size:${Math.round(typo.pt(10))}px">${stg.stageNumber}</span>
-                ${wordless ? '' : `<span class="font-bold truncate flex-1 text-left" style="font-size:${Math.round(typo.pt(9))}px;color:${theme.text}">${escHtml(stg.title)}</span>`}
-                <span class="font-semibold tabular-nums opacity-70" style="font-size:${Math.round(typo.pt(8.5))}px;color:${theme.muted}">${stg.partCount} ${wordless ? '' : 'pcs'}</span>
+              <div class="shrink-0 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  ${buildNumberedBagSvg(bagNum, bagIconH, theme.accent, theme.pliBg, theme.text)}
+                  ${wordless ? '' : `<span class="font-bold truncate" style="font-size:${Math.round(typo.pt(10))}px;color:${theme.text}">${escHtml(stg.title || `Bag ${bagNum}`)}</span>`}
+                </div>
+                ${wordless ? '' : `<span class="font-semibold tabular-nums opacity-70 shrink-0" style="font-size:${Math.round(typo.pt(8.5))}px;color:${theme.muted}">${stg.partCount} pcs</span>`}
               </div>
               <div class="flex-1 min-h-0 flex items-center justify-center overflow-hidden">
                 <span data-canvas-mount="rm_${idx}" class="w-full h-full flex items-center justify-center"></span>
               </div>
-            </div>
-          `).join('')}
+            </div>`;
+          }).join('')}
         </div>
+        ${renderPageFooterHtml({ titleText: state.model.title })}
       </div>`;
     (rp.stages || []).forEach((stg: any, idx: any) => {
+      const bagNum = stg.bagNumber || stg.stageNumber || (idx + 1);
       mountRenderedCanvas(
         frame.querySelector(`[data-canvas-mount="rm_${idx}"]`),
         rmSnaps[idx],
-        { className: 'w-full h-full object-contain pointer-events-none select-none', alt: stg.title },
+        { className: 'w-full h-full object-contain pointer-events-none select-none', alt: stg.title || `Bag ${bagNum}` },
         mountedCanvases,
       );
     });
@@ -2069,12 +2105,19 @@ function renderAll(renderOpts: any = {}) {
                   const pinBadgeHtml = hasStepPageBreak(state.overrides, step.id, { step, minifigSeqSlice })
                     ? `<span class="no-print inline-flex items-center font-bold rounded-full bg-[var(--primary-soft)] text-[var(--primary)] shrink-0 whitespace-nowrap" style="gap:${Math.round(typo.pt(2))}px;font-size:${st.cueFont}px;padding:${Math.round(typo.pt(1.5))}px ${Math.round(typo.pt(5))}px" title="Page break: Step ${step.num} always starts a new page so earlier edits won't shift later pages"><svg style="width:${pinIconPx}px;height:${pinIconPx}px" class="shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4"/><path d="M10 12h4"/><path d="M17 12h4"/><path d="M6 4v3a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V4"/><path d="M6 20v-3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v3"/></svg><span>Page Break</span></span>`
                     : '';
+                  const bagStartNum = (!minifigSeqSlice || minifigSeqSlice.pageIdx === 0)
+                    ? (state.manualBags?.bagStartByStepId?.get(step.id) ?? null)
+                    : null;
+                  const bagBadgeHtml = bagStartNum != null
+                    ? `<span class="inline-flex items-center shrink-0" title="Bag ${bagStartNum}" aria-label="Bag ${bagStartNum}">${buildNumberedBagSvg(bagStartNum, Math.max(36, Math.round(typo.pt(34))), theme.accent, theme.pliBg, theme.text)}</span>`
+                    : '';
                   if (isOfficialMfStyle) {
                     const showMfLabel = !wordless && (ch.steps.length > 1 || slots.length > 1);
-                    if (!showMfLabel && !pinBadgeHtml && !hasHeaderBadges) return '';
+                    if (!showMfLabel && !pinBadgeHtml && !bagBadgeHtml && !hasHeaderBadges) return '';
                     return `
                 <div class="relative z-10 shrink-0 flex items-center justify-between gap-1.5 px-1 min-w-0">
                   <div class="flex items-center gap-1.5 min-w-0">
+                    ${bagBadgeHtml}
                     ${showMfLabel ? `<span class="font-bold tracking-tight opacity-75 truncate" style="font-size:${st.pliSubNameFont}px">${escHtml(step.minifigName || `Minifigure ${step.num}`)}</span>` : ''}
                     ${pinBadgeHtml}
                   </div>
@@ -2108,6 +2151,7 @@ function renderAll(renderOpts: any = {}) {
                     return `
                 <div class="absolute z-10 flex items-start justify-between min-w-0 pointer-events-none" style="top:${slotPadPx}px;left:${slotPadPx}px;right:${slotPadPx}px;gap:${Math.round(typo.pt(5))}px">
                   <div class="flex items-start flex-wrap min-w-0 pointer-events-auto" style="gap:${Math.round(typo.pt(6))}px">
+                    ${bagBadgeHtml}
                     <span class="leading-none shrink-0" style="font-size:${stepNumPx}px;font-weight:${stepNumW}">${step.num}</span>
                     ${pinBadgeHtml}
                     ${pliBoxHtml}
@@ -2120,6 +2164,7 @@ function renderAll(renderOpts: any = {}) {
                 <div class="relative z-10 shrink-0 flex flex-col min-w-0" style="gap:${Math.round(typo.pt(4))}px">
                   <div class="flex items-center justify-between min-w-0" style="gap:${Math.round(typo.pt(4))}px">
                     <div class="flex items-center min-w-0 shrink-0" style="gap:${Math.round(typo.pt(4))}px">
+                      ${bagBadgeHtml}
                       <span class="leading-none shrink-0" style="font-size:${stepNumPx}px;font-weight:${stepNumW}">${step.num}</span>
                       ${pinBadgeHtml}
                     </div>
@@ -2129,6 +2174,7 @@ function renderAll(renderOpts: any = {}) {
                 </div>` : `
                 <div class="relative z-10 shrink-0 flex items-start justify-between min-w-0" style="gap:${Math.round(typo.pt(5))}px">
                   <div class="flex items-start flex-wrap min-w-0 flex-1" style="gap:${Math.round(typo.pt(6))}px">
+                    ${bagBadgeHtml}
                     <span class="leading-none shrink-0" style="font-size:${stepNumPx}px;font-weight:${stepNumW}">${step.num}</span>
                     ${pinBadgeHtml}
                     ${pliBoxHtml}

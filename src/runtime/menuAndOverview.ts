@@ -1789,7 +1789,7 @@ function syncOverviewRangeSelectionDOM() {
   const list: any = document.getElementById('overviewList');
 
   if (rangeModeBtn) {
-    rangeModeBtn.textContent = overviewRangeState.active ? 'Done Selecting' : 'Select Range';
+    rangeModeBtn.textContent = overviewRangeState.active ? 'Done Selecting' : 'Select';
     rangeModeBtn.className = `px-2.5 py-1.5 rounded-full border text-[11px] font-semibold transition ${overviewRangeState.active ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)]'}`;
   }
   if (ovSub) {
@@ -2258,6 +2258,11 @@ function renderOverviewModal(opts: any = {}) {
         ? `<span class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--background)]/90 shrink-0" title="Submodel"><img src="${subThumbUrl}" alt="" class="w-6 h-4 object-contain pointer-events-none" />${rawSubRep > 1 ? `<span class="text-[10px] font-extrabold text-[var(--primary)] leading-none">${rawSubRep}×</span>` : ''}</span>`
         : '';
 
+      const bagStartNum = !isSeqCont ? (state.manualBags?.bagStartByStepId?.get(step.id) ?? null) : null;
+      const bagPillHtml = bagStartNum != null
+        ? `<span class="shrink-0 px-1.5 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] text-[11px] font-bold whitespace-nowrap" title="Starts Bag ${bagStartNum}">Bag ${bagStartNum}</span>`
+        : '';
+
       const textWrap: any = document.createElement('div');
       textWrap.className = 'min-w-0 flex-1';
       textWrap.innerHTML = `
@@ -2266,6 +2271,7 @@ function renderOverviewModal(opts: any = {}) {
           ${subPreviewHtml}
           <span class="ov-step-title font-semibold truncate ${inSelRange || isStepActive ? 'text-[var(--primary)]' : ''}">${escHtml(stepTitle)}</span>
           <span class="shrink-0 px-1 py-0.5 rounded border border-[var(--border)] font-mono text-[10px] font-semibold text-[var(--muted-foreground)]" title="Absolute step number (unique across the whole manual)">${absBadge}</span>
+          ${bagPillHtml}
         </div>
         ${stepMeta ? `<div class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">${escHtml(stepMeta)}</div>` : ''}`;
       leftWrap.appendChild(textWrap);

@@ -782,43 +782,92 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
       ctx.textAlign = 'left';
     }
   } else if (page.kind === 'roadmap') {
-    const rp = page.roadmapPage || { cols: 2, rows: 2, stages: [] };
+    const rp = page.roadmapPage || { cols: 2, rows: 1, stages: [] };
+    const totalBags = Number(page.totalBags) || (rp.stages || []).length;
     const headerH = wordless ? 0 : Math.round(typo.pt(26));
     if (!wordless) {
       ctx.fillStyle = theme.text;
       ctx.font = themeCanvasFont(theme, 800, Math.round(typo.pt(15)));
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
       ctx.fillText('Build Roadmap', pad, pad);
+      ctx.fillStyle = theme.muted;
+      ctx.font = themeCanvasFont(theme, 700, Math.round(typo.pt(9.5)));
+      ctx.textAlign = 'right';
+      ctx.fillText(`${totalBags} Bag${totalBags === 1 ? '' : 's'}`, pxW - pad, pad + Math.round(typo.pt(4)));
+      ctx.textAlign = 'left';
     }
     const gapPx = Math.round(typo.pt(9));
     const gridTop = pad + headerH;
-    const cardW = (pxW - pad * 2 - (rp.cols - 1) * gapPx) / Math.max(1, rp.cols);
-    const cardH = (pxH - gridTop - pad - footerH - (rp.rows - 1) * gapPx) / Math.max(1, rp.rows);
+    const isPortraitPage = pxH > pxW;
+    const rmCols = (isPortraitPage && (rp.stages || []).length === 2) ? 1 : rp.cols;
+    const rmRows = Math.max(1, Math.ceil((rp.stages || []).length / Math.max(1, rmCols)));
+    const cardW = (pxW - pad * 2 - (rmCols - 1) * gapPx) / Math.max(1, rmCols);
+    const cardH = (pxH - gridTop - pad - footerH - (rmRows - 1) * gapPx) / Math.max(1, rmRows);
+    const bagIconH = Math.max(36, Math.round(typo.pt(rmRows >= 3 ? 28 : 34)));
+    const bagIconW = Math.round(bagIconH * 0.84);
+    const darkThemeBg = isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff'));
+    const maxGpuDim = state.highQualityStepRender ? getCoverHeroGpuMaxDim() : (snapshotEngine.maxDim || 1600);
+    const snapW = Math.min(maxGpuDim, Math.max(560, Math.round(cardW * 1.4)));
+    const snapH = Math.min(maxGpuDim, Math.max(420, Math.round(cardH * 1.4)));
+    const roadmapRenderOpts = {
+      highlightNew: state.highlightNew,
+      highlightColor: state.highlightColor,
+      highlightLineWeight: state.highlightLineWeight,
+      fadePrev: state.fadePrev,
+      fadeOpacity: state.fadeOpacity,
+      stepLighting: state.stepLighting,
+      unlit: state.stepLighting === 'none',
+      highQualityStepRender: state.highQualityStepRender,
+      starkBlackOutlines: state.starkBlackOutlines,
+      outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+      darkBackground: darkThemeBg,
+      showArrows: false,
+      accent: theme.accent,
+    };
     for (let idx = 0; idx < (rp.stages || []).length; idx++) {
       const stg = rp.stages[idx];
-      const cx = pad + (idx % rp.cols) * (cardW + gapPx);
-      const cy = gridTop + Math.floor(idx / rp.cols) * (cardH + gapPx);
+      const bagNum = stg.bagNumber || stg.stageNumber || (idx + 1);
+      const cx = pad + (idx % rmCols) * (cardW + gapPx);
+      const cy = gridTop + Math.floor(idx / rmCols) * (cardH + gapPx);
       ctx.beginPath(); ctx.roundRect(cx, cy, cardW, cardH, Math.round(typo.pt(10)));
       ctx.fillStyle = theme.calloutBg; ctx.fill(); ctx.strokeStyle = theme.calloutBorder; ctx.lineWidth = 1.5; ctx.stroke();
-      const pillR = Math.round(typo.pt(10));
-      ctx.beginPath(); ctx.arc(cx + 12 + pillR, cy + 12 + pillR, pillR, 0, Math.PI * 2);
-      ctx.fillStyle = theme.accent; ctx.fill();
-      ctx.fillStyle = '#ffffff'; ctx.font = themeCanvasFont(theme, 900, Math.round(typo.pt(10)));
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(String(stg.stageNumber), cx + 12 + pillR, cy + 12 + pillR + 0.5);
-      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      const bagPad = Math.round(typo.pt(8));
+      const bagNumStr = String(bagNum);
+      drawNumberedBagCanvas(
+        ctx,
+        cx + bagPad,
+        cy + bagPad,
+        bagIconH,
+        bagNum,
+        theme.accent,
+        theme.pliBg,
+        theme.text,
+        themeCanvasFont(theme, 900, bagNumStr.length >= 2 ? 24 : 30),
+      );
       if (!wordless) {
-        ctx.fillStyle = theme.text; ctx.font = themeCanvasFont(theme, 700, Math.round(typo.pt(9)));
-        ctx.fillText(stg.title || `Stage ${stg.stageNumber}`, cx + 18 + pillR * 2, cy + 14);
+        ctx.fillStyle = theme.text;
+        ctx.font = themeCanvasFont(theme, 700, Math.round(typo.pt(10)));
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(stg.title || `Bag ${bagNum}`, cx + bagPad + bagIconW + Math.round(typo.pt(6)), cy + bagPad + bagIconH / 2);
+        ctx.fillStyle = theme.muted;
+        ctx.font = themeCanvasFont(theme, 600, Math.round(typo.pt(8.5)));
+        ctx.textAlign = 'right';
+        ctx.fillText(`${stg.partCount || 0} pcs`, cx + cardW - bagPad, cy + bagPad + bagIconH / 2);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
       }
-      const snap = renderSnapshot([], stg.cumulativeParts || getAllParts(state.model), 38, 28, 720, 540, 1.0, {
-        highlightNew: false, fadePrev: false, showArrows: false,
-        stepLighting: state.stepLighting, highQualityStepRender: state.highQualityStepRender,
-        starkBlackOutlines: state.starkBlackOutlines, outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
-        darkBackground: isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff')), accent: theme.accent,
-      });
+      const prevParts = Array.isArray(stg.prevParts) ? stg.prevParts : [];
+      const newParts = Array.isArray(stg.newParts) && stg.newParts.length > 0
+        ? stg.newParts
+        : (stg.resultParts || stg.cumulativeParts || []);
+      const snap = renderSnapshot(prevParts, newParts, 38, 28, snapW, snapH, 1.0, roadmapRenderOpts);
       const img = await resolveRenderDrawable(snap);
-      drawContain(ctx, img, cx + 8, cy + 20 + pillR * 2, cardW - 16, cardH - 28 - pillR * 2);
+      const imgTop = cy + bagPad + bagIconH + Math.round(typo.pt(4));
+      drawContain(ctx, img, cx + bagPad, imgTop, cardW - bagPad * 2, Math.max(40, cy + cardH - bagPad - imgTop));
     }
+    drawFooter(state.model.title);
   } else if (page.kind === 'play_features') {
     const pfParts = getAllParts(state.model);
     const pfInputs = collectPlayFeatureModelInputs(state.model, pfParts, resolvePart, computeWorldBox);
@@ -1753,12 +1802,37 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
           renderAvailH = Math.max(40, slotH - slotPadPx * 2);
         }
       } else {
+        // Optional numbered bag icon when this step starts a bag
+        const bagStartNum = (!minifigSeqSlice || minifigSeqSlice.pageIdx === 0)
+          ? (state.manualBags?.bagStartByStepId?.get(step.id) ?? null)
+          : null;
+        let stepNumX = sx + slotPadPx;
+        let bagBadgeH = 0;
+        if (bagStartNum != null) {
+          bagBadgeH = Math.max(36, Math.round(typo.pt(34)));
+          const bagBadgeW = Math.round(bagBadgeH * 0.84);
+          const bagNumStr = String(bagStartNum);
+          drawNumberedBagCanvas(
+            ctx,
+            stepNumX,
+            sy + slotPadPx,
+            bagBadgeH,
+            bagStartNum,
+            theme.accent,
+            theme.pliBg,
+            theme.text,
+            themeCanvasFont(theme, 900, bagNumStr.length >= 2 ? 24 : 30),
+          );
+          stepNumX += bagBadgeW + Math.round(typo.pt(6));
+        }
+
         // Step number
         ctx.fillStyle = theme.text;
         ctx.font = themeCanvasFont(theme, theme.stepNumWeight || state.stepNumWeight || 800, stepNumPx);
-        ctx.fillText(String(step.num), sx + slotPadPx, sy + slotPadPx);
+        ctx.fillText(String(step.num), stepNumX, sy + slotPadPx);
         const numWidth = Math.max(Math.round(stepNumPx * 1.15), Math.round(ctx.measureText(String(step.num)).width));
-        headerBottomY = Math.max(headerBottomY, sy + slotPadPx + Math.max(stepNumPx, topBadgeRowH));
+        const topRowH = Math.max(stepNumPx, topBadgeRowH, bagBadgeH);
+        headerBottomY = Math.max(headerBottomY, sy + slotPadPx + topRowH);
 
         // PLI Box (shows finished submodel/minifigure thumbnail + ×N or Connect verb/icon on prep & attachment steps, or raw parts otherwise)
         const pliPosOffX = Math.round((Number(ov.pliPos?.x) || 0) * canonicalScale);
@@ -1766,9 +1840,9 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
         const pliScaleFactor = typeof ov.pliScale === 'number' && ov.pliScale > 0 ? ov.pliScale : 1.0;
         const basePliX = stackHeaderBadges
           ? sx + slotPadPx
-          : sx + slotPadPx + numWidth + Math.round(typo.pt(6));
+          : stepNumX + numWidth + Math.round(typo.pt(6));
         const basePliY = stackHeaderBadges
-          ? sy + slotPadPx + Math.max(stepNumPx, topBadgeRowH) + Math.round(typo.pt(4))
+          ? sy + slotPadPx + topRowH + Math.round(typo.pt(4))
           : sy + slotPadPx;
         const pliRightLimit = stackHeaderBadges ? (sx + slotW - slotPadPx) : badgeRightX;
         const pliX = basePliX + pliPosOffX;

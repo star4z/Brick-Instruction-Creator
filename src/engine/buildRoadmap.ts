@@ -16,11 +16,23 @@
 
 export interface RoadmapStageInput {
   stageNumber: number;
+  /** 1-based bag number for bag-driven Build Roadmap cards. */
+  bagNumber?: number;
   title: string;
   partCount: number;
   stepStart: number;
   stepEnd: number;
-  /** Preview image data URL of the cumulative model through this stage. */
+  /** Whether this bag is a self-contained submodel or adds to an existing model. */
+  mode?: 'submodel' | 'addition';
+  /** Existing model parts before this bag (empty for self-contained submodels). */
+  prevParts?: unknown[];
+  /** New parts built in this bag. */
+  newParts?: unknown[];
+  /** Complete rendered result parts for this bag (`[...prevParts, ...newParts]`). */
+  resultParts?: unknown[];
+  /** Legacy alias for `resultParts`. */
+  cumulativeParts?: unknown[];
+  /** Preview image data URL of the result through this bag. */
   previewUrl?: string;
   /** Optional minifigure thumbnail data URLs built in this stage. */
   minifigThumbs?: string[];
@@ -42,15 +54,15 @@ export interface LoosePartSummary {
 }
 
 /**
- * Splits multi-stage builds into clean Build Roadmap pages (up to 6 stages per page
- * in a 2-column × 3-row grid, matching 75192 p. 17–18).
+ * Splits bag roadmap stages into clean Build Roadmap pages (up to 6 bags per page
+ * in a 2-column × 3-row grid, matching official LEGO build roadmaps).
  */
 export function computeBuildRoadmapPages(
   stages: ReadonlyArray<RoadmapStageInput>,
   maxStagesPerPage = 6,
 ): RoadmapPage[] {
-  if (stages.length < 2) return [];
-  const cap = Math.max(2, Math.min(8, Math.round(maxStagesPerPage)));
+  if (stages.length === 0) return [];
+  const cap = Math.max(1, Math.min(8, Math.round(maxStagesPerPage)));
   const totalPages = Math.ceil(stages.length / cap);
   const pages: RoadmapPage[] = [];
 

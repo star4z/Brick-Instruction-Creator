@@ -11,6 +11,7 @@ import { STEP_CAMERA_FRAMING_MARGIN, computeProjectedBoxesExtents, computeStepCa
 import { DEFAULT_ARROW_COLOR, filterAutoPartOffsets } from './engine/placementArrows';
 import { classifyPartLengthBadge } from './engine/lengthBadges';
 import { computeAbsoluteStepProgressFraction, computeBuildRoadmapPages, resolvePageProgressBar } from './engine/buildRoadmap';
+import { computeManualBags } from './engine/bags';
 import { detectMirroredSubassemblyPairs, detectVerticalStackColumn } from './engine/calloutCraft';
 import {
   buildMinifigExplodedPlan,
@@ -1691,6 +1692,7 @@ const state: any = {
   bomConfig: createDefaultBomConfig(),
   pages: [],
   pageIdx: 0,
+  manualBags: { bags: [], bagStartByStepId: new Map(), bagByStepId: new Map(), hasExplicitMarkers: false },
   pageSizeWarning: null,   // PageSizeWarningSummary from analyzePageSizeFit()
   lastStepMetrics: [],     // SmartAutoStepMetric[] from latest rebuildPages() pass
   stepFramingMeta: new Map<any, any>(), // stepId -> { readableTarget, pliObstacle, canOverlayPli }
@@ -2384,50 +2386,27 @@ function rebuildPages() {
   const sectionPrevBoxes = new Map<any, any>();
   const allStepChecks: any[] = [];
 
+  const manualBags = computeManualBags(state.model.chapters, state.overrides, getCachedPartBox);
+  state.manualBags = manualBags;
+
   if (state.showCover) pages.push({ id:'cover', kind:'cover', num:++pNum, label:'Cover' });
   if (state.showSpecSheet) pages.push({ id:'spec_sheet', kind:'spec_sheet', num:++pNum, label:"Designer's Note" });
   if (state.showBrickSeparator) pages.push({ id:'brick_separator', kind:'brick_separator', num:++pNum, label:'Brick Separator Guide' });
-  if (state.showBuildRoadmap) {
-    const chStages: any[] = [];
-    const mainChapters = (state.model.chapters || []).filter((c: any) => c.steps?.length > 0);
-    if (mainChapters.length >= 2) {
-      let cumParts: any[] = [];
-      let stepCursor = 1;
-      for (let ci = 0; ci < mainChapters.length; ci++) {
-        const chItem = mainChapters[ci];
-        const chParts = chItem.steps.flatMap((s: any) => s.parts || []);
-        cumParts = cumParts.concat(chParts);
-        chStages.push({
-          stageNumber: ci + 1,
-          title: chItem.name || `Stage ${ci + 1}`,
-          partCount: chParts.length,
-          stepStart: stepCursor,
-          stepEnd: stepCursor + chItem.steps.length - 1,
-          cumulativeParts: cumParts.slice(),
-        });
-        stepCursor += chItem.steps.length;
-      }
-    } else if (mainChapters.length === 1) {
-      const allSt = mainChapters[0].steps || [];
-      const chunks = Math.min(4, Math.max(2, Math.ceil(allSt.length / Math.max(1, Math.ceil(allSt.length / 4)))));
-      const perChunk = Math.max(1, Math.ceil(allSt.length / chunks));
-      let cumParts: any[] = [];
-      for (let ci = 0; ci < chunks; ci++) {
-        const slice = allSt.slice(ci * perChunk, (ci + 1) * perChunk);
-        if (!slice.length) continue;
-        const cParts = slice.flatMap((s: any) => s.parts || []);
-        cumParts = cumParts.concat(cParts);
-        chStages.push({
-          stageNumber: ci + 1,
-          title: `Stage ${ci + 1}`,
-          partCount: cParts.length,
-          stepStart: ci * perChunk + 1,
-          stepEnd: ci * perChunk + slice.length,
-          cumulativeParts: cumParts.slice(),
-        });
-      }
-    }
-    const rmPages = computeBuildRoadmapPages(chStages, 6);
+  if (state.showBuildRoadmap && manualBags.bags.length > 0) {
+    const bagStages = manualBags.bags.map((bag) => ({
+      stageNumber: bag.bagNumber,
+      bagNumber: bag.bagNumber,
+      title: bag.title,
+      partCount: bag.partCount,
+      stepStart: bag.stepStart,
+      stepEnd: bag.stepEnd,
+      mode: bag.mode,
+      prevParts: bag.prevParts,
+      newParts: bag.newParts,
+      resultParts: bag.resultParts,
+      cumulativeParts: bag.resultParts,
+    }));
+    const rmPages = computeBuildRoadmapPages(bagStages, 6);
     for (const rp of rmPages) {
       pages.push({
         id: `roadmap_${rp.pageIndex}`,
@@ -2435,6 +2414,7 @@ function rebuildPages() {
         num: ++pNum,
         label: rmPages.length > 1 ? `Build Roadmap (${rp.pageIndex + 1}/${rmPages.length})` : 'Build Roadmap',
         roadmapPage: rp,
+        totalBags: manualBags.bags.length,
       });
     }
   }
@@ -2780,7 +2760,7 @@ function rebuildPages() {
             const isSMfBuild = Boolean((s.isStandaloneFigure || ch.kind === 'minifigure') && !s.isMinifigPoseStep);
             if (isSMfBuild && getEffectiveMinifigStyle(s) === 'sequential') break;
             const sOv = state.overrides[s.id] || {};
-            if (sOv.pin) break;
+            if (sOv.pin || manualBags.bagStartByStepId.has(s.id)) break;
             if (s.subassembly && sOv.calloutAsPages) break;
           }
           eligibleIndices.push(j);
@@ -2803,7 +2783,7 @@ function rebuildPages() {
           const isSMfBuild = Boolean((s.isStandaloneFigure || ch.kind === 'minifigure') && !s.isMinifigPoseStep);
           if (k > 0 && isSMfBuild && getEffectiveMinifigStyle(s) === 'sequential') break;
           const sOv = state.overrides[s.id] || {};
-          if (k > 0 && sOv.pin) break;
+          if (k > 0 && (sOv.pin || manualBags.bagStartByStepId.has(s.id))) break;
           if (k > 0 && s.subassembly && sOv.calloutAsPages) break;
           slots.push({ ch, step: s });
           pageMetrics.push(stepMetrics[i]);
