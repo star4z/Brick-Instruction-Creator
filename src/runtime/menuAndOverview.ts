@@ -931,19 +931,30 @@ function syncArrowStyleUI(opts = state) {
   });
   const arrCol: any = document.getElementById('arrowColor');
   if (arrCol) arrCol.classList.toggle('opacity-40', !arrowsOn);
+  const showLit = activeStyle === '3d';
   const subOpts: any = document.getElementById('arrowSubOptions');
   if (subOpts) {
-    subOpts.classList.toggle('hidden', !arrowsOn);
-    subOpts.classList.toggle('flex', arrowsOn);
+    subOpts.classList.toggle('hidden', !showLit);
   }
   const litWrap: any = document.getElementById('arrowLightingWrap');
   if (litWrap) {
-    const showLit = activeStyle === '3d';
     litWrap.classList.toggle('hidden', !showLit);
-    litWrap.classList.toggle('inline-flex', showLit);
+    litWrap.classList.toggle('flex', showLit);
+  }
+  const arrowOutWrap: any = document.getElementById('arrowOutlineWrap');
+  if (arrowOutWrap) {
+    arrowOutWrap.classList.toggle('opacity-45', !arrowsOn);
+    arrowOutWrap.classList.toggle('cursor-not-allowed', !arrowsOn);
+    arrowOutWrap.classList.toggle('cursor-pointer', arrowsOn);
+    arrowOutWrap.title = arrowsOn
+      ? 'Draw dark outlines around placement arrows'
+      : 'Enable Placement Arrows above to outline arrows';
   }
   const outChk: any = document.getElementById('toggleArrowOutlines');
-  if (outChk) outChk.checked = Boolean(opts?.arrowOutlines);
+  if (outChk) {
+    outChk.checked = Boolean(opts?.arrowOutlines);
+    outChk.disabled = !arrowsOn;
+  }
   const litChk: any = document.getElementById('toggleArrowLighting');
   if (litChk) litChk.checked = Boolean(opts?.arrowLighting);
 }

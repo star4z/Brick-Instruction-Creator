@@ -687,13 +687,15 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     // Verify Placement Arrow Style controls (default: Flat 2D, no outlines, no lighting) & Off chip
     await expect(page.locator('#arrowStyleWrap')).toBeVisible();
     await expect(page.locator('.arrow-style-chip[data-arrow-style="flat"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#toggleArrowOutlines')).not.toBeChecked();
+    await expect(page.locator('#outlineWeightWrap #toggleArrowOutlines')).not.toBeChecked();
     await expect(page.locator('#toggleArrowLighting')).not.toBeChecked();
     await page.locator('.arrow-style-chip[data-arrow-style="off"]').click();
     await expect(page.locator('.arrow-style-chip[data-arrow-style="off"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#arrowSubOptions')).toBeHidden();
+    await expect(page.locator('#toggleArrowOutlines')).toBeDisabled();
     await page.locator('.arrow-style-chip[data-arrow-style="3d"]').click();
     await expect(page.locator('#arrowSubOptions')).toBeVisible();
+    await expect(page.locator('#toggleArrowOutlines')).toBeEnabled();
     await page.locator('#toggleArrowOutlines').click();
     await expect(page.locator('#toggleArrowOutlines')).toBeChecked();
     await page.locator('#toggleArrowLighting').click();
