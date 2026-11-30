@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "Brick Instruction Works",
   "short_name": "Brick Works",
   "description": "Convert BrickLink Studio (.io) and LDraw (.ldr/.mpd) models into printable, non-breaking building instruction manuals.",
@@ -7,6 +8,7 @@
   "display": "standalone",
   "background_color": "#fcfcfd",
   "theme_color": "#f2f4f7",
+  "categories": ["productivity", "utilities", "graphics"],
   "icons": [
     {
       "src": "./icon-192.png",
@@ -25,6 +27,23 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "./logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "application/vnd.brick-instruction-works.project+json": [".biw"],
+        "application/vnd.brick-instruction-works.theme+json": [".biwtheme"],
+        "application/x-bricklink-studio": [".io"],
+        "application/x-ldraw": [".ldr", ".mpd"]
+      }
     }
   ]
 }

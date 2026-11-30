@@ -3,6 +3,7 @@
 // Compiled & bundled locally by Vite for GitHub Pages and Neocities deployment.
 
 import { analyzeModelSubdivisions, SECTION_PREVIEW_PALETTE } from '../engine/subdivisionAnalyzer';
+import { initPwaSupport } from './pwa';
 import {
   buildImportWizardSummaryItems,
   getFreshImportWizardDefaults,
@@ -1602,10 +1603,7 @@ async function deleteThemeById(themeId: string) {
   (document.getElementById('themeImportInput') as any).click();
 };
 
-(document.getElementById('themeImportInput') as any).onchange = async (e: any) => {
-  const f = e.target.files?.[0];
-  e.target.value = '';
-  if (!f) return;
+async function handleIncomingThemeFile(f: File) {
   try {
     const { themes: incoming, customFonts: incomingFonts } = await parseImportedThemeFileWithFonts(f);
     if (incomingFonts.length > 0) {
@@ -1629,6 +1627,13 @@ async function deleteThemeById(themeId: string) {
   } catch (err: any) {
     showToast(err?.message || 'Could not import theme file.');
   }
+}
+
+(document.getElementById('themeImportInput') as any).onchange = async (e: any) => {
+  const f = e.target.files?.[0];
+  e.target.value = '';
+  if (!f) return;
+  await handleIncomingThemeFile(f);
 };
 
 /* ------------------------------------------------------------------
@@ -7640,6 +7645,23 @@ window.addEventListener('pagehide', () => {
   }
 });
 
+const pwaController = initPwaSupport({
+  installButton: document.getElementById('menuInstallAppBtn') as HTMLButtonElement | null,
+  onProjectFile: async (file) => {
+    closeMenu();
+    await handleIncomingProjectFile(file);
+  },
+  onThemeFile: async (file) => {
+    closeMenu();
+    await handleIncomingThemeFile(file);
+  },
+  onModelFile: async (file) => {
+    closeMenu();
+    await handleIncomingModelFile(file);
+  },
+  onToast: (msg) => showToast(msg),
+});
+
 function start() {
   // Initialize responsive side menu immediately (expanded by default on desktop)
   syncSideMenuLayout({ animate: false });
@@ -7651,8 +7673,10 @@ function start() {
     showStartupLoadingScreen('restoring', initialStartupHint);
   }
 
-  // Automatically reload last opened model & session on start!
-  restoreLastSessionOnStart();
+  // Automatically reload last opened model & session on start, then drain any OS-launched PWA files.
+  Promise.resolve(restoreLastSessionOnStart()).finally(() => {
+    void pwaController.markReady();
+  });
 }
 
   return {

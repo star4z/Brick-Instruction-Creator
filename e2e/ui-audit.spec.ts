@@ -1882,6 +1882,67 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
 
     runtime.assertClean(`${testInfo.project.name}: Brick Separator Guide (3D LDraw)`);
   });
+
+  test('Installable PWA manifest, icons, service worker, and minimal Install App menu item', async ({ page }, testInfo) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await page.goto('/');
+    await expect(page.locator('#emptyState')).toBeVisible();
+
+    // Verify manifest link, apple-touch-icon, manifest JSON, icons, and generated sw.js resolve cleanly
+    const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');
+    expect(manifestHref).toBe('./site.webmanifest');
+    const appleIconHref = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href');
+    expect(appleIconHref).toBe('./apple-touch-icon.png');
+
+    const manifestResp = await page.request.get('/site.webmanifest');
+    expect(manifestResp.status()).toBe(200);
+    const manifest = await manifestResp.json();
+    expect(manifest.name).toBe('Brick Instruction Works');
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.start_url).toBe('./');
+    for (const icon of manifest.icons as Array<{ src: string }>) {
+      const iconPath = icon.src.replace(/^\.\//, '/');
+      const iconResp = await page.request.get(iconPath);
+      expect(iconResp.status(), `Icon ${iconPath} should return 200`).toBe(200);
+    }
+
+    const swResp = await page.request.get('/sw.js');
+    expect(swResp.status()).toBe(200);
+    const swText = await swResp.text();
+    expect(swText).toContain('PRECACHE_URLS');
+    expect(swText).toContain('parts-chunks/');
+
+    // Ensure menu is open and verify Install App button stays hidden until beforeinstallprompt fires
+    await ensureMenuOpen(page);
+    const installBtn = page.locator('#menuInstallAppBtn');
+    await expect(installBtn).toBeHidden();
+
+    // Simulate beforeinstallprompt -> button appears cleanly inside menu footer with no overflow/clipping
+    await page.evaluate(() => {
+      const ev = new Event('beforeinstallprompt', { cancelable: true }) as Event & {
+        prompt?: () => Promise<void>;
+        userChoice?: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+      };
+      ev.prompt = async () => {};
+      ev.userChoice = Promise.resolve({ outcome: 'dismissed', platform: 'web' });
+      window.dispatchEvent(ev);
+    });
+    await expect(installBtn).toBeVisible();
+    await auditSurface(page, `${testInfo.project.name}: Menu with Install App button`, {
+      activeContainerSelector: '#menuDrawerPanel',
+      checkWorkspaceChrome: false,
+      hasModel: false,
+    });
+
+    // Simulate appinstalled -> button hides again
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('appinstalled'));
+    });
+    await expect(installBtn).toBeHidden();
+
+    runtime.assertClean(`${testInfo.project.name}: Installable PWA`);
+  });
 });
+
 
 
