@@ -180,19 +180,19 @@ export const BRICK_SEPARATOR_PANELS: ReadonlyArray<BrickSeparatorPanel> = [
     title: 'Push Axles',
     caption: 'Press cross-pin through hole',
     az: 56,
-    el: 22,
+    el: 24,
     zoom: 0.84,
     parts: [
-      // 1x7 Technic liftarm lying flat horizontally (holes vertical along Y, center hole at (0, 0, 0))
-      makeLDrawPart('sep_p3_beam', '32524', COL_BASE_LBG, [0, 0, 0], rotZ(90)),
+      // 1x7 Technic liftarm lying flat horizontally (32524.dat native orientation: holes vertical along Y, y in [-10, 10], center hole at (0, 0, 0))
+      makeLDrawPart('sep_p3_beam', '32524', COL_BASE_LBG, [0, 0, 0]),
       // 3L Technic axle vertical inside center hole, being pushed out the bottom
       makeLDrawPart('sep_p3_axle', '4519', COL_TARGET_BLUE, [0, 26, 0], rotZ(90)),
       // 96874 inverted 180 deg around Z so top cross-axle pusher (local z=30, y=-8..-27)
-      // sits at (0, -27..-8, 0) pointing straight down into the center hole
-      makeLDrawPart('sep_p3_tool', '96874', COL_SEPARATOR_ORANGE, [0, -35, -30], rotZ(180)),
+      // sits at (0, -28..-9, 0) entering straight down into the center hole (y = -10)
+      makeLDrawPart('sep_p3_tool', '96874', COL_SEPARATOR_ORANGE, [0, -36, -30], rotZ(180)),
     ],
     arrows: [
-      makeLDrawArrow('straight', [0, -82, 0], [0, -44, 0]),
+      makeLDrawArrow('straight', [0, -84, 0], [0, -46, 0]),
     ],
   },
   {
