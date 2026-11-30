@@ -386,18 +386,16 @@ body {
   border: 1px solid var(--border-strong);
 }
 
-.style-chip-open {
+.style-chip-open,
+.export-chip-open {
   background-color: var(--primary) !important;
   color: var(--primary-foreground) !important;
   border-color: var(--primary) !important;
 }
 
-.style-chip-open svg {
+.style-chip-open svg,
+.export-chip-open svg {
   color: var(--primary-foreground) !important;
-}
-
-.export-chip-open {
-  background-color: var(--primary-hover) !important;
 }
 
 /* Shared SVG beak with curved base & pointed tip for anchored popover dialogs (Menu, Style, Export) */

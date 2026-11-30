@@ -866,10 +866,32 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     }
     await page.locator('#firstPage').click();
 
-    // 3. Export & Print Popover (verifies anchored arrow gap, booklet outside-edge summary note & 2-step drill-down)
+    // 3. Export & Print Popover (verifies default neutral pill parity, anchored arrow gap, booklet outside-edge summary note & 2-step drill-down)
     await closeMenuOnMobile(page);
+    const topRightPillParity = await page.evaluate(() => {
+      const undoSvg = document.querySelector('#btnUndo svg');
+      const styleBtn = document.getElementById('btnStylePop');
+      const styleSvg = document.querySelector('#btnStylePop svg');
+      const exportBtn = document.getElementById('btnHeaderExport');
+      const exportSvg = document.querySelector('#btnHeaderExport svg');
+      if (!undoSvg || !styleBtn || !styleSvg || !exportBtn || !exportSvg) return null;
+      return {
+        undoSvgColor: getComputedStyle(undoSvg).color,
+        styleSvgColor: getComputedStyle(styleSvg).color,
+        exportSvgColor: getComputedStyle(exportSvg).color,
+        styleBg: getComputedStyle(styleBtn).backgroundColor,
+        exportBg: getComputedStyle(exportBtn).backgroundColor,
+        exportHasStudioPill: exportBtn.classList.contains('studio-pill'),
+      };
+    });
+    expect(topRightPillParity).not.toBeNull();
+    expect(topRightPillParity!.styleSvgColor).toBe(topRightPillParity!.undoSvgColor);
+    expect(topRightPillParity!.exportSvgColor).toBe(topRightPillParity!.undoSvgColor);
+    expect(topRightPillParity!.exportBg).toBe(topRightPillParity!.styleBg);
+    expect(topRightPillParity!.exportHasStudioPill).toBe(true);
     await page.locator('#btnHeaderExport').click();
     await expect(page.locator('#exportModal')).toBeVisible();
+    await expect(page.locator('#btnHeaderExport')).toHaveClass(/export-chip-open/);
     await expect(page.locator('#exportModal .popover-tail')).toBeVisible();
     await expect.poll(async () => {
       return page.evaluate(() => {

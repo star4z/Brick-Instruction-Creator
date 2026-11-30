@@ -330,7 +330,7 @@ Form language combines crisp floating pills for stage-overlay controls with arch
 Controls feel crisp, immediate, and mechanical—instant color feedback on hover, explicit `2px solid var(--primary)` (`2px` offset) `:focus-visible` rings, and an authored `180ms` exponential ease-out (`--ease-press: cubic-bezier(0.16, 1, 0.3, 1)`) entrance curve on sheets, popovers, and drawers. All animations collapse to `0.01ms` under `@media (prefers-reduced-motion: reduce)`.
 
 ### Buttons
-- **Floating Studio Pill (`.studio-pill`):** Opaque `--card` fill, `1px solid var(--border-strong)`, `--shadow-surface`, `999px` (`rounded-full`), `40px` (`h-10`) height on top perimeter controls, shifting cleanly to `--surface-hover` on hover. When the Style popover is open, `.style-chip-open` flips `#btnStylePop` to solid `--primary` with `--primary-foreground`.
+- **Floating Studio Pill (`.studio-pill`):** Opaque `--card` fill, `1px solid var(--border-strong)`, `--shadow-surface`, `999px` (`rounded-full`), `40px` (`h-10`) height on top perimeter controls, shifting cleanly to `--surface-hover` on hover. When their popovers are open, `.style-chip-open` / `.export-chip-open` flip `#btnOpenMenu`, `#btnStylePop`, and `#btnHeaderExport` to solid `--primary` with `--primary-foreground`.
 - **Primary:** `--primary` fill (`#c9341b` light / `#eb593e` dark) with `--primary-foreground` text (`#ffffff` light / `#18100d` dark), `600` weight, transitioning to `--primary-hover`.
 - **Secondary Archival:** `--card` fill with `1px solid var(--border-strong)` (or `--border`), `--foreground` text, transitioning to `--surface-hover`.
 - **Export & Print Modal Stack (`#exportModal`):** Three balanced, full-width, center-aligned full-document actions with zero redundant per-page option or `Offline` badge:
@@ -354,7 +354,7 @@ Controls feel crisp, immediate, and mechanical—instant color feedback on hover
 - **Focus & Selection:** Border shifts cleanly to `--primary`; text inputs carry `caret-color: var(--primary)` and `::selection` in `--primary-soft`.
 
 ### Navigation
-- **Unified Top-Left Side Menu & Top-Right Pills:** Top-left `#menuDrawer` combining the menu toggle, site title (`Brick Instruction Works`), and collapsible menu panel, paired with top-right loaded-model pills (`Undo`/`Redo`, `Style`, primary maroon `Export`).
+- **Unified Top-Left Side Menu & Top-Right Pills:** Top-left `#menuDrawer` combining the menu toggle, site title (`Brick Instruction Works`), and collapsible menu panel, paired with neutral `.studio-pill` top-right loaded-model pills (`Undo`/`Redo`, `Style`, `Export`) that highlight in `--primary` when their popovers open.
 - **Floating Bottom Folio & Zoom Dock (`#bottomDock`):** Floating `#modePill` stacked cleanly above the combined Page Folio (`First`, `Previous`, `Page N · N/M` overview trigger, `Next`, `Last`) and monospace Zoom (`−`, `100%`, `+`) pill, centered inside `#workspaceArea`.
 
 ### Signature Components: Proofing Stage & Ink Notification Pills
