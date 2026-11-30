@@ -1078,10 +1078,10 @@ ${staticFallbackHtml}
       <div class="drawer-body">
         <div id="drawerList" class="drawer-list"></div>
         <button id="btnDrawerJumpTop" class="drawer-jump drawer-jump-top glass" type="button" title="Jump to top" aria-label="Jump to top" hidden>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14"/><path d="m6 13 6-6 6 6"/><path d="M12 7v13"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
         </button>
         <button id="btnDrawerJumpBottom" class="drawer-jump drawer-jump-bottom glass" type="button" title="Jump to bottom" aria-label="Jump to bottom" hidden>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20h14"/><path d="m6 11 6 6 6-6"/><path d="M12 4v13"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7 7 7-7"/><path d="M12 5v14"/></svg>
         </button>
       </div>
     </div>

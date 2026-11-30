@@ -131,6 +131,13 @@ describe('studioRuntime safety checks', () => {
 
     expect(html).toContain('id="btnOverviewJumpTop"');
     expect(html).toContain('id="btnOverviewJumpBottom"');
+    const jumpTopChunk = html.slice(html.indexOf('id="btnOverviewJumpTop"'), html.indexOf('id="btnOverviewJumpBottom"'));
+    const jumpBottomStart = html.indexOf('id="btnOverviewJumpBottom"');
+    const jumpBottomChunk = html.slice(jumpBottomStart, html.indexOf('</button>', jumpBottomStart));
+    expect(jumpTopChunk).toContain('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>');
+    expect(jumpTopChunk).not.toContain('M5 4h14');
+    expect(jumpBottomChunk).toContain('<path d="m5 12 7 7 7-7"/><path d="M12 5v14"/>');
+    expect(jumpBottomChunk).not.toContain('M5 20h14');
     expect(runtime).toContain('computeScrollJumpVisibility');
     expect(runtime).toContain('function syncOverviewScrollButtons()');
     expect(runtime).toContain('function scrollOverviewListTo(');

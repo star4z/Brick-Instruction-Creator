@@ -148,6 +148,13 @@ describe('interactiveHtmlExporter', () => {
     expect(html).toContain('id="btnLast"');
     expect(html).toContain('id="btnDrawerJumpTop"');
     expect(html).toContain('id="btnDrawerJumpBottom"');
+    const drawerJumpTopChunk = html.slice(html.indexOf('id="btnDrawerJumpTop"'), html.indexOf('id="btnDrawerJumpBottom"'));
+    const drawerJumpBottomStart = html.indexOf('id="btnDrawerJumpBottom"');
+    const drawerJumpBottomChunk = html.slice(drawerJumpBottomStart, html.indexOf('</button>', drawerJumpBottomStart));
+    expect(drawerJumpTopChunk).toContain('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>');
+    expect(drawerJumpTopChunk).not.toContain('M5 4h14');
+    expect(drawerJumpBottomChunk).toContain('<path d="m5 12 7 7 7-7"/><path d="M12 5v14"/>');
+    expect(drawerJumpBottomChunk).not.toContain('M5 20h14');
     // Zero external script tags (100% offline self-contained)
     expect(html).not.toMatch(/<script[^>]+src=/i);
 
