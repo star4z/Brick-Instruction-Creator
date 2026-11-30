@@ -30,7 +30,7 @@ import { buildMinifigOneToOneCacheKey, computeSubrenderSupersampleFactor } from 
 import { BUILT_IN_THEME_IDS, THEME_STYLE_OPTION_KEYS, createThemeDraftFromBase, getAllThemes, getThemeStyleOptions, loadThemeRecentsFromStorage, makeUniqueThemeName, loadCustomThemesFromStorage, normalizeCustomTheme, normalizeThemeStyleOptions, resolveThemeById, saveCustomThemesToStorage, saveThemeRecentsToStorage, isDarkHexColor, resolveInlineCalloutBoxStyle, sanitizeLineWeight, sanitizePlacementArrowStyle, sanitizeProgressBarSpan, sanitizeStepLightingMode, themeStyleOptionsEqual, toHexColor, touchThemeRecent } from './themes/customThemes';
 import { createInitialThemeEditorSession, type ThemeEditorSession } from './themes/themeEditorState';
 import { CUSTOM_FILE_MIME_TYPE } from './storage/fileFormats';
-import { clampCoverZoom, createDefaultBackMeta, createDefaultCompleteMeta, createDefaultCoverMeta, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta } from './cover/coverLayout';
+import { clampCoverZoom, createDefaultBackMeta, createDefaultCompleteMeta, createDefaultCoverMeta, createDefaultDesignerNoteMeta, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from './cover/coverLayout';
 import { StudioPhotoRenderer } from './cover/studioPhotoRenderer';
 import { computePageTypography } from './engine/pageTypography';
 import { assignAbsoluteStepNumbers, getAbsStepNum, migrateLegacyLayoutGroups } from './engine/stepNumbering';
@@ -1676,6 +1676,7 @@ const state: any = {
   coverMeta: createDefaultCoverMeta({ showText: initialWordlessDefaults.coverShowText }),
   completeMeta: { ...createDefaultCompleteMeta(), showText: initialWordlessDefaults.completeShowText },
   backMeta:  createDefaultBackMeta(),
+  designerNoteMeta: createDefaultDesignerNoteMeta(),
   bomConfig: createDefaultBomConfig(),
   pages: [],
   pageIdx: 0,
@@ -1820,11 +1821,13 @@ function captureHistorySnap() {
     coverMeta: state.coverMeta,
     completeMeta: state.completeMeta,
     backMeta: state.backMeta,
+    designerNoteMeta: state.designerNoteMeta,
     wordlessMode: state.wordlessMode,
     bomShowTextFields: state.bomShowTextFields,
     pageNumberFormat: state.pageNumberFormat,
     pageNumberPosition: state.pageNumberPosition,
     showCover: state.showCover,
+    showSpecSheet: state.showSpecSheet,
     showBuildComplete: state.showBuildComplete,
     showPartsList: state.showPartsList,
     showBackCover: state.showBackCover,
@@ -1856,6 +1859,7 @@ function applyHistorySnap(json: any) {
   if (s.pageNumberPosition !== undefined) state.pageNumberPosition = normalizePageNumberPosition(s.pageNumberPosition);
   if (
     typeof s.showCover === 'boolean' ||
+    typeof s.showSpecSheet === 'boolean' ||
     typeof s.showBuildComplete === 'boolean' ||
     typeof s.showPartsList === 'boolean' ||
     typeof s.showBackCover === 'boolean' ||
@@ -1863,6 +1867,7 @@ function applyHistorySnap(json: any) {
   ) {
     const extraCfg = normalizeExtraPagesConfig(s);
     state.showCover = extraCfg.showCover;
+    state.showSpecSheet = Boolean(extraCfg.showSpecSheet);
     state.showBuildComplete = extraCfg.showBuildComplete;
     state.showPartsList = extraCfg.showPartsList;
     state.showBackCover = extraCfg.showBackCover;
@@ -1870,6 +1875,7 @@ function applyHistorySnap(json: any) {
   state.coverMeta = normalizeCoverMeta(s.coverMeta, !state.wordlessMode);
   if (s.completeMeta) state.completeMeta = normalizeCompleteMeta(s.completeMeta);
   state.backMeta = normalizeBackMeta(s.backMeta);
+  if (s.designerNoteMeta !== undefined) state.designerNoteMeta = normalizeDesignerNoteMeta(s.designerNoteMeta);
   if (s.layoutConfig) state.layoutConfig = normalizePageLayoutSpec(s.layoutConfig);
   if (Array.isArray(s.layoutGroups)) state.layoutGroups = normalizeLayoutGroups(s.layoutGroups);
   state.selectedPartIds.clear();
@@ -2364,7 +2370,7 @@ function rebuildPages() {
   const allStepChecks: any[] = [];
 
   if (state.showCover) pages.push({ id:'cover', kind:'cover', num:++pNum, label:'Cover' });
-  if (state.showSpecSheet) pages.push({ id:'spec_sheet', kind:'spec_sheet', num:++pNum, label:'Model Overview' });
+  if (state.showSpecSheet) pages.push({ id:'spec_sheet', kind:'spec_sheet', num:++pNum, label:"Designer's Note" });
   if (state.showBrickSeparator) pages.push({ id:'brick_separator', kind:'brick_separator', num:++pNum, label:'Brick Separator Guide' });
   if (state.showBuildRoadmap) {
     const chStages: any[] = [];

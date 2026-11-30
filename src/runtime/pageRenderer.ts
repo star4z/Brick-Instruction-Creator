@@ -30,7 +30,7 @@ import { clampRenderDimensions, computeCoverHeroRenderSize, computeMinifigDiagra
 import { buildLiveStepRenderCacheKey, buildStaticPageSnapCacheKey, computePrewarmPageIndices } from '../engine/pageRenderCache';
 import { applyThemeBackgroundToElement, applyThemeFontsToElement, resolveThemeById, getStepDividerLineColor, isDarkHexColor, sanitizeStepBorderStyle, themeCanvasFont, toHexColor } from '../themes/customThemes';
 import { PROJECT_FILE_EXT, isProjectFileName } from '../storage/fileFormats';
-import { BACK_COVER_CREDIT, COVER_MADE_WITH_LABEL, COVER_QR_HINT_TEXT, PROGRAM_NAME, PROGRAM_URL, computeCoverLayout, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta } from '../cover/coverLayout';
+import { BACK_COVER_CREDIT, COVER_MADE_WITH_LABEL, COVER_QR_HINT_TEXT, PROGRAM_NAME, PROGRAM_URL, computeCoverLayout, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
 import { buildQrSvg } from '../cover/qrCode';
 import { computePageTypography } from '../engine/pageTypography';
 import { buildAttachArrowIconSvg, buildBomTableHeaderIconSvg, buildBrickGlyphSvg, buildFlipVerticalIconInnerSvg, buildMinifigPoseIconSvg, buildNumberedBagSvg, buildPoseAdjustIconSvg, buildStepHintIconSvg, buildStepsBookletIconSvg, buildYawRotateIconInnerSvg, classifyStepHintAction, formatMinifig1to1Header, formatMinifigPoseBadgeText, getRotationCueDisplay } from '../engine/wordlessMode';
@@ -1105,13 +1105,11 @@ function renderAll(renderOpts: any = {}) {
       );
     }
   } else if (page.kind === 'spec_sheet') {
+    state.designerNoteMeta = normalizeDesignerNoteMeta(state.designerNoteMeta);
+    const dn = state.designerNoteMeta;
     const spParts = allParts || getAllParts(state.model);
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
-    const uniqParts = new Set<any>();
-    const uniqCols = new Set<any>();
     for (const p of spParts) {
-      uniqParts.add(p.p);
-      uniqCols.add(p.c);
       const b = computeWorldBox(p);
       if (b.min[0] < minX) minX = b.min[0]; if (b.max[0] > maxX) maxX = b.max[0];
       if (b.min[1] < minY) minY = b.min[1]; if (b.max[1] > maxY) maxY = b.max[1];
@@ -1120,50 +1118,58 @@ function renderAll(renderOpts: any = {}) {
     const wLdu = Number.isFinite(maxX - minX) ? Math.max(20, maxX - minX) : 20;
     const hLdu = Number.isFinite(maxY - minY) ? Math.max(24, maxY - minY) : 24;
     const dLdu = Number.isFinite(maxZ - minZ) ? Math.max(20, maxZ - minZ) : 20;
+    const wStuds = Math.max(1, Math.round(wLdu / 20));
+    const dStuds = Math.max(1, Math.round(dLdu / 20));
     const wCm = (wLdu * 0.04).toFixed(1), hCm = (hLdu * 0.04).toFixed(1), dCm = (dLdu * 0.04).toFixed(1);
-    const wIn = (wLdu * 0.04 / 2.54).toFixed(1), hIn = (hLdu * 0.04 / 2.54).toFixed(1), dIn = (dLdu * 0.04 / 2.54).toFixed(1);
-    const totalSt = getAllSteps(state.model).length;
-    const specSnap = renderSnapshot([], spParts, 35, 22, 920, 760, 1.0, {
+    const isLandscape = dims.width >= dims.height;
+    const heading = (dn.heading || '').trim() || state.model?.title || 'About This Model';
+    const authorTxt = (dn.author || '').trim();
+    const bodyParas = (dn.body || '').trim().split(/\n+/).map((s: string) => s.trim()).filter(Boolean);
+    const showSpecs = dn.showSpecs !== false;
+    const specSnap = dn.imageSrc ? null : renderSnapshot([], spParts, 35, 22, 920, 760, 1.0, {
       highlightNew: false, fadePrev: false, showArrows: false,
       stepLighting: state.stepLighting, highQualityStepRender: state.highQualityStepRender,
       starkBlackOutlines: state.starkBlackOutlines, outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
       darkBackground: isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff')), accent: theme.accent,
     });
-    const stats = [
-      { label: 'Pieces', value: String(spParts.length) },
-      { label: 'Unique Parts', value: String(uniqParts.size) },
-      { label: 'Colors', value: String(uniqCols.size) },
-      { label: 'Steps', value: String(totalSt) },
-      { label: 'Footprint (Studs)', value: `${Math.max(1, Math.round(wLdu / 20))} × ${Math.max(1, Math.round(dLdu / 20))}` },
-      { label: 'Size (cm / in)', value: `${wCm}×${dCm}×${hCm} cm (${wIn}×${dIn}×${hIn}")` },
-    ];
-    frame.innerHTML = `
-      <div class="relative w-full h-full flex flex-col overflow-hidden" style="padding:${padPx}px;padding-bottom:${padPx + footerH}px;gap:${Math.round(typo.pt(12))}px">
-        ${wordless ? '' : `
-          <div class="shrink-0">
-            <div class="text-xs font-bold uppercase tracking-wider opacity-65" style="color:${theme.muted}">Model Overview</div>
-            <div class="font-extrabold tracking-tight truncate" style="font-size:${Math.round(typo.pt(18))}px;color:${theme.text}">${escHtml(state.model?.title || 'Custom Model')}</div>
-          </div>`}
-        <div class="flex-1 min-h-0 flex ${dims.width >= dims.height ? 'flex-row' : 'flex-col'} items-center" style="gap:${Math.round(typo.pt(14))}px">
-          <div class="flex-1 min-w-0 min-h-0 w-full h-full flex items-center justify-center rounded-xl p-2" style="background:${theme.calloutBg};border:1.5px solid ${theme.calloutBorder}">
-            <span data-canvas-mount="spec_hero" class="w-full h-full flex items-center justify-center"></span>
-          </div>
-          <div class="${dims.width >= dims.height ? 'w-[42%]' : 'w-full'} shrink-0 grid grid-cols-2" style="gap:${Math.round(typo.pt(8))}px">
-            ${stats.map((stItem: any) => `
-              <div class="rounded-lg p-2.5" style="background:${theme.pliBg};border:1px solid ${theme.pliBorder}">
-                <div class="text-[10px] font-bold uppercase tracking-wider opacity-70" style="color:${theme.muted}">${escHtml(stItem.label)}</div>
-                <div class="font-extrabold tabular-nums mt-0.5" style="font-size:${Math.round(typo.pt(11))}px;color:${theme.text}">${escHtml(stItem.value)}</div>
-              </div>
-            `).join('')}
-          </div>
+    const textColHtml = `
+      <div class="${isLandscape ? 'w-[48%] h-full justify-center' : 'w-full flex-1 min-h-0 justify-start'} flex flex-col overflow-hidden" style="gap:${Math.round(typo.pt(9))}px">
+        ${wordless ? '' : `<div class="font-extrabold uppercase tracking-[0.12em]" style="font-size:${Math.round(typo.pt(7.5))}px;color:${theme.accent}">About This Model</div>`}
+        <div class="font-extrabold tracking-tight leading-tight" style="font-size:${Math.round(typo.pt(18))}px;color:${theme.text}">${escHtml(heading)}</div>
+        <div class="rounded-full shrink-0" style="width:${Math.round(typo.pt(32))}px;height:${Math.max(2, Math.round(typo.pt(2.2)))}px;background:${theme.accent}"></div>
+        <div class="flex flex-col overflow-hidden" style="gap:${Math.round(typo.pt(6.5))}px">
+          ${bodyParas.length > 0
+            ? bodyParas.map((para: string) => `<p class="m-0 leading-[1.55] opacity-90" style="font-size:${Math.round(typo.pt(9.8))}px;color:${theme.text}">${escHtml(para)}</p>`).join('')
+            : `<p class="m-0 italic opacity-55 print:hidden" style="font-size:${Math.round(typo.pt(9.5))}px;color:${theme.muted}">Open Page mode to write a designer's note about this model…</p>`}
         </div>
+        ${authorTxt ? `<div class="italic font-semibold opacity-80" style="font-size:${Math.round(typo.pt(9.5))}px;color:${theme.muted}">— ${escHtml(authorTxt)}</div>` : ''}
+        ${showSpecs ? `
+          <div class="mt-auto pt-2.5 flex items-center flex-wrap tabular-nums font-semibold opacity-75" style="border-top:1px solid ${theme.calloutBorder};gap:${Math.round(typo.pt(8))}px;font-size:${Math.round(typo.pt(8.2))}px;color:${theme.muted}">
+            <span>${spParts.length} pcs</span>
+            <span>·</span>
+            <span>${wStuds} × ${dStuds} studs</span>
+            <span>·</span>
+            <span>${wCm} × ${dCm} × ${hCm} cm</span>
+          </div>` : ''}
       </div>`;
-    mountRenderedCanvas(
-      frame.querySelector('[data-canvas-mount="spec_hero"]'),
-      specSnap,
-      { className: 'w-full h-full object-contain pointer-events-none select-none', alt: state.model?.title || 'Model' },
-      mountedCanvases,
-    );
+    const visualColHtml = `
+      <div class="${isLandscape ? 'flex-1 min-w-0 h-full' : 'w-full h-[44%] shrink-0'} min-h-0 flex items-center justify-center rounded-xl overflow-hidden ${dn.imageSrc ? '' : 'p-2.5'}" style="background:${theme.calloutBg};border:1.5px solid ${theme.calloutBorder}">
+        ${dn.imageSrc
+          ? `<img src="${escHtml(dn.imageSrc)}" alt="${escHtml(heading)}" class="w-full h-full object-cover pointer-events-none select-none" />`
+          : `<span data-canvas-mount="spec_hero" class="w-full h-full flex items-center justify-center"></span>`}
+      </div>`;
+    frame.innerHTML = `
+      <div class="relative w-full h-full flex ${isLandscape ? 'flex-row items-center' : 'flex-col'} overflow-hidden" style="padding:${padPx}px;padding-bottom:${padPx + footerH}px;gap:${Math.round(typo.pt(16))}px">
+        ${isLandscape ? `${textColHtml}${visualColHtml}` : `${visualColHtml}${textColHtml}`}
+      </div>`;
+    if (specSnap) {
+      mountRenderedCanvas(
+        frame.querySelector('[data-canvas-mount="spec_hero"]'),
+        specSnap,
+        { className: 'w-full h-full object-contain pointer-events-none select-none', alt: heading },
+        mountedCanvases,
+      );
+    }
   } else if (page.kind === 'brick_separator') {
     const isDarkSep = isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff'));
     const sepInk = isDarkSep ? '#e2e8f0' : '#0f172a';

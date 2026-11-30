@@ -885,6 +885,7 @@ function syncMenuControls() {
   setChk('toggleShowBackCover', state.showBackCover);
   for (const [btnId, kind] of [
     ['btnOpenCoverSettings', 'cover'],
+    ['btnOpenDesignerNoteSettings', 'spec_sheet'],
     ['btnOpenCompleteSettings', 'complete'],
     ['btnOpenPartsListSettings', 'bom'],
     ['btnOpenBackCoverSettings', 'back'],

@@ -711,10 +711,12 @@ describe('studioRuntime safety checks', () => {
 
     for (const requiredId of [
       'toggleShowCover',
+      'toggleShowSpecSheet',
       'toggleShowComplete',
       'toggleShowPartsList',
       'toggleShowBackCover',
       'btnOpenCoverSettings',
+      'btnOpenDesignerNoteSettings',
       'btnOpenCompleteSettings',
       'btnOpenPartsListSettings',
       'btnOpenBackCoverSettings',

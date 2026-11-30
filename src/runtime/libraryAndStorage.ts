@@ -52,7 +52,7 @@ import { getLibraryRemovePartConfirmDialog } from '../engine/destructiveActions'
 import { clampRenderDimensions } from '../engine/stepRenderResolution';
 import { BUILT_IN_THEME_IDS, collectReferencedCustomFonts, getCustomUploadedFonts, hydrateCustomUploadedFonts, normalizeCustomTheme, resolveThemeById, saveCustomThemesToStorage, sanitizeLineWeight, sanitizeStepLightingMode } from '../themes/customThemes';
 import { PROJECT_FILE_FORMAT, PROJECT_FILE_STUDIO_VERSION } from '../storage/fileFormats';
-import { normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta } from '../cover/coverLayout';
+import { normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
 import { ONLINE_STARTER_PACKS, buildLibraryColorPalette, buildLibraryIndex, classifyDatEntryKind, computeStarterPackProgress, computeViewportPopoverPlacement, extractFetchablePartIdFromQuery, filterLibraryItems, getAllStarterPackPartIds, getModelFetchCopy, isOnlineOnlyItem, sortLDrawColorIdsPerceptually } from '../engine/bricksLibrary';
 import { loadPartsCatalog } from '../engine/partsCatalog';
 import { loadPartColorsCatalog } from '../engine/partColors';
@@ -3361,11 +3361,11 @@ function scheduleSaveSessionPrefs() {
       showPageTitle: state.showPageTitle, wordlessMode: state.wordlessMode, bomShowTextFields: state.bomShowTextFields,
       pageNumberFormat: state.pageNumberFormat,
       pageNumberPosition: normalizePageNumberPosition(state.pageNumberPosition),
-      showCover: state.showCover, showBuildComplete: state.showBuildComplete,
+      showCover: state.showCover, showSpecSheet: state.showSpecSheet, showBuildComplete: state.showBuildComplete,
       showPartsList: state.showPartsList, showBackCover: state.showBackCover,
       bomConfig: state.bomConfig,
       overrides: state.overrides, stepInserts: state.stepInserts, pageInserts: state.pageInserts, dividerAfter: state.dividerAfter,
-      coverMeta: state.coverMeta, completeMeta: state.completeMeta, backMeta: state.backMeta, pageIdx: state.pageIdx,
+      coverMeta: state.coverMeta, completeMeta: state.completeMeta, backMeta: state.backMeta, designerNoteMeta: state.designerNoteMeta, pageIdx: state.pageIdx,
       seenDiagnosticKeys: serializeSeenDiagnosticKeys(state.seenDiagnosticKeys),
     });
   }, 450);
@@ -3425,6 +3425,7 @@ function buildBiwProjectPayload({ includeSessionMeta = false }: any = {}) {
     coverMeta: state.coverMeta,
     completeMeta: state.completeMeta,
     backMeta: state.backMeta,
+    designerNoteMeta: state.designerNoteMeta,
     bomConfig: state.bomConfig,
     wordlessMode: state.wordlessMode,
     bomShowTextFields: state.bomShowTextFields,
@@ -3454,6 +3455,7 @@ function buildBiwProjectPayload({ includeSessionMeta = false }: any = {}) {
     pageNumberFormat: state.pageNumberFormat,
     pageNumberPosition: normalizePageNumberPosition(state.pageNumberPosition),
     showCover: state.showCover,
+    showSpecSheet: state.showSpecSheet,
     showBuildComplete: state.showBuildComplete,
     showPartsList: state.showPartsList,
     showBackCover: state.showBackCover,
@@ -4004,11 +4006,14 @@ async function restoreLastSessionOnStart() {
     state.coverMeta = normalizeCoverMeta(prefs.coverMeta ? { ...state.coverMeta, ...prefs.coverMeta } : state.coverMeta, !state.wordlessMode);
     state.completeMeta = normalizeCompleteMeta(prefs.completeMeta ? { ...state.completeMeta, ...prefs.completeMeta } : { ...state.completeMeta, showText: !state.wordlessMode });
     if (prefs.backMeta) state.backMeta = normalizeBackMeta({ ...state.backMeta, ...prefs.backMeta });
+    if (prefs.designerNoteMeta) state.designerNoteMeta = normalizeDesignerNoteMeta({ ...state.designerNoteMeta, ...prefs.designerNoteMeta });
     state.pageIdx = Math.max(0, prefs.pageIdx || 0);
     state.seenDiagnosticKeys = deserializeSeenDiagnosticKeys(prefs.seenDiagnosticKeys);
     // Sync checkboxes in DOM
     const covChk: any = document.getElementById('toggleShowCover');
     if (covChk) covChk.checked = state.showCover;
+    const specChk: any = document.getElementById('toggleShowSpecSheet');
+    if (specChk) specChk.checked = Boolean(state.showSpecSheet);
     const compChk: any = document.getElementById('toggleShowComplete');
     if (compChk) compChk.checked = state.showBuildComplete;
     const bomChk: any = document.getElementById('toggleShowPartsList');

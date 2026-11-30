@@ -23,7 +23,7 @@ import { computeBomCellTypography, computeBomTableColumns, computeBomTableTypogr
 import { computeProportionalPliLayout } from '../engine/pliProportional';
 import { computeCoverHeroRenderSize, computeMinifigDiagramRenderSize, computePdfPagePixelDimensions, computeStepSlotRenderSize } from '../engine/stepRenderResolution';
 import { THEME_FONTS, ensureThemeFontsLoaded, fillThemeBackgroundCanvas, getStepDividerLineColor, isDarkHexColor, sanitizeStepBorderStyle, themeCanvasFont, toHexColor } from '../themes/customThemes';
-import { BACK_COVER_CREDIT, COVER_MADE_WITH_LABEL, COVER_QR_HINT_TEXT, PROGRAM_NAME, PROGRAM_URL, computeCoverLayout, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta } from '../cover/coverLayout';
+import { BACK_COVER_CREDIT, COVER_MADE_WITH_LABEL, COVER_QR_HINT_TEXT, PROGRAM_NAME, PROGRAM_URL, computeCoverLayout, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
 import { drawQrCanvas } from '../cover/qrCode';
 import { buildPdfBinaryChunks, canvasRectToPdfLink } from '../export/pdfBinary';
 import { computeCanonicalPxPerInch, computePageTypography, isPageLandscape } from '../engine/pageTypography';
@@ -603,12 +603,10 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
       links.push(canvasRectToPdfLink(actualGroupRect, pxW, pxH, pageWpt, pageHpt, PROGRAM_URL));
     }
   } else if (page.kind === 'spec_sheet') {
+    const dn = normalizeDesignerNoteMeta(state.designerNoteMeta);
     const spParts = getAllParts(state.model);
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
-    const uniqParts = new Set<any>();
-    const uniqCols = new Set<any>();
     for (const p of spParts) {
-      uniqParts.add(p.p); uniqCols.add(p.c);
       const b = computeWorldBox(p);
       if (b.min[0] < minX) minX = b.min[0]; if (b.max[0] > maxX) maxX = b.max[0];
       if (b.min[1] < minY) minY = b.min[1]; if (b.max[1] > maxY) maxY = b.max[1];
@@ -617,49 +615,139 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
     const wLdu = Number.isFinite(maxX - minX) ? Math.max(20, maxX - minX) : 20;
     const hLdu = Number.isFinite(maxY - minY) ? Math.max(24, maxY - minY) : 24;
     const dLdu = Number.isFinite(maxZ - minZ) ? Math.max(20, maxZ - minZ) : 20;
+    const wStuds = Math.max(1, Math.round(wLdu / 20));
+    const dStuds = Math.max(1, Math.round(dLdu / 20));
     const wCm = (wLdu * 0.04).toFixed(1), hCm = (hLdu * 0.04).toFixed(1), dCm = (dLdu * 0.04).toFixed(1);
-    const totalSt = getAllSteps(state.model).length;
-    const headerH = wordless ? 0 : Math.round(typo.pt(32));
-    if (!wordless) {
-      ctx.fillStyle = theme.text;
-      ctx.font = themeCanvasFont(theme, 800, Math.round(typo.pt(18)));
-      ctx.fillText(state.model?.title || 'Model Overview', pad, pad);
-    }
-    const bodyY = pad + headerH;
-    const bodyH = pxH - bodyY - pad - footerH;
+    const isLandscape = pxW >= pxH;
     const bodyW = pxW - pad * 2;
-    const heroW = Math.round(bodyW * 0.56);
-    const snap = renderSnapshot([], spParts, 35, 22, 1100, 900, 1.0, {
-      highlightNew: false, fadePrev: false, showArrows: false,
-      stepLighting: state.stepLighting, highQualityStepRender: state.highQualityStepRender,
-      starkBlackOutlines: state.starkBlackOutlines, outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
-      darkBackground: isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff')), accent: theme.accent,
-    });
-    const img = await resolveRenderDrawable(snap);
-    ctx.beginPath(); ctx.roundRect(pad, bodyY, heroW, bodyH, Math.round(typo.pt(10)));
-    ctx.fillStyle = theme.calloutBg; ctx.fill(); ctx.strokeStyle = theme.calloutBorder; ctx.lineWidth = 1.5; ctx.stroke();
-    drawContain(ctx, img, pad + 10, bodyY + 10, heroW - 20, bodyH - 20);
-    const stats = [
-      ['PIECES', String(spParts.length)],
-      ['UNIQUE PARTS', String(uniqParts.size)],
-      ['COLORS', String(uniqCols.size)],
-      ['STEPS', String(totalSt)],
-      ['FOOTPRINT', `${Math.max(1, Math.round(wLdu / 20))} × ${Math.max(1, Math.round(dLdu / 20))} studs`],
-      ['SIZE', `${wCm} × ${dCm} × ${hCm} cm`],
-    ];
-    const sx0 = pad + heroW + Math.round(typo.pt(12));
-    const sw = (bodyW - heroW - Math.round(typo.pt(12)) - Math.round(typo.pt(8))) / 2;
-    const sh = (bodyH - Math.round(typo.pt(16))) / 3;
-    for (let si = 0; si < stats.length; si++) {
-      const sc = si % 2, sr = Math.floor(si / 2);
-      const bx = sx0 + sc * (sw + Math.round(typo.pt(8)));
-      const by = bodyY + sr * (sh + Math.round(typo.pt(8)));
-      ctx.beginPath(); ctx.roundRect(bx, by, sw, sh, Math.round(typo.pt(8)));
-      ctx.fillStyle = theme.pliBg; ctx.fill(); ctx.strokeStyle = theme.pliBorder; ctx.lineWidth = 1; ctx.stroke();
-      ctx.fillStyle = theme.muted; ctx.font = themeCanvasFont(theme, 700, Math.round(typo.pt(8)));
-      ctx.fillText(stats[si][0], bx + 10, by + 10);
-      ctx.fillStyle = theme.text; ctx.font = themeCanvasFont(theme, 800, Math.round(typo.pt(11)));
-      ctx.fillText(stats[si][1], bx + 10, by + 10 + Math.round(typo.pt(14)));
+    const bodyH = pxH - pad * 2 - footerH;
+    const gapPx = Math.round(typo.pt(16));
+    const heading = (dn.heading || '').trim() || state.model?.title || 'About This Model';
+    const authorTxt = (dn.author || '').trim();
+    const bodyParas = (dn.body || '').trim().split(/\n+/).map((s: string) => s.trim()).filter(Boolean);
+    const showSpecs = dn.showSpecs !== false;
+
+    const textX = pad;
+    const textW = isLandscape ? Math.round((bodyW - gapPx) * 0.48) : bodyW;
+    const visualX = isLandscape ? pad + textW + gapPx : pad;
+    const visualW = isLandscape ? bodyW - textW - gapPx : bodyW;
+    const visualH = isLandscape ? bodyH : Math.round((bodyH - gapPx) * 0.44);
+    const visualY = pad;
+    const textY0 = isLandscape ? pad : pad + visualH + gapPx;
+    const textH = isLandscape ? bodyH : bodyH - visualH - gapPx;
+
+    // Framed visual (uploaded custom photo or 3D studio render)
+    const frameRadius = Math.round(typo.pt(10));
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(visualX, visualY, visualW, visualH, frameRadius);
+    ctx.fillStyle = theme.calloutBg;
+    ctx.fill();
+    ctx.clip();
+    if (dn.imageSrc) {
+      try {
+        const customImg = await loadImgPromise(dn.imageSrc);
+        drawCoverImage(ctx, customImg, visualX, visualY, visualW, visualH);
+      } catch (_e) {
+        // Fallback silently if image fails to decode
+      }
+    } else {
+      const snap = renderSnapshot([], spParts, 35, 22, 1100, 900, 1.0, {
+        highlightNew: false, fadePrev: false, showArrows: false,
+        stepLighting: state.stepLighting, highQualityStepRender: state.highQualityStepRender,
+        starkBlackOutlines: state.starkBlackOutlines, outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+        darkBackground: isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff')), accent: theme.accent,
+      });
+      const img = await resolveRenderDrawable(snap);
+      drawContain(ctx, img, visualX + 12, visualY + 12, visualW - 24, visualH - 24);
+    }
+    ctx.restore();
+    ctx.beginPath();
+    ctx.roundRect(visualX, visualY, visualW, visualH, frameRadius);
+    ctx.strokeStyle = theme.calloutBorder;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Editorial text column
+    const wrapCanvasLines = (text: string, maxW: number): string[] => {
+      const words = text.split(/\s+/).filter(Boolean);
+      const out: string[] = [];
+      let line = '';
+      for (const word of words) {
+        const test = line ? `${line} ${word}` : word;
+        if (ctx.measureText(test).width <= maxW || !line) {
+          line = test;
+        } else {
+          out.push(line);
+          line = word;
+        }
+      }
+      if (line) out.push(line);
+      return out;
+    };
+
+    const specsFooterReserve = showSpecs ? Math.round(typo.pt(26)) : 0;
+    const maxTextBottom = textY0 + textH - specsFooterReserve;
+    let cursorY = textY0 + (isLandscape ? Math.round(typo.pt(8)) : 0);
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    if (!wordless) {
+      ctx.fillStyle = theme.accent;
+      ctx.font = themeCanvasFont(theme, 800, Math.round(typo.pt(7.5)));
+      ctx.fillText('ABOUT THIS MODEL', textX, cursorY);
+      cursorY += Math.round(typo.pt(14));
+    }
+
+    const headingPx = Math.round(typo.pt(18));
+    ctx.fillStyle = theme.text;
+    ctx.font = themeCanvasFont(theme, 800, headingPx);
+    const headingLines = wrapCanvasLines(heading, textW).slice(0, 3);
+    for (const hl of headingLines) {
+      ctx.fillText(hl, textX, cursorY);
+      cursorY += Math.round(headingPx * 1.18);
+    }
+    cursorY += Math.round(typo.pt(5));
+
+    // Accent rule
+    ctx.fillStyle = theme.accent;
+    ctx.beginPath();
+    ctx.roundRect(textX, cursorY, Math.round(typo.pt(32)), Math.max(2, Math.round(typo.pt(2.2))), 2);
+    ctx.fill();
+    cursorY += Math.round(typo.pt(12));
+
+    // Multi-paragraph body
+    const bodyPx = Math.round(typo.pt(9.8));
+    const bodyLineH = Math.round(bodyPx * 1.55);
+    ctx.fillStyle = theme.text;
+    ctx.font = themeCanvasFont(theme, 400, bodyPx);
+    for (let pi = 0; pi < bodyParas.length; pi++) {
+      const lines = wrapCanvasLines(bodyParas[pi], textW);
+      for (const ln of lines) {
+        if (cursorY + bodyLineH > maxTextBottom - (authorTxt ? Math.round(typo.pt(18)) : 0)) break;
+        ctx.fillText(ln, textX, cursorY);
+        cursorY += bodyLineH;
+      }
+      cursorY += Math.round(typo.pt(6));
+    }
+
+    if (authorTxt && cursorY + Math.round(typo.pt(14)) <= maxTextBottom) {
+      ctx.fillStyle = theme.muted;
+      ctx.font = `italic 600 ${Math.round(typo.pt(9.5))}px ${themeCanvasFont(theme, 600, Math.round(typo.pt(9.5))).replace(/^\d+\s+\d+px\s+/, '')}`;
+      ctx.fillText(`— ${authorTxt}`, textX, cursorY + Math.round(typo.pt(2)));
+    }
+
+    if (showSpecs) {
+      const specY = textY0 + textH - Math.round(typo.pt(18));
+      ctx.strokeStyle = theme.calloutBorder;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(textX, specY - Math.round(typo.pt(8)));
+      ctx.lineTo(textX + textW, specY - Math.round(typo.pt(8)));
+      ctx.stroke();
+      ctx.fillStyle = theme.muted;
+      ctx.font = themeCanvasFont(theme, 600, Math.round(typo.pt(8.2)));
+      ctx.fillText(`${spParts.length} pcs  ·  ${wStuds} × ${dStuds} studs  ·  ${wCm} × ${dCm} × ${hCm} cm`, textX, specY);
     }
   } else if (page.kind === 'brick_separator') {
     const isDarkSep = isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff'));
@@ -2473,6 +2561,7 @@ async function runPdfExport(pagesToExport: any) {
       await new Promise((r: any) => setTimeout(r, 8));
       const pg = pagesToExport[i];
       if (pg.kind === 'cover') bookmarks.push({ title: 'Cover', pageIndex: i });
+      else if (pg.kind === 'spec_sheet') bookmarks.push({ title: "Designer's Note", pageIndex: i });
       else if (pg.kind === 'bom' && !seenChapters.has('__bom__')) { seenChapters.add('__bom__'); bookmarks.push({ title: 'Parts List', pageIndex: i }); }
       else if (pg.kind === 'complete') bookmarks.push({ title: 'Complete Model', pageIndex: i });
       else if (pg.kind === 'steps' && pg.chapterName && !seenChapters.has(pg.chapterName)) {

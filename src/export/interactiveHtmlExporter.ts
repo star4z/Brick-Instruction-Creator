@@ -2391,8 +2391,10 @@ ${staticFallbackHtml}
       const divTitle = pg.title !== undefined ? pg.title : (isWordless ? '' : pg.label);
       flatEl.innerHTML =
         '<div class="divider-card glass">' +
+          (pg.badge ? '<div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:6px">' + esc(pg.badge) + '</div>' : '') +
           (divTitle ? '<h2 style="margin:0 0 8px;font-size:24px;font-weight:900">' + esc(divTitle) + '</h2>' : '') +
-          (pg.subtitle ? '<p style="margin:0;font-size:14px;color:var(--muted)">' + esc(pg.subtitle) + '</p>' : '') +
+          (pg.note ? '<p style="margin:12px 0 0;font-size:14px;line-height:1.6;white-space:pre-line;text-align:left;color:var(--text)">' + esc(pg.note) + '</p>' : '') +
+          (pg.subtitle ? '<p style="margin:10px 0 0;font-size:13px;color:var(--muted)">' + esc(pg.subtitle) + '</p>' : '') +
         '</div>';
       flatEl.classList.add('open');
     }

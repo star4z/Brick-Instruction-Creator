@@ -780,11 +780,35 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('[data-pgnum-pos="outside"]')).toBeEnabled();
     await page.locator('[data-pgnum-pos="outside"]').click();
     await expect(page.locator('[data-pgnum-pos="outside"]')).toHaveAttribute('aria-pressed', 'true');
+
+    // Enable Designer's Note, jump into Page Mode via Settings, edit content, and audit both desktop & mobile
+    await page.locator('#toggleShowSpecSheet').click();
+    await expect(page.locator('#toggleShowSpecSheet')).toBeChecked();
+    await expect(page.locator('#btnOpenDesignerNoteSettings')).toBeVisible();
+    await page.locator('#btnOpenDesignerNoteSettings').click();
+    await expect(page.locator('#pageSetupModal')).toBeHidden();
+    await expect(page.locator('#dnHeadingIn')).toBeVisible();
+    await page.locator('#dnHeadingIn').fill('Behind the Build');
+    await page.locator('#dnHeadingIn').dispatchEvent('change');
+    await page.locator('#dnAuthorIn').fill('Test Designer');
+    await page.locator('#dnAuthorIn').dispatchEvent('change');
+    await page.locator('#dnBodyIn').fill('Built to showcase clean editorial storytelling right after the cover.');
+    await page.locator('#dnBodyIn').dispatchEvent('change');
+    await expect(page.locator('#pageFrame')).toContainText('Behind the Build');
+    await expect(page.locator('#pageFrame')).toContainText('Test Designer');
+    await expect(page.locator('#pageFrame')).toContainText('clean editorial storytelling');
+    await auditSurface(page, `${testInfo.project.name}: Designer's Note (Page Mode)`);
+
+    // Turn Designer's Note back off and return to Cover for the booklet page-number check below
+    await ensureMenuOpen(page);
+    await page.locator('#menuPageSetupBtn').click();
+    await expect(page.locator('#pageSetupModal')).toBeVisible();
+    await page.locator('#toggleShowSpecSheet').click();
+    await expect(page.locator('#toggleShowSpecSheet')).not.toBeChecked();
     await page.locator('#btnClosePageSetup').click();
     await expect(page.locator('#pageSetupModal')).toBeHidden();
-
-    // Verify booklet outside-edge placement geometrically on even (Page 2 -> left) and odd (Page 3 -> right)
     await closeMenuOnMobile(page);
+    await page.locator('#prevPage').click(); // Return to Cover (Page 1)
     await page.locator('#nextPage').click(); // Page 2 (even / verso -> left edge)
     const p2Num = page.locator('#pageFrame [data-page-number="true"]');
     await expect(p2Num).toHaveAttribute('data-page-number-side', 'left');

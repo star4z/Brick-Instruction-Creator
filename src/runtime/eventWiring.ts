@@ -46,7 +46,7 @@ import {
 import { BUILT_IN_THEME_IDS, THEME_FONT_CATEGORIES, applyThemeBackgroundToElement, applyThemeFontsToElement, collectReferencedCustomFonts, getAllThemeFontOptions, getAllThemes, getCustomUploadedFonts, getThemeFontOption, getThemeFontStack, getThemeStyleOptions, hydrateCustomUploadedFonts, mergeImportedThemes, normalizeCustomTheme, orderThemesByRecent, parseImportedThemeFileWithFonts, parseUploadedFontFile, resolveThemeById, sanitizeThemeFontId, saveThemeRecentsToStorage, serializeThemeExport, getStepDividerLineColor, isDarkHexColor, sanitizeLineWeight, sanitizePlacementArrowStyle, sanitizeProgressBarSpan, sanitizeStepBorderStyle, sanitizeStepLightingMode, toHexColor, touchThemeRecent, unregisterCustomUploadedFont } from '../themes/customThemes';
 import { createInitialThemeEditorSession, getStylePanelPresentation, type ThemeEditorOrigin } from '../themes/themeEditorState';
 import { PROJECT_FILE_EXT, THEME_FILE_EXT, assertProjectFileName, buildProjectFileName, buildThemeFileName, isProjectFileName, parseStudioProjectJson } from '../storage/fileFormats';
-import { BACK_COVER_CREDIT, PROGRAM_URL, clampCoverElevation, createDefaultBackMeta, createDefaultCompleteMeta, createDefaultCoverMeta, isHeroCameraCustomized, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta } from '../cover/coverLayout';
+import { BACK_COVER_CREDIT, PROGRAM_URL, clampCoverElevation, createDefaultBackMeta, createDefaultCompleteMeta, createDefaultCoverMeta, createDefaultDesignerNoteMeta, isHeroCameraCustomized, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
 import {
   buildLDrawMpd,
   buildLDrawMpdFilename,
@@ -3301,6 +3301,7 @@ for (const [chkId, key] of [
 }
 for (const [btnId, kind] of [
   ['btnOpenCoverSettings', 'cover'],
+  ['btnOpenDesignerNoteSettings', 'spec_sheet'],
   ['btnOpenCompleteSettings', 'complete'],
   ['btnOpenPartsListSettings', 'bom'],
   ['btnOpenBackCoverSettings', 'back'],
@@ -3874,7 +3875,33 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
             hero: true,
           },
         });
-      } else if (pg.kind === 'play_features' || pg.kind === 'spec_sheet' || pg.kind === 'roadmap' || pg.kind === 'brick_separator') {
+      } else if (pg.kind === 'spec_sheet') {
+        const dn = normalizeDesignerNoteMeta(state.designerNoteMeta);
+        const heading = (dn.heading || '').trim() || state.model.title || 'About This Model';
+        const authorTxt = (dn.author || '').trim();
+        const bodyTxt = (dn.body || '').trim();
+        const specsTxt = dn.showSpecs ? `${allParts.length} pcs · ${allSteps.length} steps` : '';
+        const subParts = [authorTxt ? `— ${authorTxt}` : '', specsTxt].filter(Boolean);
+        exportPages.push({
+          id: pg.id,
+          kind: 'divider',
+          num: pg.num,
+          label: pg.label || "Designer's Note",
+          badge: wordless ? '' : 'About This Model',
+          title: heading,
+          subtitle: subParts.join(' · '),
+          note: bodyTxt,
+          previewUrl: renderFallbackPreview([], allParts, 35, 22, 1.0, { highlightNew: false, fadePrev: false }),
+          scene: {
+            prevPartIdx: [],
+            newPartIdx: allPartIndices,
+            az: 35,
+            el: 22,
+            zoom: 1.0,
+            hero: true,
+          },
+        });
+      } else if (pg.kind === 'play_features' || pg.kind === 'roadmap' || pg.kind === 'brick_separator') {
         const az = pg.kind === 'play_features' ? -38 : 35;
         const el = 24;
         const zoom = 1.0;
@@ -3888,7 +3915,7 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
           num: pg.num,
           label: pg.label || 'Overview',
           title: wordless ? '' : (pg.label || 'Overview'),
-          subtitle: wordless ? '' : (pg.kind === 'play_features' ? 'Interactive 3D Play & Display Showcase' : pg.kind === 'roadmap' ? 'Cumulative Build Stages' : pg.kind === 'brick_separator' ? 'Lift plates · Pry tiles · Push axles · Separate below' : `${allParts.length} pieces · ${allSteps.length} steps`),
+          subtitle: wordless ? '' : (pg.kind === 'play_features' ? 'Interactive 3D Play & Display Showcase' : pg.kind === 'roadmap' ? 'Cumulative Build Stages' : 'Lift plates · Pry tiles · Push axles · Separate below'),
           previewUrl: renderFallbackPreview([], pgParts, az, el, zoom, { highlightNew: false, fadePrev: false }),
           scene: {
             prevPartIdx: [],
@@ -4620,12 +4647,14 @@ async function handleIncomingProjectFile(f: any) {
     state.bomShowTextFields = typeof data.bomShowTextFields === 'boolean' ? data.bomShowTextFields : !state.wordlessMode;
     const extraCfg = normalizeExtraPagesConfig(data);
     state.showCover = extraCfg.showCover;
+    state.showSpecSheet = Boolean(extraCfg.showSpecSheet);
     state.showBuildComplete = extraCfg.showBuildComplete;
     state.showPartsList = extraCfg.showPartsList;
     state.showBackCover = extraCfg.showBackCover;
     state.coverMeta = normalizeCoverMeta(data.coverMeta, !state.wordlessMode);
     state.completeMeta = normalizeCompleteMeta(data.completeMeta ? data.completeMeta : { showText: !state.wordlessMode });
     state.backMeta = normalizeBackMeta(data.backMeta);
+    state.designerNoteMeta = normalizeDesignerNoteMeta(data.designerNoteMeta);
     if (data.pageNumberFormat) state.pageNumberFormat = data.pageNumberFormat;
     else state.pageNumberFormat = getWordlessSurfaceDefaults(state.wordlessMode).pageNumberFormat;
     state.pageNumberPosition = normalizePageNumberPosition(data.pageNumberPosition);
@@ -4770,6 +4799,9 @@ function openCoverImagePicker(slot = 'bg') {
       state.completeMeta.bgSrc = r.result;
     } else if (pg.kind === 'back') {
       state.backMeta.bgSrc = r.result;
+    } else if (pg.kind === 'spec_sheet') {
+      state.designerNoteMeta = normalizeDesignerNoteMeta(state.designerNoteMeta);
+      state.designerNoteMeta.imageSrc = r.result;
     }
     renderAll();
   };
@@ -5947,6 +5979,7 @@ function capturePreWizardStateSnapshot() {
     density: state.density,
     layoutConfig: JSON.parse(JSON.stringify(state.layoutConfig || {})),
     showCover: state.showCover,
+    showSpecSheet: state.showSpecSheet,
     showBuildComplete: state.showBuildComplete,
     showPartsList: state.showPartsList,
     showBackCover: state.showBackCover,
@@ -5955,6 +5988,7 @@ function capturePreWizardStateSnapshot() {
     minifigPlacement: normalizeMinifigPlacementMode(state.minifigPlacement),
     coverMeta: JSON.parse(JSON.stringify(state.coverMeta || {})),
     completeMeta: JSON.parse(JSON.stringify(state.completeMeta || {})),
+    designerNoteMeta: JSON.parse(JSON.stringify(state.designerNoteMeta || {})),
   };
 }
 
@@ -5974,6 +6008,7 @@ function restorePreWizardStateSnapshot(snap: any) {
   state.density = snap.density;
   state.layoutConfig = snap.layoutConfig;
   state.showCover = snap.showCover;
+  state.showSpecSheet = Boolean(snap.showSpecSheet);
   state.showBuildComplete = snap.showBuildComplete;
   state.showPartsList = snap.showPartsList;
   state.showBackCover = snap.showBackCover;
@@ -5982,6 +6017,7 @@ function restorePreWizardStateSnapshot(snap: any) {
   if (snap.minifigPlacement) state.minifigPlacement = normalizeMinifigPlacementMode(snap.minifigPlacement);
   state.coverMeta = snap.coverMeta;
   state.completeMeta = snap.completeMeta;
+  if (snap.designerNoteMeta) state.designerNoteMeta = normalizeDesignerNoteMeta(snap.designerNoteMeta);
 }
 
 function clearImportWizardState() {
@@ -6374,6 +6410,7 @@ async function finishImport(parsed: any, mode: any, subdivisionPlan: any = null,
       });
       state.completeMeta = { ...createDefaultCompleteMeta(), showText: wlDefs.completeShowText };
       state.backMeta = createDefaultBackMeta();
+      state.designerNoteMeta = createDefaultDesignerNoteMeta();
       state.undoStack = []; state.redoStack = [];
       state.seenDiagnosticKeys = new Set<any>();
     } else {
@@ -7273,6 +7310,7 @@ async function closeCurrentModel() {
   state.coverMeta = createDefaultCoverMeta({ showText: wlDefs.coverShowText });
   state.completeMeta = { ...createDefaultCompleteMeta(), showText: wlDefs.completeShowText };
   state.backMeta = createDefaultBackMeta();
+  state.designerNoteMeta = createDefaultDesignerNoteMeta();
   state.pendingImport = null;
   state.undoStack = [];
   state.redoStack = [];

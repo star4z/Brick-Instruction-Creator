@@ -39,9 +39,10 @@ describe('Step Toolbar & Scope-Based Editor Capabilities', () => {
     expect(getVisibleModeTabs('complete')).toEqual(['pan', 'camera', 'page']);
   });
 
-  it('exposes Pan and Page tabs on Back Cover, Divider, and Parts List pages', () => {
+  it('exposes Pan and Page tabs on Back Cover, Divider, Designer\'s Note, and Parts List pages', () => {
     expect(getVisibleModeTabs('back')).toEqual(['pan', 'page']);
     expect(getVisibleModeTabs('divider')).toEqual(['pan', 'page']);
+    expect(getVisibleModeTabs('spec_sheet')).toEqual(['pan', 'page']);
     expect(getVisibleModeTabs('bom')).toEqual(['pan', 'page']);
   });
 

@@ -13,7 +13,7 @@ import {
 import { clearAllStepPageBreaks, computeHelpTooltipPosition, countStepPageBreaks, findPageIndexForStep, getPageBreakHelpExplanation, getStepBreakFeedbackMessage, getStepBreakTooltip, hasStepPageBreak, isStepBreakContinuationSlice, toggleStepPageBreakOverride } from '../engine/pageBreaks';
 import { CAMERA_ROTATION_STEPS, FOCUS_MODE_OPTIONS, MINIFIG_STYLE_OPTIONS, PAPER_FORMAT_SPECS, clampStepModelScale, clearStepCameraOverride, findMatchingCameraPreset, resolveStepToolbarCapabilities, rotateCameraAzimuth } from '../engine/stepToolbar';
 import { getApplyCameraDestructiveNotice, getMergeStepDestructiveNotice, getPartsMoveStepDestructiveNotice, hasCameraAngleOverride, hasCameraFramingOverride, hasCameraZoomOverride, summarizeManualEdits } from '../engine/destructiveActions';
-import { clampCoverElevation, clampCoverZoom, createDefaultCompleteMeta, createDefaultCoverMeta, isHeroCameraCustomized, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta } from '../cover/coverLayout';
+import { clampCoverElevation, clampCoverZoom, createDefaultCompleteMeta, createDefaultCoverMeta, isHeroCameraCustomized, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
 import { formatAbsRange, formatDualStepLabel, formatStepRangeSpans, getAbsStepNum, getChapterAbsRange, getSectionAbsRange, stepSetToRangeSpans } from '../engine/stepNumbering';
 import { clickStepInSelection, computeDragRangeSelection, createStepRangeSelection, resolveDragRangeAction, setStepRangeSelectionSpan } from '../engine/stepRangeSelection';
 
@@ -517,6 +517,57 @@ function renderContextOverlay(page: any) {
     box.querySelector('#covBgBtn').onclick = () => openCoverImagePicker('bg');
     const clrBg: any = box.querySelector('#covBgClr');
     if (clrBg) clrBg.onclick = () => { pushUndo(); meta.bgSrc = null; renderAll(); };
+    return;
+  }
+
+  // DESIGNER'S NOTE — PAGE MODE
+  if (page.kind === 'spec_sheet') {
+    state.designerNoteMeta = normalizeDesignerNoteMeta(state.designerNoteMeta);
+    const meta = state.designerNoteMeta;
+    const defaultHeading = state.model?.title || 'About This Model';
+    const hasImg = Boolean(meta.imageSrc);
+    const showSpecs = meta.showSpecs !== false;
+    const paperSpec = PAPER_FORMAT_SPECS[state.paperFormat] || PAPER_FORMAT_SPECS.screen;
+    const orientTxt = paperSpec.supportsOrientation ? (state.orientation === 'portrait' ? 'Portrait' : 'Landscape') : '';
+    const manualSummary = [paperSpec.shortName, orientTxt].filter(Boolean).join(' · ');
+    box.innerHTML = `
+      <div class="pointer-events-auto studio-surface rounded-xl p-3.5 w-full space-y-2.5 text-xs">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="font-bold">Designer's Note</span>
+          ${renderScopeBadge('local', 'This Page')}
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input id="dnHeadingIn" value="${escHtml(meta.heading || '')}" placeholder="${escHtml(defaultHeading)}" class="px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" />
+          <input id="dnAuthorIn" value="${escHtml(meta.author || '')}" placeholder="Designer name (optional)" class="px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" />
+        </div>
+        <textarea id="dnBodyIn" rows="3" placeholder="Share the story, inspiration, or building notes behind this model…" class="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)] resize-y leading-relaxed">${escHtml(meta.body || '')}</textarea>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="dnSpecsToggle" type="button" title="Show or hide piece count and dimensions footer" class="px-2.5 py-1.5 rounded-md font-semibold cursor-pointer ${showSpecs ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">Model Specs</button>
+          <div class="inline-flex items-center rounded-md overflow-hidden ${hasImg ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">
+            <button id="dnImgBtn" type="button" title="Upload a custom photo or illustration instead of the 3D render" class="px-2.5 py-1.5 font-semibold cursor-pointer">Custom Photo</button>
+            ${hasImg ? `<button id="dnImgClr" type="button" title="Remove custom photo" aria-label="Remove custom photo" class="pr-2 pl-1 py-1.5 flex items-center justify-center opacity-85 hover:opacity-100 cursor-pointer">${icoClose}</button>` : ''}
+          </div>
+        </div>
+        <div class="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2 min-w-0 flex-1">
+            ${renderScopeBadge('manual', 'All Pages')}
+            <span class="font-mono text-[11px] text-[var(--muted-foreground)] truncate">${escHtml(manualSummary)}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="dnOpenPageSetupBtn" type="button" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold cursor-pointer">Page Setup…</button>
+            <button id="dnOpenStyleBtn" type="button" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold cursor-pointer">Style…</button>
+          </div>
+        </div>
+      </div>`;
+    box.querySelector('#dnOpenPageSetupBtn').onclick = () => openPageSetupModal();
+    box.querySelector('#dnOpenStyleBtn').onclick = () => setStylePopoverOpen(true);
+    box.querySelector('#dnHeadingIn').onchange = (e: any) => { pushUndo(); meta.heading = e.target.value; overviewThumbCache.bumpEpoch(); renderAll(); };
+    box.querySelector('#dnAuthorIn').onchange = (e: any) => { pushUndo(); meta.author = e.target.value; overviewThumbCache.bumpEpoch(); renderAll(); };
+    box.querySelector('#dnBodyIn').onchange = (e: any) => { pushUndo(); meta.body = e.target.value; overviewThumbCache.bumpEpoch(); renderAll(); };
+    box.querySelector('#dnSpecsToggle').onclick = () => { pushUndo(); meta.showSpecs = !(meta.showSpecs !== false); overviewThumbCache.bumpEpoch(); renderAll(); };
+    box.querySelector('#dnImgBtn').onclick = () => openCoverImagePicker('designerNote');
+    const clrImg: any = box.querySelector('#dnImgClr');
+    if (clrImg) clrImg.onclick = () => { pushUndo(); meta.imageSrc = null; overviewThumbCache.bumpEpoch(); renderAll(); };
     return;
   }
 

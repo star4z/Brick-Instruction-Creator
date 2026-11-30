@@ -10,10 +10,12 @@ import {
   createDefaultBackMeta,
   createDefaultCompleteMeta,
   createDefaultCoverMeta,
+  createDefaultDesignerNoteMeta,
   isHeroCameraCustomized,
   normalizeBackMeta,
   normalizeCompleteMeta,
   normalizeCoverMeta,
+  normalizeDesignerNoteMeta,
 } from '../coverLayout';
 import { buildQrSvg, generateQrMatrix } from '../qrCode';
 import {
@@ -313,6 +315,35 @@ describe('Cover Metadata & LEGO-Style Layout Geometry', () => {
     const clampedLow = normalizeCompleteMeta({ el: -120, zoom: 0.1 });
     expect(clampedLow.el).toBe(-75);
     expect(clampedLow.zoom).toBe(0.5);
+  });
+
+  it('normalizes Designer\'s Note metadata with safe defaults', () => {
+    const def = createDefaultDesignerNoteMeta();
+    expect(def).toEqual({
+      heading: '',
+      body: '',
+      author: '',
+      imageSrc: null,
+      showSpecs: true,
+    });
+
+    const norm = normalizeDesignerNoteMeta({
+      heading: 'Behind the Build',
+      body: 'Inspired by San Francisco streetcars.\n\nBuilt at 1:48 scale.',
+      author: 'Alex',
+      imageSrc: 'data:image/png;base64,XYZ',
+      showSpecs: false,
+    });
+    expect(norm.heading).toBe('Behind the Build');
+    expect(norm.body).toContain('1:48 scale');
+    expect(norm.author).toBe('Alex');
+    expect(norm.imageSrc).toBe('data:image/png;base64,XYZ');
+    expect(norm.showSpecs).toBe(false);
+
+    const invalid = normalizeDesignerNoteMeta({ heading: 42, imageSrc: '', showSpecs: 'no' });
+    expect(invalid.heading).toBe('');
+    expect(invalid.imageSrc).toBeNull();
+    expect(invalid.showSpecs).toBe(true);
   });
 
   it('detects whether a hero camera differs from its default angle, elevation, or zoom', () => {
