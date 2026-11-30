@@ -165,6 +165,52 @@ describe('applyMinifigPlacementToChapters', () => {
     expect(before[0].steps.map((s) => s.id)).toEqual(['s1', 'mf_s1', 'p1', 's2', 'mf_s2', 'p2']);
   });
 
+  it('batches consecutive minifigure build steps before consecutive placement steps in before_placement mode', () => {
+    const chapters: PlacementChapterLike[] = [
+      {
+        id: 'ach_1',
+        name: 'Minifigures',
+        kind: 'minifigure',
+        sectionId: 'sec_minifigs',
+        steps: [
+          makeMfStep('mf_s1', 'mf_1', 0),
+          makeMfStep('mf_s2', 'mf_2', 1),
+          makeMfStep('mf_s3', 'mf_3', 2),
+          makeMfStep('mf_s4', 'mf_4', 3),
+        ],
+      },
+      {
+        id: 'main_1',
+        name: 'Main Build',
+        kind: 'main',
+        sectionId: 'sec_1',
+        steps: [
+          makeBrickStep('s1'),
+          makePlaceStep('p1', 'mf_1'),
+          makePlaceStep('p2', 'mf_2'),
+          makePlaceStep('p3', 'mf_3'),
+          makeBrickStep('s2'),
+          makePlaceStep('p4', 'mf_4'),
+        ],
+      },
+    ];
+
+    const before = applyMinifigPlacementToChapters(chapters, 'before_placement');
+    expect(before).toHaveLength(1);
+    expect(before[0].steps.map((s) => s.id)).toEqual([
+      's1',
+      'mf_s1',
+      'mf_s2',
+      'mf_s3',
+      'p1',
+      'p2',
+      'p3',
+      's2',
+      'mf_s4',
+      'p4',
+    ]);
+  });
+
   it('places minifigures before their host major submodel chapter in section_start mode', () => {
     const chapters: PlacementChapterLike[] = [
       {
@@ -261,6 +307,7 @@ describe('applyMinifigPlacementToChapters', () => {
 
     const step1 = applyMinifigPlacementToChapters(initial, 'section_start');
     const step2 = applyMinifigPlacementToChapters(step1, 'before_placement');
+    expect(step2[2].steps.map((s) => s.id)).toEqual(['mf_s2', 'mf_s1', 'p2', 'p1']);
     const step3 = applyMinifigPlacementToChapters(step2, 'beginning');
 
     expect(step3[0].kind).toBe('minifigure');

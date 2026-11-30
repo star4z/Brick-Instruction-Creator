@@ -229,7 +229,10 @@ export function applyMinifigPlacementToChapters<
     return [makeMinifigChapter(mfSteps, ''), ...remainingChapters];
   }
 
-  // Mode 2: Build each minifigure right before the step that places it in the model
+  // Mode 2: Build each minifigure right before the step that places it in the model.
+  // Treat consecutive minifigure placements as a single group so all of their minifigure
+  // build steps appear together before their placements (MF1, MF2, MF3 -> place MF1, MF2, MF3)
+  // rather than alternating build/place one-by-one and splitting pages unnecessarily.
   if (mode === 'before_placement') {
     const mfById = new Map<string, S>();
     for (const s of mfSteps) {
@@ -239,13 +242,26 @@ export function applyMinifigPlacementToChapters<
 
     const outChapters = remainingChapters.map((ch) => {
       const nextSteps: S[] = [];
-      for (const s of ch.steps) {
-        const attId = s.attachedMinifig?.id;
-        if (attId && mfById.has(attId) && !placedMfIds.has(attId)) {
-          nextSteps.push(mfById.get(attId)!);
-          placedMfIds.add(attId);
+      let i = 0;
+      while (i < ch.steps.length) {
+        if (ch.steps[i].attachedMinifig?.id) {
+          const buildBatch: S[] = [];
+          const placeBatch: S[] = [];
+          while (i < ch.steps.length && ch.steps[i].attachedMinifig?.id) {
+            const s = ch.steps[i];
+            const attId = s.attachedMinifig!.id;
+            if (mfById.has(attId) && !placedMfIds.has(attId)) {
+              buildBatch.push(mfById.get(attId)!);
+              placedMfIds.add(attId);
+            }
+            placeBatch.push(s);
+            i++;
+          }
+          nextSteps.push(...buildBatch, ...placeBatch);
+        } else {
+          nextSteps.push(ch.steps[i]);
+          i++;
         }
-        nextSteps.push(s);
       }
       return { ...ch, steps: nextSteps };
     });
