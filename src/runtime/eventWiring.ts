@@ -187,6 +187,7 @@ export function createEventWiring(deps: Record<string, any>) {
     pushUndo,
     readGroupEditorStepSpans,
     rebuildPages,
+    releaseBackgroundMemoryForStepGen,
     renderAll,
     renderBomSetupPreview,
     renderBricksLibraryModal,
@@ -4275,6 +4276,8 @@ if (menuStepGenBtn) {
     document.getElementById('importModal')?.classList.remove('hidden');
     setImportAssistantLoading(true, 'Loading model…', 15);
     try {
+      const memRel = releaseBackgroundMemoryForStepGen();
+      if (memRel?.hadLiveEngine) impState.restoreLivePageOnClose = true;
       await waitForImportPaint();
       if (openToken !== impOpenSeq) return;
       const parsed = await ensureParsedModelHydrated();
@@ -4939,6 +4942,7 @@ function closeImportAssistant(keepPendingRaw: any = false) {
   impState.pickerOpen = false;
   impPreviewMesh = null;
   if (impPreviewEngine) {
+    impPreviewEngine.uploadedMesh = null;
     try { impPreviewEngine.dispose(); } catch (_: any) {}
     impPreviewEngine = null;
     replaceImportPreviewCanvas();
@@ -4948,11 +4952,24 @@ function closeImportAssistant(keepPendingRaw: any = false) {
     returnToImportWizard();
     return;
   }
+  const shouldRestoreLivePage = Boolean(impState.restoreLivePageOnClose && !keepPendingRaw);
+  impState.restoreLivePageOnClose = false;
   state.pendingImport = null;
   if (!keepPendingRaw) pendingRawFile = null;
   impState.parsed = null;
+  impState.prep = null;
+  impState.assessment = null;
+  impState.proposals = [];
   impState.activeProposal = null;
   impState.skipAutoFetch = false;
+  if (shouldRestoreLivePage && state.model && state.pages.length > 0) {
+    requestAnimationFrame(() => {
+      const modal: any = document.getElementById('importModal');
+      if (modal && modal.classList.contains('hidden') && state.model && state.pages.length > 0) {
+        renderAll();
+      }
+    });
+  }
 }
 
 function getPreviewPartMaps() {
@@ -5054,9 +5071,10 @@ function rebuildAndDrawImportPreview() {
   let canvas: any = document.getElementById('impPreviewCanvas');
   if (!canvas || !impState.parsed) return;
   try {
-    // Release prior mesh buffers before building new buffers to avoid peak RAM spikes on mobile Safari
+    // Release prior mesh buffers (including WebGL engine reference) before building new buffers to avoid peak RAM spikes on mobile Safari
     impPreviewMesh = null;
-    if (isCompactMemoryViewport && deps.getStudioPhotoEngine()) {
+    if (impPreviewEngine) impPreviewEngine.uploadedMesh = null;
+    if ((isCompactMemoryViewport || deviceGpuBudget.constrained) && deps.getStudioPhotoEngine()) {
       try { deps.getStudioPhotoEngine().dispose(); } catch (_: any) {}
       deps.setStudioPhotoEngine(null);
     }
@@ -5065,9 +5083,11 @@ function rebuildAndDrawImportPreview() {
       impPreviewEngine = null;
       canvas = replaceImportPreviewCanvas() || canvas;
     }
-    const previewDimCap = isCompactMemoryViewport
-      ? Math.min(deviceGpuBudget.maxWebGlDim, 1024)
-      : deviceGpuBudget.maxWebGlDim;
+    const previewDimCap = deviceGpuBudget.constrained
+      ? Math.min(deviceGpuBudget.maxWebGlDim, 768)
+      : isCompactMemoryViewport
+        ? Math.min(deviceGpuBudget.maxWebGlDim, 1024)
+        : deviceGpuBudget.maxWebGlDim;
     if (!impPreviewEngine) {
       impPreviewEngine = new WebGLBrickEngine(canvas, previewDimCap);
       if (!impPreviewEngine.gl || (typeof impPreviewEngine.gl.isContextLost === 'function' && impPreviewEngine.gl.isContextLost())) {
@@ -5086,6 +5106,7 @@ function rebuildAndDrawImportPreview() {
       accent: '#1a73e8',
       partOffsets,
       partColorOverrides,
+      skipCondLines: isCompactMemoryViewport || Boolean(deviceGpuBudget.constrained),
     });
     drawImportPreviewFrame();
   } catch (err: any) {
@@ -5105,14 +5126,18 @@ function drawImportPreviewFrame() {
     const host = canvas.parentElement || canvas;
     const cssW = host.clientWidth || 360;
     const cssH = host.clientHeight || 240;
-    const dpr = isCompactMemoryViewport
-      ? Math.min(Math.max(window.devicePixelRatio || 1, 1), 1.5)
-      : Math.min(Math.max(window.devicePixelRatio || 1, 1.5), deviceGpuBudget.constrained ? 2 : 2.5);
-    const maxDim = isCompactMemoryViewport
-      ? Math.min(deviceGpuBudget.maxWebGlDim || 2048, 1024)
-      : (deviceGpuBudget.maxWebGlDim || 2048);
-    const minW = isCompactMemoryViewport ? 360 : 540;
-    const minH = isCompactMemoryViewport ? 240 : 380;
+    const dpr = deviceGpuBudget.constrained
+      ? Math.min(Math.max(window.devicePixelRatio || 1, 1), 1.25)
+      : isCompactMemoryViewport
+        ? Math.min(Math.max(window.devicePixelRatio || 1, 1), 1.5)
+        : Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2.5);
+    const maxDim = deviceGpuBudget.constrained
+      ? Math.min(deviceGpuBudget.maxWebGlDim || 2048, 768)
+      : isCompactMemoryViewport
+        ? Math.min(deviceGpuBudget.maxWebGlDim || 2048, 1024)
+        : (deviceGpuBudget.maxWebGlDim || 2048);
+    const minW = isCompactMemoryViewport ? 320 : 540;
+    const minH = isCompactMemoryViewport ? 220 : 380;
     const w = Math.min(maxDim, Math.max(minW, Math.round(cssW * dpr)));
     const h = Math.min(maxDim, Math.max(minH, Math.round(cssH * dpr)));
     impPreviewEngine.draw(impPreviewMesh, w, h, impState.az, impState.el, impState.zoom || 1.0, 0, {
@@ -5173,7 +5198,8 @@ function animateImportExplode(nextExploded: any) {
   syncImportPreviewControlsUI();
   const startPct = Number(impState.explodePct) || 0;
   const targetPct = impState.isExploded ? IMP_EXPLODED_PCT : 0;
-  if (Math.abs(targetPct - startPct) < 0.5) {
+  const skipPerFrameMeshRebuild = isCompactMemoryViewport || Boolean(deviceGpuBudget.constrained) || (impState.parsed?.parts?.length || 0) >= 250;
+  if (skipPerFrameMeshRebuild || Math.abs(targetPct - startPct) < 0.5) {
     impState.explodePct = targetPct;
     rebuildAndDrawImportPreview();
     return;
@@ -5508,6 +5534,8 @@ async function openImportAssistant(parsed: any, isPostImport: any = false, opts:
   modalEl?.classList.remove('hidden');
 
   try {
+    const memRel = releaseBackgroundMemoryForStepGen();
+    if (memRel?.hadLiveEngine) impState.restoreLivePageOnClose = true;
     const cached = parsed?._cachedSubdivisionAnalysis || null;
     const hasProvidedPrep = Boolean(opts?.prep);
     const hasProvidedAnalysis = Boolean(opts?.assessment && opts?.proposals);

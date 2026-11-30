@@ -43,12 +43,18 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
   const emitHeroEdges = Boolean(opts.includeHeroEdges) || starkBlack;
   const includeEdges = starkBlack || totalParts <= 520;
   const emitProcEdges = (!heroQuality || emitHeroEdges) && includeEdges;
+  const skipCondLines = Boolean(opts.skipCondLines);
+  const mayHighlight = Boolean(opts.highlightNew || opts.highlightOnlyPartIds);
   const opPos = new FloatBuf(totalParts * 180), opNorm = new FloatBuf(totalParts * 180), opCol = new ByteBuf(totalParts * 240);
   const trPos = new FloatBuf(2048), trNorm = new FloatBuf(2048), trCol = new ByteBuf(2048);
   const lnPos = new FloatBuf(totalParts * 60), lnCol = new ByteBuf(totalParts * 80);
-  const hlLnPos = new FloatBuf(Math.max(256, newParts.length * 60)), hlLnCol = new ByteBuf(Math.max(256, newParts.length * 80));
-  const cPos = new FloatBuf(totalParts * 48), cOther = new FloatBuf(totalParts * 48), cC1 = new FloatBuf(totalParts * 48), cC2 = new FloatBuf(totalParts * 48), cCol = new ByteBuf(totalParts * 64);
-  const hlCPos = new FloatBuf(Math.max(256, newParts.length * 48)), hlCOther = new FloatBuf(Math.max(256, newParts.length * 48)), hlCC1 = new FloatBuf(Math.max(256, newParts.length * 48)), hlCC2 = new FloatBuf(Math.max(256, newParts.length * 48)), hlCCol = new ByteBuf(Math.max(256, newParts.length * 64));
+  const hlLnPos = new FloatBuf(mayHighlight ? Math.max(256, newParts.length * 60) : 0), hlLnCol = new ByteBuf(mayHighlight ? Math.max(256, newParts.length * 80) : 0);
+  const cCap = skipCondLines ? 0 : totalParts * 48;
+  const cColCap = skipCondLines ? 0 : totalParts * 64;
+  const hlCCap = (skipCondLines || !mayHighlight) ? 0 : Math.max(256, newParts.length * 48);
+  const hlCColCap = (skipCondLines || !mayHighlight) ? 0 : Math.max(256, newParts.length * 64);
+  const cPos = new FloatBuf(cCap), cOther = new FloatBuf(cCap), cC1 = new FloatBuf(cCap), cC2 = new FloatBuf(cCap), cCol = new ByteBuf(cColCap);
+  const hlCPos = new FloatBuf(hlCCap), hlCOther = new FloatBuf(hlCCap), hlCC1 = new FloatBuf(hlCCap), hlCC2 = new FloatBuf(hlCCap), hlCCol = new ByteBuf(hlCColCap);
   let activeLineHighlighted = false;
   const texGroups = new Map();
   const placementArrowSpecs: PlacementArrowSpec[] = [];
@@ -113,6 +119,7 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
     C.push4(col[0],col[1],col[2],aByte); C.push4(col[0],col[1],col[2],aByte);
   };
   const pushCondEdge = (a: any, b: any, ctrl1: any, ctrl2: any, col: any, aByte: any) => {
+    if (skipCondLines) return;
     const P = activeLineHighlighted ? hlCPos : cPos;
     const O = activeLineHighlighted ? hlCOther : cOther;
     const C1 = activeLineHighlighted ? hlCC1 : cC1;

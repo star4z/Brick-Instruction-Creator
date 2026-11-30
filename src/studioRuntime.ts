@@ -580,8 +580,9 @@ let activeLiveEngine: any = null;
 const pliThumbCache = new Map<any, any>();
 const overviewThumbCache = createOverviewThumbCache();
 
-const isCompactMemoryViewport = typeof window !== 'undefined'
-  && (window.innerWidth < 768 || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && window.innerWidth < 1024));
+const isCompactMemoryViewport = Boolean(deviceGpuBudget.constrained)
+  || (typeof window !== 'undefined'
+    && (window.innerWidth < 768 || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && window.innerWidth < 1024)));
 
 const coverHeroMeshCache = new Map<any, any>();
 const coverHeroRenderCache = createManagedRenderCache({
@@ -672,6 +673,31 @@ function clearMinifigDiagramCaches() {
   minifigSeqPlanCache.clear();
   minifigExplodedPlanCache.clear();
   stepPartSignaturesCache = null;
+}
+
+function releaseBackgroundMemoryForStepGen(): { hadLiveEngine: boolean } {
+  cancelAdjacentPagePrewarm();
+  const hadLiveEngine = Boolean(activeLiveEngine);
+  if (activeLiveEngine) {
+    try { activeLiveEngine.dispose(); } catch (_: any) {}
+    activeLiveEngine = null;
+  }
+  if (isCompactMemoryViewport || deviceGpuBudget.constrained) {
+    if (studioPhotoEngine) {
+      try { studioPhotoEngine.dispose(); } catch (_: any) {}
+      studioPhotoEngine = null;
+    }
+    try { snapshotEngine?.dispose?.(); } catch (_: any) {}
+    coverHeroCache.clear();
+    pageRenderCache.clear();
+    minifigDiagramCache.clear();
+    minifigOneToOneCache.clear();
+    overviewThumbCache.bumpEpoch();
+    pliThumbCache.clear();
+    minifigSeqPlanCache.clear();
+    minifigExplodedPlanCache.clear();
+  }
+  return { hadLiveEngine };
 }
 
 function getStudioPhotoEngine() {
@@ -3609,6 +3635,7 @@ const {
   pushUndo,
   readGroupEditorStepSpans,
   rebuildPages,
+  releaseBackgroundMemoryForStepGen,
   renderAll: (...a: any[]) => (renderAll as any)(...a),
   renderBomSetupPreview,
   renderBricksLibraryModal,

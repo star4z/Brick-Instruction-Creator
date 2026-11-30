@@ -177,7 +177,7 @@ export class FloatBuf {
 
   ensure(n: number): void {
     if (this.len + n <= this.d.length) return;
-    let nc = this.d.length * 2;
+    let nc = Math.max(16, this.d.length * 2);
     while (nc < this.len + n) nc *= 2;
     const nd = new Float32Array(nc);
     nd.set(this.d.subarray(0, this.len));
@@ -243,7 +243,7 @@ export class ByteBuf {
 
   ensure(n: number): void {
     if (this.len + n <= this.d.length) return;
-    let nc = this.d.length * 2;
+    let nc = Math.max(16, this.d.length * 2);
     while (nc < this.len + n) nc *= 2;
     const nd = new Uint8Array(nc);
     nd.set(this.d.subarray(0, this.len));

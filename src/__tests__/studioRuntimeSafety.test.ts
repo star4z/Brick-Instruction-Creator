@@ -1341,6 +1341,68 @@ describe('studioRuntime safety checks', () => {
     expect(pdfSource).toContain('canvas.width = 0;\n    canvas.height = 0;');
     expect(pdfSource).toContain('releaseStudioTransientBuffers?.()');
   });
+
+  it('releases background WebGL contexts and offscreen caches before Step Generation opens to prevent iOS Safari Jetsam crashes', () => {
+    const runtime = readStudioRuntimeSource();
+    const mathSource = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/math3d.ts'), 'utf8');
+    const meshSource = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/meshBuilder.ts'), 'utf8');
+
+    // isCompactMemoryViewport includes constrained iOS/iPadOS WebKit devices regardless of viewport orientation
+    const compactIdx = runtime.indexOf('const isCompactMemoryViewport =');
+    expect(compactIdx).toBeGreaterThan(-1);
+    expect(runtime.slice(compactIdx, compactIdx + 220)).toContain('deviceGpuBudget.constrained');
+
+    // releaseBackgroundMemoryForStepGen cancels prewarm and disposes background WebGL engines & caches
+    const relStart = runtime.indexOf('function releaseBackgroundMemoryForStepGen(');
+    const relEnd = runtime.indexOf('function getStudioPhotoEngine(', relStart);
+    expect(relStart).toBeGreaterThan(-1);
+    expect(relEnd).toBeGreaterThan(relStart);
+    const relBody = runtime.slice(relStart, relEnd);
+    expect(relBody).toContain('cancelAdjacentPagePrewarm()');
+    expect(relBody).toContain('activeLiveEngine.dispose()');
+    expect(relBody).toContain('studioPhotoEngine.dispose()');
+    expect(relBody).toContain('snapshotEngine?.dispose?.()');
+    expect(relBody).toContain('coverHeroCache.clear()');
+    expect(relBody).toContain('pageRenderCache.clear()');
+    expect(relBody).toContain('minifigDiagramCache.clear()');
+
+    // menuStepGenBtn calls releaseBackgroundMemoryForStepGen BEFORE ensureParsedModelHydrated
+    const menuBtnStart = runtime.indexOf('menuStepGenBtn.onclick = async () =>');
+    const menuBtnEnd = runtime.indexOf('async function exportProjectFile(', menuBtnStart);
+    expect(menuBtnStart).toBeGreaterThan(-1);
+    const menuBtnBody = runtime.slice(menuBtnStart, menuBtnEnd);
+    const relCallIdx = menuBtnBody.indexOf('releaseBackgroundMemoryForStepGen()');
+    const hydrateIdx = menuBtnBody.indexOf('ensureParsedModelHydrated()');
+    expect(relCallIdx).toBeGreaterThan(-1);
+    expect(hydrateIdx).toBeGreaterThan(relCallIdx);
+
+    // openImportAssistant calls releaseBackgroundMemoryForStepGen BEFORE prepareSubdivisionData
+    const openStart = runtime.indexOf('async function openImportAssistant(');
+    const openEnd = runtime.indexOf('// IMPORT WIZARD', openStart);
+    const openBody = runtime.slice(openStart, openEnd);
+    const openRelIdx = openBody.indexOf('releaseBackgroundMemoryForStepGen()');
+    const prepIdx = openBody.indexOf('prepareSubdivisionData(');
+    expect(openRelIdx).toBeGreaterThan(-1);
+    expect(prepIdx).toBeGreaterThan(openRelIdx);
+
+    // rebuildAndDrawImportPreview drops uploadedMesh before buildMeshBuffers and skips condlines on constrained devices
+    const rebuildStart = runtime.indexOf('function rebuildAndDrawImportPreview(');
+    const rebuildEnd = runtime.indexOf('function drawImportPreviewFrame(', rebuildStart);
+    const rebuildBody = runtime.slice(rebuildStart, rebuildEnd);
+    expect(rebuildBody).toContain('impPreviewEngine.uploadedMesh = null');
+    expect(rebuildBody).toContain('skipCondLines:');
+
+    // animateImportExplode skips per-frame full-mesh rebuild loop on constrained/compact devices
+    const animStart = runtime.indexOf('function animateImportExplode(');
+    const animEnd = runtime.indexOf('let impPreviewResizeObserver', animStart);
+    const animBody = runtime.slice(animStart, animEnd);
+    expect(animBody).toContain('skipPerFrameMeshRebuild');
+
+    // meshBuilder supports skipCondLines and FloatBuf/ByteBuf safely grow from capacity 0
+    expect(meshSource).toContain('const skipCondLines = Boolean(opts.skipCondLines)');
+    expect(meshSource).toContain('if (skipCondLines) return;');
+    expect(mathSource).toContain('Math.max(16, this.d.length * 2)');
+  });
 });
 
 
