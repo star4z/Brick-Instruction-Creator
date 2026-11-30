@@ -15,7 +15,13 @@ import { analyzeMissingParts } from '../engine/missingParts';
 import { collectLeafPartIdsFromChapters } from '../engine/sessionCache';
 import { formatMenuIconErrorBadge, getMenuIconErrorBadgeCount } from '../engine/diagnosticsBadge';
 import { closeSideMenuOverlayState, openSideMenuState, toggleSideMenuState } from '../engine/sideMenuState';
-import { resolvePageNavigationTarget } from '../engine/pageNavigation';
+import {
+  computePageLabelSwipeVisualOffset,
+  computePageNavigationState,
+  resolvePageLabelSwipeAction,
+  resolvePageNavigationTarget,
+  shouldLockPageLabelSwipe,
+} from '../engine/pageNavigation';
 import { MINIFIG_BUILD_CAMERA } from '../engine/minifigPose';
 import { build1to1RulerCardSvg, collectStep1to1RulerRows, detectCoaxialPositionCallout, shouldShowCoaxialPositionCallout } from '../engine/lengthBadges';
 import { computeAnimatedStepOffsets, filterAutoPartOffsets } from '../engine/placementArrows';
@@ -2550,7 +2556,116 @@ window.addEventListener('resize', () => {
   if (isPageBreakHelpTooltipOpen()) hidePageBreakHelpTooltip();
 });
 
-(document.getElementById('btnPageOverview') as any).onclick = openOverviewModal;
+const btnPageOverviewEl: any = document.getElementById('btnPageOverview');
+if (btnPageOverviewEl) {
+  const swipeTrackEl: HTMLElement | null = document.getElementById('pageOverviewSwipeTrack');
+  let activePageSwipe: {
+    pointerId: number;
+    startX: number;
+    startY: number;
+    locked: boolean;
+  } | null = null;
+  let suppressOverviewClick = false;
+  let suppressOverviewClickTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const scheduleSuppressOverviewClick = () => {
+    suppressOverviewClick = true;
+    if (suppressOverviewClickTimer) clearTimeout(suppressOverviewClickTimer);
+    suppressOverviewClickTimer = setTimeout(() => {
+      suppressOverviewClick = false;
+      suppressOverviewClickTimer = null;
+    }, 120);
+  };
+
+  const resetPageSwipeTrack = (animate: boolean) => {
+    if (!swipeTrackEl) return;
+    swipeTrackEl.style.transition = animate ? 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)' : '';
+    swipeTrackEl.style.transform = '';
+  };
+
+  const cancelPageSwipe = (animate: boolean) => {
+    if (!activePageSwipe) return;
+    const pointerId = activePageSwipe.pointerId;
+    activePageSwipe = null;
+    try {
+      if (btnPageOverviewEl.hasPointerCapture?.(pointerId)) {
+        btnPageOverviewEl.releasePointerCapture?.(pointerId);
+      }
+    } catch {}
+    resetPageSwipeTrack(animate);
+  };
+
+  btnPageOverviewEl.onclick = () => {
+    if (suppressOverviewClick) {
+      suppressOverviewClick = false;
+      if (suppressOverviewClickTimer) {
+        clearTimeout(suppressOverviewClickTimer);
+        suppressOverviewClickTimer = null;
+      }
+      return;
+    }
+    openOverviewModal();
+  };
+
+  btnPageOverviewEl.addEventListener('pointerdown', (e: any) => {
+    if (!state.model) return;
+    if (e.isPrimary === false) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    activePageSwipe = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      locked: false,
+    };
+  });
+
+  window.addEventListener('pointermove', (e: any) => {
+    if (!activePageSwipe || e.pointerId !== activePageSwipe.pointerId) return;
+    const dx = e.clientX - activePageSwipe.startX;
+    const dy = e.clientY - activePageSwipe.startY;
+    if (!activePageSwipe.locked) {
+      const decision = shouldLockPageLabelSwipe(dx, dy);
+      if (decision === 'abort') {
+        cancelPageSwipe(true);
+        return;
+      }
+      if (decision === 'pending') return;
+      activePageSwipe.locked = true;
+      try { btnPageOverviewEl.setPointerCapture?.(e.pointerId); } catch {}
+      if (swipeTrackEl) swipeTrackEl.style.transition = 'none';
+    }
+    if (swipeTrackEl) {
+      const navState = computePageNavigationState(state.pageIdx, state.pages.length);
+      const offset = computePageLabelSwipeVisualOffset(dx, navState.canGoPrev, navState.canGoNext);
+      swipeTrackEl.style.transform = offset !== 0 ? `translateX(${offset}px)` : '';
+    }
+  });
+
+  window.addEventListener('pointerup', (e: any) => {
+    if (!activePageSwipe || e.pointerId !== activePageSwipe.pointerId) return;
+    const dx = e.clientX - activePageSwipe.startX;
+    const dy = e.clientY - activePageSwipe.startY;
+    const wasLocked = activePageSwipe.locked;
+    cancelPageSwipe(true);
+
+    const action = resolvePageLabelSwipeAction(dx, dy);
+    if (action || wasLocked) {
+      scheduleSuppressOverviewClick();
+    }
+    if (action) {
+      navigatePage(action);
+    }
+  });
+
+  window.addEventListener('pointercancel', (e: any) => {
+    if (!activePageSwipe || e.pointerId !== activePageSwipe.pointerId) return;
+    cancelPageSwipe(true);
+  });
+
+  window.addEventListener('blur', () => {
+    cancelPageSwipe(false);
+  });
+}
 (document.getElementById('btnCloseOverview') as any).onclick = () => closeOverviewModal();
 (document.getElementById('overviewModal') as any).onclick = (e: any) => {
   if (e.target === e.currentTarget) closeOverviewModal();

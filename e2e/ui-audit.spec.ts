@@ -412,6 +412,32 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       hasModel: true,
     });
     await page.locator('#firstPage').click();
+    await expect(page.locator('#pageCountText')).toContainText('1/');
+
+    // Swipe left/right on the bottom page name pill navigates to next/previous page without opening Overview
+    const pageOverviewBox = await page.locator('#btnPageOverview').boundingBox();
+    expect(pageOverviewBox).not.toBeNull();
+    if (pageOverviewBox) {
+      const cy = pageOverviewBox.y + pageOverviewBox.height / 2;
+      const rightX = pageOverviewBox.x + pageOverviewBox.width * 0.78;
+      const leftX = pageOverviewBox.x + pageOverviewBox.width * 0.22;
+
+      // Swipe left -> next page
+      await page.mouse.move(rightX, cy);
+      await page.mouse.down();
+      await page.mouse.move(leftX, cy, { steps: 6 });
+      await page.mouse.up();
+      await expect(page.locator('#overviewModal')).toBeHidden();
+      await expect(page.locator('#pageCountText')).toContainText('2/');
+
+      // Swipe right -> previous page
+      await page.mouse.move(leftX, cy);
+      await page.mouse.down();
+      await page.mouse.move(rightX, cy, { steps: 6 });
+      await page.mouse.up();
+      await expect(page.locator('#overviewModal')).toBeHidden();
+      await expect(page.locator('#pageCountText')).toContainText('1/');
+    }
 
     // Pages & Steps Overview Modal
     await page.locator('#btnPageOverview').click();
