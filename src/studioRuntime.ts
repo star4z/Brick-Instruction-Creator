@@ -51,7 +51,7 @@ import { createLibraryAndStorage } from './runtime/libraryAndStorage';
 import { createEventWiring } from './runtime/eventWiring';
 import { drawMinifigCelebrationStarburst, drawMinifigRoundedRect, drawProjectedMinifigArrows, drawVectorArrow2D, projectWorldToCanvasPt } from './runtime/canvasDrawHelpers';
 import { canEvictRenderEntry, captureOffscreenCanvas, createCanvasRenderResult, createManagedRenderCache, getRenderEntryPixels, isRenderEntryUsable, releaseRenderEntryCanvas } from './runtime/renderCache';
-import { computePliThumbCanvasSpec, estimateBoxProjectedExtents, PLI_THUMB_AZ, PLI_THUMB_EL, PLI_THUMB_MARGIN_FACTOR } from './engine/pliProportional';
+import { computePliThumbCanvasSpec, estimateBoxProjectedExtents, PLI_THUMB_AZ, PLI_THUMB_EL, PLI_THUMB_MARGIN_FACTOR, resolvePartThumbCamera } from './engine/pliProportional';
 
 let initialized = false;
 
@@ -730,6 +730,8 @@ function getPliThumbInfo(part: any): { url: string; projW: number; projH: number
     const m = pliThumbMetricsCache.get(key)!;
     return { url: pliThumbCache.get(key), projW: m.projW, projH: m.projH };
   }
+  const def = resolvePart(part.p);
+  const thumbCam = resolvePartThumbCamera({ id: part.p, name: def?.name, shape: def?.shape }, PLI_THUMB_AZ, PLI_THUMB_EL);
   const samplePart = normalizeCompositeThumbPart(part, (pid: any) => resolvePart(pid).name, computeWorldBox as any);
   const mesh = buildMeshBuffers([], [samplePart], { highlightNew:false, fadePrev:false, showArrows:false, accent:'#1a73e8', starkBlackOutlines: sb });
   const tightArrays: Float32Array[] = [];
@@ -740,13 +742,13 @@ function getPliThumbInfo(part: any): { url: string; projW: number; projH: number
     }
   }
   const spec = tightArrays.length > 0
-    ? computePliThumbCanvasSpec(tightArrays, mesh.center, 420, 48, PLI_THUMB_AZ, PLI_THUMB_EL, PLI_THUMB_MARGIN_FACTOR)
+    ? computePliThumbCanvasSpec(tightArrays, mesh.center, 420, 48, thumbCam.az, thumbCam.el, PLI_THUMB_MARGIN_FACTOR)
     : null;
   let projW: number;
   let projH: number;
   let mvp: Float32Array | null;
   if (spec) {
-    mvp = snapshotEngine.draw(mesh, spec.canvasW, spec.canvasH, PLI_THUMB_AZ, PLI_THUMB_EL, 1.0, 0, {
+    mvp = snapshotEngine.draw(mesh, spec.canvasW, spec.canvasH, thumbCam.az, thumbCam.el, 1.0, 0, {
       tightFit: true,
       ...(sb ? { outlineLineWeight: outW } : {}),
       unlit,
@@ -754,9 +756,8 @@ function getPliThumbInfo(part: any): { url: string; projW: number; projH: number
     projW = spec.frustumW;
     projH = spec.frustumH;
   } else {
-    const def = resolvePart(part.p);
-    const est = estimateBoxProjectedExtents(def.sx || 1, def.h || 24, def.sz || 1, PLI_THUMB_AZ, PLI_THUMB_EL, PLI_THUMB_MARGIN_FACTOR);
-    mvp = snapshotEngine.draw(mesh, 420, 420, PLI_THUMB_AZ, PLI_THUMB_EL, 1.08, 0, { ...(sb ? { outlineLineWeight: outW } : {}), unlit });
+    const est = estimateBoxProjectedExtents(def.sx || 1, def.h || 24, def.sz || 1, thumbCam.az, thumbCam.el, PLI_THUMB_MARGIN_FACTOR);
+    mvp = snapshotEngine.draw(mesh, 420, 420, thumbCam.az, thumbCam.el, 1.08, 0, { ...(sb ? { outlineLineWeight: outW } : {}), unlit });
     projW = est.projW;
     projH = est.projH;
   }
@@ -789,9 +790,11 @@ function getBomPartThumb(part: any, colSpan = 1, rowSpan = 1) {
   const basePx = Math.min(560, Math.round(280 * Math.min(2.0, 0.85 + maxSpan * 0.45)));
   const rw = Math.max(200, Math.round((basePx * cs) / maxSpan));
   const rh = Math.max(200, Math.round((basePx * rs) / maxSpan));
+  const def = resolvePart(part.p);
+  const thumbCam = resolvePartThumbCamera({ id: part.p, name: def?.name, shape: def?.shape }, PLI_THUMB_AZ, PLI_THUMB_EL);
   const samplePart = normalizeCompositeThumbPart(part, (pid: any) => resolvePart(pid).name, computeWorldBox as any);
   const mesh = buildMeshBuffers([], [samplePart], { highlightNew:false, fadePrev:false, showArrows:false, accent:'#1a73e8', starkBlackOutlines: sb });
-  const mvp = snapshotEngine.draw(mesh, rw, rh, 32, 22, 1.04, 0, { tightFit: true, outlineLineWeight: outW, unlit });
+  const mvp = snapshotEngine.draw(mesh, rw, rh, thumbCam.az, thumbCam.el, 1.04, 0, { tightFit: true, outlineLineWeight: outW, unlit });
   const url = mvp ? snapshotEngine.canvas.toDataURL('image/png') : '';
   if (mvp && url) {
     if (pliThumbCache.size > 360) pliThumbCache.clear();

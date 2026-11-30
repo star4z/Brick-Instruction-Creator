@@ -3,7 +3,12 @@ import {
   computePliThumbCanvasSpec,
   computeProportionalPliLayout,
   estimateBoxProjectedExtents,
+  isTechnicPlatePart,
   PLI_NOMINAL_REF_LDU,
+  PLI_TECHNIC_PLATE_THUMB_EL,
+  PLI_THUMB_AZ,
+  PLI_THUMB_EL,
+  resolvePartThumbCamera,
 } from '../pliProportional';
 import { DEFAULT_THEME_STYLE_OPTIONS, normalizeThemeStyleOptions } from '../../themes/customThemes';
 
@@ -118,5 +123,53 @@ describe('Proportional Inline PLI Sizing', () => {
       { width: 33, height: 33 },
       { width: 33, height: 33 },
     ]);
+  });
+
+  it('classifies flat Technic plates accurately without false positives on standard plates or Technic bricks', () => {
+    // Positive cases: canonical IDs, LDraw/BrickLink names, procedural shape, stickered variants
+    expect(isTechnicPlatePart({ id: '32001' })).toBe(true);
+    expect(isTechnicPlatePart({ id: '32001.dat' })).toBe(true);
+    expect(isTechnicPlatePart({ id: '3709b' })).toBe(true);
+    expect(isTechnicPlatePart({ id: '3738' })).toBe(true);
+    expect(isTechnicPlatePart({ id: '4263' })).toBe(true);
+    expect(isTechnicPlatePart({ id: '4262' })).toBe(true);
+    expect(isTechnicPlatePart({ id: '4442' })).toBe(true);
+    expect(isTechnicPlatePart({ id: '2719' })).toBe(true);
+    expect(isTechnicPlatePart({ id: '6543d01' })).toBe(true);
+    expect(isTechnicPlatePart({ id: '6543pb01' })).toBe(true);
+    expect(isTechnicPlatePart({ id: 'custom_tp', name: 'Technic, Plate 2 x 6 with 5 Holes' })).toBe(true);
+    expect(isTechnicPlatePart({ id: 'custom_tp2', name: 'Technic Plate 1 x 5 with Toothed Ends' })).toBe(true);
+    expect(isTechnicPlatePart({ id: 'custom_tp3', shape: 'technic_plate' })).toBe(true);
+
+    // Negative cases: regular plates, Technic bricks, beams, pin joiner plates, underside-hole plates
+    expect(isTechnicPlatePart({ id: '3795', name: 'Plate 2 x 6' })).toBe(false);
+    expect(isTechnicPlatePart({ id: '3020', name: 'Plate 2 x 4' })).toBe(false);
+    expect(isTechnicPlatePart({ id: '3701', name: 'Technic Brick 1 x 4 with Holes' })).toBe(false);
+    expect(isTechnicPlatePart({ id: '32529', name: 'Technic Pin Joiner Plate 1 x 2 x 1 & 1/2' })).toBe(false);
+    expect(isTechnicPlatePart({ id: '73109', name: 'Technic Brick 1 x 2 with Plate 1 x 2' })).toBe(false);
+    expect(isTechnicPlatePart({ id: '39369', name: 'Technic Beam 19 x 11 Baseplate' })).toBe(false);
+    expect(isTechnicPlatePart({ id: '2444', name: 'Plate 2 x 2 with Hole and Split Underside Ribs' })).toBe(false);
+    expect(isTechnicPlatePart(null)).toBe(false);
+  });
+
+  it('tilts Technic plate thumbnails to a steeper elevation while preserving azimuth and exact frustum aspect parity', () => {
+    const regularCam = resolvePartThumbCamera({ id: '3795', name: 'Plate 2 x 6' });
+    const technicCam = resolvePartThumbCamera({ id: '32001', name: 'Technic Plate 2 x 6 with Holes' });
+    const libTechnicCam = resolvePartThumbCamera({ id: '32001' }, 34, 22);
+
+    expect(regularCam).toEqual({ az: PLI_THUMB_AZ, el: PLI_THUMB_EL });
+    expect(technicCam).toEqual({ az: PLI_THUMB_AZ, el: PLI_TECHNIC_PLATE_THUMB_EL });
+    expect(technicCam.el).toBeGreaterThan(regularCam.el + 15);
+    expect(libTechnicCam).toEqual({ az: 34, el: PLI_TECHNIC_PLATE_THUMB_EL });
+
+    // Steeper elevation reveals significantly more vertical top-face area on a 2x6 plate
+    const plate2x6Tris = makeBoxTriangles(120, 8, 40);
+    const flatSpec = computePliThumbCanvasSpec(plate2x6Tris, [0, 0, 0], 420, 48, regularCam.az, regularCam.el);
+    const tiltedSpec = computePliThumbCanvasSpec(plate2x6Tris, [0, 0, 0], 420, 48, technicCam.az, technicCam.el);
+
+    expect(flatSpec).not.toBeNull();
+    expect(tiltedSpec).not.toBeNull();
+    expect(tiltedSpec!.frustumH).toBeGreaterThan(flatSpec!.frustumH * 1.4);
+    expect(tiltedSpec!.frustumW / tiltedSpec!.frustumH).toBeCloseTo(tiltedSpec!.canvasW / tiltedSpec!.canvasH, 3);
   });
 });

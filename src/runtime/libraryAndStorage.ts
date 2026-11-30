@@ -42,6 +42,7 @@ import {
   serializeSeenDiagnosticKeys,
 } from '../engine/diagnosticsBadge';
 import { normalizeCompositeThumbPart } from '../engine/minifigPose';
+import { resolvePartThumbCamera } from '../engine/pliProportional';
 import { normalizeMinifigPlacementMode } from '../engine/minifigPlacement';
 import { DEFAULT_ARROW_COLOR } from '../engine/placementArrows';
 import { normalizeMinifigStepStyle } from '../engine/minifigSteps';
@@ -1219,6 +1220,15 @@ const LIB_THUMB_AZ = 34;
 const LIB_THUMB_EL = 22;
 const LIB_INSPECTOR_SIZE = 880;
 
+function getLibPartThumbCamera(partId: any) {
+  const def = resolvePart(partId);
+  return resolvePartThumbCamera(
+    { id: partId, name: def?.name, shape: def?.shape },
+    LIB_THUMB_AZ,
+    LIB_THUMB_EL,
+  );
+}
+
 function getLibRenderStyleState() {
   const stepLighting = sanitizeStepLightingMode(
     state.stepLighting,
@@ -1413,7 +1423,8 @@ function flushLibThumbQueue() {
     const rawCol = Number(imgEl.dataset.colorId);
     const col = Number.isFinite(rawCol) ? rawCol : getEffectivePreviewColorForPart(pid);
     try {
-      imgEl.src = renderPartPreviewDataUrl(pid, col, LIB_THUMB_SIZE, LIB_THUMB_AZ, LIB_THUMB_EL);
+      const thumbCam = getLibPartThumbCamera(pid);
+      imgEl.src = renderPartPreviewDataUrl(pid, col, LIB_THUMB_SIZE, thumbCam.az, thumbCam.el);
       imgEl.dataset.loaded = '1';
       imgEl.classList.remove('opacity-0');
       setLibThumbCardState(imgEl, 'ready');
@@ -1578,7 +1589,8 @@ function enqueueLibThumbImg(imgEl: any) {
   if (!pid) return;
   const rawCol = Number(imgEl.dataset.colorId);
   const col = Number.isFinite(rawCol) ? rawCol : getEffectivePreviewColorForPart(pid);
-  const cacheKey = buildLibThumbCacheKey(pid, col, LIB_THUMB_SIZE, LIB_THUMB_AZ, LIB_THUMB_EL);
+  const thumbCam = getLibPartThumbCamera(pid);
+  const cacheKey = buildLibThumbCacheKey(pid, col, LIB_THUMB_SIZE, thumbCam.az, thumbCam.el);
   if (libThumbCache.has(cacheKey)) {
     imgEl.src = libThumbCache.get(cacheKey);
     imgEl.dataset.loaded = '1';

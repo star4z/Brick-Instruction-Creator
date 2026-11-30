@@ -16,7 +16,97 @@ import { computeCameraBasis, computeTightCameraBounds } from '../cover/coverLayo
 
 export const PLI_THUMB_AZ = 32;
 export const PLI_THUMB_EL = 22;
+/**
+ * Steeper elevation angle for flat Technic plates with top-face through-holes
+ * (e.g. 32001 2×6, 3709b 2×4, 3738 2×8, 4263/4262/4442/2719 1×N).
+ *
+ * Physically: at the standard 22° elevation, the 4 LDU front stud row projects
+ * 4 / tan(22°) ≈ 9.9 LDU rearward and visually occludes the centerline holes
+ * (which sit only ~5–10 LDU behind the front studs). Raising elevation to 44°
+ * reduces stud occlusion to 4 / tan(44°) ≈ 4.1 LDU so every hole is open and
+ * unmistakable — matching official LEGO PLI & Parts List thumbnails (e.g. 75192
+ * Millennium Falcon p. 29 Step 26 & p. 492 Parts List).
+ */
+export const PLI_TECHNIC_PLATE_THUMB_EL = 44;
 export const PLI_THUMB_MARGIN_FACTOR = 1.07;
+
+export interface PartThumbCameraInfo {
+  id?: string;
+  name?: string;
+  shape?: string;
+}
+
+export interface PartThumbCamera {
+  az: number;
+  el: number;
+}
+
+/**
+ * Canonical LDraw/BrickLink design IDs for flat Technic plates with top-face
+ * pin/axle holes (normalized lowercase, without `.dat` or `bl_` prefixes).
+ */
+const TECHNIC_PLATE_DESIGN_IDS = new Set<string>([
+  '2719',   // Technic Plate 1 x 10 with Holes
+  '3709',   // Technic Plate 2 x 4 with Holes (legacy)
+  '3709a',  // Technic Plate 2 x 4 with Holes (type A)
+  '3709b',  // Technic Plate 2 x 4 with Holes
+  '370926', // Technic Plate 2 x 4 Black (obsolete LDraw alias)
+  '3738',   // Technic Plate 2 x 8 with Holes
+  '4262',   // Technic Plate 1 x 6 with Holes
+  '4263',   // Technic Plate 1 x 4 with Holes
+  '4442',   // Technic Plate 1 x 8 with Holes
+  '6543',   // Technic Plate 4 x 6 with 4 Position Gear Shift Gate
+  '6631',   // Technic Plate 2 x 6 with 2 Position Gear Shift Gate
+  '32001',  // Technic Plate 2 x 6 with Holes
+]);
+
+/**
+ * Returns true if the part is a flat Technic plate whose top-face holes benefit
+ * from a steeper thumbnail elevation angle so studs do not occlude the holes.
+ */
+export function isTechnicPlatePart(info: PartThumbCameraInfo | null | undefined): boolean {
+  if (!info) return false;
+  if (info.shape === 'technic_plate') return true;
+
+  if (info.id) {
+    const norm = String(info.id)
+      .trim()
+      .toLowerCase()
+      .replace(/^.*[\\/]/, '')
+      .replace(/\.dat$/i, '')
+      .replace(/^bl_/, '');
+    if (TECHNIC_PLATE_DESIGN_IDS.has(norm)) return true;
+    // Handle decorated/stickered variants (e.g. 6543d01, 6543pb01)
+    const baseDigits = norm.match(/^(\d{4,6})(?:[a-z]\d+|pb\d+|p\d+|d\d+)$/)?.[1];
+    if (baseDigits && TECHNIC_PLATE_DESIGN_IDS.has(baseDigits)) return true;
+  }
+
+  if (info.name && /\btechnic[,\s]+plate\b/i.test(info.name)) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Resolves the canonical orthographic thumbnail camera `(az, el)` for a part.
+ * Flat Technic plates receive a steeper elevation (`PLI_TECHNIC_PLATE_THUMB_EL`)
+ * while preserving the caller's azimuth so PLI, Parts List, and Bricks Library
+ * thumbnails stay visually consistent.
+ */
+export function resolvePartThumbCamera(
+  info: PartThumbCameraInfo | null | undefined,
+  defaultAz = PLI_THUMB_AZ,
+  defaultEl = PLI_THUMB_EL,
+): PartThumbCamera {
+  if (isTechnicPlatePart(info)) {
+    return {
+      az: defaultAz,
+      el: Math.max(defaultEl, PLI_TECHNIC_PLATE_THUMB_EL),
+    };
+  }
+  return { az: defaultAz, el: defaultEl };
+}
 
 /**
  * Nominal reference projected span (in LDU) corresponding to `1.0 × baseThumbPx`.
