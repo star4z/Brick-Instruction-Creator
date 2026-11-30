@@ -4,6 +4,7 @@ All architecture specifications and feature design proposals for **Brick Instruc
 
 ## Documents
 
+- [`USER_MANUAL.md`](./USER_MANUAL.md) — End-user guide with desktop & mobile screenshots covering model import, step generation, camera/part editing, themes, Page Setup, Parts List Setup, Bricks Library, exports, settings, and keyboard shortcuts (regenerable via `scripts/capture-manual-screenshots.mjs`).
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md) — Core system architecture, invariants, data model, algorithms, and deployment constraints.
 - [`COVER_PAGE_DESIGN.md`](./COVER_PAGE_DESIGN.md) — Official LEGO-style front cover, Build Complete & back cover layout, non-editable Brick Instruction Works attribution ("Made with", unified brand title, QR action caption, and fixed back cover credit), page-filling hero 3D render pipeline with Cube+Camera angle presets (`4°..60°`) + zoom, pure-TS QR code generator, and clickable PDF link annotations.
 - [`SUBDIVISION_DESIGN.md`](./SUBDIVISION_DESIGN.md) — Large & elongated model subdivision suggestions on import (2D PCA halves, modular floors, natural sub-assemblies, footprint quadrants, Split by Baseplate, custom Build Organization listbox picker with inline descriptions, and 3D exploded import assistant with always-visible overlay controls).
