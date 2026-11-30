@@ -1,9 +1,9 @@
 /**
- * Pure camera snapping and 3D step camera pan utilities.
+ * Pure camera snapping (on release), part offset snapping, and 3D step camera pan utilities.
  *
- * Snapping magnetically locks interactive 3D orbit drags onto the standard
- * Top / Bottom perspectives and the four 90° isometric viewing angles
- * (matching official manual conventions and CAMERA_ANGLE_PRESETS).
+ * When Snap is enabled, releasing a 3D orbit drag snaps cleanly to the nearest
+ * canonical Top/Bottom perspective and the nearest of the four standard 90°
+ * isometric viewing angles (matching CAMERA_ANGLE_PRESETS).
  */
 
 import { CAMERA_ANGLE_PRESETS } from './stepToolbar';
@@ -14,12 +14,10 @@ export const STEP_BOTTOM_ELEVATION = -30;
 export const HERO_TOP_ELEVATION = 24;
 export const HERO_BOTTOM_ELEVATION = -24;
 
-export const DEFAULT_AZ_SNAP_THRESHOLD_DEG = 12;
-export const DEFAULT_EL_SNAP_THRESHOLD_DEG = 10;
 export const MAX_STEP_CAMERA_PAN = 1.5;
 
 export const CAMERA_SNAP_TOOLTIP =
-  'Snap camera to Top, Bottom, and standard 90° isometric angles';
+  'On release, snap to the nearest Top/Bottom perspective and standard 90° isometric rotation (or stud/15° increments for parts)';
 
 export interface CameraSnapOptions {
   enabled?: boolean;
@@ -28,8 +26,6 @@ export interface CameraSnapOptions {
   bottomElevation?: number;
   minElevation?: number;
   maxElevation?: number;
-  azThresholdDeg?: number;
-  elThresholdDeg?: number;
 }
 
 export interface CameraSnapResult {
@@ -67,10 +63,9 @@ export function clampOrbitElevation(
 }
 
 /**
- * Applies optional magnetic snapping to raw orbit `(az, el)` angles.
- * Callers should track raw (unsnapped) angles during a drag and pass them here
- * so the camera snaps crisply onto canonical perspectives and releases cleanly
- * once the user drags past the threshold.
+ * Snaps `(rawAz, rawEl)` to the nearest canonical Top/Bottom perspective and
+ * nearest standard 90° isometric azimuth. Intended to be applied on pointer release
+ * while allowing completely free, smooth orbiting during the drag itself.
  */
 export function snapCameraAngles(
   rawAz: number,
@@ -98,13 +93,9 @@ export function snapCameraAngles(
   const azTargets = opts.snapAzimuths && opts.snapAzimuths.length > 0
     ? opts.snapAzimuths
     : STANDARD_SNAP_AZIMUTHS;
-  const azThresh = opts.azThresholdDeg ?? DEFAULT_AZ_SNAP_THRESHOLD_DEG;
-  const elThresh = opts.elThresholdDeg ?? DEFAULT_EL_SNAP_THRESHOLD_DEG;
   const topEl = opts.topElevation ?? STEP_TOP_ELEVATION;
   const bottomEl = opts.bottomElevation ?? STEP_BOTTOM_ELEVATION;
 
-  let outAz = normAz;
-  let snappedAz = false;
   let bestAzDist = Infinity;
   let bestAzTarget = normAz;
   for (const target of azTargets) {
@@ -114,37 +105,31 @@ export function snapCameraAngles(
       bestAzTarget = normalizeAzimuthDeg(target);
     }
   }
-  if (bestAzDist <= azThresh) {
-    outAz = bestAzTarget;
-    snappedAz = true;
-  }
 
-  let outEl = clampedEl;
-  let snappedEl = false;
-  const elTargets = [topEl, bottomEl];
-  let bestElDist = Infinity;
-  let bestElTarget = clampedEl;
-  for (const target of elTargets) {
-    const dist = Math.abs(clampedEl - target);
-    if (dist < bestElDist) {
-      bestElDist = dist;
-      bestElTarget = target;
-    }
-  }
-  if (bestElDist <= elThresh) {
-    outEl = bestElTarget;
-    snappedEl = true;
-  }
-
-  const finalAz = ((Math.round(outAz) % 360) + 360) % 360;
-  const finalEl = Math.round(outEl);
+  const bestElTarget = clampedEl < 0 ? bottomEl : topEl;
+  const finalAz = ((Math.round(bestAzTarget) % 360) + 360) % 360;
+  const finalEl = Math.round(bestElTarget);
   return {
     az: finalAz,
     el: finalEl,
     side: finalEl < 0 ? 'bottom' : 'top',
-    snappedAz,
-    snappedEl,
+    snappedAz: true,
+    snappedEl: true,
   };
+}
+
+/** Snaps a part translation offset in LDU to the nearest stud increment (default 20 LDU). */
+export function snapPartOffsetLdu(val: number, stepLdu = 20): number {
+  if (!Number.isFinite(val)) return 0;
+  const snapped = Math.round(val / stepLdu) * stepLdu;
+  return snapped === 0 ? 0 : snapped;
+}
+
+/** Snaps a part tilt angle in degrees to the nearest increment (default 15°). */
+export function snapPartTiltDeg(deg: number, stepDeg = 15): number {
+  if (!Number.isFinite(deg)) return 0;
+  const snapped = Math.round(deg / stepDeg) * stepDeg;
+  return snapped === 0 ? 0 : snapped;
 }
 
 /** Clamps normalized 3D step camera pan offset into [-MAX_STEP_CAMERA_PAN, MAX_STEP_CAMERA_PAN]. */

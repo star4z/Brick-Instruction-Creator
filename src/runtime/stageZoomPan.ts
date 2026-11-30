@@ -4,7 +4,7 @@
 
 import { formatPhysicalDimensionsForUnit } from '../engine/appSettings';
 import { STAGE_RESET_ANIM_DURATION_MS, interpolateStageReset } from '../engine/stageGestures';
-import { computeStageOverlayClearance, isLiveCameraOverlayMode } from '../engine/stepToolbar';
+import { computeStageOverlayClearance } from '../engine/stepToolbar';
 import { computeCoverHeroRenderSize, computeMinifigDiagramRenderSize, computeStepSlotRenderSize, shouldUpgradeStepRenderForZoom } from '../engine/stepRenderResolution';
 import { computeCanonicalPageMetrics, resolveActivePagePhysicalInches } from '../engine/pageTypography';
 import { isRenderEntryUsable, mountRenderedCanvas } from './renderCache';
@@ -30,16 +30,11 @@ let zoomHiResTimer = 0, lastZoomRendered = 1;
 function getEffectiveStageScale() {
   return Math.max(0.1, currentPageFitScale * state.zoom);
 }
-function syncStageOverlayClearance(page: any) {
+function syncStageOverlayClearance(_page: any) {
   const stage: any = document.getElementById('stageViewport');
-  const box: any = document.getElementById('contextOverlay');
   if (!stage) return;
-  const isOverlayOpen = Boolean(
-    page
-    && box
-    && !box.classList.contains('hidden')
-    && (isLiveCameraOverlayMode(page.kind, state.mode, state.stepSubTab) || state.selectionKind === 'parts'),
-  );
+  const isOverlayOpen = false;
+  const box: any = null;
   const cs = getComputedStyle(stage);
   const padTop = parseFloat(cs.paddingTop) || 0;
   const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);

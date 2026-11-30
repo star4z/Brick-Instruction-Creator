@@ -3440,6 +3440,8 @@ const openExtraPageSettings = (kind: any) => {
   renderAll({ pageNavigationOnly: true });
   if (action.openBomModal) {
     openBomSetupModal();
+  } else {
+    openPageEditDialog(state.pages[idx]);
   }
 };
 for (const [chkId, key] of [

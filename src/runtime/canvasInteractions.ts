@@ -11,24 +11,30 @@ import {
   STEP_BOTTOM_ELEVATION,
   STEP_TOP_ELEVATION,
   clampStepCameraPan,
+  normalizeAzimuthDeg,
   snapCameraAngles,
+  snapPartOffsetLdu,
+  snapPartTiltDeg,
 } from '../engine/cameraSnap';
 import { computeLiveOrbitRenderSize } from '../engine/stepRenderResolution';
 import { isDarkHexColor, sanitizePlacementArrowStyle, toHexColor } from '../themes/customThemes';
-import { clampCoverElevation, clampCoverZoom } from '../cover/coverLayout';
+import { clampCoverElevation, clampCoverZoom, computeCameraBasis } from '../cover/coverLayout';
 import { getRotationCueDisplay } from '../engine/wordlessMode';
 import { computeRotationBadgeMetrics, computeRotationBadgePlacement } from '../engine/rotationBadgeLayout';
 import { projectWorldToNdc } from './math3d';
 
 
 export interface CanvasInteractionsDeps {
+  buildMeshBuffers: (...args: any[]) => any;
   computeWorldBox: (part: any) => any;
   getCurrentCoverHeroInfo: () => any;
   getCurrentSlotRenderInfo: () => any;
   deviceGpuBudget: any;
   getBaseDefaultPartOffsets: (...args: any[]) => any;
+  getEffectivePartOffsets: (...args: any[]) => any;
   getEffectiveStageScale: () => number;
   getEffectiveStepCue: (...args: any[]) => any;
+  getRenderNewPartsForStep: (...args: any[]) => any;
   getStepCamera: (...args: any[]) => any;
   getStudioPhotoEngine: () => any;
   overviewThumbCache: any;
@@ -44,11 +50,14 @@ export interface CanvasInteractionsDeps {
 
 export function createCanvasInteractions(deps: CanvasInteractionsDeps) {
   const {
+    buildMeshBuffers,
     computeWorldBox,
     deviceGpuBudget,
     getBaseDefaultPartOffsets,
+    getEffectivePartOffsets,
     getEffectiveStageScale,
     getEffectiveStepCue,
+    getRenderNewPartsForStep,
     getStepCamera,
     getStudioPhotoEngine,
     overviewThumbCache,
@@ -328,6 +337,7 @@ function bindHeroCameraInteractions(page: any) {
   const activePointers = new Map<number, { x: number; y: number }>();
   let gestureMode: 'none' | 'orbit' | 'pinch' = 'none';
   let moved = false;
+  let orbited = false;
   let pushedUndo = false;
   let startX = 0, startY = 0, lx = 0, ly = 0;
   let pinchStartDist = 1;
@@ -352,6 +362,7 @@ function bindHeroCameraInteractions(page: any) {
     if (activePointers.size === 1) {
       gestureMode = 'orbit';
       moved = false;
+      orbited = false;
       pushedUndo = false;
       startX = lx = e.clientX;
       startY = ly = e.clientY;
@@ -391,20 +402,13 @@ function bindHeroCameraInteractions(page: any) {
     ly = e.clientY;
     if (!moved && Math.hypot(e.clientX - startX, e.clientY - startY) < 2) return;
     if (!pushedUndo) { pushUndo(); pushedUndo = true; }
-    if (!moved) document.getElementById('contextOverlay')?.classList.add('is-orbit-dragging');
     moved = true;
+    orbited = true;
 
-    rawAz = (((rawAz - dx * 0.7) % 360) + 360) % 360;
+    rawAz = normalizeAzimuthDeg(rawAz - dx * 0.7);
     rawEl = clampCoverElevation(rawEl + dy * 0.5);
-    const snapped = snapCameraAngles(rawAz, rawEl, {
-      enabled: state.cameraSnapEnabled !== false,
-      topElevation: HERO_TOP_ELEVATION,
-      bottomElevation: HERO_BOTTOM_ELEVATION,
-      minElevation: -65,
-      maxElevation: 65,
-    });
-    az = snapped.az;
-    el = snapped.el;
+    az = Math.round(rawAz);
+    el = Math.round(rawEl);
     const curMeta = getHeroMeta();
     if (curMeta) {
       curMeta.az = az;
@@ -424,9 +428,28 @@ function bindHeroCameraInteractions(page: any) {
     try { liveCanvas.releasePointerCapture(e.pointerId); } catch (_: any) {}
     if (activePointers.size === 0) {
       gestureMode = 'none';
-      document.getElementById('contextOverlay')?.classList.remove('is-orbit-dragging');
       if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
       if (moved) {
+        if (orbited && state.cameraSnapEnabled !== false) {
+          const snapped = snapCameraAngles(rawAz, rawEl, {
+            enabled: true,
+            topElevation: HERO_TOP_ELEVATION,
+            bottomElevation: HERO_BOTTOM_ELEVATION,
+            minElevation: -65,
+            maxElevation: 65,
+          });
+          az = snapped.az;
+          el = snapped.el;
+          rawAz = az;
+          rawEl = el;
+          const curMeta = getHeroMeta();
+          if (curMeta) {
+            curMeta.az = az;
+            curMeta.el = el;
+          }
+          info.az = az;
+          info.el = el;
+        }
         overviewThumbCache.bumpEpoch();
         renderAll();
       }
@@ -462,6 +485,7 @@ function bindHeroCameraInteractions(page: any) {
 function bindStepPageInteractions(page: any) {
   const frame: any = document.getElementById('pageFrame');
   const isLiveStepCamera = state.selectionKind === 'step';
+  const isLivePartsManipulation = state.selectionKind === 'parts' && state.selectedPartIds.size > 0;
 
   // 1. Notes / Image Callouts: tap to select ("Note selected"), drag directly when selected
   frame.querySelectorAll('[data-drag="step-insert"]').forEach((el: any) => {
@@ -617,11 +641,17 @@ function bindStepPageInteractions(page: any) {
     });
   });
 
-  // 5. LIVE 3D STEP CAMERA: 1-finger drag = Orbit (with Snap), 2-finger pinch = Zoom, 2-finger drag = Pan
-  if (isLiveStepCamera) {
+  // 5. LIVE 3D CANVAS:
+  //    - Step selected: 1-finger drag = Orbit (snaps to nearest on release), 2-finger pinch = Zoom, 2-finger drag = Pan
+  //    - Parts selected: 1-finger drag = Move in camera plane, 2-finger drag/twist = Depth & Tilt (snaps to stud / 15° on release)
+  if (isLiveStepCamera || isLivePartsManipulation) {
     const liveCanvas: any = document.getElementById('liveRotateCanvas');
     const info = getSlotInfo().get(state.selectedStepId);
     if (liveCanvas && info) {
+      if (isLivePartsManipulation) {
+        liveCanvas.classList.remove('cursor-grab', 'active:cursor-grabbing');
+        liveCanvas.classList.add('cursor-move');
+      }
       const w = info.snap.w || 760;
       const h = info.snap.h || 500;
       const fixedHalfH = info.opts?.fixedHalfH || 0;
@@ -649,6 +679,22 @@ function bindStepPageInteractions(page: any) {
       let modelScale = clampStepModelScale(curOvInit.modelScale ?? info.modelScale ?? 1.0);
       let camPanX = clampStepCameraPan(curOvInit.camPanX ?? 0);
       let camPanY = clampStepCameraPan(curOvInit.camPanY ?? 0);
+
+      const rebuildStepMeshForPartOffsets = () => {
+        const curOv = state.overrides[info.step.id] || {};
+        const nextPartOffsets = getEffectivePartOffsets(info.step, curOv);
+        const nextOpts = {
+          ...(info.opts || {}),
+          ov: curOv,
+          partOffsets: nextPartOffsets,
+          selectedPartIds: state.selectedPartIds,
+        };
+        info.opts = nextOpts;
+        const lightingMode = nextOpts?.stepLighting ?? (nextOpts?.highQualityStepRender ? 'studio' : 'standard');
+        const useStudioMesh = lightingMode === 'studio' && Boolean(getStudioPhotoEngine()?.isAvailable());
+        const meshOpts = useStudioMesh ? { ...nextOpts, heroQuality: true, includeHeroEdges: true } : nextOpts;
+        info.snap.mesh = buildMeshBuffers(info.prev, getRenderNewPartsForStep(info.step), meshOpts);
+      };
 
       const drawLiveStep = (curAz: any, curEl: any, curScale: number, curPanX: number, curPanY: number, interactive: any) => {
         const targetSize = computeLiveOrbitRenderSize(w, h, {
@@ -732,15 +778,18 @@ function bindStepPageInteractions(page: any) {
       drawLiveStep(az, el, modelScale, camPanX, camPanY, false);
 
       const activePointers = new Map<number, { x: number; y: number }>();
-      let gestureMode: 'none' | 'orbit' | 'pan' | 'two-finger' = 'none';
+      let gestureMode: 'none' | 'orbit' | 'pan' | 'two-finger' | 'part-move' | 'part-depth' | 'part-two-finger' = 'none';
       let moved = false;
+      let orbited = false;
       let pushedUndo = false;
       let startX = 0, startY = 0, lx = 0, ly = 0;
       let pinchStartDist = 1;
       let pinchStartScale = 1;
       let lastMidX = 0, lastMidY = 0;
+      let lastTwoAngle = 0;
       let dragRaf = 0;
       let wheelCommitTimer = 0;
+      let partsDirty = false;
 
       const persistStepCameraState = () => {
         const nextSide = el < 0 ? 'bottom' : 'top';
@@ -766,10 +815,62 @@ function bindStepPageInteractions(page: any) {
         document.querySelectorAll('.step-cam-readout').forEach((elNode: any) => { elNode.textContent = readoutText; });
       };
 
+      const applyPartDelta = (dWorldX: number, dWorldY: number, dWorldZ: number, dTiltDeg: number) => {
+        const curOv = state.overrides[info.step.id] || {};
+        const baseDefOffs = getBaseDefaultPartOffsets(info.step);
+        const po = { ...(curOv.partOffsets || {}) };
+        for (const id of state.selectedPartIds) {
+          const cur = po[id] || baseDefOffs?.[id] || { x: 0, y: 0, z: 0, tilt: 0, arrow: true };
+          po[id] = {
+            x: (cur.x || 0) + dWorldX,
+            y: (cur.y || 0) + dWorldY,
+            z: (cur.z || 0) + dWorldZ,
+            tilt: (cur.tilt || 0) + dTiltDeg,
+            arrow: cur.arrow !== false,
+          };
+        }
+        const nextOv = { ...curOv, partOffsets: po };
+        state.overrides[info.step.id] = nextOv;
+        info.ov = nextOv;
+        partsDirty = true;
+      };
+
+      const snapSelectedPartsOnRelease = () => {
+        if (state.cameraSnapEnabled === false) return;
+        const curOv = state.overrides[info.step.id] || {};
+        const baseDefOffs = getBaseDefaultPartOffsets(info.step);
+        const po = { ...(curOv.partOffsets || {}) };
+        for (const id of state.selectedPartIds) {
+          const cur = po[id] || baseDefOffs?.[id];
+          if (!cur) continue;
+          po[id] = {
+            x: snapPartOffsetLdu(cur.x || 0, 20),
+            y: snapPartOffsetLdu(cur.y || 0, 20),
+            z: snapPartOffsetLdu(cur.z || 0, 20),
+            tilt: snapPartTiltDeg(cur.tilt || 0, 15),
+            arrow: cur.arrow !== false,
+          };
+        }
+        const nextOv = { ...curOv, partOffsets: po };
+        state.overrides[info.step.id] = nextOv;
+        info.ov = nextOv;
+      };
+
+      const getLduPerCssPx = () => {
+        const rect = liveCanvas.getBoundingClientRect();
+        const cssH = Math.max(120, rect.height || 300);
+        const radius = info.snap?.mesh?.bounds?.radius || 100;
+        return (2.2 * radius) / (Math.max(0.35, modelScale) * cssH);
+      };
+
       const scheduleDraw = (interactive: boolean) => {
         if (!dragRaf) {
           dragRaf = requestAnimationFrame(() => {
             dragRaf = 0;
+            if (partsDirty) {
+              partsDirty = false;
+              rebuildStepMeshForPartOffsets();
+            }
             drawLiveStep(az, el, modelScale, camPanX, camPanY, interactive);
             syncVisibleStepRotationBadges();
           });
@@ -786,10 +887,28 @@ function bindStepPageInteractions(page: any) {
         e.stopPropagation();
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         try { liveCanvas.setPointerCapture(e.pointerId); } catch (_: any) {}
+        if (isLivePartsManipulation) {
+          if (activePointers.size === 1) {
+            const isDepthDrag = e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || e.shiftKey);
+            gestureMode = isDepthDrag ? 'part-depth' : 'part-move';
+            moved = false;
+            pushedUndo = false;
+            startX = lx = e.clientX;
+            startY = ly = e.clientY;
+          } else if (activePointers.size === 2) {
+            gestureMode = 'part-two-finger';
+            const pts = Array.from(activePointers.values());
+            lastMidX = (pts[0].x + pts[1].x) * 0.5;
+            lastMidY = (pts[0].y + pts[1].y) * 0.5;
+            lastTwoAngle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+          }
+          return;
+        }
         if (activePointers.size === 1) {
           const isDesktopPan = e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || e.shiftKey);
           gestureMode = isDesktopPan ? 'pan' : 'orbit';
           moved = false;
+          orbited = false;
           pushedUndo = false;
           startX = lx = e.clientX;
           startY = ly = e.clientY;
@@ -809,6 +928,54 @@ function bindStepPageInteractions(page: any) {
         if (!activePointers.has(e.pointerId)) return;
         e.stopPropagation();
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (isLivePartsManipulation) {
+          const { right, up, forward } = computeCameraBasis(az, el);
+          const lduPerPx = getLduPerCssPx();
+          if (gestureMode === 'part-two-finger' && activePointers.size >= 2) {
+            const pts = Array.from(activePointers.values());
+            const midX = (pts[0].x + pts[1].x) * 0.5;
+            const midY = (pts[0].y + pts[1].y) * 0.5;
+            const dyMid = midY - lastMidY;
+            const angle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+            let dAngle = angle - lastTwoAngle;
+            if (dAngle > Math.PI) dAngle -= Math.PI * 2;
+            if (dAngle < -Math.PI) dAngle += Math.PI * 2;
+            lastMidX = midX;
+            lastMidY = midY;
+            lastTwoAngle = angle;
+            if (!pushedUndo) { pushUndo(); pushedUndo = true; }
+            moved = true;
+            const depthDelta = -dyMid * lduPerPx;
+            const tiltDeltaDeg = (dAngle * 180) / Math.PI;
+            applyPartDelta(forward[0] * depthDelta, forward[1] * depthDelta, forward[2] * depthDelta, tiltDeltaDeg);
+            scheduleDraw(true);
+            return;
+          }
+          if (activePointers.size !== 1) return;
+          const dx = e.clientX - lx;
+          const dy = e.clientY - ly;
+          lx = e.clientX;
+          ly = e.clientY;
+          if (!moved && Math.hypot(e.clientX - startX, e.clientY - startY) < 3) return;
+          if (!pushedUndo) { pushUndo(); pushedUndo = true; }
+          moved = true;
+          if (gestureMode === 'part-depth') {
+            const depthDelta = -dy * lduPerPx;
+            applyPartDelta(forward[0] * depthDelta, forward[1] * depthDelta, forward[2] * depthDelta, 0);
+          } else {
+            const rScale = dx * lduPerPx;
+            const uScale = -dy * lduPerPx;
+            applyPartDelta(
+              right[0] * rScale + up[0] * uScale,
+              right[1] * rScale + up[1] * uScale,
+              right[2] * rScale + up[2] * uScale,
+              0,
+            );
+          }
+          scheduleDraw(true);
+          return;
+        }
 
         if (gestureMode === 'two-finger' && activePointers.size >= 2) {
           const pts = Array.from(activePointers.values());
@@ -839,7 +1006,6 @@ function bindStepPageInteractions(page: any) {
         ly = e.clientY;
         if (!moved && Math.hypot(e.clientX - startX, e.clientY - startY) < 3) return;
         if (!pushedUndo) { pushUndo(); pushedUndo = true; }
-        if (!moved) document.getElementById('contextOverlay')?.classList.add('is-orbit-dragging');
         moved = true;
 
         if (gestureMode === 'pan') {
@@ -849,17 +1015,11 @@ function bindStepPageInteractions(page: any) {
           camPanX = clampStepCameraPan(camPanX + (dx / cssW) * (2.0 / Math.max(0.4, modelScale)));
           camPanY = clampStepCameraPan(camPanY + (dy / cssH) * (2.0 / Math.max(0.4, modelScale)));
         } else {
-          rawAz = (((rawAz - dx * 0.7) % 360) + 360) % 360;
+          orbited = true;
+          rawAz = normalizeAzimuthDeg(rawAz - dx * 0.7);
           rawEl = Math.max(-75, Math.min(75, rawEl + dy * 0.5));
-          const snapped = snapCameraAngles(rawAz, rawEl, {
-            enabled: state.cameraSnapEnabled !== false,
-            topElevation: STEP_TOP_ELEVATION,
-            bottomElevation: STEP_BOTTOM_ELEVATION,
-            minElevation: -75,
-            maxElevation: 75,
-          });
-          az = snapped.az;
-          el = snapped.el;
+          az = Math.round(rawAz);
+          el = Math.round(rawEl);
         }
         persistStepCameraState();
         syncVisibleStepRotationBadges();
@@ -874,9 +1034,49 @@ function bindStepPageInteractions(page: any) {
         if (activePointers.size === 0) {
           const wasMoved = moved;
           gestureMode = 'none';
-          document.getElementById('contextOverlay')?.classList.remove('is-orbit-dragging');
           if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
+          if (isLivePartsManipulation) {
+            if (wasMoved) {
+              snapSelectedPartsOnRelease();
+              renderAll();
+            } else if (e.type === 'pointerup') {
+              const hitPartId = pickNewPartAtClientPoint(liveCanvas, info, e.clientX, e.clientY);
+              if (hitPartId) {
+                if (state.selectedPartIds.has(hitPartId)) state.selectedPartIds.delete(hitPartId);
+                else state.selectedPartIds.add(hitPartId);
+                if (state.selectedPartIds.size === 0) {
+                  state.selectionKind = 'none';
+                  state.mode = 'pan';
+                }
+                state.contextMenuOpen = false;
+                renderAll({ pageNavigationOnly: true });
+              } else {
+                // Tapped inside step away from parts -> select Step camera
+                state.selectedPartIds.clear();
+                state.selectionKind = 'step';
+                state.mode = 'step';
+                state.stepSubTab = 'camera';
+                state.contextMenuOpen = false;
+                renderAll({ pageNavigationOnly: true });
+              }
+            }
+            return;
+          }
           if (wasMoved) {
+            if (orbited && state.cameraSnapEnabled !== false) {
+              const snapped = snapCameraAngles(rawAz, rawEl, {
+                enabled: true,
+                topElevation: STEP_TOP_ELEVATION,
+                bottomElevation: STEP_BOTTOM_ELEVATION,
+                minElevation: -75,
+                maxElevation: 75,
+              });
+              az = snapped.az;
+              el = snapped.el;
+              rawAz = az;
+              rawEl = el;
+              persistStepCameraState();
+            }
             renderAll();
           } else if (e.type === 'pointerup') {
             // Tapped without dragging on the active step: if user tapped a new part, select that part!
@@ -894,7 +1094,7 @@ function bindStepPageInteractions(page: any) {
           }
         } else if (activePointers.size === 1) {
           const pt = Array.from(activePointers.values())[0];
-          gestureMode = 'orbit';
+          gestureMode = isLivePartsManipulation ? 'part-move' : 'orbit';
           lx = pt.x;
           ly = pt.y;
           rawAz = az;
@@ -908,6 +1108,19 @@ function bindStepPageInteractions(page: any) {
         e.preventDefault();
         e.stopPropagation();
         if (!wheelCommitTimer) pushUndo();
+        if (isLivePartsManipulation) {
+          const stepDeg = state.cameraSnapEnabled !== false ? 15 : 5;
+          const dir = e.deltaY > 0 ? 1 : -1;
+          applyPartDelta(0, 0, 0, dir * stepDeg);
+          scheduleDraw(true);
+          if (wheelCommitTimer) clearTimeout(wheelCommitTimer);
+          wheelCommitTimer = window.setTimeout(() => {
+            wheelCommitTimer = 0;
+            snapSelectedPartsOnRelease();
+            renderAll();
+          }, 180);
+          return;
+        }
         modelScale = clampStepModelScale(modelScale * Math.exp(-e.deltaY * 0.0016));
         persistStepCameraState();
         scheduleDraw(true);

@@ -6,6 +6,8 @@ import {
   normalizeAzimuthDeg,
   shortestAngleDeltaDeg,
   snapCameraAngles,
+  snapPartOffsetLdu,
+  snapPartTiltDeg,
 } from '../cameraSnap';
 
 describe('cameraSnap', () => {
@@ -29,8 +31,9 @@ describe('cameraSnap', () => {
     expect(clampOrbitElevation(-95)).toBe(-75);
   });
 
-  it('snaps azimuth to standard 90° isometric corners and elevation to Top/Bottom when enabled', () => {
-    expect(snapCameraAngles(44, 26, { enabled: true })).toEqual({
+  it('always snaps on release to the nearest 90° isometric corner and nearest Top/Bottom perspective', () => {
+    // Near 38° / Top
+    expect(snapCameraAngles(80, 62, { enabled: true })).toEqual({
       az: 38,
       el: 30,
       side: 'top',
@@ -38,7 +41,8 @@ describe('cameraSnap', () => {
       snappedEl: true,
     });
 
-    expect(snapCameraAngles(135, -34, { enabled: true })).toEqual({
+    // Past midpoint toward 142° / Bottom
+    expect(snapCameraAngles(100, -5, { enabled: true })).toEqual({
       az: 142,
       el: -30,
       side: 'bottom',
@@ -46,7 +50,8 @@ describe('cameraSnap', () => {
       snappedEl: true,
     });
 
-    expect(snapCameraAngles(224, 35, { enabled: true })).toEqual({
+    // Near 218° / Top
+    expect(snapCameraAngles(240, 12, { enabled: true })).toEqual({
       az: 218,
       el: 30,
       side: 'top',
@@ -54,22 +59,13 @@ describe('cameraSnap', () => {
       snappedEl: true,
     });
 
-    expect(snapCameraAngles(316, -24, { enabled: true })).toEqual({
+    // Across 0° seam nearest 322° / Bottom
+    expect(snapCameraAngles(355, -60, { enabled: true })).toEqual({
       az: 322,
       el: -30,
       side: 'bottom',
       snappedAz: true,
       snappedEl: true,
-    });
-  });
-
-  it('releases cleanly outside the snap threshold', () => {
-    expect(snapCameraAngles(90, 55, { enabled: true })).toEqual({
-      az: 90,
-      el: 55,
-      side: 'top',
-      snappedAz: false,
-      snappedEl: false,
     });
   });
 
@@ -81,6 +77,15 @@ describe('cameraSnap', () => {
       snappedAz: false,
       snappedEl: false,
     });
+  });
+
+  it('snaps part offsets to stud increments and tilt to 15° increments', () => {
+    expect(snapPartOffsetLdu(14)).toBe(20);
+    expect(snapPartOffsetLdu(-9)).toBe(0);
+    expect(snapPartOffsetLdu(-31)).toBe(-40);
+    expect(snapPartTiltDeg(22)).toBe(15);
+    expect(snapPartTiltDeg(-38)).toBe(-45);
+    expect(snapPartTiltDeg(4)).toBe(0);
   });
 
   it('clamps and detects custom 3D step camera pan offsets', () => {

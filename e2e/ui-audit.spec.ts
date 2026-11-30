@@ -393,18 +393,30 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       hasModel: true,
     });
 
-    // Tap a part chip in the Parts Box -> "N parts selected" + bottom part nudge bar
+    // Tap a part chip in the Parts Box -> "N parts selected", live 3D canvas, no bottom sheet, part controls in ⋯ menu
     const firstPliChip = page.locator('#pageFrame .pli-chip').first();
     if (await firstPliChip.isVisible()) {
       await firstPliChip.click();
       await expect(page.locator('#selectionStatusLabel')).toContainText(/part/i);
-      await expect(page.locator('#contextOverlay')).toBeVisible();
+      await expect(page.locator('#btnCameraSnap')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('#btnContextReset')).toBeVisible();
+      await expect(page.locator('#liveRotateCanvas')).toBeVisible();
+      await expect(page.locator('#contextOverlay')).toBeHidden();
       await auditSurface(page, `${testInfo.project.name}: Step Page (Part Selected)`, {
         checkWorkspaceChrome: true,
         hasModel: true,
       });
+      await page.locator('#btnContextMenu').click();
+      await expect(page.locator('#contextOverflowMenu')).toBeVisible();
+      await expect(page.locator('#contextOverflowMenu #actNewBefore')).toBeVisible();
+      await expect(page.locator('#contextOverflowMenu #btnToggleArrow')).toBeVisible();
+      await expect(page.locator('#contextOverflowMenu #menuCamTop')).toHaveCount(0);
+      await auditSurface(page, `${testInfo.project.name}: Part Selected Overflow Menu`, {
+        activeContainerSelector: '#contextOverflowMenu',
+      });
+      await page.locator('#btnContextMenu').click();
       await page.locator('#btnClearSelection').click();
-      await expect(page.locator('#contextOverlay')).toBeHidden();
+      await expect(page.locator('#selectionControls')).toBeHidden();
     }
 
     // Tap inside the step slot (top-left corner away from parts) -> "Step N selected" + Snap + Reset
@@ -413,14 +425,18 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#selectionStatusLabel')).toContainText(/Step \d+ selected/);
     await expect(page.locator('#btnCameraSnap')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#btnContextReset')).toBeVisible();
+    await expect(page.locator('#contextOverlay')).toBeHidden();
     await auditSurface(page, `${testInfo.project.name}: Step Page (Step Selected)`, {
       checkWorkspaceChrome: true,
       hasModel: true,
     });
 
-    // Open ⋯ overflow menu -> verify Parts Box Size, Page Break, Insert Divider, Notes, Apply Camera
+    // Open ⋯ overflow menu -> verify Parts Box Size, Page Break, Insert Divider, Notes, Apply Camera (no camera angle buttons)
     await page.locator('#btnContextMenu').click();
     await expect(page.locator('#contextOverflowMenu')).toBeVisible();
+    await expect(page.locator('#contextOverflowMenu #menuCamTop')).toHaveCount(0);
+    await expect(page.locator('#contextOverflowMenu #menuCamBot')).toHaveCount(0);
+    await expect(page.locator('#contextOverflowMenu .menu-rotate-btn')).toHaveCount(0);
     await auditSurface(page, `${testInfo.project.name}: Step Overflow Menu`, {
       activeContainerSelector: '#contextOverflowMenu',
     });
@@ -864,7 +880,11 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#pageFrame')).toContainText('Behind the Build');
     await expect(page.locator('#pageFrame')).toContainText('Test Designer');
     await expect(page.locator('#pageFrame')).toContainText('clean editorial storytelling');
-    await auditSurface(page, `${testInfo.project.name}: Designer's Note (Page Mode)`);
+    await auditSurface(page, `${testInfo.project.name}: Designer's Note (Edit Dialog)`, {
+      activeContainerSelector: '#pageEditDialogModal',
+    });
+    await page.locator('#pageEditDialogDone').click();
+    await expect(page.locator('#pageEditDialogModal')).toBeHidden();
 
     // Turn Designer's Note back off and return to Cover for the booklet page-number check below
     await ensureMenuOpen(page);

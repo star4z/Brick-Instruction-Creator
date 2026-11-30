@@ -20,7 +20,6 @@ import {
 } from '../engine/playFeatures';
 import { BRICK_SEPARATOR_PANELS, drawBrickSeparatorActionArrows } from '../engine/brickSeparatorGuide';
 import { buildMosaicChartSvg, detectMosaicGridStep } from '../engine/mosaicChart';
-import { hasStepPageBreak } from '../engine/pageBreaks';
 import { computePageDividerLines, computePageSlotRects, resolveEffectiveStepBorderStyle, resolvePageNumberSide } from '../engine/pageLayout';
 import { computeStepPreviewPartSignature } from '../engine/overviewPreviews';
 import { computeBomCellTypography, computeBomTableColumns, computeBomTableTypography, getEnabledBomFields } from '../engine/partsList';
@@ -127,7 +126,7 @@ let suppressedBlankResetEvent: any = null;
 
 function isPanGestureEnabled() {
   const kind = state.selectionKind || 'none';
-  return kind === 'none' || kind === 'parts' || kind === 'partsBox';
+  return kind === 'none' || kind === 'partsBox';
 }
 
 function syncModePillButtons(_page: any) {
@@ -1718,7 +1717,7 @@ function renderAll(renderOpts: any = {}) {
     const gridH = Math.max(120, dims.height - padPx * 2 - footerH - introEstH);
     const slotRects = computePageSlotRects(slots.length, pageSpec, dims.isLandscape, gridW, gridH, gapPx, page.autoGrid);
     const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
-    const isLiveStepCamera = state.selectionKind === 'step';
+    const isLiveStepCamera = state.selectionKind === 'step' || (state.selectionKind === 'parts' && state.selectedPartIds.size > 0);
     const isStepNotesMode = state.selectionKind === 'note';
     const isPartsMode = state.selectionKind === 'parts';
     const isArrangeMode = false;
@@ -1759,10 +1758,15 @@ function renderAll(renderOpts: any = {}) {
         stepMeta?.canOverlayPli &&
         stepMeta?.pliObstacle,
       );
+      const isStepSelectedForFade = state.selectionKind === 'step' && state.selectedStepId === step.id;
+      const effectiveFadePrev = isStepSelectedForFade ? true : state.fadePrev;
+      const effectiveFadeOpacity = isStepSelectedForFade
+        ? Math.min(typeof state.fadeOpacity === 'number' ? state.fadeOpacity : 1, 0.22)
+        : state.fadeOpacity;
       const opts = {
         highlightNew: state.highlightNew, highlightColor: state.highlightColor,
         highlightLineWeight: state.highlightLineWeight,
-        fadePrev: state.fadePrev, fadeOpacity: state.fadeOpacity,
+        fadePrev: effectiveFadePrev, fadeOpacity: effectiveFadeOpacity,
         stepLighting: state.stepLighting,
         unlit: state.stepLighting === 'none',
         highQualityStepRender: state.highQualityStepRender,
@@ -1773,7 +1777,7 @@ function renderAll(renderOpts: any = {}) {
         partOffsets: effectivePartOffsets,
         readableTarget: stepMeta?.readableTarget || null,
         pliObstacle: useOverlayPli ? stepMeta.pliObstacle : null,
-        selectedPartIds: state.mode === 'parts' && state.selectedStepId === step.id ? state.selectedPartIds : null,
+        selectedPartIds: (state.selectionKind === 'parts' || state.mode === 'parts') && state.selectedStepId === step.id ? state.selectedPartIds : null,
         ...(getPoseOverlayOptsForStep(step) || {}),
       };
       const resScale = getPreviewResolutionScale();
@@ -2134,10 +2138,7 @@ function renderAll(renderOpts: any = {}) {
               <div data-step="${step.id}" class="step-slot absolute flex flex-col min-h-0 overflow-hidden transition ${isArrangeMode && slots.length > 1 ? 'cursor-pointer' : ''}" style="left:${slotLeftPct.toFixed(4)}%;top:${slotTopPct.toFixed(4)}%;width:${slotWidthPct.toFixed(4)}%;height:${slotHeightPct.toFixed(4)}%;border-radius:${typo.borderRadius}px;padding:${slotPadPx}px;border:${slotBorderStyle};background:${slotBgStyle}">
                 <!-- Step Number & Draggable Parts List Box -->
                 ${(() => {
-                  const pinIconPx = Math.round(st.cueFont * 1.05);
-                  const pinBadgeHtml = hasStepPageBreak(state.overrides, step.id, { step, minifigSeqSlice })
-                    ? `<span class="no-print inline-flex items-center font-bold rounded-full bg-[var(--primary-soft)] text-[var(--primary)] shrink-0 whitespace-nowrap" style="gap:${Math.round(typo.pt(2))}px;font-size:${st.cueFont}px;padding:${Math.round(typo.pt(1.5))}px ${Math.round(typo.pt(5))}px" title="Page break: Step ${step.num} always starts a new page so earlier edits won't shift later pages"><svg style="width:${pinIconPx}px;height:${pinIconPx}px" class="shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4"/><path d="M10 12h4"/><path d="M17 12h4"/><path d="M6 4v3a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V4"/><path d="M6 20v-3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v3"/></svg><span>Page Break</span></span>`
-                    : '';
+                  const pinBadgeHtml = '';
                   const bagStartNum = (!minifigSeqSlice || minifigSeqSlice.pageIdx === 0)
                     ? (state.manualBags?.bagStartByStepId?.get(step.id) ?? null)
                     : null;
@@ -2425,7 +2426,7 @@ function renderAll(renderOpts: any = {}) {
             frame.querySelector(`[data-canvas-mount="step_${slotIdx}"]`),
             snap,
             {
-              className: `step-render-img absolute inset-0 w-full h-full object-contain ${isPartsMode ? 'cursor-crosshair' : 'pointer-events-none'}`,
+              className: `step-render-img absolute inset-0 w-full h-full object-contain ${isPartsMode ? 'cursor-crosshair' : 'cursor-pointer'}`,
               alt: `Step ${step.num}`,
               attrs: { 'data-pick-step': step.id },
             },
