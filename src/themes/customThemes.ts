@@ -381,6 +381,8 @@ export interface ManualTheme {
   calloutBg: string;
   calloutBorder: string;
   bp: boolean;
+  /** Optional custom color for the Blueprint Grid Overlay (defaults to `#74d3ff`). */
+  bpColor?: string;
   /** Font for step numbers, titles, counts & page numbers (defaults to `public-sans`). */
   headingFont?: ThemeFontId;
   /** Font for labels, part names & body text (defaults to `public-sans`). */
@@ -853,6 +855,7 @@ export function normalizeCustomTheme(
     calloutBg: sanitizeCssColor(raw.calloutBg, fallbackBase.calloutBg),
     calloutBorder: sanitizeCssColor(raw.calloutBorder, fallbackBase.calloutBorder),
     bp: typeof raw.bp === 'boolean' ? raw.bp : false,
+    bpColor: sanitizeHexColor(raw.bpColor, sanitizeHexColor(fallbackBase.bpColor, '#74d3ff')),
     headingFont: sanitizeThemeFontId(raw.headingFont, sanitizeThemeFontId(fallbackBase.headingFont)),
     bodyFont: sanitizeThemeFontId(raw.bodyFont, sanitizeThemeFontId(fallbackBase.bodyFont)),
     ...normalizeThemeStyleOptions(raw, getThemeStyleOptions(fallbackBase)),
@@ -882,6 +885,7 @@ export function createThemeDraftFromBase(base: ManualTheme, name?: string): Manu
     calloutBg: toHexColor(base.calloutBg, bgColor),
     calloutBorder: toHexColor(base.calloutBorder, bgColor),
     bp: Boolean(base.bp),
+    bpColor: sanitizeHexColor(base.bpColor, '#74d3ff'),
     headingFont: sanitizeThemeFontId(base.headingFont),
     bodyFont: sanitizeThemeFontId(base.bodyFont),
     ...getThemeStyleOptions(base),
@@ -902,6 +906,12 @@ export function resolveThemeById(themeId: string, customThemes: ManualTheme[]): 
   return found || BUILT_IN_THEMES.blue;
 }
 
+function resolveBlueprintGridRgba(bpColor: string | undefined, alpha: number): string {
+  const hex = sanitizeHexColor(bpColor, '#74d3ff');
+  const rgb = parseRgbChannels(hex) || { r: 116, g: 211, b: 255, a: 1 };
+  return `rgba(${Math.round(rgb.r)}, ${Math.round(rgb.g)}, ${Math.round(rgb.b)}, ${alpha})`;
+}
+
 /**
  * Applies a theme's background (solid, gradient, and optional blueprint grid) to a DOM element.
  */
@@ -909,11 +919,13 @@ export function applyThemeBackgroundToElement(el: HTMLElement, theme: ManualThem
   const safeBgColor = sanitizeHexColor(theme.bgColor, '#0b2545');
   const baseBg = buildThemeBgCss(theme.bgType, safeBgColor, theme.bgColorEnd, theme.bgAngle);
   if (theme.bp) {
+    const minorCol = resolveBlueprintGridRgba(theme.bpColor, 0.16);
+    const majorCol = resolveBlueprintGridRgba(theme.bpColor, 0.28);
     const gridLayers = [
-      'linear-gradient(to right, rgba(116, 211, 255, 0.16) 1px, transparent 1px)',
-      'linear-gradient(to bottom, rgba(116, 211, 255, 0.16) 1px, transparent 1px)',
-      'linear-gradient(to right, rgba(116, 211, 255, 0.28) 1px, transparent 1px)',
-      'linear-gradient(to bottom, rgba(116, 211, 255, 0.28) 1px, transparent 1px)',
+      `linear-gradient(to right, ${minorCol} 1px, transparent 1px)`,
+      `linear-gradient(to bottom, ${minorCol} 1px, transparent 1px)`,
+      `linear-gradient(to right, ${majorCol} 1px, transparent 1px)`,
+      `linear-gradient(to bottom, ${majorCol} 1px, transparent 1px)`,
     ];
     el.style.background = '';
     el.style.backgroundColor = safeBgColor;
@@ -968,7 +980,7 @@ export function fillThemeBackgroundCanvas(
     const majorStep = minorStep * 5;
     ctx.save();
     ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(116, 211, 255, 0.14)';
+    ctx.strokeStyle = resolveBlueprintGridRgba(theme.bpColor, 0.14);
     ctx.beginPath();
     for (let x = minorStep; x < pxW; x += minorStep) {
       ctx.moveTo(x + 0.5, 0);
@@ -980,7 +992,7 @@ export function fillThemeBackgroundCanvas(
     }
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(116, 211, 255, 0.26)';
+    ctx.strokeStyle = resolveBlueprintGridRgba(theme.bpColor, 0.26);
     ctx.beginPath();
     for (let x = majorStep; x < pxW; x += majorStep) {
       ctx.moveTo(x + 0.5, 0);

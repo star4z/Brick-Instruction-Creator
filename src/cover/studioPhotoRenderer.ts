@@ -993,20 +993,27 @@ void main() {
 // 7) Depth-Tested Unlit Flat Placement Arrow Pass (zero lighting, zero SSAO darkening, exact brick depth occlusion)
 const VS_UNLIT_ARROW = `
 attribute vec3 aPos;
+attribute vec3 aNorm;
 attribute vec4 aCol;
 uniform mat4 uMVP;
 uniform mat4 uView;
 uniform float uNear;
 uniform float uFar;
 uniform float uDepthBias;
+uniform vec2 uLineOffset;
 varying float vLinDepth;
+varying vec3 vWorldPos;
+varying vec3 vNorm;
 varying vec4 vCol;
 void main() {
   vec4 clip = uMVP * vec4(aPos, 1.0);
+  clip.xy += uLineOffset * clip.w;
   clip.z -= uDepthBias * clip.w;
   gl_Position = clip;
   vec4 vp = uView * vec4(aPos, 1.0);
   vLinDepth = clamp((-vp.z - uNear) / max(1.0, uFar - uNear), 0.0, 1.0);
+  vWorldPos = aPos;
+  vNorm = aNorm;
   vCol = aCol;
 }
 `;
@@ -1016,7 +1023,14 @@ precision highp float;
 uniform sampler2D uDepthMap;
 uniform vec2 uTexel;
 uniform float uUseDepthMap;
+uniform float uArrowLit;
+uniform vec3 uKeyDir;
+uniform vec3 uFillDir;
+uniform vec3 uRimDir;
+uniform vec3 uEyePos;
 varying float vLinDepth;
+varying vec3 vWorldPos;
+varying vec3 vNorm;
 varying vec4 vCol;
 ${DEPTH_PACK_GLSL}
 void main() {
@@ -1024,7 +1038,21 @@ void main() {
     float sceneDepth = unpackDepth24(texture2D(uDepthMap, gl_FragCoord.xy * uTexel));
     if (vLinDepth > sceneDepth + 0.0015) discard;
   }
-  gl_FragColor = vCol;
+  if (uArrowLit > 0.5) {
+    vec3 N = normalize(vNorm);
+    vec3 V = normalize(uEyePos - vWorldPos);
+    if (dot(N, V) < 0.0) N = -N;
+    float keyN = max(dot(N, uKeyDir), 0.0);
+    float fillN = max(dot(N, uFillDir), 0.0);
+    float rimN = max(dot(N, uRimDir), 0.0);
+    float light = 0.42 + keyN * 0.46 + fillN * 0.16 + rimN * 0.12;
+    vec3 H = normalize(uKeyDir + V);
+    float spec = pow(max(dot(N, H), 0.0), 36.0) * 0.22;
+    vec3 col = clamp(vCol.rgb * light + vec3(spec), 0.0, 1.0);
+    gl_FragColor = vec4(col, vCol.a);
+  } else {
+    gl_FragColor = vCol;
+  }
 }
 `;
 
@@ -1600,13 +1628,14 @@ export class StudioPhotoRenderer {
     }
 
     const arrowSpecs = mesh.placementArrowSpecs;
+    const arrowStyle = options.arrowStyle === '3d' ? '3d' : 'flat';
     const arrowGeom = arrowSpecs && arrowSpecs.length > 0
       ? buildPlacementArrowGeometry(arrowSpecs, options.azDeg, options.elDeg, {
-          style: options.arrowStyle === '3d' ? '3d' : 'flat',
+          style: arrowStyle,
           outlines: Boolean(options.arrowOutlines),
         })
       : null;
-    const arrowLit = Boolean(options.arrowLighting);
+    const arrowLit = arrowStyle === '3d' && Boolean(options.arrowLighting);
 
     // 3b. Photorealistic PBR LEGO Bricks (Opaque + Textured Decals + Transparent)
     {
@@ -1721,26 +1750,6 @@ export class StudioPhotoRenderer {
         gl.vertexAttribPointer(cLoc, 4, gl.UNSIGNED_BYTE, true, 0, 0);
       }
 
-      if (arrowGeom && arrowLit && arrowGeom.triPos.length > 0) {
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.bArrowPos);
-        gl.bufferData(gl.ARRAY_BUFFER, arrowGeom.triPos, gl.DYNAMIC_DRAW);
-        gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 0, 0);
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.bArrowNorm);
-        gl.bufferData(gl.ARRAY_BUFFER, arrowGeom.triNorm, gl.DYNAMIC_DRAW);
-        gl.vertexAttribPointer(nLoc, 3, gl.FLOAT, false, 0, 0);
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.bArrowCol);
-        gl.bufferData(gl.ARRAY_BUFFER, arrowGeom.triCol, gl.DYNAMIC_DRAW);
-        gl.vertexAttribPointer(cLoc, 4, gl.UNSIGNED_BYTE, true, 0, 0);
-        gl.drawArrays(gl.TRIANGLES, 0, arrowGeom.triPos.length / 3);
-        // Restore main buffers for transparent pass
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.bTriPos);
-        gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 0, 0);
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.bTriNorm);
-        gl.vertexAttribPointer(nLoc, 3, gl.FLOAT, false, 0, 0);
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.bTriCol);
-        gl.vertexAttribPointer(cLoc, 4, gl.UNSIGNED_BYTE, true, 0, 0);
-      }
-
       if (mesh.transCount > 0) {
         gl.depthMask(false);
         gl.drawArrays(gl.TRIANGLES, mesh.opaqueCount, mesh.transCount);
@@ -1833,13 +1842,6 @@ export class StudioPhotoRenderer {
       if (mesh.hlCondPos && mesh.hlCondPos.length > 0) {
         drawCondLines(this.bHlCondPos, this.bHlCondOther, this.bHlCondC1, this.bHlCondC2, this.bHlCondCol, mesh.hlCondPos.length / 3, hlTaps, 1.0);
       }
-      if (arrowGeom && arrowLit && arrowGeom.linePos.length > 0) {
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.bArrowLinePos);
-        gl.bufferData(gl.ARRAY_BUFFER, arrowGeom.linePos, gl.DYNAMIC_DRAW);
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.bArrowLineCol);
-        gl.bufferData(gl.ARRAY_BUFFER, arrowGeom.lineCol, gl.DYNAMIC_DRAW);
-        drawHardLines(this.bArrowLinePos, this.bArrowLineCol, arrowGeom.linePos.length / 3, [[0, 0]], 1.0);
-      }
     }
 
     // 4. Final Fullscreen SSAO Crevice Occlusion Composite Pass -> Default Canvas
@@ -1869,8 +1871,8 @@ export class StudioPhotoRenderer {
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     }
 
-    // 5. Unlit Placement Arrows Pass (default: flat 2D, zero lighting, zero SSAO, depth-occluded by bricks)
-    if (arrowGeom && !arrowLit && (arrowGeom.triPos.length > 0 || arrowGeom.linePos.length > 0)) {
+    // 5. Placement Arrows Pass (unlit 2D/3D or clean 3-point lit 3D — zero shadow casting, zero SSAO, depth-occluded by bricks)
+    if (arrowGeom && (arrowGeom.triPos.length > 0 || arrowGeom.linePos.length > 0)) {
       const prog = this.unlitArrowProg!;
       const depthTexActive = Boolean(useSsao && this.viewDepthFbo);
       if (depthTexActive) {
@@ -1890,22 +1892,37 @@ export class StudioPhotoRenderer {
       gl.uniform2f(gl.getUniformLocation(prog, 'uTexel'), 1 / w, 1 / h);
       gl.uniform1f(gl.getUniformLocation(prog, 'uUseDepthMap'), depthTexActive ? 1.0 : 0.0);
       gl.uniform1i(gl.getUniformLocation(prog, 'uDepthMap'), 0);
+      gl.uniform3f(gl.getUniformLocation(prog, 'uKeyDir'), lights.key[0], lights.key[1], lights.key[2]);
+      gl.uniform3f(gl.getUniformLocation(prog, 'uFillDir'), lights.fill[0], lights.fill[1], lights.fill[2]);
+      gl.uniform3f(gl.getUniformLocation(prog, 'uRimDir'), lights.rim[0], lights.rim[1], lights.rim[2]);
+      gl.uniform3f(gl.getUniformLocation(prog, 'uEyePos'), cam.eye[0], cam.eye[1], cam.eye[2]);
       if (depthTexActive && this.viewDepthFbo) {
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, this.viewDepthFbo.tex);
       }
 
       const pLoc = gl.getAttribLocation(prog, 'aPos');
+      const nLoc = gl.getAttribLocation(prog, 'aNorm');
       const cLoc = gl.getAttribLocation(prog, 'aCol');
       const biasLoc = gl.getUniformLocation(prog, 'uDepthBias');
+      const ofsLoc = gl.getUniformLocation(prog, 'uLineOffset');
+      const litLoc = gl.getUniformLocation(prog, 'uArrowLit');
       gl.enableVertexAttribArray(pLoc);
       gl.enableVertexAttribArray(cLoc);
 
       if (arrowGeom.triPos.length > 0) {
         gl.uniform1f(biasLoc, 0.0);
+        gl.uniform2f(ofsLoc, 0, 0);
+        gl.uniform1f(litLoc, arrowLit ? 1.0 : 0.0);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.bArrowPos);
         gl.bufferData(gl.ARRAY_BUFFER, arrowGeom.triPos, gl.DYNAMIC_DRAW);
         gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 0, 0);
+        if (nLoc >= 0) {
+          gl.enableVertexAttribArray(nLoc);
+          gl.bindBuffer(gl.ARRAY_BUFFER, this.bArrowNorm);
+          gl.bufferData(gl.ARRAY_BUFFER, arrowGeom.triNorm, gl.DYNAMIC_DRAW);
+          gl.vertexAttribPointer(nLoc, 3, gl.FLOAT, false, 0, 0);
+        }
         gl.bindBuffer(gl.ARRAY_BUFFER, this.bArrowCol);
         gl.bufferData(gl.ARRAY_BUFFER, arrowGeom.triCol, gl.DYNAMIC_DRAW);
         gl.vertexAttribPointer(cLoc, 4, gl.UNSIGNED_BYTE, true, 0, 0);
@@ -1913,15 +1930,27 @@ export class StudioPhotoRenderer {
       }
 
       if (arrowGeom.linePos.length > 0) {
+        const arrowLineWeight: LineWeightId = options.outlineLineWeight ?? (options.boldLines ? 'medium' : 'light');
+        const arrowLineTaps = getLineWeightTapOffsets(arrowLineWeight, w, h);
         gl.uniform1f(biasLoc, 0.0009);
+        gl.uniform1f(litLoc, 0.0);
+        if (nLoc >= 0) {
+          gl.disableVertexAttribArray(nLoc);
+          gl.vertexAttrib3f(nLoc, 0, 1, 0);
+        }
         gl.bindBuffer(gl.ARRAY_BUFFER, this.bArrowLinePos);
         gl.bufferData(gl.ARRAY_BUFFER, arrowGeom.linePos, gl.DYNAMIC_DRAW);
         gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 0, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.bArrowLineCol);
         gl.bufferData(gl.ARRAY_BUFFER, arrowGeom.lineCol, gl.DYNAMIC_DRAW);
         gl.vertexAttribPointer(cLoc, 4, gl.UNSIGNED_BYTE, true, 0, 0);
-        gl.drawArrays(gl.LINES, 0, arrowGeom.linePos.length / 3);
+        const arrowLineCount = arrowGeom.linePos.length / 3;
+        for (const [tx, ty] of arrowLineTaps) {
+          gl.uniform2f(ofsLoc, tx, ty);
+          gl.drawArrays(gl.LINES, 0, arrowLineCount);
+        }
       }
+      if (nLoc >= 0) gl.disableVertexAttribArray(nLoc);
     }
 
     return this.canvas;

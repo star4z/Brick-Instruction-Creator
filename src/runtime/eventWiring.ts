@@ -30,7 +30,7 @@ import { normalizeMinifigPlacementMode } from '../engine/minifigPlacement';
 import { analyzePageBreakChangesOnRegeneration, clearAllStepPageBreaks, remapPageBreaksAfterRegeneration } from '../engine/pageBreaks';
 import { createDefaultPageLayoutSpec, describePageLayoutSpec, DEFAULT_PAGE_NUMBER_POSITION, normalizeLayoutGroups, normalizePageLayoutSpec, normalizePageNumberPosition, withDerivedStepsPerPage } from '../engine/pageLayout';
 import { canOpenExtraPageSettings, getExtraPageSettingsAction, normalizeExtraPagesConfig } from '../engine/extraPages';
-import { MAX_BOM_GRID_TRACKS, MAX_BOM_TABLE_ROWS, MIN_BOM_GRID_TRACKS, MIN_BOM_TABLE_ROWS, getEnabledBomFields, normalizeBomConfig, summarizeBomConfig } from '../engine/partsList';
+import { MAX_BOM_GRID_TRACKS, MAX_BOM_TABLE_ROWS, MIN_BOM_GRID_TRACKS, MIN_BOM_TABLE_ROWS, getEnabledBomFields, normalizeBomConfig } from '../engine/partsList';
 import { applyCameraAngleToStepSelection, clearStepCameraOverride, findMatchingCameraPreset, getVisibleModeTabs, resolveStepToolbarCapabilities, rotateCameraAzimuth } from '../engine/stepToolbar';
 import { computePdfPagePixelDimensions } from '../engine/stepRenderResolution';
 import { getCloseModelConfirmDialog, getDeleteThemeConfirmDialog, getLibraryClearSavedConfirmDialog, getReplaceModelConfirmDialog, getStepGenerationDestructiveNotice, getStepRegenerationPageBreakDialog } from '../engine/destructiveActions';
@@ -56,7 +56,7 @@ import {
 import { getAllStarterPackPartIds, isOnlineOnlyItem, parsePartIdListInput } from '../engine/bricksLibrary';
 import { formatStepRangeSpans, getAbsStepNum, getChapterAbsRange, getSectionAbsRange, stepSetToRangeSpans } from '../engine/stepNumbering';
 import { clearStepRangeSelection, setStepRangeSelectionSpan } from '../engine/stepRangeSelection';
-import { DEFAULT_WORDLESS_MODE, getWordlessSurfaceDefaults, resolveEffectiveBomConfig, resolvePageNumberFormatForMode } from '../engine/wordlessMode';
+import { DEFAULT_WORDLESS_MODE, getWordlessSurfaceDefaults, resolvePageNumberFormatForMode } from '../engine/wordlessMode';
 import { COLORS, getPartIdFallbacks, normId, resolveColorInfo } from './catalog';
 import { R_ID, xformNorm, xformPt } from './math3d';
 import { WebGLBrickEngine } from './webglEngine';
@@ -438,19 +438,29 @@ function syncStylePanelChrome() {
   document.getElementById('styleHeaderIcon')?.classList.toggle('hidden', !pres.showHeaderIcon);
 
   const titleEl: any = document.getElementById('styleHeaderTitle');
-  if (titleEl) titleEl.textContent = pres.headerTitle;
+  if (titleEl) {
+    titleEl.textContent = pres.headerTitle;
+    titleEl.classList.toggle('hidden', pres.showEditorView);
+  }
 
-  const subEl: any = document.getElementById('styleHeaderSubtitle');
-  if (subEl) {
-    if (pres.showEditorView) {
-      subEl.textContent = editedTheme.name;
-      subEl.classList.remove('hidden');
-    } else {
-      subEl.textContent = '';
-      subEl.classList.add('hidden');
+  const nameInputEl: any = document.getElementById('themeNameInput');
+  if (nameInputEl) {
+    nameInputEl.classList.toggle('hidden', !pres.showEditorView);
+    if (pres.showEditorView && document.activeElement !== nameInputEl && nameInputEl.value !== editedTheme.name) {
+      nameInputEl.value = editedTheme.name;
     }
   }
 
+  const selHdrActs: any = document.getElementById('styleSelectorHeaderActions');
+  if (selHdrActs) {
+    selHdrActs.classList.toggle('hidden', !pres.showSelectorView);
+    selHdrActs.classList.toggle('flex', pres.showSelectorView);
+  }
+  const edHdrActs: any = document.getElementById('styleEditorHeaderActions');
+  if (edHdrActs) {
+    edHdrActs.classList.toggle('hidden', !pres.showEditorView);
+    edHdrActs.classList.toggle('flex', pres.showEditorView);
+  }
   document.getElementById('btnToggleAllStyleSections')?.classList.toggle('hidden', !pres.showCollapseAll);
 
   const closeBtn: any = document.getElementById('btnCloseStyleWizard');
@@ -465,13 +475,6 @@ function syncStylePanelChrome() {
 
   const editActiveLabel: any = document.getElementById('btnEditActiveThemeLabel');
   if (editActiveLabel) editActiveLabel.textContent = `Edit "${activeTheme.name}"`;
-
-  const selDelBtn: any = document.getElementById('btnSelectorDeleteTheme') as HTMLButtonElement | null;
-  if (selDelBtn) {
-    const activeBuiltIn = Boolean(activeTheme.builtIn || BUILT_IN_THEME_IDS.has(activeTheme.id));
-    selDelBtn.disabled = activeBuiltIn;
-    selDelBtn.title = activeBuiltIn ? 'Built-in themes cannot be deleted' : `Delete "${activeTheme.name}"`;
-  }
 
   const canOpenBom = pres.showBomLink && canOpenExtraPageSettings(state, 'bom', Boolean(state.model));
   document.getElementById('styleBomSection')?.classList.toggle('hidden', !canOpenBom);
@@ -675,6 +678,7 @@ const THEME_COLOR_FIELDS = [
   ['themeColorPliBorder', 'pliBorder', '#8ab8e6'],
   ['themeColorCalloutBg', 'calloutBg', '#fffbe6'],
   ['themeColorCalloutBorder', 'calloutBorder', '#eab308'],
+  ['themeBlueprintGridColor', 'bpColor', '#74d3ff'],
 ];
 
 function attachHorizontalWheelScroll(el: any) {
@@ -874,13 +878,6 @@ function buildThemeSelectorCard(
   name.className = 'text-[11px] font-semibold truncate min-w-0';
   name.textContent = t.name;
   label.appendChild(name);
-  if (!isBuiltIn) {
-    const tag: any = document.createElement('span');
-    tag.className = `shrink-0 ${isActive ? 'text-[var(--primary-foreground)]/85' : 'text-[var(--muted-foreground)]'}`;
-    tag.setAttribute('aria-label', 'Custom theme');
-    tag.innerHTML = '<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>';
-    label.insertBefore(tag, name);
-  }
 
   card.appendChild(preview);
   card.appendChild(label);
@@ -1172,12 +1169,14 @@ function syncStylePanel() {
   }
   const bpEl: any = document.getElementById('themeBlueprintGrid');
   if (bpEl) bpEl.checked = Boolean(t.bp);
+  document.getElementById('themeBlueprintGridColor')?.classList.toggle('hidden', !t.bp);
   const isGrad = t.bgType === 'gradient';
   document.getElementById('themeColorBgEndWrap')?.classList.toggle('hidden', !isGrad);
   document.getElementById('themeAngleWrap')?.classList.toggle('hidden', !isGrad);
   document.querySelectorAll('.theme-bgtype-btn').forEach((b: any) => {
     const act = b.getAttribute('data-bg-type') === t.bgType;
-    b.className = `theme-bgtype-btn inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer ${act ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]'}`;
+    b.className = `theme-bgtype-btn flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}`;
+    b.setAttribute('aria-pressed', act ? 'true' : 'false');
   });
   document.querySelectorAll('.theme-angle-btn').forEach((b: any) => {
     const act = Number(b.getAttribute('data-bg-angle')) === Number(t.bgAngle);
@@ -1224,11 +1223,6 @@ function syncStylePanel() {
   if (arrColEl && arrColEl.value !== opts.arrowColor) arrColEl.value = opts.arrowColor;
   const hlEl: any = document.getElementById('highlightColor');
   if (hlEl && hlEl.value !== opts.highlightColor) hlEl.value = opts.highlightColor;
-
-  const bc = normalizeBomConfig(opts.bomConfig);
-  const effBc = resolveEffectiveBomConfig(bc, Boolean(state.bomShowTextFields));
-  const styleBomSum: any = document.getElementById('styleBomSummary');
-  if (styleBomSum) styleBomSum.textContent = summarizeBomConfig(effBc);
 }
 
 let activeFontPickerRole: any = null; // 'heading' | 'body' | null
@@ -1241,20 +1235,16 @@ function syncThemeFontUI(t: any) {
   const bOpt = getThemeFontOption(theme?.bodyFont);
 
   const hLabel: any = document.getElementById('themeHeadingFontLabel');
-  const hSpec: any = document.getElementById('themeHeadingFontSpecimen');
   if (hLabel) {
     hLabel.textContent = hOpt.label;
     hLabel.style.fontFamily = hOpt.stack;
   }
-  if (hSpec) hSpec.style.fontFamily = hOpt.stack;
 
   const bLabel: any = document.getElementById('themeBodyFontLabel');
-  const bSpec: any = document.getElementById('themeBodyFontSpecimen');
   if (bLabel) {
     bLabel.textContent = bOpt.label;
     bLabel.style.fontFamily = bOpt.stack;
   }
-  if (bSpec) bSpec.style.fontFamily = bOpt.stack;
 
   const hBtn: any = document.getElementById('btnThemeHeadingFont');
   const bBtn: any = document.getElementById('btnThemeBodyFont');
@@ -1372,7 +1362,6 @@ function renderThemeFontPicker() {
   }
 
   const isHeading = activeFontPickerRole === 'heading';
-  const specimenText = isHeading ? 'Step 12 · 4×' : '2×4 Brick · Page 14';
   const grouped = new Map<any, any>();
   for (const cat of THEME_FONT_CATEGORIES) {
     const items = filtered.filter((o: any) => o.category === cat.id);
@@ -1400,10 +1389,7 @@ function renderThemeFontPicker() {
             : 'border-transparent hover:border-[var(--border)] hover:bg-[var(--surface-sunken)]'
         }" data-font-selected="${selected ? 'true' : 'false'}">
           <button type="button" role="option" aria-selected="${selected ? 'true' : 'false'}" data-pick-font="${escHtml(opt.id)}" class="flex-1 min-w-0 px-2.5 py-2 text-left cursor-pointer">
-            <div class="flex items-baseline justify-between gap-2">
-              <span class="text-sm ${isHeading ? 'font-extrabold' : 'font-semibold'} text-[var(--foreground)] truncate" style="font-family:${safeStack}">${escHtml(opt.label)}</span>
-              <span class="text-[11px] ${isHeading ? 'font-black text-[var(--foreground)]' : 'font-medium text-[var(--muted-foreground)]'} shrink-0" style="font-family:${safeStack}">${specimenText}</span>
-            </div>
+            <div class="text-sm ${isHeading ? 'font-extrabold' : 'font-semibold'} text-[var(--foreground)] truncate" style="font-family:${safeStack}">${escHtml(opt.label)}</div>
             <div class="text-[10px] text-[var(--muted-foreground)] truncate mt-0.5">${escHtml(opt.tagline)}</div>
           </button>
           ${deleteBtn}
@@ -1565,13 +1551,6 @@ async function deleteThemeById(themeId: string) {
 (document.getElementById('btnDeleteTheme') as any).onclick = async () => {
   await deleteThemeById(getEditedTheme().id);
 };
-
-const btnSelectorDeleteThemeEl: any = document.getElementById('btnSelectorDeleteTheme');
-if (btnSelectorDeleteThemeEl) {
-  btnSelectorDeleteThemeEl.onclick = async () => {
-    await deleteThemeById(getActiveTheme().id);
-  };
-}
 
 (document.getElementById('btnExportTheme') as any).onclick = async () => {
   const t = getEditedTheme();

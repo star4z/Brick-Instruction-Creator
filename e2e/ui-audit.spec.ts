@@ -184,7 +184,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#stylePopover')).toBeVisible();
     await expect(page.locator('#styleEditorView')).toBeVisible();
     await expect(page.locator('#styleSelectorView')).toBeHidden();
-    await expect(page.locator('#styleHeaderTitle')).toHaveText('Edit Theme');
+    await expect(page.locator('#themeNameInput')).toBeVisible();
     await auditSurface(page, `${testInfo.project.name}: Settings -> Theme Editor Modal`, {
       activeContainerSelector: '#stylePopover',
     });
@@ -534,7 +534,9 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#styleSelectorView')).toBeVisible();
     await expect(page.locator('#styleEditorView')).toBeHidden();
     await expect(page.locator('#btnToggleAllStyleSections')).toBeHidden();
-    await expect(page.locator('#btnSelectorDeleteTheme')).toBeDisabled();
+    await expect(page.locator('#btnSelectorDeleteTheme')).toHaveCount(0);
+    await expect(page.locator('#styleSelectorHeaderActions #btnNewCustomTheme')).toBeVisible();
+    await expect(page.locator('#styleSelectorHeaderActions #btnImportTheme')).toBeVisible();
     await auditSurface(page, `${testInfo.project.name}: Style Theme Selector Popover`, {
       activeContainerSelector: '#stylePopover',
     });
@@ -551,19 +553,21 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#styleEditorView')).toBeVisible();
     await expect(page.locator('#styleSelectorView')).toBeHidden();
     await expect(page.locator('#themeEditorPreview')).toBeVisible();
-    await expect(page.locator('#styleHeaderTitle')).toHaveText('Edit Theme');
-    await expect(page.locator('#btnToggleAllStyleSections')).toContainText('Collapse All');
+    await expect(page.locator('#themeNameInput')).toBeVisible();
+    await expect(page.locator('#styleEditorHeaderActions #btnExportTheme')).toBeVisible();
+    await expect(page.locator('#styleEditorHeaderActions #btnDeleteTheme')).toBeVisible();
+    await expect(page.locator('#btnToggleAllStyleSections')).toHaveAttribute('data-action', 'collapse');
     await auditSurface(page, `${testInfo.project.name}: Style Theme Editor Popover`, {
       activeContainerSelector: '#stylePopover',
     });
 
     // Verify Collapse All / Expand All and individual collapsible section toggle
     await page.locator('#btnToggleAllStyleSections').click();
-    await expect(page.locator('#btnToggleAllStyleSections')).toContainText('Expand All');
+    await expect(page.locator('#btnToggleAllStyleSections')).toHaveAttribute('data-action', 'expand');
     await expect(page.locator('#stylePageBgSection')).not.toHaveAttribute('open', '');
     await expect(page.locator('#stylePaletteSection')).not.toHaveAttribute('open', '');
     await page.locator('#btnToggleAllStyleSections').click();
-    await expect(page.locator('#btnToggleAllStyleSections')).toContainText('Collapse All');
+    await expect(page.locator('#btnToggleAllStyleSections')).toHaveAttribute('data-action', 'collapse');
     await expect(page.locator('#stylePageBgSection')).toHaveAttribute('open', '');
     await expect(page.locator('#stylePaletteSection')).toHaveAttribute('open', '');
     await expect(page.locator('#stylePaletteSection input[type="color"]')).toHaveCount(7);
@@ -577,6 +581,13 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       'themeColorCalloutBorder',
       'themeColorAccent',
     ]);
+
+    // Verify Placement Arrows 2D hides Lighting checkbox while 3D shows it
+    await expect(page.locator('#arrowLightingWrap')).toBeHidden();
+    await page.locator('#stylePopover .arrow-style-chip[data-arrow-style="3d"]').click();
+    await expect(page.locator('#arrowLightingWrap')).toBeVisible();
+    await page.locator('#stylePopover .arrow-style-chip[data-arrow-style="flat"]').click();
+    await expect(page.locator('#arrowLightingWrap')).toBeHidden();
 
     // Open Typography Font Picker inside Style Popover
     await page.locator('#btnThemeHeadingFont').click();
@@ -622,9 +633,11 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#toggleArrowOutlines')).toBeChecked();
     await page.locator('#toggleArrowLighting').click();
     await expect(page.locator('#toggleArrowLighting')).toBeChecked();
-    await page.locator('.arrow-style-chip[data-arrow-style="flat"]').click();
-    await page.locator('#toggleArrowOutlines').click();
     await page.locator('#toggleArrowLighting').click();
+    await expect(page.locator('#toggleArrowLighting')).not.toBeChecked();
+    await page.locator('.arrow-style-chip[data-arrow-style="flat"]').click();
+    await expect(page.locator('#arrowLightingWrap')).toBeHidden();
+    await page.locator('#toggleArrowOutlines').click();
 
     // Verify Step Number Weight (Light | Medium | Bold) controls
     await expect(page.locator('.step-num-weight-btn[data-step-num-weight="300"]')).toBeVisible();
@@ -871,7 +884,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#bomSetupModal')).toBeHidden();
     await expect(page.locator('#stylePopover')).toBeVisible();
     await expect(page.locator('#styleEditorView')).toBeVisible();
-    await expect(page.locator('#styleHeaderTitle')).toHaveText('Edit Theme');
+    await expect(page.locator('#themeNameInput')).toBeVisible();
     await page.locator('#btnStyleBack').click();
     await expect(page.locator('#stylePopover')).toBeHidden();
     await expect(page.locator('#bomSetupModal')).toBeVisible();

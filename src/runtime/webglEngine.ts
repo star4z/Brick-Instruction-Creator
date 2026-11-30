@@ -830,7 +830,7 @@ export class WebGLBrickEngine {
     if (mesh.placementArrowSpecs && mesh.placementArrowSpecs.length > 0) {
       const arrowStyle = sanitizePlacementArrowStyle(drawOpts?.arrowStyle, 'flat');
       const arrowOutlines = Boolean(drawOpts?.arrowOutlines);
-      const arrowLighting = Boolean(drawOpts?.arrowLighting);
+      const arrowLit = arrowStyle === '3d' && Boolean(drawOpts?.arrowLighting);
       const arrowGeom = buildPlacementArrowGeometry(mesh.placementArrowSpecs, azDeg, elDeg, {
         style: arrowStyle,
         outlines: arrowOutlines,
@@ -838,8 +838,8 @@ export class WebGLBrickEngine {
       if (arrowGeom.triPos.length > 0) {
         gl.useProgram(this.triProg);
         gl.uniformMatrix4fv(this.loc.tMVP, false, mvp);
-        gl.uniform1f(this.loc.tHeroMode, heroShading ? 1.0 : 0.0);
-        gl.uniform1f(this.loc.tUnlit, arrowLighting ? (unlit ? 1.0 : 0.0) : 1.0);
+        gl.uniform1f(this.loc.tHeroMode, 0.0);
+        gl.uniform1f(this.loc.tUnlit, arrowLit ? 0.0 : 1.0);
         gl.uniform3f(this.loc.tEyePos, eyePos[0], eyePos[1], eyePos[2]);
         gl.uniform3f(this.loc.tKeyDir, lights.key[0], lights.key[1], lights.key[2]);
         gl.uniform3f(this.loc.tFillDir, lights.fill[0], lights.fill[1], lights.fill[2]);
@@ -861,10 +861,11 @@ export class WebGLBrickEngine {
         gl.drawArrays(gl.TRIANGLES, 0, arrowGeom.triPos.length / 3);
       }
       if (arrowGeom.linePos.length > 0) {
+        const arrowLineWeight: LineWeightId = drawOpts?.outlineLineWeight ?? (drawOpts?.boldLines ? 'medium' : 'light');
+        const arrowLineTaps = getLineWeightTapOffsets(arrowLineWeight, this.canvas.width, this.canvas.height);
         gl.useProgram(this.lineProg);
         gl.uniformMatrix4fv(this.loc.lMVP, false, mvp);
         gl.uniform1f(this.loc.lAlpha, 1.0);
-        gl.uniform2f(this.loc.lOffset, 0, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.bArrowLinePos);
         gl.bufferData(gl.ARRAY_BUFFER, arrowGeom.linePos, gl.DYNAMIC_DRAW);
         gl.enableVertexAttribArray(this.loc.lPos);
@@ -873,7 +874,11 @@ export class WebGLBrickEngine {
         gl.bufferData(gl.ARRAY_BUFFER, arrowGeom.lineCol, gl.DYNAMIC_DRAW);
         gl.enableVertexAttribArray(this.loc.lCol);
         gl.vertexAttribPointer(this.loc.lCol, 4, gl.UNSIGNED_BYTE, true, 0, 0);
-        gl.drawArrays(gl.LINES, 0, arrowGeom.linePos.length / 3);
+        const arrowLineCount = arrowGeom.linePos.length / 3;
+        for (const [tx, ty] of arrowLineTaps) {
+          gl.uniform2f(this.loc.lOffset, tx, ty);
+          gl.drawArrays(gl.LINES, 0, arrowLineCount);
+        }
       }
     }
     return mvp;

@@ -1670,7 +1670,7 @@ ${staticFallbackHtml}
           const h0 = ring(shaftEnd, 4.4, a0), h1 = ring(shaftEnd, 4.4, a1);
           pushT(h0, h1, t, sn);
           pushT(shaftEnd, h1, h0, [-ux,-uy,-uz]);
-          if (arrowOutlines) pushL(h0, h1, ink, 210);
+          if (arrowOutlines) { pushL(s0, s1, ink, 200); pushL(e0, e1, ink, 210); pushL(h0, h1, ink, 210); }
         }
         if (arrowOutlines) {
           for (const railAng of [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5]) {

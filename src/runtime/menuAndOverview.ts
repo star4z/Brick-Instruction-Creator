@@ -951,7 +951,16 @@ function syncArrowStyleUI(opts = state) {
   const arrCol: any = document.getElementById('arrowColor');
   if (arrCol) arrCol.classList.toggle('opacity-40', !arrowsOn);
   const subOpts: any = document.getElementById('arrowSubOptions');
-  if (subOpts) subOpts.classList.toggle('hidden', !arrowsOn);
+  if (subOpts) {
+    subOpts.classList.toggle('hidden', !arrowsOn);
+    subOpts.classList.toggle('flex', arrowsOn);
+  }
+  const litWrap: any = document.getElementById('arrowLightingWrap');
+  if (litWrap) {
+    const showLit = activeStyle === '3d';
+    litWrap.classList.toggle('hidden', !showLit);
+    litWrap.classList.toggle('inline-flex', showLit);
+  }
   const outChk: any = document.getElementById('toggleArrowOutlines');
   if (outChk) outChk.checked = Boolean(opts?.arrowOutlines);
   const litChk: any = document.getElementById('toggleArrowLighting');
@@ -989,7 +998,7 @@ function syncStepBorderStyleUI(mode = state.stepBorderStyle) {
   });
   document.querySelectorAll('.step-border-style-setup-btn').forEach((b: any) => {
     const act = b.getAttribute('data-step-border-style') === activeMode;
-    b.className = `step-border-style-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center gap-1.5 transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'}`;
+    b.className = `step-border-style-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center justify-center gap-1.5 transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'}`;
     b.setAttribute('aria-pressed', act ? 'true' : 'false');
   });
   const activeWeight = Number(state.stepNumWeight) === 300 || Number(state.stepNumWeight) === 500 ? Number(state.stepNumWeight) : 800;
@@ -1012,7 +1021,7 @@ function syncProgressBarUI(opts = state) {
   });
   document.querySelectorAll('.progress-bar-span-setup-btn').forEach((b: any) => {
     const act = b.getAttribute('data-progress-bar-span') === activeMode;
-    b.className = `progress-bar-span-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center gap-1.5 transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'}`;
+    b.className = `progress-bar-span-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center justify-center gap-1.5 transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'}`;
     b.setAttribute('aria-pressed', act ? 'true' : 'false');
   });
   const hintEl: any = document.getElementById('progressBarSpanHint');
@@ -1036,7 +1045,7 @@ function syncStepLightingUI(mode = state.stepLighting) {
     hintEl.textContent = activeMode === 'none'
       ? 'Flat uniform colors'
       : activeMode === 'studio'
-        ? 'Studio bevels & shadows'
+        ? 'Soft shadows & bevels'
         : '3-point brick shading';
   }
 }

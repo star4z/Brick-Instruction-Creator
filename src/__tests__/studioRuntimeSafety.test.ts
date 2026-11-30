@@ -582,9 +582,9 @@ describe('studioRuntime safety checks', () => {
       ? styleHtml.slice(partsListStart, partsListEnd)
       : styleHtml.slice(partsListStart);
 
-    // Only the Parts List Setup link button (and live summary) remains — no inline format buttons or toggles
+    // Only the Parts List Setup link button remains — no inline format buttons, toggles, or summary text
     expect(partsListHtml).toContain('id="btnStyleOpenBomSetup"');
-    expect(partsListHtml).toContain('id="styleBomSummary"');
+    expect(partsListHtml).not.toContain('id="styleBomSummary"');
     expect(partsListHtml).toContain('Parts List Setup');
     expect(partsListHtml).not.toContain('style-bom-format-btn');
     expect(partsListHtml).not.toContain('data-style-bom-format');
@@ -1185,7 +1185,12 @@ describe('studioRuntime safety checks', () => {
     expect(styleHtml).toContain('id="themeStrip"');
     expect(styleHtml).toContain('id="btnEditActiveTheme"');
     expect(styleHtml).toContain('id="btnNewCustomTheme"');
-    expect(styleHtml).toContain('id="btnSelectorDeleteTheme"');
+    expect(styleHtml).toContain('id="btnImportTheme"');
+    expect(styleHtml).toContain('id="btnExportTheme"');
+    expect(styleHtml).toContain('id="btnDeleteTheme"');
+    expect(styleHtml).toContain('id="themeNameInput"');
+    expect(styleHtml).not.toContain('id="btnSelectorDeleteTheme"');
+    expect(styleHtml).not.toContain('id="styleThemeIdentitySection"');
     expect(styleHtml).toContain('id="themeEditorPreview"');
     expect(styleHtml).toContain('id="themeCardContextMenu"');
 
@@ -1196,12 +1201,10 @@ describe('studioRuntime safety checks', () => {
     const editorHtml = styleHtml.slice(editorStart);
     expect(selectorHtml).toContain('id="themeStrip"');
     expect(selectorHtml).toContain('id="btnEditActiveTheme"');
-    expect(selectorHtml).toContain('id="btnNewCustomTheme"');
-    expect(selectorHtml).toContain('id="btnSelectorDeleteTheme"');
+    expect(selectorHtml).not.toContain('id="btnSelectorDeleteTheme"');
 
     // All Theme Editor sections are collapsible <details class="style-section" ...>
     for (const id of [
-      'styleThemeIdentitySection',
       'stylePageBgSection',
       'stylePaletteSection',
       'styleStepDisplaySection',
@@ -1211,9 +1214,11 @@ describe('studioRuntime safety checks', () => {
       expect(editorHtml).toContain(`<details id="${id}" class="style-section`);
     }
 
-    // Scope chips live inside sections (not "in Theme"), and Parts List has no redundant scope chip
+    // No redundant All Pages / All Steps scope badges
     expect(editorHtml).not.toContain('All Steps in Theme');
     expect(editorHtml).not.toContain('All Parts List Pages');
+    expect(editorHtml).not.toContain('>All Pages<');
+    expect(editorHtml).not.toContain('>All Steps<');
 
     // Solid / Gradient is inside Page Background body (after </summary>) and at the top (before themeColorBg)
     const bgStart = editorHtml.indexOf('id="stylePageBgSection"');

@@ -4086,6 +4086,8 @@ export function buildPlacementArrowGeometry(
           pushTri(h0, h1, t, sn, col);
           pushTri(shaftEnd, h1, h0, backNorm, col);
           if (outlines) {
+            pushEdge(s0, s1, ink, 200);
+            pushEdge(e0, e1, ink, 210);
             pushEdge(h0, h1, ink, 210);
           }
         }
