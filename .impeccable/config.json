@@ -4,6 +4,7 @@
     "ignoreRules": [],
     "ignoreFiles": [
       "src/data/themePresets.ts",
+      "src/themeFonts.css",
       "src/types/manual.ts",
       "src/export/interactiveHtmlExporter.ts"
     ],
