@@ -138,9 +138,10 @@ function syncBackgroundInert(): void {
       continue;
     }
     const containsModal = child === topModal.el || child.contains(topModal.el);
-    // Keep #menuHeaderBar interactive when overlay #menuDrawer is open so the close toggle stays reachable
-    const isMenuHeaderForOverlay = topModal.el.id === 'menuDrawer' && child.id === 'menuHeaderBar';
-    if (containsModal || isMenuHeaderForOverlay) {
+    // Keep #menuHeaderBar and #menuBackdrop interactive when overlay #menuDrawer is open
+    const isMenuChromeForOverlay =
+      topModal.el.id === 'menuDrawer' && (child.id === 'menuHeaderBar' || child.id === 'menuBackdrop');
+    if (containsModal || isMenuChromeForOverlay) {
       if (child.hasAttribute('data-a11y-inert')) {
         child.removeAttribute('data-a11y-inert');
         child.inert = false;

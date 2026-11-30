@@ -45,9 +45,9 @@
     <input id="customFontUploadInput" type="file" accept=".ttf,.otf,.woff2,.woff" multiple class="hidden" aria-hidden="true" tabindex="-1" />
 
     <!-- ================================================================ -->
-    <!-- MOBILE / TABLET OVERLAY BACKDROP (hidden on desktop docked mode) -->
+    <!-- MOBILE / TABLET OVERLAY DISMISS BACKDROP (transparent, no dim)   -->
     <!-- ================================================================ -->
-    <div id="menuBackdrop" class="no-print hidden fixed inset-0 z-[46] bg-black/45" aria-hidden="true"></div>
+    <div id="menuBackdrop" class="no-print hidden fixed inset-0 z-[46] bg-transparent" aria-hidden="true"></div>
 
     <!-- ================================================================ -->
     <!-- TOP-LEFT FLOATING HEADER: Menu Button + Borderless Site Title    -->
@@ -167,58 +167,57 @@
               <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
           </div>
-        </div>
-
-        <!-- Drawer Footer -->
-        <div id="menuDrawerFooter" class="px-4 py-3 border-t border-[var(--border)] shrink-0 bg-[var(--chrome)] text-xs flex flex-col gap-2">
-          <button
-            id="menuInstallAppBtn"
-            type="button"
-            class="hidden w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer"
-          >
-            <span class="flex items-center gap-2">
-              <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                <polyline points="7 10 12 15 17 10"/>
-                <line x1="12" y1="15" x2="12" y2="3"/>
+          <!-- Drawer Footer (scrolls naturally with menu items) -->
+          <div id="menuDrawerFooter" class="pt-3.5 border-t border-[var(--border)] flex flex-col gap-2">
+            <button
+              id="menuInstallAppBtn"
+              type="button"
+              class="hidden w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer"
+            >
+              <span class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" x2="12" y1="15" y2="3"/>
+                </svg>
+                <span>Install App</span>
+              </span>
+            </button>
+            <a
+              id="menuUserGuideLink"
+              href="./guide/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold flex items-center justify-between gap-2 transition-colors"
+            >
+              <span class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+                </svg>
+                <span>User Guide</span>
+              </span>
+              <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
               </svg>
-              <span>Install App</span>
-            </span>
-          </button>
-          <a
-            id="menuUserGuideLink"
-            href="./guide/"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold flex items-center justify-between gap-2 transition-colors"
-          >
-            <span class="flex items-center gap-2">
-              <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+            </a>
+            <a
+              id="menuProvideFeedbackLink"
+              href="https://github.com/star4z/Brick-Instruction-Creator/issues/new/choose"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold flex items-center justify-between gap-2 transition-colors"
+            >
+              <span class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                </svg>
+                <span>Provide Feedback</span>
+              </span>
+              <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
               </svg>
-              <span>User Guide</span>
-            </span>
-            <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-            </svg>
-          </a>
-          <a
-            id="menuProvideFeedbackLink"
-            href="https://github.com/star4z/Brick-Instruction-Creator/issues/new/choose"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold flex items-center justify-between gap-2 transition-colors"
-          >
-            <span class="flex items-center gap-2">
-              <svg class="w-4 h-4 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-              </svg>
-              <span>Provide Feedback</span>
-            </span>
-            <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-            </svg>
-          </a>
+            </a>
+          </div>
         </div>
       </div>
     </aside>

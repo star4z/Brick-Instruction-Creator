@@ -676,10 +676,6 @@ body {
   transform-origin: top left;
 }
 
-#menuBackdrop:not(.hidden) {
-  animation: pressFadeIn 180ms var(--ease-press);
-}
-
 #overviewModal:not(.hidden) .studio-sheet,
 #importFetchOverlay:not(.hidden) .studio-sheet,
 #operationLoadingOverlay:not(.hidden) .studio-sheet,

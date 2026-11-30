@@ -81,11 +81,17 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     } else {
       await ensureMenuOpen(page);
       await expect(page.locator('#menuBackdrop')).toBeVisible();
+      const backdropBg = await page.locator('#menuBackdrop').evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(backdropBg).toBe('rgba(0, 0, 0, 0)');
       await expect(page.locator('#menuDrawer .popover-tail')).toBeVisible();
       await auditSurface(page, `${testInfo.project.name}: Mobile Menu Drawer`, {
         activeContainerSelector: '#menuDrawer',
       });
     }
+
+    // User Guide and Provide Feedback scroll inside #menuScrollBody (not sticky in a separate footer)
+    await expect(page.locator('#menuScrollBody #menuUserGuideLink')).toBeVisible();
+    await expect(page.locator('#menuScrollBody #menuProvideFeedbackLink')).toBeVisible();
 
     // Side menu hides Model & Project import controls when no model is open (welcome screen already shows both)
     await expect(page.locator('#menuModelProjectSection')).toBeHidden();

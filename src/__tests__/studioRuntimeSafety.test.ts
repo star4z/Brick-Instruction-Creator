@@ -1165,9 +1165,22 @@ describe('studioRuntime safety checks', () => {
 
     const menuBodyStart = html.indexOf('id="menuScrollBody"');
     const menuFooterStart = html.indexOf('id="menuDrawerFooter"', menuBodyStart);
+    const menuDrawerEnd = html.indexOf('</aside>', menuBodyStart);
     expect(menuBodyStart).toBeGreaterThan(-1);
     expect(menuFooterStart).toBeGreaterThan(menuBodyStart);
+    expect(menuDrawerEnd).toBeGreaterThan(menuFooterStart);
     const menuBodyHtml = html.slice(menuBodyStart, menuFooterStart);
+
+    // #menuDrawerFooter (User Guide & Provide Feedback) lives inside #menuScrollBody (not sticky)
+    const afterFooterHtml = html.slice(menuFooterStart, menuDrawerEnd);
+    const closeDivCountAfterFooter = (afterFooterHtml.match(/<\/div>/g) || []).length;
+    // Closes #menuDrawerFooter, #menuScrollBody, and #menuDrawerPanel
+    expect(closeDivCountAfterFooter).toBe(3);
+
+    // #menuBackdrop is transparent and does not fade lower layers
+    const backdropLine = html.split('\n').find((line) => line.includes('id="menuBackdrop"')) || '';
+    expect(backdropLine).toContain('bg-transparent');
+    expect(backdropLine).not.toMatch(/bg-black\/\d+/);
 
     // No paragraph descriptions under side menu items
     expect(menuBodyHtml).not.toContain('<p ');

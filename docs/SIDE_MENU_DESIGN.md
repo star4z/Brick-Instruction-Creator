@@ -15,8 +15,8 @@
 | Viewport | Default State | Expansion Mode | Top-Left Header (`#menuHeaderBar`) | Menu Dialog (`#menuDrawer`) |
 |---|---|---|---|---|
 | **Desktop (`>= 1024px`)** | Expanded | Docked (`z-40`, no backdrop, `340px` workspace inset) | `☰` pill + borderless Logo & `Brick Instruction Works` (+ `\| Model Name` when collapsed & loaded) | Anchored popover dialog at `top: 70px; left: 12px` with SVG arrow pointing up to `☰` |
-| **Tablet (`768px–1023px`)** | Collapsed | Overlay (`z-47` over `z-46` scrim, `0px` workspace inset) | `☰` pill (`z-48`, stays above scrim) + borderless Logo & `Brick Instruction Works` (+ `\| Model Name` when collapsed & loaded) | Anchored overlay popover dialog at `top: 70px; left: 12px` with SVG arrow pointing up to `☰` |
-| **Mobile (`< 768px`)** | Collapsed | Overlay (`z-47` over `z-46` scrim, `0px` workspace inset) | Standalone `40×40` `☰` pill on welcome screen; `☰` pill + borderless Logo & `Brick Instruction Works` when a model is loaded | Anchored overlay popover dialog at `top: 70px; left: 12px` with SVG arrow pointing up to `☰` |
+| **Tablet (`768px–1023px`)** | Collapsed | Overlay (`z-47` over transparent `z-46` click-outside layer, `0px` workspace inset; does not fade lower layers) | `☰` pill (`z-48`, stays above dismiss layer) + borderless Logo & `Brick Instruction Works` (+ `\| Model Name` when collapsed & loaded) | Anchored overlay popover dialog at `top: 70px; left: 12px` with SVG arrow pointing up to `☰` |
+| **Mobile (`< 768px`)** | Collapsed | Overlay (`z-47` over transparent `z-46` click-outside layer, `0px` workspace inset; does not fade lower layers) | Standalone `40×40` `☰` pill on welcome screen; `☰` pill + borderless Logo & `Brick Instruction Works` when a model is loaded | Anchored overlay popover dialog at `top: 70px; left: 12px` with SVG arrow pointing up to `☰` |
 
 ## 3. Interaction & State Invariants
 
@@ -24,10 +24,10 @@
   - Clicking `#btnOpenMenu` (`☰`) toggles expanded ↔ collapsed on all viewports (`aria-expanded`, `aria-label`, `title`, and `.style-chip-open` update live).
   - `#desktopModelChip` is non-interactive brand text (not a button, `pointer-events: none`) so it never intercepts stage panning.
   - On desktop, opening modals (Page Setup, Parts List Setup, Bricks Library, Export, Step Generation, Model Issues) or triggering menu actions keeps the docked side menu open (`closeSideMenuOverlayState` only dismisses `< 1024px` overlay drawers).
-  - On tablet/mobile, tapping `#menuBackdrop`, pressing `Escape`, or selecting a menu action dismisses the overlay drawer.
+  - On tablet/mobile, tapping the transparent `#menuBackdrop`, pressing `Escape`, or selecting a menu action dismisses the overlay drawer without dimming or fading the underlying workspace.
 - **Top-Right Anchored Popovers (`#stylePopover` & `#exportModal`)**:
   - Opening Style closes Export and vice versa; clicking outside either popover dismisses it cleanly (except Export while PDF/print preparation is actively running).
   - Tail positions (`--popover-tail-right` / `--popover-tail-left`) dynamically center under `#btnStylePop`, `#btnHeaderExport`, and `#btnOpenMenu` on open and resize.
 - **Explicit Preference Preservation**: Collapsing the side menu on desktop is preserved if the window narrows below `1024px` and later returns to desktop width.
-- **Streamlined Menu Items**: Navigation buttons in `#menuScrollBody` (Page Setup, Style, Parts List Setup, Step Generation, Bricks Library, Keyboard Shortcuts, Settings) render a clean icon + label + right chevron without inline settings summaries or paragraph descriptions underneath, keeping the side menu compact and scannable while preserving status indicators (e.g. `#menuPageSetupWarnDot`, `#menuErrorCountBadge`, `#menuShortcutsCustomBadge`).
+- **Streamlined Menu Items & Non-Sticky Footer**: Navigation buttons in `#menuScrollBody` (Page Setup, Style, Parts List Setup, Step Generation, Bricks Library, Keyboard Shortcuts, Settings) render a clean icon + label + right chevron without inline settings summaries or paragraph descriptions underneath, keeping the side menu compact and scannable while preserving status indicators (e.g. `#menuPageSetupWarnDot`, `#menuErrorCountBadge`, `#menuShortcutsCustomBadge`). The `#menuDrawerFooter` section (`Install App`, `User Guide`, `Provide Feedback`) lives inside `#menuScrollBody` so it scrolls naturally with the rest of the menu rather than staying sticky at the bottom.
 - **Workspace Sizing & Print Safety**: `computeWorkspaceViewportSize()` subtracts `workspaceLeftInsetPx` (`340px` when docked, `0` otherwise) for `computePageFrameDimensions()`, pan clamping, and Screen Fit aspect previews. `@media print` resets `#workspaceArea` margin to `0`.
