@@ -66,7 +66,7 @@ describe('App Settings Engine', () => {
     expect(normalized.measurementUnit).toBe('in');
     expect(normalized.defaultCreatorLogoSrc).toBeNull();
     expect(normalized.customDefaults.themeId).toBe('blue');
-    expect(normalized.customDefaults.paperFormat).toBe('screen');
+    expect(normalized.customDefaults.paperFormat).toBe('letter');
     expect(normalized.customDefaults.cols).toBe(6);
     expect(normalized.customDefaults.rows).toBe('auto');
     expect(normalized.customDefaults.wordlessMode).toBe(false);
@@ -126,7 +126,7 @@ describe('App Settings Engine', () => {
       availableThemeIds: ['blue', 'custom_old'],
     });
     expect(builtin.themeId).toBe('blue');
-    expect(builtin.paperFormat).toBe('screen');
+    expect(builtin.paperFormat).toBe('letter');
     expect(builtin.orientation).toBe('landscape');
     expect(builtin.pageNumberPosition).toBe('right');
 

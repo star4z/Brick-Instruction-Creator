@@ -41,10 +41,10 @@ function baseInput(overrides: Partial<ImportWizardSummaryInput> = {}): ImportWiz
 }
 
 describe('Import Wizard Engine', () => {
-  it('uses clean built-in defaults on every fresh import (Classic Blue, Screen Fit, Landscape, Balanced, Wordless)', () => {
+  it('uses clean built-in defaults on every fresh import (Classic Blue, US Letter, Landscape, Balanced, Wordless)', () => {
     expect(getFreshImportWizardDefaults()).toEqual({
       themeId: 'blue',
-      paperFormat: 'screen',
+      paperFormat: 'letter',
       orientation: 'landscape',
       density: 'balanced',
       wordlessMode: true,

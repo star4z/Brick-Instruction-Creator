@@ -631,7 +631,7 @@ function renderSelectionBar(page: any) {
   }
 
   const icoClose = '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
-  const icoSnap = '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15V5a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v10a1 1 0 0 0 2 0V5a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v10a6 6 0 0 1-12 0Z"/><path d="M6 9h5"/><path d="M13 9h5"/></svg>';
+  const icoSnap = '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V6a2 2 0 0 1 2-2h3"/><path d="M15 4h3a2 2 0 0 1 2 2v3"/><path d="M20 15v3a2 2 0 0 1-2 2h-3"/><path d="M9 20H6a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>';
   const icoReset = '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>';
 
   let label = '';
@@ -741,9 +741,9 @@ function renderSelectionBar(page: any) {
       <button id="btnClearSelection" type="button" title="Deselect (Esc)" aria-label="Clear selection" class="h-7 w-7 rounded-full hover:bg-[var(--surface-hover)] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors shrink-0 cursor-pointer">${icoClose}</button>
     </div>
     ${showSnap ? `
-      <button id="btnCameraSnap" type="button" aria-pressed="${snapOn ? 'true' : 'false'}" title="${escHtml(CAMERA_SNAP_TOOLTIP)}" class="studio-pill h-10 px-3 sm:px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${snapOn ? '!bg-[var(--primary)] !text-[var(--primary-foreground)] !border-transparent' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-hover)]'}">
+      <button id="btnCameraSnap" type="button" aria-pressed="${snapOn ? 'true' : 'false'}" title="${escHtml(CAMERA_SNAP_TOOLTIP)}" aria-label="Snap" class="studio-pill h-10 w-10 sm:w-auto sm:px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors shrink-0 cursor-pointer ${snapOn ? '!bg-[var(--primary)] !text-[var(--primary-foreground)] !border-transparent' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-hover)]'}">
         ${icoSnap}
-        <span>Snap</span>
+        <span class="hidden sm:inline">Snap</span>
       </button>` : ''}
     ${onReset ? `
       <button id="btnContextReset" type="button" title="${escHtml(resetTitle)}" aria-label="${escHtml(resetTitle)}" class="studio-pill h-10 w-10 sm:w-auto sm:px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer">

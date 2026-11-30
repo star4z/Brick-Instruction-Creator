@@ -465,9 +465,9 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       await expect(page.locator('#selectionControls')).toBeHidden();
     }
 
-    // Tap inside the step slot (top-left corner away from parts) -> "Step N selected" + Snap + Reset
-    const firstStepSlot = page.locator('#pageFrame .step-slot').first();
-    await firstStepSlot.click({ position: { x: 8, y: 8 } });
+    // Tap inside the step visual area (away from Parts Box & new parts) -> "Step N selected" + Snap + Reset
+    const firstStepVisual = page.locator('#pageFrame .step-slot [data-step-visual]').first();
+    await firstStepVisual.click({ position: { x: 8, y: 8 } });
     await expect(page.locator('#selectionStatusLabel')).toContainText(/Step \d+ selected/);
     await expect(page.locator('#btnCameraSnap')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#btnContextReset')).toBeVisible();
@@ -910,6 +910,10 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await page.locator('[data-pgnum-pos="outside"]').click();
     await expect(page.locator('[data-pgnum-pos="outside"]')).toHaveAttribute('aria-pressed', 'true');
 
+    // Page Setup header omits summary subtitle; disabled pages hide their Settings link
+    await expect(page.locator('#pageSetupSubtitle')).toHaveCount(0);
+    await expect(page.locator('#btnOpenDesignerNoteSettings')).toBeHidden();
+
     // Enable Designer's Note, jump into Page Mode via Settings, edit content, and audit both desktop & mobile
     await page.locator('#toggleShowSpecSheet').click();
     await expect(page.locator('#toggleShowSpecSheet')).toBeChecked();
@@ -938,6 +942,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#pageSetupModal')).toBeVisible();
     await page.locator('#toggleShowSpecSheet').click();
     await expect(page.locator('#toggleShowSpecSheet')).not.toBeChecked();
+    await expect(page.locator('#btnOpenDesignerNoteSettings')).toBeHidden();
     await page.locator('#btnClosePageSetup').click();
     await expect(page.locator('#pageSetupModal')).toBeHidden();
     await closeMenuOnMobile(page);

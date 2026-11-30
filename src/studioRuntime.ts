@@ -1667,7 +1667,7 @@ const initialWordlessDefaults = getWordlessSurfaceDefaults(DEFAULT_WORDLESS_MODE
 const state: any = {
   model: null,
   themeId: 'blue',
-  paperFormat: 'screen',   // screen | letter | a4 | square | custom
+  paperFormat: 'letter',   // screen | letter | a4 | square | custom
   orientation: 'landscape',// landscape | portrait
   customWidth: 10,         // stored in customUnit
   customHeight: 8,

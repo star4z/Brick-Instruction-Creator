@@ -103,7 +103,7 @@ export interface FreshImportWizardDefaults {
 export function getFreshImportWizardDefaults(): FreshImportWizardDefaults {
   return {
     themeId: 'blue',
-    paperFormat: 'screen',
+    paperFormat: 'letter',
     orientation: 'landscape',
     density: 'balanced',
     wordlessMode: true,

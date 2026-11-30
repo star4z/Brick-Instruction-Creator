@@ -286,6 +286,22 @@ function weightValue(w: SlotSizeWeight | undefined): number {
   return 1.0;
 }
 
+/**
+ * Distributes `total` items as evenly as possible across `groupCount` sequential
+ * columns or rows (e.g. 7 items in 3 columns -> [3, 2, 2] rather than [3, 3, 1]).
+ */
+export function computeBalancedGroupCounts(total: number, groupCount: number): number[] {
+  const g = Math.max(1, Math.min(total, Math.round(groupCount)));
+  if (total <= 0) return [];
+  const base = Math.floor(total / g);
+  const extra = total % g;
+  const counts: number[] = [];
+  for (let i = 0; i < g; i++) {
+    counts.push(base + (i < extra ? 1 : 0));
+  }
+  return counts;
+}
+
 function computeCenteredGridRects(
   count: number,
   cols: number,
@@ -305,47 +321,53 @@ function computeCenteredGridRects(
 
   if (flow === 'column') {
     const usedCols = Math.ceil(count / rows);
-    const usedW = usedCols * cellW + Math.max(0, usedCols - 1) * gap;
-    const colBlockOffsetX = usedCols < cols ? Math.max(0, (availW - usedW) / 2) : 0;
+    const colCounts = computeBalancedGroupCounts(count, usedCols);
+    const usedW = colCounts.length * cellW + Math.max(0, colCounts.length - 1) * gap;
+    const colBlockOffsetX = colCounts.length < cols ? Math.max(0, (availW - usedW) / 2) : 0;
 
-    for (let i = 0; i < count; i++) {
-      const col = Math.floor(i / rows);
-      const row = i % rows;
-      const itemsInCol = Math.min(rows, count - col * rows);
+    let idx = 0;
+    for (let col = 0; col < colCounts.length; col++) {
+      const itemsInCol = colCounts[col];
       const colUsedH = itemsInCol * cellH + Math.max(0, itemsInCol - 1) * gap;
       const colOffsetY = itemsInCol < rows ? Math.max(0, (availH - colUsedH) / 2) : 0;
-      out.push({
-        slotIndex: startIndex + i,
-        x: originX + colBlockOffsetX + col * (cellW + gap),
-        y: originY + colOffsetY + row * (cellH + gap),
-        w: cellW,
-        h: cellH,
-        isFeatured: false,
-        isCompact,
-      });
+      for (let row = 0; row < itemsInCol; row++) {
+        out.push({
+          slotIndex: startIndex + idx,
+          x: originX + colBlockOffsetX + col * (cellW + gap),
+          y: originY + colOffsetY + row * (cellH + gap),
+          w: cellW,
+          h: cellH,
+          isFeatured: false,
+          isCompact,
+        });
+        idx++;
+      }
     }
     return out;
   }
 
   const usedRows = Math.ceil(count / cols);
-  const usedH = usedRows * cellH + Math.max(0, usedRows - 1) * gap;
-  const rowBlockOffsetY = usedRows < rows ? Math.max(0, (availH - usedH) / 2) : 0;
+  const rowCounts = computeBalancedGroupCounts(count, usedRows);
+  const usedH = rowCounts.length * cellH + Math.max(0, rowCounts.length - 1) * gap;
+  const rowBlockOffsetY = rowCounts.length < rows ? Math.max(0, (availH - usedH) / 2) : 0;
 
-  for (let i = 0; i < count; i++) {
-    const row = Math.floor(i / cols);
-    const col = i % cols;
-    const itemsInRow = Math.min(cols, count - row * cols);
+  let idx = 0;
+  for (let row = 0; row < rowCounts.length; row++) {
+    const itemsInRow = rowCounts[row];
     const rowUsedW = itemsInRow * cellW + Math.max(0, itemsInRow - 1) * gap;
     const rowOffsetX = itemsInRow < cols ? Math.max(0, (availW - rowUsedW) / 2) : 0;
-    out.push({
-      slotIndex: startIndex + i,
-      x: originX + rowOffsetX + col * (cellW + gap),
-      y: originY + rowBlockOffsetY + row * (cellH + gap),
-      w: cellW,
-      h: cellH,
-      isFeatured: false,
-      isCompact,
-    });
+    for (let col = 0; col < itemsInRow; col++) {
+      out.push({
+        slotIndex: startIndex + idx,
+        x: originX + rowOffsetX + col * (cellW + gap),
+        y: originY + rowBlockOffsetY + row * (cellH + gap),
+        w: cellW,
+        h: cellH,
+        isFeatured: false,
+        isCompact,
+      });
+      idx++;
+    }
   }
   return out;
 }
@@ -525,14 +547,14 @@ export function computePageSlotRects(
     const rects: ComputedSlotRect[] = new Array(n);
 
     if (spec.flow === 'column') {
-      // Partition into columns of `rows` slots
+      // Partition into balanced columns (e.g. 7 in 3 cols -> 3, 2, 2)
+      const usedCols = Math.ceil(n / rows);
+      const colCounts = computeBalancedGroupCounts(n, usedCols);
       const colGroups: number[][] = [];
-      for (let c = 0; c < cols; c++) {
+      let cursor = 0;
+      for (const cnt of colCounts) {
         const items: number[] = [];
-        for (let r = 0; r < rows; r++) {
-          const idx = c * rows + r;
-          if (idx < n) items.push(idx);
-        }
+        for (let r = 0; r < cnt && cursor < n; r++) items.push(cursor++);
         if (items.length > 0) colGroups.push(items);
       }
       const colTrackWeights = colGroups.map((grp) =>
@@ -566,14 +588,14 @@ export function computePageSlotRects(
       return tagCompact(rects);
     }
 
-    // Row-first custom weights
+    // Row-first custom weights (balanced rows)
+    const usedRows = Math.ceil(n / cols);
+    const rowCounts = computeBalancedGroupCounts(n, usedRows);
     const rowGroups: number[][] = [];
-    for (let r = 0; r < rows; r++) {
+    let cursor = 0;
+    for (const cnt of rowCounts) {
       const items: number[] = [];
-      for (let c = 0; c < cols; c++) {
-        const idx = r * cols + c;
-        if (idx < n) items.push(idx);
-      }
+      for (let c = 0; c < cnt && cursor < n; c++) items.push(cursor++);
       if (items.length > 0) rowGroups.push(items);
     }
     const rowTrackWeights = rowGroups.map((grp) =>

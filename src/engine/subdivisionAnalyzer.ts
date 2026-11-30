@@ -2771,11 +2771,12 @@ export function buildLongitudinalHalvesProposal(
 
       // Emit detachable tile-majority caps (e.g., Front Roof / Rear Roof) right after their parent half!
       const segBounds = computeModelBounds(seg.map((i) => allParts[i]));
-      capsBySeg[idx].forEach((cap, capIdx) => {
+      const sortedCaps = [...capsBySeg[idx]].sort((a, b) => a.minY - b.minY);
+      sortedCaps.forEach((cap, capIdx) => {
         const isTopRoof = cap.minY >= segBounds.center[1] - 4 && cap.maxY >= segBounds.max[1] - 12;
         const capPrefix = cleanSegments.length === 2 ? (idx === 0 ? 'Front' : 'Rear') : baseLabel;
         const capName =
-          capsBySeg[idx].length === 1
+          sortedCaps.length === 1
             ? isTopRoof
               ? `${capPrefix} Roof`
               : `${capPrefix} Removable Cap`
@@ -2790,7 +2791,7 @@ export function buildLongitudinalHalvesProposal(
           attachToSectionId: secId,
           attachNormal: [0, 1, 0],
           cutEdgeCount: countCutEdges(cap.indices, adjacency),
-          explodeOffset: [parentExplode[0], 0.85, parentExplode[2]],
+          explodeOffset: [parentExplode[0], 1.15 + capIdx * 0.9, parentExplode[2]],
           previewColor: SECTION_PREVIEW_PALETTE[colorCursor++ % SECTION_PREVIEW_PALETTE.length],
         });
       });
@@ -2868,32 +2869,17 @@ export function buildLongitudinalHalvesProposal(
     sections.length,
   );
 
-  const capCount = capsBySeg.reduce((acc, list) => acc + list.length, 0);
   const title = cleanSegments.length === 2
     ? 'Split into Halves'
     : 'Lengthwise Segments';
 
-  const joinNote =
-    joinIndices.length > 0
-      ? ` + ${joinIndices.length}-part center connector`
-      : '';
-  const articulatedDesc = hasArticulatedJoint
-    ? [
-        endAssemblyIndices.length > 0 ? `${(endAssemblyName || 'center assembly').toLowerCase()} (${endAssemblyIndices.length} parts)` : null,
-        pivotRodIndices.length > 0 ? `${pivotRodIndices.length} Technic axle` : null,
-        floatingCollarIndices.length > 0 ? `${floatingCollarIndices.length} cross-axle part${floatingCollarIndices.length === 1 ? '' : 's'}` : null,
-      ]
-        .filter(Boolean)
-        .join(' + ')
-    : '';
-  const roofNote = capCount > 0 ? ` + ${capCount} removable tile-seam roof${capCount === 1 ? '' : 's'}` : '';
   const rationale = isIdenticalHalves
-    ? `Both halves match (${cleanSegments[0].length} parts each${joinNote}) — build once ×2, then connect.`
+    ? 'Detects symmetrical halves along the longest axis to build matching sections once (×2), then connects them.'
     : heavySpanning
-      ? `Splits along the ${Math.round(pca.majorSpan / 20)}-stud length into ${cleanSegments.length} connected stages (tightly interlocked spine).`
-      : hasArticulatedJoint && articulatedDesc
-        ? `Builds both halves separately${roofNote}, then connects via ${articulatedDesc}.`
-        : `Builds ${cleanSegments.length} solid, connected sections first${roofNote}${joinNote} before joining.`;
+      ? 'Divides elongated builds along their longest axis into sequential connected stages.'
+      : hasArticulatedJoint
+        ? 'Splits along articulated joints and weak seams to build each section separately, then connects them.'
+        : 'Divides elongated models along their longest axis into solid sub-assemblies before final assembly.';
 
   return {
     id: `prop_long_${cleanSegments.length}${isIdenticalHalves ? '_x2' : ''}`,
@@ -3148,8 +3134,8 @@ export function buildHorizontalFloorsProposal(
     outputMode,
     title: hasModularTileSeams ? 'Modular Floors' : 'Vertical Layers',
     rationale: hasModularTileSeams
-      ? `Builds each of the ${nonEmpty.length} removable levels as its own chapter, then stacks them together.`
-      : `Separates the ${Math.round(bounds.spanY / 24)}-brick-tall build into ${nonEmpty.length} connected vertical stages.`,
+      ? 'Detects smooth tile seams to separate removable stories and roofs into standalone chapters stacked bottom to top.'
+      : 'Slices tall builds into connected horizontal layers from bottom to top, keeping each layer structurally supported.',
     zoomGainEstimate,
     confidence,
     sections,
@@ -3410,6 +3396,129 @@ export function buildStructuralModulesProposal(
           if (orderedJoints[ji].length === 0) orderedJoints.splice(ji, 1);
         }
 
+        // General physical SNOT-host ownership rule:
+        // Upright SNOT host bricks (e.g. 30414, 11211, 87087, 4733, 4070) that are
+        // vertically studded into an upright wall/body cannot be slid horizontally into
+        // the wall later. If a detached sideways SNOT appendage (such as a side grill,
+        // cladding panel, or fender) absorbed upright SNOT host bricks that only connect
+        // sideways inside the appendage while locking vertically into an upright wall
+        // section, move those SNOT host bricks back into the upright wall section.
+        {
+          const enriched = allParts.map(enrichPartInput);
+          const allBuckets: Array<{ indices: number[]; kind: 'body' | 'cap' }> = [
+            ...orderedBodies.map((indices) => ({ indices, kind: 'body' as const })),
+            ...capBuckets.map((c) => ({ indices: c.indices, kind: 'cap' as const })),
+          ];
+          const partToBucket = new Map<number, number>();
+          allBuckets.forEach((b, bi) => {
+            for (const idx of b.indices) partToBucket.set(idx, bi);
+          });
+          const hasVerticalUprightStudContact = (aIdx: number, bIdx: number): boolean => {
+            const pa = enriched[aIdx];
+            const pb = enriched[bIdx];
+            if (!pa || !pb || pa.isUpright === false || pb.isUpright === false) return false;
+            const ovX = Math.min(pa.box.max[0], pb.box.max[0]) - Math.max(pa.box.min[0], pb.box.min[0]);
+            const ovZ = Math.min(pa.box.max[2], pb.box.max[2]) - Math.max(pa.box.min[2], pb.box.min[2]);
+            if (ovX < 4 || ovZ < 4) return false;
+            const gapAB = Math.abs(pa.box.max[1] - pb.box.min[1]);
+            const gapBA = Math.abs(pb.box.max[1] - pa.box.min[1]);
+            return gapAB <= 4.5 || gapBA <= 4.5;
+          };
+
+          for (let ai = 0; ai < allBuckets.length; ai++) {
+            const bucketA = allBuckets[ai];
+            if (bucketA.indices.length < 3) continue;
+            const hasSidewaysPart = bucketA.indices.some((idx) => enriched[idx]?.isUpright === false);
+            if (!hasSidewaysPart) continue;
+
+            // Identify upright SNOT host bricks in A that vertically lock into another upright bucket B
+            const movesByTarget = new Map<number, number[]>();
+            for (const u of bucketA.indices) {
+              const pu = enriched[u];
+              if (!pu || pu.isUpright === false || !pu.isSidewaysCapable) continue;
+              // Must connect to at least one sideways part in A
+              const touchesSidewaysInA = (adjacency[u] ?? []).some(
+                (nb) => partToBucket.get(nb) === ai && enriched[nb]?.isUpright === false,
+              );
+              if (!touchesSidewaysInA) continue;
+              // Must NOT be vertically stacked on/under another non-SNOT upright brick inside A
+              const hasInternalVerticalUpright = (adjacency[u] ?? []).some(
+                (nb) =>
+                  partToBucket.get(nb) === ai &&
+                  enriched[nb]?.isUpright !== false &&
+                  !enriched[nb]?.isSidewaysCapable &&
+                  hasVerticalUprightStudContact(u, nb),
+              );
+              if (hasInternalVerticalUpright) continue;
+
+              // Find best external upright bucket B with vertical upright-to-upright stud contact
+              const extCounts = new Map<number, number>();
+              for (const nb of adjacency[u] ?? []) {
+                const bi = partToBucket.get(nb);
+                if (bi === undefined || bi === ai) continue;
+                if (hasVerticalUprightStudContact(u, nb)) {
+                  extCounts.set(bi, (extCounts.get(bi) ?? 0) + 1);
+                }
+              }
+              let bestTarget = -1;
+              let bestScore = 0;
+              for (const [bi, cnt] of extCounts.entries()) {
+                const score = cnt * 1000 + allBuckets[bi].indices.length;
+                if (score > bestScore) {
+                  bestScore = score;
+                  bestTarget = bi;
+                }
+              }
+              if (bestTarget >= 0) {
+                const list = movesByTarget.get(bestTarget) ?? [];
+                list.push(u);
+                movesByTarget.set(bestTarget, list);
+              }
+            }
+
+            for (const [targetBi, moveIds] of movesByTarget.entries()) {
+              const moveSet = new Set(moveIds);
+              const nextA = bucketA.indices.filter((idx) => !moveSet.has(idx));
+              if (nextA.length === 0 || !isConnectedSubgraph(nextA, adjacency)) continue;
+              const targetBucket = allBuckets[targetBi];
+              const nextB = [...targetBucket.indices, ...moveIds];
+              if (!isConnectedSubgraph(nextB, adjacency)) continue;
+              bucketA.indices.length = 0;
+              bucketA.indices.push(...nextA);
+              targetBucket.indices.push(...moveIds);
+              for (const u of moveIds) partToBucket.set(u, targetBi);
+            }
+          }
+
+          // Recompute cap minY/maxY after any SNOT host transfers, and if a large upright
+          // building cap (> 2x size) sits on a tiny sideways-dominated body, swap their roles
+          // so the upright building builds first and the sideways SNOT panel attaches later.
+          for (const cap of capBuckets) {
+            const cb = computeModelBounds(cap.indices.map((i) => allParts[i]));
+            cap.minY = cb.min[1];
+            cap.maxY = cb.max[1];
+          }
+          for (let ci = capBuckets.length - 1; ci >= 0; ci--) {
+            const cap = capBuckets[ci];
+            const capUprightRatio =
+              cap.indices.filter((idx) => enriched[idx]?.isUpright !== false).length /
+              Math.max(1, cap.indices.length);
+            if (capUprightRatio < 0.75) continue;
+            // Check if this large upright cap is larger than every sideways-dominated body
+            const tinySidewaysBodyIdx = orderedBodies.findIndex((b) => {
+              const bUprightRatio =
+                b.filter((idx) => enriched[idx]?.isUpright !== false).length / Math.max(1, b.length);
+              return bUprightRatio < 0.5 && cap.indices.length > b.length * 2;
+            });
+            if (tinySidewaysBodyIdx >= 0) {
+              // Promote the large upright building to the front of orderedBodies so walls build
+              // first with their SNOT bricks, and sideways panels build & attach afterwards.
+              const promoted = capBuckets.splice(ci, 1)[0];
+              orderedBodies.unshift(promoted.indices);
+            }
+          }
+        }
+
         // Pair detachable tile-majority caps (e.g., removable roofs) with their parent body module
         const capsByBody: typeof capBuckets[] = orderedBodies.map(() => []);
         const idxToBody = new Map<number, number>();
@@ -3561,7 +3670,8 @@ export function buildStructuralModulesProposal(
 
           // Emit detachable tile-majority caps (e.g., removable roofs) right after their parent module
           const parentBounds = bodyBoundsList[bIdx];
-          capsByBody[bIdx].forEach((cap, capIdx) => {
+          const sortedCaps = [...capsByBody[bIdx]].sort((a, b) => a.minY - b.minY);
+          sortedCaps.forEach((cap, capIdx) => {
             const isTopRoof =
               cap.minY >= parentBounds.center[1] - 4 && cap.maxY >= parentBounds.max[1] - 12;
             const capPrefix =
@@ -3571,11 +3681,16 @@ export function buildStructuralModulesProposal(
                   : 'Rear'
                 : baseName;
             const capName =
-              capsByBody[bIdx].length === 1
+              sortedCaps.length === 1
                 ? isTopRoof
                   ? `${capPrefix} Roof`
                   : `${capPrefix} Removable Cap`
                 : `${capPrefix} Roof ${capIdx + 1}`;
+            const capBounds = computeModelBounds(cap.indices.map((i) => allParts[i]));
+            const latDx = capBounds.center[0] - parentBounds.center[0];
+            const latDz = capBounds.center[2] - parentBounds.center[2];
+            const latLen = Math.hypot(latDx, latDz);
+            const latScale = sortedCaps.length > 1 && latLen > 12 ? 0.25 : 0;
             sections.push({
               id: `${secId}_cap_${capIdx + 1}`,
               name: capName,
@@ -3586,7 +3701,11 @@ export function buildStructuralModulesProposal(
               attachToSectionId: secId,
               attachNormal: [0, 1, 0],
               cutEdgeCount: countCutEdges(cap.indices, adjacency),
-              explodeOffset: [parentOff[0], 0.85, parentOff[2]],
+              explodeOffset: [
+                parentOff[0] + (latLen > 1e-3 ? (latDx / latLen) * latScale : 0),
+                1.15 + capIdx * 0.9,
+                parentOff[2] + (latLen > 1e-3 ? (latDz / latLen) * latScale : 0),
+              ],
               previewColor: SECTION_PREVIEW_PALETTE[colorCursor++ % SECTION_PREVIEW_PALETTE.length],
             });
           });
@@ -3666,9 +3785,7 @@ export function buildStructuralModulesProposal(
         confidence = Math.min(98, confidence);
 
         const rationale =
-          capCount > 0
-            ? `Builds ${orderedBodies.length} detachable sub-assembl${orderedBodies.length === 1 ? 'y' : 'ies'} and ${capCount} removable roof${capCount === 1 ? '' : 's'} separately, then connects them in final assembly.`
-            : `Builds ${sections.length} detachable sub-assemblies separately, then connects them in final assembly.`;
+          'Finds weak connections, hinges, and smooth-tile seams to separate detachable sub-assemblies and removable caps, then connects them in final assembly.';
 
         return {
           id: `prop_modules_${sections.length}${isIdenticalHalves ? '_x2' : ''}`,
@@ -3899,7 +4016,7 @@ export function buildStructuralModulesProposal(
     strategy: 'structural_modules',
     outputMode,
     title: 'Structural Modules',
-    rationale: `Groups densely connected parts into ${validGroups.length} cohesive modules (${Math.round(cutRatio * 100)}% seam edges) before final assembly.`,
+    rationale: 'Clusters densely interlocked parts into cohesive submodels along minimal-seam boundaries before final assembly.',
     zoomGainEstimate,
     confidence,
     sections,
@@ -4067,7 +4184,6 @@ export function buildNumberedBagsProposal(
     false,
   );
 
-  const avgBag = Math.round(active.length / Math.max(1, sections.length));
   const confidence = active.length >= 400 ? 86 : 78;
   const { estimatedStepCount, estimatedPageCount } = estimateStepsAndPages(
     active.length,
@@ -4079,7 +4195,7 @@ export function buildNumberedBagsProposal(
     strategy: 'numbered_bags',
     outputMode: 'numbered_bags',
     title: 'Numbered Build Bags',
-    rationale: `Keeps one continuous build divided into ${sections.length} connected numbered bags (~${avgBag} parts per bag).`,
+    rationale: 'Keeps one continuous build and divides it into balanced, connected numbered bags without splitting submodels.',
     confidence,
     sections,
     estimatedStepCount,
@@ -4180,7 +4296,7 @@ export function buildSpatialSectorsProposal(
     strategy: 'spatial_sectors',
     outputMode,
     title: 'Footprint Quadrants',
-    rationale: `Splits the wide ${Math.round(bounds.spanX / 20)}×${Math.round(bounds.spanZ / 20)}-stud footprint into ${segments.length} connected quadrants.`,
+    rationale: 'Divides wide footprints into connected spatial quadrants built side by side.',
     zoomGainEstimate,
     confidence: heavySeam ? 74 : 88,
     sections,
@@ -4420,7 +4536,7 @@ export function buildBaseplateSplitProposal(
     strategy: 'baseplates',
     outputMode: 'modular_chapters',
     title: 'Split by Baseplate',
-    rationale: `Builds everything on each of the ${plateCount} baseplates as its own section, then sets the baseplates side by side.`,
+    rationale: 'Groups parts by the baseplate they rest on so each baseplate builds as its own section before joining side by side.',
     confidence: 93,
     sections,
     estimatedStepCount,

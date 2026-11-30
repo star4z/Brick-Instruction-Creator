@@ -759,12 +759,11 @@ function syncMenuControls() {
   setVisible('menuImportBtn', vis.showImportModel);
   setVisible('menuPrintBtn', vis.showPrintPdf);
   setVisible('menuErrorsBtn', vis.showModelIssues);
-  setVisible('menuPagePrintSection', vis.showPagePrintSection);
+  setVisible('menuPagePrintSection', vis.showPagePrintSection || vis.showAutoGenerateSection);
   setVisible('menuPageSetupBtn', vis.showPageSetup);
   setVisible('menuStyleBtn', vis.showStyle);
   setVisible('menuFetchLibWrap', vis.showFetchLibrary);
   setVisible('menuClearLibBtn', vis.showClearLibrary);
-  setVisible('menuAutoGenSection', vis.showAutoGenerateSection);
   setVisible('menuStepGenBtn', vis.showAutoGenerateSection);
   const settingsSection: any = document.getElementById('menuSettingsSection');
   if (settingsSection) {
@@ -895,6 +894,8 @@ function syncMenuControls() {
     const btn: any = document.getElementById(btnId);
     if (btn) {
       btn.classList.toggle('hidden', !canOpen);
+      btn.classList.toggle('inline-flex', canOpen);
+      btn.hidden = !canOpen;
       btn.disabled = !canOpen;
     }
   }

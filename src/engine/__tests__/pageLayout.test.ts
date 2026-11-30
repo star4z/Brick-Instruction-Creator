@@ -1162,6 +1162,26 @@ describe('pageLayout engine', () => {
     );
     expect(hero4[3].y + hero4[3].h / 2).toBeCloseTo(H / 2, 2);
   });
+
+  it('balances 7 steps across 3 columns as 3-2-2 rather than an unbalanced 3-3-1', () => {
+    const rects = computePageSlotRects(
+      7,
+      { ...createDefaultPageLayoutSpec(), flow: 'column' },
+      false,
+      600,
+      900,
+      12,
+      { cols: 3, rows: 3 },
+    );
+    expect(rects).toHaveLength(7);
+    const byCol = new Map<number, number>();
+    for (const r of rects) {
+      const colKey = Math.round(r.x);
+      byCol.set(colKey, (byCol.get(colKey) ?? 0) + 1);
+    }
+    const colCounts = [...byCol.entries()].sort((a, b) => a[0] - b[0]).map(([, c]) => c);
+    expect(colCounts).toEqual([3, 2, 2]);
+  });
 });
 
 

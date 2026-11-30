@@ -100,7 +100,7 @@ function sanitizeGridDim(val: unknown): number | 'auto' {
 export function createDefaultCustomImportDefaults(): CustomImportDefaults {
   return {
     themeId: 'blue',
-    paperFormat: 'screen',
+    paperFormat: 'letter',
     orientation: 'landscape',
     density: 'balanced',
     cols: 'auto',

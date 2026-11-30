@@ -2146,6 +2146,7 @@ function openShortcutsModal(opts: any = null) {
   const modal: any = document.getElementById('shortcutsModal');
   if (modal) modal.classList.remove('hidden');
   syncKeyboardShortcutsMenuSummary();
+  renderSettingsModalUI();
   syncAppUrlHash();
   requestAnimationFrame(() => {
     (document.getElementById('shortcutsSearchInput') as any)?.focus();
@@ -5524,7 +5525,7 @@ function getPreviewPartMaps() {
 
   if (prop && prop.sections?.length) {
     const spanRef = Math.max(160, impState.assessment?.longestSpanLdu || 320);
-    const explodeDist = Math.min(240, Math.max(48, spanRef * 0.24)) * (impState.explodePct / 100);
+    const explodeDist = Math.min(340, Math.max(88, spanRef * 0.44)) * (impState.explodePct / 100);
     const renderedGroups: any[] = [];
     const coveredIndices = new Set<any>();
 
@@ -7725,6 +7726,113 @@ function start() {
     void pwaController.markReady();
   });
 }
+
+  // Swipe-down-to-dismiss for mobile bottom sheet dialogs
+  function enableBottomSheetSwipeDismiss(modalId: string, onDismiss: () => void) {
+    const modal = document.getElementById(modalId);
+    if (!modal) return;
+    const sheet = (modal.querySelector('.studio-sheet') || modal.firstElementChild) as HTMLElement | null;
+    if (!sheet) return;
+
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let currentDy = 0;
+    let tracking = false;
+    let dragging = false;
+
+    const hasScrolledAncestor = (target: EventTarget | null): boolean => {
+      let el = target instanceof HTMLElement ? target : null;
+      while (el && el !== sheet) {
+        if (el.scrollHeight > el.clientHeight + 2 && el.scrollTop > 1) return true;
+        el = el.parentElement;
+      }
+      return sheet.scrollTop > 1;
+    };
+
+    sheet.addEventListener('touchstart', (e: TouchEvent) => {
+      if (window.innerWidth >= 640 || e.touches.length !== 1) return;
+      const t = e.target as HTMLElement | null;
+      if (t && t.closest('canvas, input, select, textarea, [data-swipe-ignore="true"]')) return;
+      if (hasScrolledAncestor(t)) return;
+      const pt = e.touches[0];
+      startX = pt.clientX;
+      startY = pt.clientY;
+      startTime = performance.now();
+      currentDy = 0;
+      tracking = true;
+      dragging = false;
+    }, { passive: true });
+
+    sheet.addEventListener('touchmove', (e: TouchEvent) => {
+      if (!tracking || e.touches.length !== 1) return;
+      const pt = e.touches[0];
+      const dx = pt.clientX - startX;
+      const dy = pt.clientY - startY;
+      if (!dragging) {
+        if (dy < -8 || Math.abs(dx) > Math.abs(dy) * 1.1) {
+          tracking = false;
+          return;
+        }
+        if (dy > 12 && Math.abs(dy) > Math.abs(dx) * 1.35) {
+          if (hasScrolledAncestor(e.target)) {
+            tracking = false;
+            return;
+          }
+          dragging = true;
+          sheet.style.transition = 'none';
+        } else {
+          return;
+        }
+      }
+      e.preventDefault();
+      currentDy = Math.max(0, dy);
+      sheet.style.transform = `translateY(${currentDy}px)`;
+    }, { passive: false });
+
+    const finishSwipe = (cancelled: boolean) => {
+      if (!tracking) return;
+      tracking = false;
+      if (!dragging) return;
+      dragging = false;
+      const elapsed = Math.max(1, performance.now() - startTime);
+      const velocity = currentDy / elapsed;
+      if (!cancelled && (currentDy >= 90 || (currentDy >= 40 && velocity > 0.55))) {
+        sheet.style.transition = 'transform 160ms ease-out';
+        sheet.style.transform = 'translateY(100%)';
+        window.setTimeout(() => {
+          sheet.style.transition = '';
+          sheet.style.transform = '';
+          onDismiss();
+        }, 150);
+      } else {
+        sheet.style.transition = 'transform 180ms ease-out';
+        sheet.style.transform = '';
+        window.setTimeout(() => {
+          sheet.style.transition = '';
+        }, 185);
+      }
+    };
+
+    sheet.addEventListener('touchend', () => finishSwipe(false), { passive: true });
+    sheet.addEventListener('touchcancel', () => finishSwipe(true), { passive: true });
+  }
+
+  enableBottomSheetSwipeDismiss('pageSetupModal', closePageSetupModal);
+  enableBottomSheetSwipeDismiss('bomSetupModal', closeBomSetupModal);
+  enableBottomSheetSwipeDismiss('importModal', () => closeImportAssistant(false));
+  enableBottomSheetSwipeDismiss('importWizardModal', cancelImportWizard);
+  enableBottomSheetSwipeDismiss('shortcutsModal', closeShortcutsModal);
+  enableBottomSheetSwipeDismiss('settingsModal', closeSettingsModal);
+  enableBottomSheetSwipeDismiss('errorsModal', () => document.getElementById('errorsModal')?.classList.add('hidden'));
+  enableBottomSheetSwipeDismiss('libModal', () => document.getElementById('libModal')?.classList.add('hidden'));
+  enableBottomSheetSwipeDismiss('openModelModal', closeOpenModelModal);
+  enableBottomSheetSwipeDismiss('overviewModal', closeOverviewModal);
+  enableBottomSheetSwipeDismiss('applyCameraModal', closeApplyAngleModal);
+  enableBottomSheetSwipeDismiss('missingPartsModal', () => { if (!mpState.fetching) closeMissingPartsPrompt(false); });
+  enableBottomSheetSwipeDismiss('navHelpModal', closeNavHelpModal);
+  enableBottomSheetSwipeDismiss('stepNoteDialogModal', closeStepNoteDialog);
+  enableBottomSheetSwipeDismiss('pageEditDialogModal', closePageEditDialog);
 
   return {
     start,

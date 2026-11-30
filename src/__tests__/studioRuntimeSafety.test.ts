@@ -1181,8 +1181,8 @@ describe('studioRuntime safety checks', () => {
     // #menuDrawerFooter (User Guide & Provide Feedback) lives inside #menuScrollBody (not sticky)
     const afterFooterHtml = html.slice(menuFooterStart, menuDrawerEnd);
     const closeDivCountAfterFooter = (afterFooterHtml.match(/<\/div>/g) || []).length;
-    // Closes #menuDrawerFooter, #menuScrollBody, and #menuDrawerPanel
-    expect(closeDivCountAfterFooter).toBe(3);
+    // Closes #menuDrawerFooter, #menuSettingsSection, #menuScrollBody, and #menuDrawerPanel
+    expect(closeDivCountAfterFooter).toBe(4);
 
     // #menuBackdrop is transparent and does not fade lower layers
     const backdropLine = html.split('\n').find((line) => line.includes('id="menuBackdrop"')) || '';

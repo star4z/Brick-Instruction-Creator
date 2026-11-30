@@ -135,8 +135,8 @@
             </button>
           </div>
 
-          <!-- Step Generation -->
-          <div id="menuAutoGenSection" class="hidden flex flex-col gap-2 pt-3.5 border-t border-[var(--border)]">
+          <!-- Step Generation, Page Setup & Style -->
+          <div id="menuPagePrintSection" class="hidden flex flex-col gap-2 pt-3.5 border-t border-[var(--border)]">
             <button id="menuStepGenBtn" type="button" class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
               <span class="flex items-center gap-2 min-w-0">
                 <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" x2="21" y1="6" y2="6"/><line x1="10" x2="21" y1="12" y2="12"/><line x1="10" x2="21" y1="18" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>
@@ -144,10 +144,6 @@
               </span>
               <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
-          </div>
-
-          <!-- Page Setup & Style -->
-          <div id="menuPagePrintSection" class="hidden flex flex-col gap-2 pt-3.5 border-t border-[var(--border)]">
             <button id="menuPageSetupBtn" type="button" class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
               <span class="flex items-center gap-2 min-w-0">
                 <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" x2="16" y1="8" y2="8"/><line x1="8" x2="16" y1="12" y2="12"/><line x1="8" x2="12" y1="16" y2="16"/></svg>
@@ -165,7 +161,7 @@
             </button>
           </div>
 
-          <!-- Settings -->
+          <!-- Settings, User Guide & Provide Feedback -->
           <div id="menuSettingsSection" class="flex flex-col gap-2 transition-all">
             <button id="menuSettingsBtn" type="button" class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
               <span class="flex items-center gap-2 min-w-0">
@@ -177,57 +173,56 @@
               </span>
               <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
-          </div>
-          <!-- Drawer Footer (scrolls naturally with menu items) -->
-          <div id="menuDrawerFooter" class="pt-3.5 border-t border-[var(--border)] flex flex-col gap-2">
-            <button
-              id="menuInstallAppBtn"
-              type="button"
-              class="hidden w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer"
-            >
-              <span class="flex items-center gap-2">
-                <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                  <polyline points="7 10 12 15 17 10"/>
-                  <line x1="12" x2="12" y1="15" y2="3"/>
+            <div id="menuDrawerFooter" class="flex flex-col gap-2">
+              <button
+                id="menuInstallAppBtn"
+                type="button"
+                class="hidden w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer"
+              >
+                <span class="flex items-center gap-2">
+                  <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="7 10 12 15 17 10"/>
+                    <line x1="12" x2="12" y1="15" y2="3"/>
+                  </svg>
+                  <span>Install App</span>
+                </span>
+              </button>
+              <a
+                id="menuUserGuideLink"
+                href="./guide/"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold flex items-center justify-between gap-2 transition-colors"
+              >
+                <span class="flex items-center gap-2">
+                  <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+                  </svg>
+                  <span>User Guide</span>
+                </span>
+                <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
                 </svg>
-                <span>Install App</span>
-              </span>
-            </button>
-            <a
-              id="menuUserGuideLink"
-              href="./guide/"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold flex items-center justify-between gap-2 transition-colors"
-            >
-              <span class="flex items-center gap-2">
-                <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+              </a>
+              <a
+                id="menuProvideFeedbackLink"
+                href="https://github.com/star4z/Brick-Instruction-Creator/issues/new/choose"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold flex items-center justify-between gap-2 transition-colors"
+              >
+                <span class="flex items-center gap-2">
+                  <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                  </svg>
+                  <span>Provide Feedback</span>
+                </span>
+                <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
                 </svg>
-                <span>User Guide</span>
-              </span>
-              <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-              </svg>
-            </a>
-            <a
-              id="menuProvideFeedbackLink"
-              href="https://github.com/star4z/Brick-Instruction-Creator/issues/new/choose"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold flex items-center justify-between gap-2 transition-colors"
-            >
-              <span class="flex items-center gap-2">
-                <svg class="w-4 h-4 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-                </svg>
-                <span>Provide Feedback</span>
-              </span>
-              <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-              </svg>
-            </a>
+              </a>
+            </div>
           </div>
         </div>
       </div>
@@ -1350,8 +1345,8 @@
               <span>Export 3D Model</span>
               <svg class="w-4 h-4 shrink-0 text-[var(--muted-foreground)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
-            <button id="btnExpProjectBiw" type="button" title="Export project (.biw)" class="w-full py-3 px-4 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)] text-sm font-semibold flex items-center justify-center text-center transition-colors cursor-pointer">
-              Export as Project (.biw)
+            <button id="btnExpProjectBiw" type="button" title="Export Project" class="w-full py-3 px-4 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)] text-sm font-semibold flex items-center justify-center text-center transition-colors cursor-pointer">
+              Export Project
             </button>
           </div>
 
@@ -1444,7 +1439,6 @@
             </button>
             <div class="min-w-0">
               <h2 class="text-base font-bold tracking-tight">Page Setup</h2>
-              <p id="pageSetupSubtitle" class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">Manual-wide paper size, grids, margins, and per-range overrides</p>
             </div>
           </div>
           <button id="btnClosePageSetup" type="button" aria-label="Close Page Setup" class="w-9 h-9 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] shrink-0 transition-colors cursor-pointer">
@@ -2893,9 +2887,30 @@
         <!-- Scrollable Shortcuts List -->
         <div id="shortcutsScrollBody" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-5">
           <div id="shortcutsGroupsList" class="space-y-5"></div>
+          <div id="shortcutsPanZoomSection" class="pt-4 border-t border-[var(--border)] space-y-3">
+            <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Pan &amp; Zoom Controls</div>
+            <div class="space-y-2">
+              <div class="text-xs font-medium text-[var(--foreground)]">Pan 3D / Part Depth Key (+ Drag)</div>
+              <div class="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Pan 3D and part depth modifier key">
+                <button type="button" data-settings-two-finger-mod="shift" class="settings-two-finger-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Shift</button>
+                <button type="button" data-settings-two-finger-mod="alt" class="settings-two-finger-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Alt</button>
+                <button type="button" data-settings-two-finger-mod="mod" class="settings-two-finger-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Ctrl</button>
+                <button type="button" data-settings-two-finger-mod="space" class="settings-two-finger-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Space</button>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div class="text-xs font-medium text-[var(--foreground)]">Zoom / Part Tilt Key (+ Drag)</div>
+              <div class="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Zoom and part tilt modifier key">
+                <button type="button" data-settings-pinch-mod="shift" class="settings-pinch-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Shift</button>
+                <button type="button" data-settings-pinch-mod="alt" class="settings-pinch-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Alt</button>
+                <button type="button" data-settings-pinch-mod="mod" class="settings-pinch-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Ctrl</button>
+                <button type="button" data-settings-pinch-mod="space" class="settings-pinch-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Space</button>
+              </div>
+            </div>
+          </div>
           <div class="pt-4 border-t border-[var(--border)] space-y-2">
             <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
-              <kbd class="shortcut-kbd-inline">Esc</kbd> always cancels active shortcut recording, closes open dialogs/menus, clears part selection, or returns to Pan mode.
+              <kbd class="shortcut-kbd-inline">Esc</kbd> always cancels active shortcut recording, closes open dialogs/menus, or clears your selection.
             </p>
             <div id="shortcutsResetAllNotice" role="note" class="hidden destructive-notice destructive-notice-compact"></div>
           </div>
@@ -3207,24 +3222,6 @@
                 <button type="button" data-settings-menu-startup="remember" class="settings-menu-startup-btn py-2 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Remember</button>
               </div>
             </div>
-            <div class="space-y-2 pt-1">
-              <div class="text-xs font-medium text-[var(--foreground)]">2-Finger Drag Key (Pan 3D / Part Depth)</div>
-              <div class="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Desktop two-finger drag modifier key">
-                <button type="button" data-settings-two-finger-mod="shift" class="settings-two-finger-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Shift</button>
-                <button type="button" data-settings-two-finger-mod="alt" class="settings-two-finger-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Alt</button>
-                <button type="button" data-settings-two-finger-mod="mod" class="settings-two-finger-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Ctrl</button>
-                <button type="button" data-settings-two-finger-mod="space" class="settings-two-finger-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Space</button>
-              </div>
-            </div>
-            <div class="space-y-2">
-              <div class="text-xs font-medium text-[var(--foreground)]">Pinch / Twist Key (Zoom / Part Tilt)</div>
-              <div class="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Desktop pinch and twist modifier key">
-                <button type="button" data-settings-pinch-mod="shift" class="settings-pinch-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Shift</button>
-                <button type="button" data-settings-pinch-mod="alt" class="settings-pinch-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Alt</button>
-                <button type="button" data-settings-pinch-mod="mod" class="settings-pinch-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Ctrl</button>
-                <button type="button" data-settings-pinch-mod="space" class="settings-pinch-mod-btn py-1.5 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Space</button>
-              </div>
-            </div>
             <div class="pt-1">
               <button id="btnSettingsShortcuts" type="button" class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
                 <span class="flex items-center gap-2 min-w-0">
@@ -3288,34 +3285,49 @@
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
-        <div class="p-5 overflow-y-auto space-y-4 text-xs leading-relaxed">
+        <div class="p-5 overflow-y-auto space-y-3.5 text-xs">
           <div class="space-y-1.5">
-            <div class="font-bold text-[var(--foreground)]">Page View (Default)</div>
-            <ul class="space-y-1 text-[var(--muted-foreground)] list-disc pl-4">
-              <li><strong class="text-[var(--foreground)]">Drag</strong> anywhere to pan the page, and <strong class="text-[var(--foreground)]">pinch</strong> (or <span data-nav-pinch-mod class="font-semibold text-[var(--foreground)]">Alt</span>+drag / scroll wheel) to zoom.</li>
-              <li><strong class="text-[var(--foreground)]">Quick pinch-in</strong> or <strong class="text-[var(--foreground)]">double-tap / double-click</strong> snaps the page back to 100% fit.</li>
-              <li>Tap outside the page or press <kbd class="px-1 py-0.5 rounded bg-[var(--surface-sunken)] border border-[var(--border)] font-mono text-[10px]">Esc</kbd> to clear your selection.</li>
-            </ul>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Page</div>
+            <div class="grid grid-cols-1 gap-1.5">
+              <div class="flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg bg-[var(--surface-sunken)]/60">
+                <span class="font-semibold text-[var(--foreground)]">Drag</span>
+                <span class="text-[var(--muted-foreground)]">Pan page</span>
+              </div>
+              <div class="flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg bg-[var(--surface-sunken)]/60">
+                <span class="font-semibold text-[var(--foreground)]">Pinch / Scroll / <span data-nav-pinch-mod>Alt</span>+Drag</span>
+                <span class="text-[var(--muted-foreground)]">Zoom · Double-tap to fit</span>
+              </div>
+            </div>
           </div>
-          <div class="space-y-1.5 pt-3 border-t border-[var(--border)]">
-            <div class="font-bold text-[var(--foreground)]">3D Step &amp; Cover Camera</div>
-            <ul class="space-y-1 text-[var(--muted-foreground)] list-disc pl-4">
-              <li><strong class="text-[var(--foreground)]">Tap inside a step</strong> (not on a new part) or tap the Cover model to select it.</li>
-              <li><strong class="text-[var(--foreground)]">1-finger drag</strong> (or left-click drag) orbits the 3D angle.</li>
-              <li><strong class="text-[var(--foreground)]">Pinch</strong> (or <span data-nav-pinch-mod class="font-semibold text-[var(--foreground)]">Alt</span>+drag / mouse wheel) zooms the 3D model.</li>
-              <li><strong class="text-[var(--foreground)]">2-finger drag</strong> (or <span data-nav-two-finger-mod class="font-semibold text-[var(--foreground)]">Shift</span>+drag / right-drag) pans the 3D step model.</li>
-              <li><strong class="text-[var(--foreground)]">Snap</strong> (on by default) snaps to the nearest Top/Bottom perspective and standard 90° isometric rotation when you release. Use <strong class="text-[var(--foreground)]">Reset</strong> to restore defaults.</li>
-            </ul>
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">3D Model (Tap Step or Cover)</div>
+            <div class="grid grid-cols-1 gap-1.5">
+              <div class="flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg bg-[var(--surface-sunken)]/60">
+                <span class="font-semibold text-[var(--foreground)]">Drag</span>
+                <span class="text-[var(--muted-foreground)]">Orbit camera</span>
+              </div>
+              <div class="flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg bg-[var(--surface-sunken)]/60">
+                <span class="font-semibold text-[var(--foreground)]">Pinch / Scroll / <span data-nav-pinch-mod>Alt</span>+Drag</span>
+                <span class="text-[var(--muted-foreground)]">Zoom 3D</span>
+              </div>
+              <div class="flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg bg-[var(--surface-sunken)]/60">
+                <span class="font-semibold text-[var(--foreground)]">2-Finger / <span data-nav-two-finger-mod>Shift</span>+Drag</span>
+                <span class="text-[var(--muted-foreground)]">Pan 3D</span>
+              </div>
+            </div>
           </div>
-          <div class="space-y-1.5 pt-3 border-t border-[var(--border)]">
-            <div class="font-bold text-[var(--foreground)]">Parts, Parts Box &amp; Notes</div>
-            <ul class="space-y-1 text-[var(--muted-foreground)] list-disc pl-4">
-              <li><strong class="text-[var(--foreground)]">Tap any new part</strong> directly (in the 3D build or Parts Box) to select it. Tap additional parts to multi-select.</li>
-              <li><strong class="text-[var(--foreground)]">Drag selected parts</strong> with 1 finger (or left-drag) to move them, <strong class="text-[var(--foreground)]">2-finger drag</strong> (or <span data-nav-two-finger-mod class="font-semibold text-[var(--foreground)]">Shift</span>+drag) for depth, and <strong class="text-[var(--foreground)]">2-finger twist</strong> (or <span data-nav-pinch-mod class="font-semibold text-[var(--foreground)]">Alt</span>+drag / wheel) to tilt. Fine controls and split/move options are in <strong class="text-[var(--foreground)]">⋯</strong>.</li>
-              <li><strong class="text-[var(--foreground)]">Tap the Parts Box</strong> background to select it and resize or reset it.</li>
-              <li><strong class="text-[var(--foreground)]">Tap a Note</strong> on a step to drag it or pick <strong class="text-[var(--foreground)]">Edit Note…</strong> from the <strong class="text-[var(--foreground)]">⋯</strong> menu.</li>
-              <li>Open <strong class="text-[var(--foreground)]">⋯</strong> in the top-right for Parts Box size, Page Breaks, Insert Blank / Divider Page, Notes, and page options.</li>
-            </ul>
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Parts &amp; Page Options</div>
+            <div class="grid grid-cols-1 gap-1.5">
+              <div class="flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg bg-[var(--surface-sunken)]/60">
+                <span class="font-semibold text-[var(--foreground)]">Tap Part → Drag</span>
+                <span class="text-[var(--muted-foreground)]">Move (<span data-nav-two-finger-mod>Shift</span>: depth · <span data-nav-pinch-mod>Alt</span>: tilt)</span>
+              </div>
+              <div class="flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg bg-[var(--surface-sunken)]/60">
+                <span class="font-semibold text-[var(--foreground)]">⋯ Menu</span>
+                <span class="text-[var(--muted-foreground)]">Breaks, notes, split &amp; page edit</span>
+              </div>
+            </div>
           </div>
         </div>
         <div class="px-5 py-3 border-t border-[var(--border)] bg-[var(--chrome)] flex items-center justify-between gap-2 shrink-0 text-xs">
