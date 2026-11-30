@@ -431,6 +431,56 @@ export function findCameraOccludedBackSideParts(
  * wheel-last ordering while preferring the currently camera-facing corner/side
  * within the same vertical build band (minimizing unnecessary camera rotations).
  */
+export function findComponentBridgingCandidates(
+  frontier: readonly number[],
+  placedBeforeStep: ReadonlySet<number>,
+  adjacency: readonly (readonly number[])[],
+): ReadonlySet<number> | undefined {
+  if (placedBeforeStep.size < 2 || frontier.length === 0) return undefined;
+
+  const compId = new Map<number, number>();
+  let nextComp = 0;
+  for (const start of placedBeforeStep) {
+    if (compId.has(start)) continue;
+    const cid = nextComp++;
+    const queue: number[] = [start];
+    compId.set(start, cid);
+    for (let head = 0; head < queue.length; head++) {
+      const cur = queue[head];
+      for (const nb of adjacency[cur] ?? []) {
+        if (placedBeforeStep.has(nb) && !compId.has(nb)) {
+          compId.set(nb, cid);
+          queue.push(nb);
+        }
+      }
+    }
+  }
+
+  if (nextComp < 2) return undefined;
+
+  let maxTouched = 0;
+  const counts = new Map<number, number>();
+  for (const idx of frontier) {
+    const touched = new Set<number>();
+    for (const nb of adjacency[idx] ?? []) {
+      const cid = compId.get(nb);
+      if (cid !== undefined) touched.add(cid);
+    }
+    if (touched.size >= 2) {
+      counts.set(idx, touched.size);
+      if (touched.size > maxTouched) maxTouched = touched.size;
+    }
+  }
+
+  if (maxTouched < 2) return undefined;
+
+  const best = new Set<number>();
+  for (const [idx, count] of counts) {
+    if (count === maxTouched) best.add(idx);
+  }
+  return best;
+}
+
 export function compareFrontierCandidates(
   a: DynamicPartDescriptor,
   b: DynamicPartDescriptor,
@@ -439,10 +489,20 @@ export function compareFrontierCandidates(
   sameSkuBandCounts?: ReadonlyMap<string, number>,
   avoidableOverhangSet?: ReadonlySet<number>,
   cameraOccludedSet?: ReadonlySet<number>,
+  bridgingCandidatesSet?: ReadonlySet<number>,
 ): number {
   const wa = a.role === 'wheel' ? 1 : 0;
   const wb = b.role === 'wheel' ? 1 : 0;
   if (wa !== wb) return wa - wb;
+
+  // When placedBeforeStep currently has multiple disconnected components (e.g. a
+  // Step 1 co-planar floor pair), immediately prioritize frontier pieces that
+  // physically bridge those components together into a single connected assembly.
+  if (bridgingCandidatesSet && bridgingCandidatesSet.size > 0) {
+    const brA = bridgingCandidatesSet.has(a.index) ? 1 : 0;
+    const brB = bridgingCandidatesSet.has(b.index) ? 1 : 0;
+    if (brA !== brB) return brB - brA;
+  }
 
   // Coarse vertical band (16 LDU = 2 plates) keeps strict bottom-up construction
   // while letting camera-facing side finish cleanly before turning to the far side.
@@ -587,17 +647,31 @@ export function isCandidateConnectedForStep(
   return touchesStep;
 }
 
+function areBoxesEdgeAdjacent(a: WorldBox, b: WorldBox): boolean {
+  const ovX = Math.min(a.max[0], b.max[0]) - Math.max(a.min[0], b.min[0]);
+  const ovZ = Math.min(a.max[2], b.max[2]) - Math.max(a.min[2], b.min[2]);
+  const gapX = Math.max(0, Math.max(a.min[0], b.min[0]) - Math.min(a.max[0], b.max[0]));
+  const gapZ = Math.max(0, Math.max(a.min[2], b.min[2]) - Math.min(a.max[2], b.max[2]));
+  return (ovX >= 3.0 && gapZ <= 2.0) || (ovZ >= 3.0 && gapX <= 2.0);
+}
+
 /**
- * Identifies co-planar floor-plane partners of Step 1's `anchor` that sit directly
- * underneath an immediate upper bridging piece `U` (`U ∈ adj[anchor]`) which would
- * otherwise awkwardly overhang `anchor` on Step 2 (< 55% footprint supported by
- * `anchor` alone).
+ * Identifies the minimal co-planar floor-plane partner(s) of Step 1's `anchor`
+ * that sit directly underneath a SINGLE immediate Step 2 upper bridging piece
+ * `U` (`U ∈ adj[anchor]`) which would otherwise awkwardly overhang `anchor`
+ * (< 55% footprint supported by `anchor` alone).
  *
- * All returned partners share the exact same floor plane (`min[1]` and `max[1]`
- * within 1.5 LDU of `anchor`), sit unblocked on the floor, and directly support `U`
- * from below — so laying them out flat on the table in Step 1 lets `U` drop cleanly
- * straight down onto a fully supported foundation in Step 2 with zero overhang and
- * zero upside-down underside tucking.
+ * Physical / manual-craft invariants:
+ * - Never lays out loose disconnected pieces on Step 1 when `anchor` already has
+ *   a well-supported connected upper structural piece (`>= 55%` on `anchor`) that
+ *   can attach cleanly without overhanging.
+ * - Never unions partners across multiple different bridges — all returned
+ *   partners sit directly underneath ONE unblocked Step 2 bridge `U` so every
+ *   piece placed in Step 1 is guaranteed to be connected together in Step 2.
+ * - Strongly prefers limiting Step 1 to **2 pieces total** (`anchor` + 1
+ *   co-planar partner), falling back to at most 2 partners (3 pieces total)
+ *   only when no single partner can support any immediate bridge without
+ *   avoidable overhang.
  */
 export function findCoPlanarFloorFoundation(
   anchor: number,
@@ -607,10 +681,11 @@ export function findCoPlanarFloorFoundation(
   roles: readonly string[],
   claddingFlags: readonly boolean[],
   belowMap: readonly (readonly number[])[],
+  isExcluded?: (idx: number) => boolean,
 ): Set<number> {
-  const partners = new Set<number>();
+  const empty = new Set<number>();
   const ba = boxes[anchor];
-  if (!ba) return partners;
+  if (!ba) return empty;
   const anchorRole = roles[anchor];
   if (
     anchorRole === 'wheel' ||
@@ -619,7 +694,7 @@ export function findCoPlanarFloorFoundation(
     anchorRole === 'wheel_holder' ||
     claddingFlags[anchor]
   ) {
-    return partners;
+    return empty;
   }
 
   let baseFloorY = Infinity;
@@ -630,11 +705,23 @@ export function findCoPlanarFloorFoundation(
     if (b && b.min[1] < baseFloorY) baseFloorY = b.min[1];
   }
   if (!Number.isFinite(baseFloorY) || ba.min[1] > baseFloorY + 4.5) {
-    return partners;
+    return empty;
   }
 
+  const MAX_DISCONNECTED_PARTNERS = 2;
+
+  interface BridgeCandidate {
+    bridge: number;
+    partners: number[];
+    isComplete: boolean;
+    allEdgeAdjacent: boolean;
+    combinedSupport: number;
+  }
+
+  const candidates: BridgeCandidate[] = [];
+
   for (const u of adjacency[anchor] ?? []) {
-    if (!scopeRemaining.has(u)) continue;
+    if (!scopeRemaining.has(u) || isExcluded?.(u)) continue;
     const ur = roles[u];
     if (ur === 'wheel' || ur === 'pin' || ur === 'figure' || claddingFlags[u]) continue;
     const bu = boxes[u];
@@ -649,14 +736,27 @@ export function findCoPlanarFloorFoundation(
 
     const uArea = Math.max(1, (bu.max[0] - bu.min[0]) * (bu.max[2] - bu.min[2]));
     const anchorSupportRatio = (ovX * ovZ) / uArea;
-    // If anchor alone already supports >= 55% of U, U does not awkwardly overhang anchor
-    if (anchorSupportRatio >= 0.55) continue;
+
+    // If anchor already has a well-supported unblocked upper piece (>= 55%), Step 1
+    // does not need to lay out disconnected loose pieces on the table at all.
+    if (anchorSupportRatio >= 0.55) {
+      const hasOtherPrereqs = (belowMap[u] ?? []).some(
+        (b) => b !== anchor && scopeRemaining.has(b) && !isExcluded?.(b),
+      );
+      if (!hasOtherPrereqs) {
+        return empty;
+      }
+      continue;
+    }
+
+    const underU: Array<{ idx: number; supportRatio: number; edgeAdjacent: boolean }> = [];
+    const underUSet = new Set<number>();
 
     for (const q of adjacency[u] ?? []) {
-      if (q === anchor || !scopeRemaining.has(q)) continue;
+      if (q === anchor || !scopeRemaining.has(q) || isExcluded?.(q)) continue;
       const qr = roles[q];
       if (qr === 'wheel' || qr === 'pin' || qr === 'figure' || qr === 'wheel_holder' || claddingFlags[q]) continue;
-      if ((belowMap[q] ?? []).some((b) => scopeRemaining.has(b))) continue;
+      if ((belowMap[q] ?? []).some((b) => scopeRemaining.has(b) && !isExcluded?.(b))) continue;
       const bq = boxes[q];
       if (!bq) continue;
       // Strictly co-planar with anchor (same table plane & same top contact plane)
@@ -667,11 +767,102 @@ export function findCoPlanarFloorFoundation(
       const qOvZ = Math.min(bu.max[2], bq.max[2]) - Math.max(bu.min[2], bq.min[2]);
       if (qOvX < 3.0 || qOvZ < 3.0) continue;
 
-      partners.add(q);
+      underUSet.add(q);
+      underU.push({
+        idx: q,
+        supportRatio: (qOvX * qOvZ) / uArea,
+        edgeAdjacent: areBoxesEdgeAdjacent(ba, bq),
+      });
+    }
+
+    if (underU.length === 0) continue;
+
+    // Ensure U has no unplaced non-coplanar prerequisites that would prevent U
+    // from being placed immediately in Step 2.
+    const blockedByOtherPrereq = (belowMap[u] ?? []).some(
+      (b) => b !== anchor && !underUSet.has(b) && scopeRemaining.has(b) && !isExcluded?.(b),
+    );
+    if (blockedByOtherPrereq) continue;
+
+    // Prefer a single partner (2 pieces total in Step 1) whenever possible:
+    // 1. If U has exactly 1 co-planar partner, take it directly.
+    // 2. If U has 2+ co-planar partners, check if a single edge-adjacent partner
+    //    already brings U to >= 55% support (eliminating avoidable overhang with just 2 pieces).
+    if (underU.length === 1) {
+      const p = underU[0];
+      candidates.push({
+        bridge: u,
+        partners: [p.idx],
+        isComplete: true,
+        allEdgeAdjacent: p.edgeAdjacent,
+        combinedSupport: anchorSupportRatio + p.supportRatio,
+      });
+      continue;
+    }
+
+    const sufficientSingle = underU
+      .filter((p) => p.edgeAdjacent && anchorSupportRatio + p.supportRatio >= 0.55)
+      .sort((a, b) => b.supportRatio - a.supportRatio || a.idx - b.idx);
+
+    if (sufficientSingle.length > 0) {
+      const p = sufficientSingle[0];
+      candidates.push({
+        bridge: u,
+        partners: [p.idx],
+        isComplete: false,
+        allEdgeAdjacent: true,
+        combinedSupport: anchorSupportRatio + p.supportRatio,
+      });
+      continue;
+    }
+
+    // Fallback when no single edge-adjacent partner reaches 55% for this bridge:
+    // pick the smallest subset (at most MAX_DISCONNECTED_PARTNERS = 2 -> 3 pieces total)
+    // under this single bridge U that brings U to >= 55% support.
+    const sorted = underU
+      .slice()
+      .sort(
+        (a, b) =>
+          (b.edgeAdjacent ? 1 : 0) - (a.edgeAdjacent ? 1 : 0) ||
+          b.supportRatio - a.supportRatio ||
+          a.idx - b.idx,
+      );
+    const picked: typeof underU = [];
+    let support = anchorSupportRatio;
+    for (const p of sorted) {
+      if (picked.length >= MAX_DISCONNECTED_PARTNERS) break;
+      picked.push(p);
+      support += p.supportRatio;
+      if (support >= 0.55) break;
+    }
+    if (picked.length > 0 && (support >= 0.55 || picked.length === underU.length)) {
+      candidates.push({
+        bridge: u,
+        partners: picked.map((p) => p.idx),
+        isComplete: picked.length === underU.length,
+        allEdgeAdjacent: picked.every((p) => p.edgeAdjacent),
+        combinedSupport: support,
+      });
     }
   }
 
-  return partners;
+  if (candidates.length === 0) return empty;
+
+  candidates.sort((a, b) => {
+    // 1. Strongly prefer 1 partner (2 pieces total in Step 1)
+    if (a.partners.length !== b.partners.length) return a.partners.length - b.partners.length;
+    // 2. Prefer a bridge whose floor support is 100% complete in Step 1
+    if (a.isComplete !== b.isComplete) return a.isComplete ? -1 : 1;
+    // 3. Prefer edge-adjacent partners touching anchor cleanly on the table
+    if (a.allEdgeAdjacent !== b.allEdgeAdjacent) return a.allEdgeAdjacent ? -1 : 1;
+    // 4. Prefer stronger total support for the Step 2 bridge
+    if (Math.abs(a.combinedSupport - b.combinedSupport) > 0.02) {
+      return b.combinedSupport - a.combinedSupport;
+    }
+    return a.bridge - b.bridge;
+  });
+
+  return new Set(candidates[0].partners);
 }
 
 /**
@@ -921,24 +1112,24 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
 
   // Step 1 of a model or section starts gently (1-3 foundation bricks),
   // and tiny submodels (<= 6 parts) pace gently so they aren't dumped in 1 step.
-  // When Step 1 lays out a co-planar floor foundation supporting an immediate bridging
-  // plate, allow up to 5 floor parts / 4 SKUs so flanking base plates sit together cleanly.
+  // When Step 1 lays out a co-planar floor foundation to be connected by a single
+  // Step 2 bridge, keep it strictly scoped to anchor + its co-planar partner(s)
+  // (preferring 2 pieces total, capped at 3).
   const hasCoPlanarFloor = isFirstStep && Boolean(coPlanarFloorPartners && coPlanarFloorPartners.size > 0);
   let budget = STEP_COGNITIVE_BUDGET;
   let maxParts = MAX_TOTAL_PARTS_PER_STEP;
   let maxUnique = MAX_UNIQUE_SKUS_PER_STEP;
   if (isFirstStep) {
-    budget = totalPartsInScope <= 4 ? 2.0 : hasCoPlanarFloor ? 4.2 : 3.0;
-    maxParts = totalPartsInScope <= 4
-      ? 2
-      : hasCoPlanarFloor
-        ? Math.max(FIRST_STEP_MAX_PARTS, Math.min(5, 1 + coPlanarFloorPartners!.size))
-        : FIRST_STEP_MAX_PARTS;
-    maxUnique = totalPartsInScope <= 4
-      ? 2
-      : hasCoPlanarFloor
-        ? Math.max(FIRST_STEP_MAX_PARTS, Math.min(4, 1 + coPlanarFloorPartners!.size))
-        : FIRST_STEP_MAX_PARTS;
+    if (hasCoPlanarFloor) {
+      const targetFloorCount = Math.min(3, 1 + coPlanarFloorPartners!.size);
+      budget = targetFloorCount + 0.2;
+      maxParts = targetFloorCount;
+      maxUnique = targetFloorCount;
+    } else {
+      budget = totalPartsInScope <= 4 ? 2.0 : 3.0;
+      maxParts = totalPartsInScope <= 4 ? 2 : FIRST_STEP_MAX_PARTS;
+      maxUnique = totalPartsInScope <= 4 ? 2 : FIRST_STEP_MAX_PARTS;
+    }
   } else if (isSubmodel && totalPartsInScope <= 6) {
     const gentleCap = Math.max(2, Math.ceil(totalPartsInScope / 2));
     budget = gentleCap;
@@ -1010,10 +1201,10 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
       const isOverhangPartner = Boolean(overhangSupportPartners && overhangSupportPartners.has(idx));
       const isStructuralPartner = isCoPlanarPartner || isOverhangPartner;
 
-      // When Step 1 is laying out a co-planar floor foundation, keep it flat on the floor
-      // plane so upper bridging plates drop cleanly on top in Step 2 instead of covering
-      // or overhanging the foundation in Step 1.
-      if (hasCoPlanarFloor && !isCoPlanarPartner && Math.abs(cand.box.min[1] - anchorPart.box.min[1]) > 1.5) {
+      // When Step 1 is laying out a co-planar floor foundation to be bridged in Step 2,
+      // place ONLY the anchor and its exact co-planar partners so no unbridged loose
+      // pieces or prematurely overhanging upper pieces are mixed into Step 1.
+      if (hasCoPlanarFloor && !isCoPlanarPartner) {
         continue;
       }
 
@@ -1068,8 +1259,9 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
 
       // Cognitive cost calculation
       let cost: number;
-      if (isOverhangPartner) {
-        // Direct overhang-support partner physically clutches under anchor; keep cost low
+      if (isOverhangPartner || isCoPlanarPartner) {
+        // Direct structural partner (overhang-support partner clutching under anchor,
+        // or Step 1 co-planar floor partner for the Step 2 bridge); keep cost low
         // so it always pairs with anchor in the same step.
         if (!isSameSku && skuCounts.size >= maxUnique) continue;
         cost = isSameSku ? 0.45 : 1.0;

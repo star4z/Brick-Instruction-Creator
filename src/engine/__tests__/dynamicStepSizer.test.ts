@@ -15,6 +15,7 @@ import {
   createGroundedPrereqChecker,
   expandBoundsWithBox,
   findCameraOccludedBackSideParts,
+  findComponentBridgingCandidates,
   findCoPlanarFloorFoundation,
   findOverhangSupportPartners,
   hasAvoidableOverhang,
@@ -534,17 +535,17 @@ describe('dynamicStepSizer', () => {
     expect(isCandidateConnectedForStep(4, false, adj, prevWithA, fallbackStep)).toBe(false);
   });
 
-  it('co-places co-planar floor foundation plates in Step 1 so Step 2 bridging plates never awkwardly overhang', () => {
+  it('limits co-planar floor foundation in Step 1 to 2 pieces bridged in Step 2 instead of laying out 4 loose plates', () => {
     // 2-layer staggered plate sandwich on a wide chassis (span >= 400 LDU):
     // Layer 0 (y = 0..8):
     //   0: 2x6 plate at rear (x=0..120, z=0..40)
     //   1: 1x10 plate along right edge (x=100..120, z=40..240)
-    //   2: 4x4 plate in middle (x=20..100, z=40..120)
+    //   2: 4x4 plate in middle (x=20..100, z=40..120) — edge-adjacent to 0
     //   3: 1x10 plate along left edge (x=0..20, z=40..240)
     //   4: 4x4 round plate further forward (x=20..100, z=120..200) — NOT under U1/U2
     // Layer 1 (y = 8..16):
-    //   5: 4x6 plate (x=0..80, z=0..120) — bridges 0, 2, 3 (only 33% on 0 alone!)
-    //   6: 2x6 plate (x=80..120, z=0..120) — bridges 0, 2, 1 (only 33% on 0 alone!)
+    //   5: 4x6 plate (x=0..80, z=0..120) — bridges 0, 2, 3 (0+2 already gives 67% >= 55%!)
+    //   6: 2x6 plate (x=80..120, z=0..120) — bridges 0, 2, 1
     //   7: 2x2 plate (x=40..80, z=100..140) — sits on 2 and 4
     //   8: 4x6 plate (x=0..80, z=120..240) — bridges 3 and 4 (overhangs while 4 is unplaced!)
     const parts: DynamicPartDescriptor[] = [
@@ -581,8 +582,9 @@ describe('dynamicStepSizer', () => {
       center: [60, 40, 240],
     };
 
+    // Prefers a single edge-adjacent co-planar partner (2) -> 2 pieces total in Step 1
     const partners = findCoPlanarFloorFoundation(0, remaining, boxes, adj, roles, cladding, belowMap);
-    expect(Array.from(partners).sort((a, b) => a - b)).toEqual([1, 2, 3]);
+    expect(Array.from(partners)).toEqual([2]);
     expect(partners.has(4)).toBe(false);
 
     const step1 = selectDynamicStepIndices({
@@ -603,23 +605,132 @@ describe('dynamicStepSizer', () => {
       coPlanarFloorPartners: partners,
     });
 
-    // Step 1 places all 4 co-planar foundation plates together on the table
-    expect(step1.slice().sort((a, b) => a - b)).toEqual([0, 1, 2, 3]);
+    // Step 1 places ONLY 2 co-planar foundation plates ([0, 2]) on the table
+    expect(step1.slice().sort((a, b) => a - b)).toEqual([0, 2]);
 
-    // After Step 1, U1 (5) and U2 (6) have 100% support (zero avoidable overhang),
-    // while forward 4x6 (8) has avoidable overhang because round plate (4) is still unplaced!
+    // After Step 1, U1 (5) and U2 (6) both have >= 55% support (zero avoidable overhang)
+    // and bridge both Step 1 components [0] and [2] immediately in Step 2!
     const placedAfter1 = new Set<number>(step1);
-    const remAfter1 = new Set<number>([4, 5, 6, 7, 8]);
+    const remAfter1 = new Set<number>([1, 3, 4, 5, 6, 7, 8]);
     expect(hasAvoidableOverhang(5, boxes, adj, placedAfter1, remAfter1, roles, cladding)).toBe(false);
     expect(hasAvoidableOverhang(6, boxes, adj, placedAfter1, remAfter1, roles, cladding)).toBe(false);
-    expect(hasAvoidableOverhang(8, boxes, adj, placedAfter1, remAfter1, roles, cladding)).toBe(true);
+    expect(hasAvoidableOverhang(7, boxes, adj, placedAfter1, remAfter1, roles, cladding)).toBe(true);
 
-    // compareFrontierCandidates orders well-supported U1 (5) ahead of avoidably overhanging U4 (8)
-    const overhangSet = new Set<number>([8]);
+    // Step 2 bridging candidates connect BOTH disconnected Step 1 pieces [0] and [2]
+    const bridging = findComponentBridgingCandidates([5, 6, 7], placedAfter1, adj);
+    expect(bridging).toBeDefined();
+    expect(Array.from(bridging!).sort((a, b) => a - b)).toEqual([5, 6]);
+    expect(bridging!.has(7)).toBe(false);
+
+    const overhangSet = new Set<number>([7]);
     const builtBounds1 = computeBoundsFromBoxes(step1.map((i) => boxes[i]));
     expect(
-      compareFrontierCandidates(parts[5], parts[8], DEFAULT_STUDIO_CAMERA.corner, builtBounds1, undefined, overhangSet),
+      compareFrontierCandidates(parts[5], parts[7], DEFAULT_STUDIO_CAMERA.corner, builtBounds1, undefined, overhangSet, undefined, bridging),
     ).toBeLessThan(0);
+  });
+
+  it('never unions co-planar partners across multiple bridges and prefers a complete 2-piece Step 1 pair', () => {
+    // Mirrors a 4-plate linear floor (like Front Section in IMG_0531):
+    //   0: anchor red 2x6 (z=180..220)
+    //   1: red 1x6 (z=220..240) — under U1 only
+    //   2: red 2x6 w/ holes (z=240..280) — under U1 only (20 LDU gap from anchor!)
+    //   3: black 4x4 (z=100..180) — under U2 only (edge-adjacent to anchor!)
+    // Upper bridges:
+    //   4: U1 red 4x6 (z=200..280) — sits on 0 (25%), 1 (25%), 2 (50%)
+    //   5: U2 red 2x6 (z=160..200) — sits on 0 (50%) and 3 (33%) -> 1 partner, 100% complete!
+    //   6: non-bridging 2x2 brick sitting only on 3 (same-SKU/corner bait for Step 2)
+    const parts: DynamicPartDescriptor[] = [
+      makePart(0, '3795', 4, makeBox(0, 4, 200, 120, 8, 40)),
+      makePart(1, '3666', 4, makeBox(0, 4, 230, 120, 8, 20)),
+      makePart(2, '32001', 4, makeBox(0, 4, 260, 120, 8, 40)),
+      makePart(3, '3031', 0, makeBox(0, 4, 140, 80, 8, 80)),
+      makePart(4, '3032', 4, makeBox(0, 12, 240, 120, 8, 80)),
+      makePart(5, '3795', 4, makeBox(0, 12, 180, 120, 8, 40)),
+      makePart(6, '3022', 0, makeBox(20, 12, 120, 40, 8, 40)),
+    ];
+    const boxes = parts.map((p) => p.box);
+    const roles = parts.map((p) => p.role);
+    const cladding = parts.map(() => false);
+    const adj: number[][] = [
+      [4, 5],       // 0: anchor
+      [4],          // 1: 1x6
+      [4],          // 2: 2x6 w/ holes
+      [5, 6],       // 3: black 4x4
+      [0, 1, 2],    // 4: U1 (4x6)
+      [0, 3],       // 5: U2 (2x6)
+      [3],          // 6: non-bridging plate on 3 only
+    ];
+    const belowMap: number[][] = [[], [], [], [], [0, 1, 2], [0, 3], [3]];
+    const remaining = new Set<number>(parts.map((p) => p.index));
+
+    // Must pick ONLY partner 3 (for single complete 2-piece bridge U2=5), never unioning 1, 2, and 3!
+    const partners = findCoPlanarFloorFoundation(0, remaining, boxes, adj, roles, cladding, belowMap);
+    expect(Array.from(partners)).toEqual([3]);
+
+    // Step 2 must prioritize U2 (5) over non-bridging piece (6) even if (6) has higher SKU count
+    const placedAfter1 = new Set<number>([0, 3]);
+    const bridging = findComponentBridgingCandidates([4, 5, 6], placedAfter1, adj);
+    expect(bridging).toBeDefined();
+    expect(Array.from(bridging!)).toEqual([5]);
+
+    const bounds = computeBoundsFromBoxes([boxes[0], boxes[3]]);
+    const baitCounts = new Map<string, number>([['3022:0', 5], ['3795:4', 1]]);
+    expect(
+      compareFrontierCandidates(parts[5], parts[6], DEFAULT_STUDIO_CAMERA.corner, bounds, baitCounts, undefined, undefined, bridging),
+    ).toBeLessThan(0);
+  });
+
+  it('skips disconnected Step 1 co-planar layout when anchor already has a well-supported connected upper piece', () => {
+    // 0: large 4x6 floor plate
+    // 1: adjacent 4x6 floor plate
+    // 2: 2x4 brick sitting 100% on 0 (well-supported >= 55%!)
+    // 3: 2x6 bridge sitting 33% on 0 and 67% on 1
+    const boxes: WorldBox[] = [
+      makeBox(0, 4, 0, 80, 8, 120),
+      makeBox(80, 4, 0, 80, 8, 120),
+      makeBox(-20, 20, 0, 40, 24, 80),
+      makeBox(60, 12, 0, 120, 8, 40),
+    ];
+    const roles = ['structural', 'structural', 'structural', 'structural'];
+    const cladding = [false, false, false, false];
+    const adj: number[][] = [
+      [2, 3],
+      [3],
+      [0],
+      [0, 1],
+    ];
+    const belowMap: number[][] = [[], [], [0], [0, 1]];
+    const remaining = new Set<number>([0, 1, 2, 3]);
+
+    const partners = findCoPlanarFloorFoundation(0, remaining, boxes, adj, roles, cladding, belowMap);
+    expect(partners.size).toBe(0);
+  });
+
+  it('falls back to at most 2 co-planar partners (3 pieces total) under a single bridge only when no 2-piece pair reaches 55% support', () => {
+    // Four 1x6 strips (25% each) underneath a single 4x6 bridge:
+    // anchor (0) + 1 partner = 50% < 55%, so fallback picks 2 partners (75% >= 55%, 3 pieces total)
+    const boxes: WorldBox[] = [
+      makeBox(0, 4, 10, 120, 8, 20),  // 0: anchor (z=0..20)
+      makeBox(0, 4, 30, 120, 8, 20),  // 1: strip (z=20..40, edge-adjacent to 0)
+      makeBox(0, 4, 50, 120, 8, 20),  // 2: strip (z=40..60)
+      makeBox(0, 4, 70, 120, 8, 20),  // 3: strip (z=60..80)
+      makeBox(0, 12, 40, 120, 8, 80), // 4: single 4x6 bridge spanning all 4 strips
+    ];
+    const roles = ['structural', 'structural', 'structural', 'structural', 'structural'];
+    const cladding = [false, false, false, false, false];
+    const adj: number[][] = [
+      [4],
+      [4],
+      [4],
+      [4],
+      [0, 1, 2, 3],
+    ];
+    const belowMap: number[][] = [[], [], [], [], [0, 1, 2, 3]];
+    const remaining = new Set<number>([0, 1, 2, 3, 4]);
+
+    const partners = findCoPlanarFloorFoundation(0, remaining, boxes, adj, roles, cladding, belowMap);
+    expect(partners.size).toBe(2);
+    expect(partners.has(1)).toBe(true);
   });
 
   it('ignores non-coplanar suspended parts in findCoPlanarFloorFoundation and never flags intentional cantilevers', () => {

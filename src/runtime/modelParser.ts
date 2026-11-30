@@ -31,6 +31,7 @@ import {
   createGroundedPrereqChecker,
   expandBoundsWithBox,
   findCameraOccludedBackSideParts,
+  findComponentBridgingCandidates,
   findCoPlanarFloorFoundation,
   findOverhangSupportPartners,
   hasAvoidableOverhang,
@@ -1315,7 +1316,8 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
           }
         }
         const refBounds = builtBounds || subModelBounds;
-        frontier.sort((a: any, b: any) => compareFrontierCandidates(subDescriptors[a], subDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet));
+        const bridgingCandidatesSet = findComponentBridgingCandidates(frontier, placedBeforeStep, adj);
+        frontier.sort((a: any, b: any) => compareFrontierCandidates(subDescriptors[a], subDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet, undefined, bridgingCandidatesSet));
       }
       const anchor = frontier[0];
       const anchorY = layerY[anchor];
@@ -1329,7 +1331,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
         Boolean(overhangSupportPartners && overhangSupportPartners.size > 0)
       );
       const coPlanarFloorPartners = placedBeforeStep.size === 0
-        ? findCoPlanarFloorFoundation(anchor, deckRem, boxes, adj, roles, claddingFlags, belowMap)
+        ? findCoPlanarFloorFoundation(anchor, deckRem, boxes, adj, roles, claddingFlags, belowMap, isDeckExcluded)
         : undefined;
       const stepIdx = selectDynamicStepIndices({
         anchor,
@@ -1806,7 +1808,8 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
       const frontierOccludedSet = builtBoxes.length >= 3
         ? findCameraOccludedBackSideParts(frontier, boxes, builtBoxes, activeCam)
         : undefined;
-      frontier.sort((a: any, b: any) => compareFrontierCandidates(subDescriptors[a], subDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet, frontierOccludedSet));
+      const bridgingCandidatesSet = findComponentBridgingCandidates(frontier, placedBeforeStep, adj);
+      frontier.sort((a: any, b: any) => compareFrontierCandidates(subDescriptors[a], subDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet, frontierOccludedSet, bridgingCandidatesSet));
     }
     const anchor = frontier[0];
     const dupInfo = localPartToDup.get(anchor);
@@ -2002,7 +2005,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
       Boolean(overhangSupportPartners && overhangSupportPartners.size > 0)
     );
     const coPlanarFloorPartners = placedBeforeStep.size === 0
-      ? findCoPlanarFloorFoundation(anchor, remaining, boxes, adj, roles, claddingFlags, belowMap)
+      ? findCoPlanarFloorFoundation(anchor, remaining, boxes, adj, roles, claddingFlags, belowMap, isSubExcluded)
       : undefined;
     const stepLayerIndices = builtBoxes.length >= 3
       ? Array.from<any>(remaining).filter((i: any) => Math.abs(layerY[i] - anchorY) <= 24.5)
@@ -3252,7 +3255,8 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         const frontierOccludedSet = builtBoxes.length >= 3
           ? findCameraOccludedBackSideParts(frontier, boxes, builtBoxes, activeCam)
           : undefined;
-        frontier.sort((a: any, b: any) => compareFrontierCandidates(scopeDescriptors[a], scopeDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet, frontierOccludedSet));
+        const bridgingCandidatesSet = findComponentBridgingCandidates(frontier, placedBeforeStep, adj);
+        frontier.sort((a: any, b: any) => compareFrontierCandidates(scopeDescriptors[a], scopeDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet, frontierOccludedSet, bridgingCandidatesSet));
       }
 
       const anchor = frontier[0];
@@ -3351,7 +3355,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         Boolean(overhangSupportPartners && overhangSupportPartners.size > 0)
       );
       const coPlanarFloorPartners = placedBeforeStep.size === 0
-        ? findCoPlanarFloorFoundation(anchor, remaining, boxes, adj, roles, claddingFlags, belowMap)
+        ? findCoPlanarFloorFoundation(anchor, remaining, boxes, adj, roles, claddingFlags, belowMap, isScopeExcluded)
         : undefined;
       const stepLayerIndices = builtBoxes.length >= 3
         ? Array.from<any>(remaining).filter((i: any) => Math.abs(layerY[i] - anchorY) <= 24.5)
@@ -4843,7 +4847,8 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         const frontierOccludedSet = builtBoxes.length >= 3
           ? findCameraOccludedBackSideParts(frontier, secBoxes, builtBoxes, activeCam)
           : undefined;
-        frontier.sort((a: any, b: any) => compareFrontierCandidates(secDescriptors[a], secDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet, frontierOccludedSet));
+        const bridgingCandidatesSet = findComponentBridgingCandidates(frontier, placed, secAdj);
+        frontier.sort((a: any, b: any) => compareFrontierCandidates(secDescriptors[a], secDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet, frontierOccludedSet, bridgingCandidatesSet));
       }
 
       const anchor = frontier[0];
@@ -5026,7 +5031,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         Boolean(overhangSupportPartners && overhangSupportPartners.size > 0)
       );
       const coPlanarFloorPartners = placedBeforeStep.size === 0
-        ? findCoPlanarFloorFoundation(anchor, remaining, secBoxes, secAdj, roles, claddingFlags, belowMap)
+        ? findCoPlanarFloorFoundation(anchor, remaining, secBoxes, secAdj, roles, claddingFlags, belowMap, isSecExcluded)
         : undefined;
       const stepLayerIndices = builtBoxes.length >= 3
         ? Array.from<any>(remaining).filter((i: any) => Math.abs(secLayerY[i] - anchorY) <= 24.5)
