@@ -11,6 +11,8 @@ import {
   STEP_BOTTOM_ELEVATION,
   STEP_TOP_ELEVATION,
   clampStepCameraPan,
+  computeSnappedPartDepthDelta,
+  computeSnappedPartDragDelta,
   normalizeAzimuthDeg,
   snapCameraAngles,
   snapPartOffsetLdu,
@@ -790,6 +792,51 @@ function bindStepPageInteractions(page: any) {
       let dragRaf = 0;
       let wheelCommitTimer = 0;
       let partsDirty = false;
+      let partDragStartOffsets = new Map<string, { x: number; y: number; z: number; tilt: number; arrow: boolean }>();
+      let primaryDragStartOffset: { x: number; y: number; z: number; tilt: number; arrow: boolean } | null = null;
+      let rawTwoFingerDepthLdu = 0;
+      let rawTwoFingerTiltDeg = 0;
+
+      const snapshotPartDragStarts = () => {
+        partDragStartOffsets = new Map();
+        primaryDragStartOffset = null;
+        const curOv = state.overrides[info.step.id] || {};
+        const baseDefOffs = getBaseDefaultPartOffsets(info.step);
+        const po = curOv.partOffsets || {};
+        for (const id of state.selectedPartIds) {
+          const cur = po[id] || baseDefOffs?.[id] || { x: 0, y: 0, z: 0, tilt: 0, arrow: true };
+          const copy = {
+            x: cur.x || 0,
+            y: cur.y || 0,
+            z: cur.z || 0,
+            tilt: cur.tilt || 0,
+            arrow: cur.arrow !== false,
+          };
+          partDragStartOffsets.set(id, copy);
+          if (!primaryDragStartOffset) primaryDragStartOffset = copy;
+        }
+        rawTwoFingerDepthLdu = 0;
+        rawTwoFingerTiltDeg = 0;
+      };
+
+      const applyPartOffsetsFromStart = (dx: number, dy: number, dz: number, dTiltDeg: number) => {
+        const curOv = state.overrides[info.step.id] || {};
+        const po = { ...(curOv.partOffsets || {}) };
+        for (const id of state.selectedPartIds) {
+          const base = partDragStartOffsets.get(id) || { x: 0, y: 0, z: 0, tilt: 0, arrow: true };
+          po[id] = {
+            x: base.x + dx,
+            y: base.y + dy,
+            z: base.z + dz,
+            tilt: base.tilt + dTiltDeg,
+            arrow: base.arrow,
+          };
+        }
+        const nextOv = { ...curOv, partOffsets: po };
+        state.overrides[info.step.id] = nextOv;
+        info.ov = nextOv;
+        partsDirty = true;
+      };
 
       const persistStepCameraState = () => {
         const nextSide = el < 0 ? 'bottom' : 'top';
@@ -895,12 +942,14 @@ function bindStepPageInteractions(page: any) {
             pushedUndo = false;
             startX = lx = e.clientX;
             startY = ly = e.clientY;
+            snapshotPartDragStarts();
           } else if (activePointers.size === 2) {
             gestureMode = 'part-two-finger';
             const pts = Array.from(activePointers.values());
             lastMidX = (pts[0].x + pts[1].x) * 0.5;
             lastMidY = (pts[0].y + pts[1].y) * 0.5;
             lastTwoAngle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+            snapshotPartDragStarts();
           }
           return;
         }
@@ -932,6 +981,7 @@ function bindStepPageInteractions(page: any) {
         if (isLivePartsManipulation) {
           const { right, up, forward } = computeCameraBasis(az, el);
           const lduPerPx = getLduPerCssPx();
+          const snapEnabled = state.cameraSnapEnabled !== false;
           if (gestureMode === 'part-two-finger' && activePointers.size >= 2) {
             const pts = Array.from(activePointers.values());
             const midX = (pts[0].x + pts[1].x) * 0.5;
@@ -946,32 +996,47 @@ function bindStepPageInteractions(page: any) {
             lastTwoAngle = angle;
             if (!pushedUndo) { pushUndo(); pushedUndo = true; }
             moved = true;
-            const depthDelta = -dyMid * lduPerPx;
-            const tiltDeltaDeg = (dAngle * 180) / Math.PI;
-            applyPartDelta(forward[0] * depthDelta, forward[1] * depthDelta, forward[2] * depthDelta, tiltDeltaDeg);
+            rawTwoFingerDepthLdu += -dyMid * lduPerPx;
+            rawTwoFingerTiltDeg += (dAngle * 180) / Math.PI;
+            const depthRes = computeSnappedPartDepthDelta({
+              depthLdu: rawTwoFingerDepthLdu,
+              forward,
+              snapEnabled,
+              baseOffset: primaryDragStartOffset,
+            });
+            const baseTilt = primaryDragStartOffset?.tilt || 0;
+            const tiltDelta = snapEnabled
+              ? snapPartTiltDeg(baseTilt + rawTwoFingerTiltDeg, 15) - baseTilt
+              : rawTwoFingerTiltDeg;
+            applyPartOffsetsFromStart(depthRes.dx, depthRes.dy, depthRes.dz, tiltDelta);
             scheduleDraw(true);
             return;
           }
           if (activePointers.size !== 1) return;
-          const dx = e.clientX - lx;
-          const dy = e.clientY - ly;
           lx = e.clientX;
           ly = e.clientY;
           if (!moved && Math.hypot(e.clientX - startX, e.clientY - startY) < 3) return;
           if (!pushedUndo) { pushUndo(); pushedUndo = true; }
           moved = true;
           if (gestureMode === 'part-depth') {
-            const depthDelta = -dy * lduPerPx;
-            applyPartDelta(forward[0] * depthDelta, forward[1] * depthDelta, forward[2] * depthDelta, 0);
+            const depthRes = computeSnappedPartDepthDelta({
+              depthLdu: -(e.clientY - startY) * lduPerPx,
+              forward,
+              snapEnabled,
+              baseOffset: primaryDragStartOffset,
+            });
+            applyPartOffsetsFromStart(depthRes.dx, depthRes.dy, depthRes.dz, 0);
           } else {
-            const rScale = dx * lduPerPx;
-            const uScale = -dy * lduPerPx;
-            applyPartDelta(
-              right[0] * rScale + up[0] * uScale,
-              right[1] * rScale + up[1] * uScale,
-              right[2] * rScale + up[2] * uScale,
-              0,
-            );
+            const dragRes = computeSnappedPartDragDelta({
+              totalDx: e.clientX - startX,
+              totalDy: e.clientY - startY,
+              lduPerPx,
+              right,
+              up,
+              snapEnabled,
+              baseOffset: primaryDragStartOffset,
+            });
+            applyPartOffsetsFromStart(dragRes.dx, dragRes.dy, dragRes.dz, 0);
           }
           scheduleDraw(true);
           return;
@@ -1095,8 +1160,9 @@ function bindStepPageInteractions(page: any) {
         } else if (activePointers.size === 1) {
           const pt = Array.from(activePointers.values())[0];
           gestureMode = isLivePartsManipulation ? 'part-move' : 'orbit';
-          lx = pt.x;
-          ly = pt.y;
+          startX = lx = pt.x;
+          startY = ly = pt.y;
+          if (isLivePartsManipulation) snapshotPartDragStarts();
           rawAz = az;
           rawEl = el;
         }

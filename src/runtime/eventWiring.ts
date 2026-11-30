@@ -5017,7 +5017,12 @@ function openCoverImagePicker(slot = 'bg') {
       state.designerNoteMeta = normalizeDesignerNoteMeta(state.designerNoteMeta);
       state.designerNoteMeta.imageSrc = r.result;
     }
+    overviewThumbCache.bumpEpoch();
     renderAll();
+    const pageEditModal = document.getElementById('pageEditDialogModal');
+    if (pageEditModal && !pageEditModal.classList.contains('hidden')) {
+      openPageEditDialog(state.pages[state.pageIdx]);
+    }
   };
   r.readAsDataURL(f);
 };

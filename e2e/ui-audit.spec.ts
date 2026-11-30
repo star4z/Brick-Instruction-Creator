@@ -356,10 +356,24 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       hasModel: true,
     });
 
-    // Bottom mode pill is removed; top contextual bar has ? Help and ⋯ More Options
+    // Bottom mode pill is removed; top contextual bar has ? Help and ⋯ More Options matching top bar height
     await expect(page.locator('#modePill')).toHaveCount(0);
     await expect(page.locator('#btnNavHelp')).toBeVisible();
     await expect(page.locator('#btnContextMenu')).toBeVisible();
+    const btnHeights = await page.evaluate(() => {
+      const h = (sel: string) => Math.round(document.querySelector(sel)?.getBoundingClientRect().height || 0);
+      return {
+        menu: h('#btnOpenMenu'),
+        style: h('#btnStylePop'),
+        exp: h('#btnHeaderExport'),
+        help: h('#btnNavHelp'),
+        more: h('#btnContextMenu'),
+        dock: h('#bottomDock nav'),
+      };
+    });
+    expect(btnHeights.help).toBe(btnHeights.menu);
+    expect(btnHeights.more).toBe(btnHeights.menu);
+    expect(btnHeights.dock).toBe(btnHeights.menu);
 
     // Open Navigation Help (?) dialog and audit on desktop & mobile
     await page.locator('#btnNavHelp').click();
@@ -384,11 +398,28 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
 
     await page.locator('#btnContextMenu').click();
     await expect(page.locator('#contextOverflowMenu')).toBeVisible();
+    await expect(page.locator('#contextOverflowMenu #menuHeroCamBtn')).toHaveCount(0);
     await page.locator('#menuEditPageBtn').click();
     await expect(page.locator('#pageEditDialogModal')).toBeVisible();
+    // Selecting a Creator Logo keeps the Page Editor open and renders an inline preview
+    const tinyPng = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+      'base64',
+    );
+    await page.locator('#covCreatorLogoBtn').click();
+    await expect(page.locator('#pageEditDialogModal')).toBeVisible();
+    await page.locator('#coverImageInput').setInputFiles({
+      name: 'creator-logo.png',
+      mimeType: 'image/png',
+      buffer: tinyPng,
+    });
+    await expect(page.locator('#pageEditDialogModal')).toBeVisible();
+    await expect(page.locator('#pageEditDialogBody [data-page-image-previews="true"] img')).toHaveCount(1);
     await auditSurface(page, `${testInfo.project.name}: Edit Cover Page Modal`, {
       activeContainerSelector: '#pageEditDialogModal',
     });
+    await page.locator('#covCreatorLogoClr').click();
+    await expect(page.locator('#pageEditDialogBody [data-page-image-previews="true"]')).toHaveCount(0);
     await page.locator('#pageEditDialogDone').click();
     await expect(page.locator('#pageEditDialogModal')).toBeHidden();
 
@@ -417,6 +448,8 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       await expect(page.locator('#contextOverflowMenu')).toBeVisible();
       await expect(page.locator('#contextOverflowMenu #actNewBefore')).toBeVisible();
       await expect(page.locator('#contextOverflowMenu #btnToggleArrow')).toBeVisible();
+      await expect(page.locator('#contextOverflowMenu .nudge-btn')).toHaveCount(0);
+      await expect(page.locator('#contextOverflowMenu .tilt-btn')).toHaveCount(0);
       await expect(page.locator('#contextOverflowMenu #menuCamTop')).toHaveCount(0);
       await auditSurface(page, `${testInfo.project.name}: Part Selected Overflow Menu`, {
         activeContainerSelector: '#contextOverflowMenu',
@@ -1804,16 +1837,16 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
 
     const modal = page.locator('#confirmActionModal');
     const title = page.locator('#confirmActionTitle');
-    const detail = page.locator('#confirmActionDetail');
+    const message = page.locator('#confirmActionMessage');
 
-    // 1. Front Cover BIW editor link -> shows confirmation dialog; Cancel does not open link
+    // 1. Front Cover BIW editor link -> shows calm confirmation dialog; Cancel does not open link
     const frontCoverLink = page.locator('#pageFrame a[data-cover-link="true"]');
     await expect(frontCoverLink).toBeVisible();
     await frontCoverLink.click();
     await expect(modal).toBeVisible();
-    await expect(title).toContainText('Brick Instruction Works');
-    await expect(detail).toContainText('star4z.github.io/Brick-Instruction-Creator');
-    await expect(page.locator('#confirmActionConfirm')).toHaveText('Open Link');
+    await expect(title).toContainText('Open Brick Instruction Works in new tab?');
+    await expect(message).toContainText('star4z.github.io/Brick-Instruction-Creator');
+    await expect(page.locator('#confirmActionConfirm')).toHaveText('Confirm');
     await auditSurface(page, `${testInfo.project.name}: Document Link Confirm Modal`, {
       activeContainerSelector: '#confirmActionModal',
     });
@@ -1857,8 +1890,8 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     });
     await page.locator('#testGenericDocLink').click();
     await expect(modal).toBeVisible();
-    await expect(title).toHaveText('Open "Build Notes"?');
-    await expect(detail).toHaveText('https://example.com/build-notes');
+    await expect(title).toHaveText('Open Build Notes in new tab?');
+    await expect(message).toHaveText('https://example.com/build-notes');
     await page.locator('#confirmActionConfirm').click();
     await expect(modal).toBeHidden();
 

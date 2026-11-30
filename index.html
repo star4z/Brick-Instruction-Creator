@@ -378,11 +378,11 @@
         <div id="selectionControls" class="hidden pointer-events-auto flex items-center gap-1.5 flex-wrap min-w-0 max-w-[calc(100%-96px)]"></div>
         <div class="flex-1 min-w-0"></div>
         <div class="relative pointer-events-auto flex items-center gap-1.5 shrink-0">
-          <button id="btnNavHelp" type="button" title="Navigation & Controls Help" aria-label="Navigation help" class="studio-pill h-9 w-9 sm:w-auto sm:px-3 rounded-full hover:bg-[var(--surface-hover)] flex items-center justify-center gap-1.5 text-xs font-semibold text-[var(--foreground)] transition-colors cursor-pointer">
+          <button id="btnNavHelp" type="button" title="Navigation & Controls Help" aria-label="Navigation help" class="studio-pill h-10 w-10 sm:w-auto sm:px-3.5 rounded-full hover:bg-[var(--surface-hover)] flex items-center justify-center gap-1.5 text-xs font-semibold text-[var(--foreground)] transition-colors cursor-pointer">
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
             <span class="hidden sm:inline">Help</span>
           </button>
-          <button id="btnContextMenu" type="button" title="More page & step options" aria-label="More options" aria-haspopup="menu" aria-expanded="false" class="studio-pill h-9 w-9 rounded-full hover:bg-[var(--surface-hover)] flex items-center justify-center text-[var(--foreground)] transition-colors cursor-pointer">
+          <button id="btnContextMenu" type="button" title="More page & step options" aria-label="More options" aria-haspopup="menu" aria-expanded="false" class="studio-pill h-10 w-10 rounded-full hover:bg-[var(--surface-hover)] flex items-center justify-center text-[var(--foreground)] transition-colors cursor-pointer">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
             </svg>
@@ -410,7 +410,7 @@
       <!-- ================================================================ -->
       <div id="bottomDock" role="region" aria-label="Manual navigation" class="no-print hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-2 max-w-[calc(100%-24px)]">
         <!-- Page & Desktop Zoom Pill -->
-        <nav aria-label="Page navigation" class="studio-pill w-[min(calc(100vw-24px),420px)] md:w-[min(calc(100vw-24px),492px)] max-w-full min-w-0 px-1.5 py-1 rounded-full flex items-center gap-1 text-xs font-semibold">
+        <nav aria-label="Page navigation" class="studio-pill h-10 w-[min(calc(100vw-24px),420px)] md:w-[min(calc(100vw-24px),492px)] max-w-full min-w-0 px-1 rounded-full flex items-center gap-1 text-xs font-semibold">
           <button id="firstPage" type="button" title="First Page" aria-label="First Page" class="h-8 w-8 rounded-full enabled:hover:bg-[var(--surface-hover)] text-[var(--foreground)] flex items-center justify-center disabled:opacity-35 transition-colors shrink-0 cursor-pointer disabled:cursor-default">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 18-6-6 6-6"/><path d="M7 6v12"/></svg>
           </button>
@@ -3394,7 +3394,7 @@
           </div>
           <div class="min-w-0 flex-1 space-y-1.5">
             <h2 id="confirmActionTitle" class="text-sm font-bold leading-snug text-[var(--foreground)]">Are you sure?</h2>
-            <p id="confirmActionMessage" class="text-xs text-[var(--muted-foreground)] leading-relaxed"></p>
+            <p id="confirmActionMessage" class="text-xs text-[var(--muted-foreground)] leading-relaxed [overflow-wrap:anywhere]"></p>
             <p id="confirmActionDetail" class="hidden text-xs font-medium text-[var(--foreground)] leading-relaxed pt-1 [overflow-wrap:anywhere]"></p>
           </div>
         </div>

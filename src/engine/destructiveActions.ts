@@ -965,19 +965,19 @@ export function getDocumentLinkConfirmDialog(input: {
     .trim()
     .replace(/^open\s+/i, '')
     .trim();
-  if (cleanLabel.length > 60) {
-    cleanLabel = `${cleanLabel.slice(0, 59).trimEnd()}…`;
+  if (cleanLabel.length > 48) {
+    cleanLabel = `${cleanLabel.slice(0, 47).trimEnd()}…`;
   }
 
   const opensInNewTab = input.opensInNewTab !== false;
+  const title = cleanLabel
+    ? (opensInNewTab ? `Open ${cleanLabel} in new tab?` : `Open ${cleanLabel}?`)
+    : (opensInNewTab ? 'Open link in new tab?' : 'Open link?');
   return {
-    tone: 'warning',
-    title: cleanLabel ? `Open "${cleanLabel}"?` : 'Open link?',
-    message: opensInNewTab
-      ? 'Are you sure you want to open this link from the document? It will open in a new tab.'
-      : 'Are you sure you want to leave the editor and open this link?',
-    detail: href,
-    confirmLabel: 'Open Link',
+    tone: 'neutral',
+    title,
+    message: href,
+    confirmLabel: 'Confirm',
     cancelLabel: 'Cancel',
   };
 }

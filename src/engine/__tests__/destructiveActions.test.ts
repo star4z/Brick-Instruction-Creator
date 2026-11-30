@@ -659,7 +659,7 @@ describe('destructiveActions engine', () => {
       expect(multi?.cancelLabel).toBe('Cancel');
     });
 
-    it('Document link confirmation dialog prompts with warning tone for navigable URLs and ignores non-navigable hrefs', () => {
+    it('Document link confirmation dialog prompts with calm neutral tone for navigable URLs and ignores non-navigable hrefs', () => {
       expect(getDocumentLinkConfirmDialog({ href: '' })).toBeNull();
       expect(getDocumentLinkConfirmDialog({ href: '   ' })).toBeNull();
       expect(getDocumentLinkConfirmDialog({ href: '#section-1' })).toBeNull();
@@ -671,12 +671,11 @@ describe('destructiveActions engine', () => {
         opensInNewTab: true,
       });
       expect(coverSpec).not.toBeNull();
-      expect(coverSpec?.tone).toBe('warning');
-      expect(coverSpec?.title).toBe('Open "Brick Instruction Works"?');
-      expect(coverSpec?.message).toContain('Are you sure');
-      expect(coverSpec?.message).toContain('new tab');
-      expect(coverSpec?.detail).toBe('https://star4z.github.io/Brick-Instruction-Creator/');
-      expect(coverSpec?.confirmLabel).toBe('Open Link');
+      expect(coverSpec?.tone).toBe('neutral');
+      expect(coverSpec?.title).toBe('Open Brick Instruction Works in new tab?');
+      expect(coverSpec?.message).toBe('https://star4z.github.io/Brick-Instruction-Creator/');
+      expect(coverSpec?.detail).toBeUndefined();
+      expect(coverSpec?.confirmLabel).toBe('Confirm');
       expect(coverSpec?.cancelLabel).toBe('Cancel');
 
       const sameTabSpec = getDocumentLinkConfirmDialog({
@@ -684,9 +683,9 @@ describe('destructiveActions engine', () => {
         label: '',
         opensInNewTab: false,
       });
+      expect(sameTabSpec?.tone).toBe('neutral');
       expect(sameTabSpec?.title).toBe('Open link?');
-      expect(sameTabSpec?.message).toContain('leave the editor');
-      expect(sameTabSpec?.detail).toBe('https://example.com/manual');
+      expect(sameTabSpec?.message).toBe('https://example.com/manual');
 
       const longLabelSpec = getDocumentLinkConfirmDialog({
         href: 'https://example.com/long',

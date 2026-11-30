@@ -17,7 +17,7 @@ export const HERO_BOTTOM_ELEVATION = -24;
 export const MAX_STEP_CAMERA_PAN = 1.5;
 
 export const CAMERA_SNAP_TOOLTIP =
-  'On release, snap to the nearest Top/Bottom perspective and standard 90° isometric rotation (or stud/15° increments for parts)';
+  'Snap camera to standard 90° views on release, and snap parts to world axes, studs (20 LDU), and 15° tilt while dragging';
 
 export interface CameraSnapOptions {
   enabled?: boolean;
@@ -130,6 +130,142 @@ export function snapPartTiltDeg(deg: number, stepDeg = 15): number {
   if (!Number.isFinite(deg)) return 0;
   const snapped = Math.round(deg / stepDeg) * stepDeg;
   return snapped === 0 ? 0 : snapped;
+}
+
+export type PartSnapAxis = 'x' | 'y' | 'z' | 'free';
+
+export interface SnappedPartDelta {
+  dx: number;
+  dy: number;
+  dz: number;
+  axis: PartSnapAxis;
+}
+
+/**
+ * Computes a world-space part translation delta for a 2D screen drag.
+ * When `snapEnabled` is true, locks movement to the visible world cardinal axis
+ * (X, Y, or Z) best aligned with the drag direction and snaps the target offset
+ * to `stepLdu` (default 20 LDU = 1 stud) live during the drag.
+ */
+export function computeSnappedPartDragDelta(params: {
+  totalDx: number;
+  totalDy: number;
+  lduPerPx: number;
+  right: readonly [number, number, number];
+  up: readonly [number, number, number];
+  snapEnabled?: boolean;
+  stepLdu?: number;
+  baseOffset?: { x: number; y: number; z: number } | null;
+}): SnappedPartDelta {
+  const { totalDx, totalDy, lduPerPx, right, up } = params;
+  const rScale = totalDx * lduPerPx;
+  const uScale = -totalDy * lduPerPx;
+
+  if (params.snapEnabled === false) {
+    return {
+      dx: right[0] * rScale + up[0] * uScale,
+      dy: right[1] * rScale + up[1] * uScale,
+      dz: right[2] * rScale + up[2] * uScale,
+      axis: 'free',
+    };
+  }
+
+  const mag = Math.hypot(rScale, uScale);
+  if (mag < 1e-6) {
+    return { dx: 0, dy: 0, dz: 0, axis: 'free' };
+  }
+
+  const stepLdu = params.stepLdu ?? 20;
+  const axes: ReadonlyArray<{ axis: 'x' | 'y' | 'z'; px: number; py: number; base: number }> = [
+    { axis: 'x', px: right[0], py: up[0], base: params.baseOffset?.x ?? 0 },
+    { axis: 'y', px: right[1], py: up[1], base: params.baseOffset?.y ?? 0 },
+    { axis: 'z', px: right[2], py: up[2], base: params.baseOffset?.z ?? 0 },
+  ];
+
+  let best: { axis: 'x' | 'y' | 'z'; px: number; py: number; len: number; base: number } | null = null;
+  let bestAlign = -1;
+  for (const cand of axes) {
+    const len = Math.hypot(cand.px, cand.py);
+    if (len < 0.15) continue;
+    const align = Math.abs((rScale * cand.px + uScale * cand.py) / (mag * len));
+    if (align > bestAlign) {
+      bestAlign = align;
+      best = { ...cand, len };
+    }
+  }
+
+  if (!best) {
+    const rawX = right[0] * rScale + up[0] * uScale;
+    const rawY = right[1] * rScale + up[1] * uScale;
+    const rawZ = right[2] * rScale + up[2] * uScale;
+    const bx = params.baseOffset?.x ?? 0;
+    const by = params.baseOffset?.y ?? 0;
+    const bz = params.baseOffset?.z ?? 0;
+    return {
+      dx: snapPartOffsetLdu(bx + rawX, stepLdu) - bx,
+      dy: snapPartOffsetLdu(by + rawY, stepLdu) - by,
+      dz: snapPartOffsetLdu(bz + rawZ, stepLdu) - bz,
+      axis: 'free',
+    };
+  }
+
+  const rawAxisLdu = (rScale * best.px + uScale * best.py) / (best.len * best.len);
+  const snappedDelta = snapPartOffsetLdu(best.base + rawAxisLdu, stepLdu) - best.base;
+  return {
+    dx: best.axis === 'x' ? snappedDelta : 0,
+    dy: best.axis === 'y' ? snappedDelta : 0,
+    dz: best.axis === 'z' ? snappedDelta : 0,
+    axis: best.axis,
+  };
+}
+
+/**
+ * Computes a world-space part translation delta for depth dragging along camera `forward`.
+ * When `snapEnabled` is true, locks to the world axis most aligned with `forward`
+ * and snaps to `stepLdu` (default 20 LDU = 1 stud).
+ */
+export function computeSnappedPartDepthDelta(params: {
+  depthLdu: number;
+  forward: readonly [number, number, number];
+  snapEnabled?: boolean;
+  stepLdu?: number;
+  baseOffset?: { x: number; y: number; z: number } | null;
+}): SnappedPartDelta {
+  const { depthLdu, forward } = params;
+  if (params.snapEnabled === false) {
+    return {
+      dx: forward[0] * depthLdu,
+      dy: forward[1] * depthLdu,
+      dz: forward[2] * depthLdu,
+      axis: 'free',
+    };
+  }
+  if (Math.abs(depthLdu) < 1e-6) {
+    return { dx: 0, dy: 0, dz: 0, axis: 'free' };
+  }
+
+  const stepLdu = params.stepLdu ?? 20;
+  const axes: ReadonlyArray<{ axis: 'x' | 'y' | 'z'; comp: number; base: number }> = [
+    { axis: 'x', comp: forward[0], base: params.baseOffset?.x ?? 0 },
+    { axis: 'y', comp: forward[1], base: params.baseOffset?.y ?? 0 },
+    { axis: 'z', comp: forward[2], base: params.baseOffset?.z ?? 0 },
+  ];
+
+  let best = axes[0];
+  for (const cand of axes) {
+    if (Math.abs(cand.comp) > Math.abs(best.comp)) best = cand;
+  }
+
+  const sign = best.comp < 0 ? -1 : 1;
+  const denom = Math.max(0.35, Math.abs(best.comp));
+  const rawAxisLdu = (depthLdu * sign) / denom;
+  const snappedDelta = snapPartOffsetLdu(best.base + rawAxisLdu, stepLdu) - best.base;
+  return {
+    dx: best.axis === 'x' ? snappedDelta : 0,
+    dy: best.axis === 'y' ? snappedDelta : 0,
+    dz: best.axis === 'z' ? snappedDelta : 0,
+    axis: best.axis,
+  };
 }
 
 /** Clamps normalized 3D step camera pan offset into [-MAX_STEP_CAMERA_PAN, MAX_STEP_CAMERA_PAN]. */

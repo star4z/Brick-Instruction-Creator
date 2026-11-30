@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   clampOrbitElevation,
   clampStepCameraPan,
+  computeSnappedPartDepthDelta,
+  computeSnappedPartDragDelta,
   hasCustomStepCameraPan,
   normalizeAzimuthDeg,
   shortestAngleDeltaDeg,
@@ -9,6 +11,7 @@ import {
   snapPartOffsetLdu,
   snapPartTiltDeg,
 } from '../cameraSnap';
+import { computeCameraBasis } from '../../cover/coverLayout';
 
 describe('cameraSnap', () => {
   it('normalizes azimuth angles into [0, 360)', () => {
@@ -86,6 +89,62 @@ describe('cameraSnap', () => {
     expect(snapPartTiltDeg(22)).toBe(15);
     expect(snapPartTiltDeg(-38)).toBe(-45);
     expect(snapPartTiltDeg(4)).toBe(0);
+  });
+
+  it('snaps part dragging cleanly to world Y/X/Z axes and 1-stud increments in isometric views', () => {
+    const basis = computeCameraBasis(38, 30);
+    // Straight upward screen drag should snap purely along +Y (zero X/Z drift)
+    const liftUp = computeSnappedPartDragDelta({
+      totalDx: 4,
+      totalDy: -50,
+      lduPerPx: 1,
+      right: basis.right,
+      up: basis.up,
+      snapEnabled: true,
+    });
+    expect(liftUp.axis).toBe('y');
+    expect(liftUp.dx).toBe(0);
+    expect(liftUp.dz).toBe(0);
+    expect(liftUp.dy).toBeGreaterThan(0);
+    expect(liftUp.dy % 20).toBe(0);
+
+    // Dragging along the projected +X axis snaps purely along X in 20 LDU steps
+    const dragAlongX = computeSnappedPartDragDelta({
+      totalDx: basis.right[0] * 40,
+      totalDy: -basis.up[0] * 40,
+      lduPerPx: 1,
+      right: basis.right,
+      up: basis.up,
+      snapEnabled: true,
+    });
+    expect(dragAlongX.axis).toBe('x');
+    expect(dragAlongX.dy).toBe(0);
+    expect(dragAlongX.dz).toBe(0);
+    expect(dragAlongX.dx).toBe(40);
+
+    // Depth drag snaps to the dominant world axis along camera forward
+    const depthSnap = computeSnappedPartDepthDelta({
+      depthLdu: 35,
+      forward: basis.forward,
+      snapEnabled: true,
+    });
+    expect(['x', 'y', 'z']).toContain(depthSnap.axis);
+    expect(depthSnap.dx % 20).toBe(0);
+    expect(depthSnap.dy % 20).toBe(0);
+    expect(depthSnap.dz % 20).toBe(0);
+
+    // When snapping is disabled, drag moves freely in camera plane without axis lock
+    const freeDrag = computeSnappedPartDragDelta({
+      totalDx: 15,
+      totalDy: -25,
+      lduPerPx: 1,
+      right: basis.right,
+      up: basis.up,
+      snapEnabled: false,
+    });
+    expect(freeDrag.axis).toBe('free');
+    expect(Math.abs(freeDrag.dx)).toBeGreaterThan(0);
+    expect(Math.abs(freeDrag.dy)).toBeGreaterThan(0);
   });
 
   it('clamps and detects custom 3D step camera pan offsets', () => {
