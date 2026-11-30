@@ -24,7 +24,7 @@ import { computePageDividerLines, computePageSlotRects, resolveEffectiveStepBord
 import { computeStepPreviewPartSignature } from '../engine/overviewPreviews';
 import { computeBomCellTypography, computeBomTableColumns, computeBomTableTypography, getEnabledBomFields } from '../engine/partsList';
 import { computeProportionalPliLayout } from '../engine/pliProportional';
-import { getEditModeButtonLabel, getVisibleModeTabs, migratePageInsertsToSteps, resolveModeForPage } from '../engine/stepToolbar';
+import { migratePageInsertsToSteps, resolveModeForPage } from '../engine/stepToolbar';
 import { formatShortcutTooltip, getEffectiveShortcut } from '../engine/keyboardShortcuts';
 import { clampRenderDimensions, computeCoverHeroRenderSize, computeMinifigDiagramRenderSize, computeStepSlotRenderSize } from '../engine/stepRenderResolution';
 import { buildLiveStepRenderCacheKey, buildStaticPageSnapCacheKey, computePrewarmPageIndices } from '../engine/pageRenderCache';
@@ -79,7 +79,6 @@ export function createPageRenderer(deps: Record<string, any>) {
     getStudioPhotoEngine,
     getSubmodelThumb,
     hideStartupLoadingScreen,
-    isBomSetupModalOpen,
     isMacShortcutsPlatform,
     isOverviewModalOpen,
     pageRenderCache,
@@ -125,53 +124,12 @@ function getModelFileTypeLabel() {
 let suppressedBlankResetEvent: any = null;
 
 function isPanGestureEnabled() {
-  const page = state.pages[state.pageIdx];
-  return state.mode === 'pan' || getVisibleModeTabs(page?.kind).length === 0;
+  const kind = state.selectionKind || 'none';
+  return kind === 'none' || kind === 'parts' || kind === 'partsBox';
 }
 
-function syncModePillButtons(page: any) {
-  const visibleModes = getVisibleModeTabs(page?.kind);
-  const modePill: any = document.getElementById('modePill');
-  if (modePill) modePill.classList.toggle('hidden', visibleModes.length === 0);
-  const isBom = page?.kind === 'bom';
-  const bomModalOpen = isBom && isBomSetupModalOpen();
-  const editLabelEl: any = document.getElementById('modeEditLabel');
-  if (editLabelEl) editLabelEl.textContent = getEditModeButtonLabel(page?.kind);
-  const editIconDef: any = document.getElementById('modeEditIconDefault');
-  const editIconBom: any = document.getElementById('modeEditIconBom');
-  if (editIconDef) editIconDef.classList.toggle('hidden', isBom);
-  if (editIconBom) editIconBom.classList.toggle('hidden', !isBom);
-  document.querySelectorAll('.mode-btn').forEach((b: any) => {
-    const m = b.getAttribute('data-mode');
-    const visible = visibleModes.includes(m);
-    const active = visible && (isBom
-      ? (bomModalOpen ? m === 'page' : m === 'pan')
-      : m === state.mode);
-    b.className = `mode-btn ${visible ? 'flex' : 'hidden'} min-h-[34px] px-2.5 sm:px-3 py-1.5 rounded-full items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
-      active ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-hover)]'
-    }`;
-    const modeActionId = m === 'pan'
-      ? 'modePan'
-      : m === 'parts'
-        ? 'modeParts'
-        : (m === 'step' || m === 'camera')
-          ? 'modeStepCamera'
-          : m === 'page'
-            ? 'modePage'
-            : null;
-    if (modeActionId) {
-      const baseTitle = m === 'page'
-        ? getEditModeButtonLabel(page?.kind)
-        : m === 'camera'
-          ? 'Camera Mode'
-          : m === 'step'
-            ? 'Step Mode'
-            : m === 'parts'
-              ? 'Parts Mode'
-              : 'Pan Mode';
-      b.title = formatShortcutTooltip(baseTitle, getEffectiveShortcut(modeActionId, deps.getShortcutOverrides()), isMacShortcutsPlatform);
-    }
-  });
+function syncModePillButtons(_page: any) {
+  // Bottom mode pill removed in favor of direct tap-to-select navigation & top contextual bar.
 }
 
 function getRotationCueLabel(cue: any, wordless = Boolean(state.wordlessMode)) {
@@ -371,8 +329,8 @@ function getCachedLiveStepSnapshot(_ch: any, step: any, prev: any, cam: any, ov:
     offX: ov?.offX,
     offY: ov?.offY,
     offZ: ov?.offZ,
-    panX: opts?.panX,
-    panY: opts?.panY,
+    panX: (typeof opts?.panX === 'number' ? opts.panX : 0) + (typeof ov?.camPanX === 'number' ? ov.camPanX : 0),
+    panY: (typeof opts?.panY === 'number' ? opts.panY : 0) + (typeof ov?.camPanY === 'number' ? ov.camPanY : 0),
     partOffsets: opts?.partOffsets,
     selectedPartIds: opts?.selectedPartIds,
     minifigPrepId: step.minifigPrep?.id || step.hingePose?.id || null,
@@ -779,6 +737,7 @@ function renderAll(renderOpts: any = {}) {
   (document.getElementById('emptyState') as any).classList.toggle('hidden', hasModel || deps.getStartupLoadingActive());
   (document.getElementById('stageViewport') as any).classList.toggle('hidden', !hasModel);
   (document.getElementById('topRightPills') as any).classList.toggle('hidden', !hasModel);
+  (document.getElementById('selectionBar') as any)?.classList.toggle('hidden', !hasModel);
   (document.getElementById('bottomDock') as any).classList.toggle('hidden', !hasModel);
 
   const desktopNameEl: any = document.getElementById('desktopModelName');
@@ -1000,7 +959,7 @@ function renderAll(renderOpts: any = {}) {
       mode: 'screen',
       gpuMaxDim: getCoverHeroGpuMaxDim(),
     });
-    const isLiveHeroCamera = state.mode === 'camera';
+    const isLiveHeroCamera = state.selectionKind === 'hero';
     const snap = isLiveHeroCamera
       ? { mesh: getCoverHeroMesh(allParts, theme).mesh, w: heroSize.width, h: heroSize.height, canvas: null }
       : renderCoverHeroSnapshot(
@@ -1046,7 +1005,7 @@ function renderAll(renderOpts: any = {}) {
     frame.innerHTML = `
       <div class="relative w-full h-full overflow-hidden" style="${cm.bgSrc ? `background-image:url(${cm.bgSrc});background-size:cover;background-position:center;` : ''}">
         <!-- High-Quality Page-Filling Hero Render -->
-        <div class="absolute z-0 flex items-center justify-center ${isLiveHeroCamera ? 'pointer-events-auto' : 'pointer-events-none'}" style="left:${layout.heroRect.x}px;top:${layout.heroRect.y}px;width:${layout.heroRect.w}px;height:${layout.heroRect.h}px;">
+        <div data-hero-pick="true" class="absolute z-0 flex items-center justify-center pointer-events-auto ${isLiveHeroCamera ? '' : 'cursor-pointer'}" style="left:${layout.heroRect.x}px;top:${layout.heroRect.y}px;width:${layout.heroRect.w}px;height:${layout.heroRect.h}px;">
           ${isLiveHeroCamera
             ? `<canvas id="liveHeroCanvas" class="w-full h-full object-contain cursor-grab active:cursor-grabbing touch-none select-none"></canvas>`
             : `<span data-canvas-mount="cover_hero"></span>`}
@@ -1321,7 +1280,7 @@ function renderAll(renderOpts: any = {}) {
       mode: 'screen',
       gpuMaxDim: getCoverHeroGpuMaxDim(),
     });
-    const isLiveHeroCamera = state.mode === 'camera';
+    const isLiveHeroCamera = state.selectionKind === 'hero';
     const snap = isLiveHeroCamera
       ? { mesh: getCoverHeroMesh(allParts, theme).mesh, w: heroSize.width, h: heroSize.height, canvas: null }
       : renderCoverHeroSnapshot(allParts, cm.az, cm.el, cm.zoom, heroSize.width, heroSize.height, theme);
@@ -1353,7 +1312,7 @@ function renderAll(renderOpts: any = {}) {
           <h2 class="font-extrabold leading-tight" style="font-size:${typo.complete.titleFont}px">${escHtml(cm.title || 'Build Complete!')}</h2>
           ${cm.subtitle ? `<p style="color:${theme.muted};font-size:${typo.complete.subtitleFont}px;margin-top:${Math.round(typo.pt(2.5))}px">${escHtml(cm.subtitle)}</p>` : ''}
         </div>
-        <div class="relative z-10 flex-1 min-h-0 w-full overflow-hidden ${isLiveHeroCamera ? 'pointer-events-auto' : 'pointer-events-none'}" style="margin:${Math.round(typo.pt(8))}px 0;">
+        <div data-hero-pick="true" class="relative z-10 flex-1 min-h-0 w-full overflow-hidden pointer-events-auto ${isLiveHeroCamera ? '' : 'cursor-pointer'}" style="margin:${Math.round(typo.pt(8))}px 0;">
           ${isLiveHeroCamera
             ? `<canvas id="liveHeroCanvas" class="absolute inset-0 w-full h-full object-contain cursor-grab active:cursor-grabbing touch-none select-none"></canvas>`
             : `<span data-canvas-mount="complete_hero"></span>`}
@@ -1690,9 +1649,9 @@ function renderAll(renderOpts: any = {}) {
     const gridH = Math.max(120, dims.height - padPx * 2 - footerH - introEstH);
     const slotRects = computePageSlotRects(slots.length, pageSpec, dims.isLandscape, gridW, gridH, gapPx, page.autoGrid);
     const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
-    const isLiveStepCamera = state.mode === 'step' && state.stepSubTab === 'camera';
-    const isStepNotesMode = state.mode === 'step' && state.stepSubTab === 'notes';
-    const isPartsMode = state.mode === 'parts';
+    const isLiveStepCamera = state.selectionKind === 'step';
+    const isStepNotesMode = state.selectionKind === 'note';
+    const isPartsMode = state.selectionKind === 'parts';
     const isArrangeMode = false;
 
     // Warm small 420x420 PLI thumbnails before queuing multi-megapixel step renders so toDataURL
@@ -1971,11 +1930,12 @@ function renderAll(renderOpts: any = {}) {
             const pliPos = ov.pliPos || { x: 0, y: 0 };
             const calloutPos = ov.calloutPos || { x: 0, y: 0 };
             const calloutSel = isArrangeMode && state.selectedArrangeEl?.stepId === step.id && state.selectedArrangeEl?.kind === 'callout';
-            const pliSel = isArrangeMode && state.selectedArrangeEl?.stepId === step.id && state.selectedArrangeEl?.kind === 'pli';
+            const pliSel = state.selectionKind === 'partsBox' && isSelStep;
             const showSlotFrame = effectiveBorderStyle === 'boxes' && !(isOfficialMfStyle && slots.length === 1);
+            const isStepHighlighted = isSelStep && state.selectionKind === 'step';
             const slotBorderStyle = showSlotFrame
-              ? (isSelStep && state.mode !== 'pan' ? `2px solid ${theme.accent}` : `1px solid ${theme.pliBorder}`)
-              : (isSelStep && state.mode !== 'pan' && slots.length > 1 ? `1.5px dashed ${theme.accent}` : '1px solid transparent');
+              ? (isStepHighlighted ? `2px solid ${theme.accent}` : `1px solid ${theme.pliBorder}`)
+              : (isStepHighlighted ? `1.5px dashed ${theme.accent}` : '1px solid transparent');
             const slotBgStyle = showSlotFrame ? 'rgba(255,255,255,0.05)' : 'transparent';
 
             const calloutPliScale = ov.pliScale || 1.0;
@@ -2044,9 +2004,9 @@ function renderAll(renderOpts: any = {}) {
                   maxThumbH: Math.round(pliThumbPx * 1.95),
                 });
                 return `
-                <div data-drag="pli" data-step="${step.id}" class="draggable-el flex items-center flex-wrap shadow-xs w-fit max-w-full min-w-0 ${isArrangeMode ? 'cursor-move' : ''}" style="gap:${Math.round(typo.pt(5))}px;padding:${Math.round(typo.pt(2.5))}px ${Math.round(typo.pt(6))}px;border-radius:${Math.round(typo.pt(8))}px;background:${theme.pliBg};border:${pliSel ? `2px solid ${theme.accent}` : `1px solid ${theme.pliBorder}`};transform:translate(${pliPos.x}px,${pliPos.y}px) scale(${pliScale});transform-origin:top left;">
+                <div data-drag="pli" data-step="${step.id}" class="draggable-el flex items-center flex-wrap shadow-xs w-fit max-w-full min-w-0 cursor-pointer" style="gap:${Math.round(typo.pt(5))}px;padding:${Math.round(typo.pt(2.5))}px ${Math.round(typo.pt(6))}px;border-radius:${Math.round(typo.pt(8))}px;background:${theme.pliBg};border:${pliSel ? `2px solid ${theme.accent}` : `1px solid ${theme.pliBorder}`};transform:translate(${pliPos.x}px,${pliPos.y}px) scale(${pliScale});transform-origin:top left;">
                   ${pliSlice.map((item: any, itemIdx: any) => {
-                    const anySel = isPartsMode && item.ids.some((id: any) => state.selectedPartIds.has(id));
+                    const anySel = isPartsMode && state.selectedStepId === step.id && item.ids.some((id: any) => state.selectedPartIds.has(id));
                     const thumb = thumbInfos[itemIdx].url;
                     const guideRingPx = Math.max(12, Math.round(st.pliGuideFont * 1.45));
                     const itemDim = pliLayout.items[itemIdx] || { width: pliThumbPx, height: pliThumbPx };
@@ -2058,7 +2018,7 @@ function renderAll(renderOpts: any = {}) {
                     const lengthBadgeInline = state.showSizeGuides && item.guide
                       ? buildLengthBadgeSvg(item.guide, guideRingPx)
                       : '';
-                    return `<button type="button" data-pli-ids="${item.ids.join(',')}" data-step="${step.id}" class="pli-chip flex items-center rounded-lg transition ${isPartsMode ? 'cursor-pointer' : ''} ${anySel ? 'ring-2 ring-[var(--primary)] bg-[var(--primary-soft)]' : ''}" style="gap:${Math.round(typo.pt(2.5))}px;padding:${Math.round(typo.pt(1.5))}px ${Math.round(typo.pt(2))}px;font-size:${pliQtyPx}px" title="${escHtml(resolvePart(item.part.p).name)}">
+                    return `<button type="button" data-pli-ids="${item.ids.join(',')}" data-step="${step.id}" class="pli-chip flex items-center rounded-lg transition cursor-pointer ${anySel ? 'ring-2 ring-[var(--primary)] bg-[var(--primary-soft)]' : ''}" style="gap:${Math.round(typo.pt(2.5))}px;padding:${Math.round(typo.pt(1.5))}px ${Math.round(typo.pt(2))}px;font-size:${pliQtyPx}px" title="${escHtml(resolvePart(item.part.p).name)}">
                       <img src="${thumb}" style="width:${itemDim.width}px;height:${itemDim.height}px" class="shrink-0 object-contain pointer-events-none" />
                       <span class="font-bold">${item.qty}×</span>
                       ${lengthBadgeInline}
@@ -2329,7 +2289,8 @@ function renderAll(renderOpts: any = {}) {
                         : corner === 'bottom-left'
                           ? `left:${offsetPx}px;bottom:${offsetPx + stackShift}px;transform-origin:bottom left;`
                           : `right:${offsetPx}px;bottom:${offsetPx + stackShift}px;transform-origin:bottom right;`;
-                  return `<div data-drag="step-insert" data-step="${step.id}" data-insert-id="${ins.id}" class="draggable-el absolute z-20 ${isStepNotesMode ? 'cursor-move ring-1 ring-dashed ring-[var(--primary)]/55' : 'pointer-events-none'}" style="${posStyle}padding:${Math.round(typo.pt(5))}px ${Math.round(typo.pt(7))}px;border-radius:${Math.round(typo.pt(8))}px;transform:scale(${ins.scale || 1});border:1px solid ${ins.kind === 'text' ? theme.calloutBorder : 'transparent'};background:${ins.kind === 'text' ? theme.calloutBg : 'transparent'};box-shadow:0 2px 6px rgba(0,0,0,0.08);touch-action:${isStepNotesMode ? 'none' : 'manipulation'};">
+                  const isThisNoteSelected = isStepNotesMode && state.selectedStepId === step.id && state.selectedInsertId === ins.id;
+                  return `<div data-drag="step-insert" data-step="${step.id}" data-insert-id="${ins.id}" class="draggable-el absolute z-20 ${isThisNoteSelected ? 'cursor-move ring-2 ring-[var(--primary)]' : 'cursor-pointer'}" style="${posStyle}padding:${Math.round(typo.pt(5))}px ${Math.round(typo.pt(7))}px;border-radius:${Math.round(typo.pt(8))}px;transform:scale(${ins.scale || 1});border:1px solid ${ins.kind === 'text' ? theme.calloutBorder : 'transparent'};background:${ins.kind === 'text' ? theme.calloutBg : 'transparent'};box-shadow:0 2px 6px rgba(0,0,0,0.08);touch-action:${isThisNoteSelected ? 'none' : 'manipulation'};">
                     ${ins.kind === 'text'
                       ? `<div class="font-bold leading-snug break-words overflow-hidden" style="font-size:${st.insertTextFont}px;max-width:${st.insertTextMaxW}px">${escHtml(ins.text)}</div>`
                       : `<img src="${ins.src}" style="width:${st.insertImgSize}px;height:${st.insertImgSize}px" class="object-contain rounded-lg pointer-events-none" />`}
@@ -2412,7 +2373,7 @@ function renderAll(renderOpts: any = {}) {
   }
   });
 
-  if ((page.kind === 'cover' || page.kind === 'complete') && state.mode === 'camera') {
+  if (page.kind === 'cover' || page.kind === 'complete') {
     bindHeroCameraInteractions(page);
   }
 

@@ -344,48 +344,43 @@
       </script>
 
       <!-- ================================================================ -->
+      <!-- CONTEXTUAL TOP BAR: Selection Status + Snap + Reset | ? + ⋯ Menu -->
+      <!-- ================================================================ -->
+      <div id="selectionBar" class="no-print hidden absolute top-[60px] left-3 right-3 z-[38] flex items-start justify-between gap-2 pointer-events-none">
+        <div id="selectionControls" class="hidden pointer-events-auto flex items-center gap-1.5 flex-wrap min-w-0 max-w-[calc(100%-96px)]"></div>
+        <div class="flex-1 min-w-0"></div>
+        <div class="relative pointer-events-auto flex items-center gap-1.5 shrink-0">
+          <button id="btnNavHelp" type="button" title="Navigation & Controls Help" aria-label="Navigation help" class="studio-pill h-9 w-9 sm:w-auto sm:px-3 rounded-full hover:bg-[var(--surface-hover)] flex items-center justify-center gap-1.5 text-xs font-semibold text-[var(--foreground)] transition-colors cursor-pointer">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
+            <span class="hidden sm:inline">Help</span>
+          </button>
+          <button id="btnContextMenu" type="button" title="More page & step options" aria-label="More options" aria-haspopup="menu" aria-expanded="false" class="studio-pill h-9 w-9 rounded-full hover:bg-[var(--surface-hover)] flex items-center justify-center text-[var(--foreground)] transition-colors cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
+            </svg>
+          </button>
+          <div id="contextOverflowMenu" role="menu" aria-label="More options" class="hidden absolute right-0 top-[calc(100%+6px)] z-50 w-[min(calc(100vw-24px),288px)] max-h-[calc(100dvh-160px)] overflow-y-auto rounded-xl studio-sheet p-1.5 text-xs shadow-[var(--shadow-sheet)]"></div>
+        </div>
+      </div>
+
+      <!-- ================================================================ -->
       <!-- FULL-SCREEN ZOOMABLE LIVE PAGE STAGE                             -->
       <!-- ================================================================ -->
-      <main id="stageViewport" class="stage-viewport proofing-stage hidden flex-1 min-h-0 relative w-full h-full overflow-hidden flex items-center justify-center pt-16 pb-28 px-3">
+      <main id="stageViewport" class="stage-viewport proofing-stage hidden flex-1 min-h-0 relative w-full h-full overflow-hidden flex items-center justify-center pt-16 pb-20 px-3">
         <div id="stageContainer" class="relative z-10 w-0 h-0 overflow-visible origin-center will-change-transform flex items-center justify-center">
           <div id="pageFrame" class="shrink-0 studio-page-frame overflow-hidden relative transition-colors"></div>
         </div>
       </main>
 
       <!-- ================================================================ -->
-      <!-- FLOATING CONTEXTUAL CONTROLS (Mode-specific overlays over page)  -->
+      <!-- FLOATING CONTEXTUAL CONTROLS (Part nudging / split bar)          -->
       <!-- ================================================================ -->
-      <div id="contextOverlay" class="no-print hidden absolute left-1/2 -translate-x-1/2 bottom-[114px] z-35 w-[min(calc(100%-24px),580px)] pointer-events-none flex flex-col items-center gap-2"></div>
+      <div id="contextOverlay" class="no-print hidden absolute left-1/2 -translate-x-1/2 bottom-[66px] z-35 w-[min(calc(100%-24px),580px)] pointer-events-none flex flex-col items-center gap-2"></div>
 
       <!-- ================================================================ -->
-      <!-- FLOATING BOTTOM DOCK: Mode Pill + Page & Zoom Pill               -->
+      <!-- FLOATING BOTTOM DOCK: Page Navigation & Desktop Zoom Pill        -->
       <!-- ================================================================ -->
       <div id="bottomDock" class="no-print hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-2 max-w-[calc(100%-24px)]">
-        <!-- Mode Pill (Scope-Based Tabs: Pan | Parts | Step | Page on steps; Pan | Camera | Page on cover/complete; Pan | Page on simple pages) -->
-        <div id="modePill" class="studio-pill p-1 rounded-full flex items-center gap-0.5 text-xs font-semibold whitespace-nowrap max-w-full overflow-x-auto no-scrollbar">
-          <button data-mode="pan" type="button" class="mode-btn min-h-[34px] px-2.5 sm:px-3 py-1.5 rounded-full flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer">
-            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l-3 3 3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><line x1="2" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="22"/></svg>
-            <span>Pan</span>
-          </button>
-          <button data-mode="parts" type="button" class="mode-btn min-h-[34px] px-2.5 sm:px-3 py-1.5 rounded-full flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer">
-            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/></svg>
-            <span>Parts</span>
-          </button>
-          <button data-mode="camera" type="button" class="mode-btn hidden min-h-[34px] px-2.5 sm:px-3 py-1.5 rounded-full items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer">
-            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
-            <span>Camera</span>
-          </button>
-          <button data-mode="step" type="button" class="mode-btn min-h-[34px] px-2.5 sm:px-3 py-1.5 rounded-full flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer">
-            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5 12 12l8-4.5L12 3Z"/><path d="M4 7.5V16.5L12 21l8-4.5V7.5"/><path d="M12 12v9"/></svg>
-            <span>Step</span>
-          </button>
-          <button data-mode="page" type="button" class="mode-btn min-h-[34px] px-2.5 sm:px-3 py-1.5 rounded-full flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer">
-            <svg id="modeEditIconDefault" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" x2="16" y1="13" y2="13"/><line x1="8" x2="13" y1="17" y2="17"/></svg>
-            <svg id="modeEditIconBom" class="hidden w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-            <span id="modeEditLabel">Page</span>
-          </button>
-        </div>
-
         <!-- Page & Desktop Zoom Pill -->
         <div class="studio-pill w-[min(calc(100vw-24px),420px)] md:w-[min(calc(100vw-24px),492px)] max-w-full min-w-0 px-1.5 py-1 rounded-full flex items-center gap-1 text-xs font-semibold">
           <button id="firstPage" type="button" title="First Page" aria-label="First Page" class="h-8 w-8 rounded-full enabled:hover:bg-[var(--surface-hover)] text-[var(--foreground)] flex items-center justify-center disabled:opacity-35 transition-colors shrink-0 cursor-pointer disabled:cursor-default">
@@ -424,7 +419,7 @@
       <!-- ================================================================ -->
       <!-- DISMISSIBLE BOTTOM IMPORT ERROR NOTIFICATION                     -->
       <!-- ================================================================ -->
-      <div id="errorBanner" role="alert" class="no-print hidden absolute left-1/2 -translate-x-1/2 bottom-[164px] z-45 max-w-[calc(100%-24px)] transition-opacity duration-300">
+      <div id="errorBanner" role="alert" class="no-print hidden absolute left-1/2 -translate-x-1/2 bottom-[114px] z-45 max-w-[calc(100%-24px)] transition-opacity duration-300">
         <div class="flex items-center gap-3 px-4 py-2.5 rounded-full bg-[var(--ink-bar)] text-[var(--ink-bar-foreground)] shadow-[var(--shadow-sheet)] border border-white/25 text-xs font-semibold">
           <span id="errorBannerDot" class="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0"></span>
           <span id="errorBannerText" class="whitespace-nowrap">There are 0 issues.</span>
@@ -3156,6 +3151,132 @@
         <div class="px-5 py-3.5 border-t border-[var(--border)] bg-[var(--chrome)] flex items-center justify-between gap-2.5 shrink-0">
           <button id="btnSettingsReset" type="button" class="px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-xs font-semibold transition-colors cursor-pointer">Reset Settings</button>
           <button id="settingsDoneBtn" type="button" class="px-5 py-2.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold transition-colors cursor-pointer">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- NAVIGATION & CONTROLS HELP DIALOG                                -->
+    <!-- ================================================================ -->
+    <div id="navHelpModal" role="dialog" aria-modal="true" aria-labelledby="navHelpTitle" class="no-print hidden fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-[var(--shadow-sheet)] w-full max-w-[460px] max-h-[85dvh] flex flex-col overflow-hidden text-[var(--foreground)]">
+        <div class="px-5 py-3.5 border-b border-[var(--border)] bg-[var(--chrome)] flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
+            <h3 id="navHelpTitle" class="text-sm font-bold truncate">Navigation &amp; Controls</h3>
+          </div>
+          <button id="closeNavHelpModal" type="button" aria-label="Close navigation help" class="w-8 h-8 rounded-md hover:bg-[var(--surface-hover)] flex items-center justify-center transition-colors cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div class="p-5 overflow-y-auto space-y-4 text-xs leading-relaxed">
+          <div class="space-y-1.5">
+            <div class="font-bold text-[var(--foreground)]">Page View (Default)</div>
+            <ul class="space-y-1 text-[var(--muted-foreground)] list-disc pl-4">
+              <li><strong class="text-[var(--foreground)]">Drag</strong> anywhere to pan the page, and <strong class="text-[var(--foreground)]">pinch</strong> (or scroll wheel) to zoom.</li>
+              <li><strong class="text-[var(--foreground)]">Quick pinch-in</strong> or <strong class="text-[var(--foreground)]">double-tap</strong> snaps the page back to 100% fit.</li>
+              <li>Tap outside the page or press <kbd class="px-1 py-0.5 rounded bg-[var(--surface-sunken)] border border-[var(--border)] font-mono text-[10px]">Esc</kbd> to clear your selection.</li>
+            </ul>
+          </div>
+          <div class="space-y-1.5 pt-3 border-t border-[var(--border)]">
+            <div class="font-bold text-[var(--foreground)]">3D Step &amp; Cover Camera</div>
+            <ul class="space-y-1 text-[var(--muted-foreground)] list-disc pl-4">
+              <li><strong class="text-[var(--foreground)]">Tap inside a step</strong> (not on a new part) or tap the Cover model to select it.</li>
+              <li><strong class="text-[var(--foreground)]">1-finger drag</strong> (or left-click drag) orbits the 3D angle.</li>
+              <li><strong class="text-[var(--foreground)]">Pinch</strong> (or mouse wheel) zooms the 3D model.</li>
+              <li><strong class="text-[var(--foreground)]">2-finger drag</strong> (or Shift+drag / right-drag) pans the 3D model.</li>
+              <li><strong class="text-[var(--foreground)]">Snap</strong> (on by default) locks to Top, Bottom, and standard 90° isometric rotations. Use <strong class="text-[var(--foreground)]">Reset</strong> to restore defaults.</li>
+            </ul>
+          </div>
+          <div class="space-y-1.5 pt-3 border-t border-[var(--border)]">
+            <div class="font-bold text-[var(--foreground)]">Parts, Parts Box &amp; Notes</div>
+            <ul class="space-y-1 text-[var(--muted-foreground)] list-disc pl-4">
+              <li><strong class="text-[var(--foreground)]">Tap a new part</strong> (in the 3D build or Parts Box) to select it. Tap additional parts to multi-select, then nudge, tilt, or split them.</li>
+              <li><strong class="text-[var(--foreground)]">Tap the Parts Box</strong> background to select it and resize or reset it.</li>
+              <li><strong class="text-[var(--foreground)]">Tap a Note</strong> on a step to drag it or pick <strong class="text-[var(--foreground)]">Edit Note…</strong> from the <strong class="text-[var(--foreground)]">⋯</strong> menu.</li>
+              <li>Open <strong class="text-[var(--foreground)]">⋯</strong> in the top-right for Parts Box size, Page Breaks, Insert Blank / Divider Page, Notes, and page options.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="px-5 py-3 border-t border-[var(--border)] bg-[var(--chrome)] flex items-center justify-between gap-2 shrink-0 text-xs">
+          <a href="https://github.com/star4z/Brick-Instruction-Creator/blob/main/docs/manual/getting-started/navigating-pages.md" target="_blank" rel="noopener noreferrer" class="font-semibold text-[var(--primary)] hover:underline">Full Navigation Guide ↗</a>
+          <button id="navHelpDoneBtn" type="button" class="px-4 py-1.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold transition-colors cursor-pointer">Got It</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- EDIT / ADD STEP NOTE DIALOG                                      -->
+    <!-- ================================================================ -->
+    <div id="stepNoteDialogModal" role="dialog" aria-modal="true" aria-labelledby="stepNoteDialogTitle" class="no-print hidden fixed inset-0 z-[62] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-[var(--shadow-sheet)] w-full max-w-[420px] max-h-[85dvh] flex flex-col overflow-hidden text-[var(--foreground)] text-xs">
+        <div class="px-5 py-3.5 border-b border-[var(--border)] bg-[var(--chrome)] flex items-center justify-between gap-2 shrink-0">
+          <h3 id="stepNoteDialogTitle" class="text-sm font-bold truncate">Edit Note</h3>
+          <button id="closeStepNoteDialog" type="button" aria-label="Close note dialog" class="w-8 h-8 rounded-md hover:bg-[var(--surface-hover)] flex items-center justify-center transition-colors cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div class="p-5 overflow-y-auto space-y-4">
+          <div class="space-y-1.5">
+            <label for="stepNoteDialogText" class="block font-semibold text-[var(--foreground)]">Note Text</label>
+            <textarea id="stepNoteDialogText" rows="3" maxlength="200" placeholder="Enter a builder note…" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)] resize-none"></textarea>
+          </div>
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-[var(--foreground)]">Image</span>
+              <div class="flex items-center gap-1.5">
+                <button id="stepNoteDialogImgBtn" type="button" class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold transition-colors cursor-pointer">Import Image…</button>
+                <button id="stepNoteDialogImgClear" type="button" class="hidden px-2.5 py-1.5 rounded-md bg-[var(--danger-soft)] text-[var(--danger)] font-semibold transition-colors cursor-pointer">Remove</button>
+              </div>
+            </div>
+            <div id="stepNoteDialogImgPreviewWrap" class="hidden p-2 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] flex items-center justify-center">
+              <img id="stepNoteDialogImgPreview" src="" alt="Note image preview" class="max-h-32 max-w-full object-contain rounded" />
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-3 flex-wrap pt-2 border-t border-[var(--border)]">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-semibold text-[var(--muted-foreground)]">Corner</span>
+              <div class="inline-flex rounded-md bg-[var(--surface-sunken)] p-0.5 gap-0.5">
+                <button type="button" data-note-corner="top-left" class="note-dialog-corner px-2 py-1 rounded font-mono text-[11px] font-bold cursor-pointer">TL</button>
+                <button type="button" data-note-corner="top-right" class="note-dialog-corner px-2 py-1 rounded font-mono text-[11px] font-bold cursor-pointer">TR</button>
+                <button type="button" data-note-corner="bottom-left" class="note-dialog-corner px-2 py-1 rounded font-mono text-[11px] font-bold cursor-pointer">BL</button>
+                <button type="button" data-note-corner="bottom-right" class="note-dialog-corner px-2 py-1 rounded font-mono text-[11px] font-bold cursor-pointer">BR</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-semibold text-[var(--muted-foreground)]">Size</span>
+              <div class="inline-flex items-center gap-0.5 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] p-0.5">
+                <button id="stepNoteScaleDown" type="button" aria-label="Smaller" class="h-6 w-6 rounded bg-[var(--card)] hover:bg-[var(--surface-hover)] font-bold cursor-pointer">−</button>
+                <span id="stepNoteScalePct" class="font-mono text-[11px] font-bold min-w-[36px] text-center">100%</span>
+                <button id="stepNoteScaleUp" type="button" aria-label="Larger" class="h-6 w-6 rounded bg-[var(--card)] hover:bg-[var(--surface-hover)] font-bold cursor-pointer">+</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="px-5 py-3 border-t border-[var(--border)] bg-[var(--chrome)] flex items-center justify-between gap-2 shrink-0">
+          <button id="stepNoteDialogDelete" type="button" class="hidden px-3 py-1.5 rounded-md bg-[var(--danger-soft)] text-[var(--danger)] font-semibold hover:opacity-90 transition-opacity cursor-pointer">Delete</button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="stepNoteDialogCancel" type="button" class="px-3.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold transition-colors cursor-pointer">Cancel</button>
+            <button id="stepNoteDialogSave" type="button" class="px-4 py-1.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold transition-colors cursor-pointer">Save</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- EDIT COVER / COMPLETE / BACK / DIVIDER PAGE DIALOG               -->
+    <!-- ================================================================ -->
+    <div id="pageEditDialogModal" role="dialog" aria-modal="true" aria-labelledby="pageEditDialogTitle" class="no-print hidden fixed inset-0 z-[62] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-[var(--shadow-sheet)] w-full max-w-[460px] max-h-[85dvh] flex flex-col overflow-hidden text-[var(--foreground)] text-xs">
+        <div class="px-5 py-3.5 border-b border-[var(--border)] bg-[var(--chrome)] flex items-center justify-between gap-2 shrink-0">
+          <h3 id="pageEditDialogTitle" class="text-sm font-bold truncate">Edit Page</h3>
+          <button id="closePageEditDialog" type="button" aria-label="Close page dialog" class="w-8 h-8 rounded-md hover:bg-[var(--surface-hover)] flex items-center justify-center transition-colors cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div id="pageEditDialogBody" class="p-5 overflow-y-auto space-y-3"></div>
+        <div class="px-5 py-3 border-t border-[var(--border)] bg-[var(--chrome)] flex items-center justify-end gap-2 shrink-0">
+          <button id="pageEditDialogDone" type="button" class="px-4 py-1.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold transition-colors cursor-pointer">Done</button>
         </div>
       </div>
     </div>

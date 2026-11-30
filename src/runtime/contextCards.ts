@@ -3,17 +3,16 @@
 // Compiled & bundled locally by Vite for GitHub Pages and Neocities deployment.
 
 import { canInsertDividerAfterPage } from '../engine/menuVisibility';
-import { MINIFIG_BUILD_CAMERA, MINIFIG_POSE_CAMERA } from '../engine/minifigPose';
 import { normalizeMinifigStepStyle } from '../engine/minifigSteps';
 import {
-  MINIFIG_PLACEMENT_OPTIONS,
   applyMinifigPlacementToChapters,
   normalizeMinifigPlacementMode,
 } from '../engine/minifigPlacement';
-import { clearAllStepPageBreaks, computeHelpTooltipPosition, countStepPageBreaks, findPageIndexForStep, getPageBreakHelpExplanation, getStepBreakFeedbackMessage, getStepBreakTooltip, hasStepPageBreak, isStepBreakContinuationSlice, toggleStepPageBreakOverride } from '../engine/pageBreaks';
-import { CAMERA_ROTATION_STEPS, FOCUS_MODE_OPTIONS, MINIFIG_STYLE_OPTIONS, PAPER_FORMAT_SPECS, clampStepModelScale, clearStepCameraOverride, findMatchingCameraPreset, resolveStepToolbarCapabilities, rotateCameraAzimuth } from '../engine/stepToolbar';
-import { getApplyCameraDestructiveNotice, getMergeStepDestructiveNotice, getPartsMoveStepDestructiveNotice, hasCameraAngleOverride, hasCameraFramingOverride, hasCameraZoomOverride, summarizeManualEdits } from '../engine/destructiveActions';
-import { clampCoverElevation, clampCoverZoom, createDefaultCompleteMeta, createDefaultCoverMeta, isHeroCameraCustomized, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
+import { clearAllStepPageBreaks, computeHelpTooltipPosition, countStepPageBreaks, findPageIndexForStep, getPageBreakHelpExplanation, getStepBreakFeedbackMessage, hasStepPageBreak, isStepBreakContinuationSlice, toggleStepPageBreakOverride } from '../engine/pageBreaks';
+import { CAMERA_ROTATION_STEPS, FOCUS_MODE_OPTIONS, MINIFIG_STYLE_OPTIONS, clampStepModelScale, clearStepCameraOverride, findMatchingCameraPreset, resolveStepToolbarCapabilities, rotateCameraAzimuth } from '../engine/stepToolbar';
+import { CAMERA_SNAP_TOOLTIP } from '../engine/cameraSnap';
+import { getApplyCameraDestructiveNotice, getPartsMoveStepDestructiveNotice, hasCameraAngleOverride, hasCameraFramingOverride, hasCameraZoomOverride, summarizeManualEdits } from '../engine/destructiveActions';
+import { createDefaultCompleteMeta, createDefaultCoverMeta, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
 import { formatAbsRange, formatDualStepLabel, formatStepRangeSpans, getAbsStepNum, getChapterAbsRange, getSectionAbsRange, stepSetToRangeSpans } from '../engine/stepNumbering';
 import { clickStepInSelection, computeDragRangeSelection, createStepRangeSelection, resolveDragRangeAction, setStepRangeSelectionSpan } from '../engine/stepRangeSelection';
 
@@ -21,7 +20,6 @@ import { clickStepInSelection, computeDragRangeSelection, createStepRangeSelecti
 export function createContextCards(deps: Record<string, any>) {
   const {
     CORNERS,
-    applyStageTransform,
     escHtml,
     formatPartCount,
     getActiveStepObj,
@@ -46,19 +44,9 @@ export function createContextCards(deps: Record<string, any>) {
     setStylePopoverOpen,
     showToast,
     state,
-    syncStageOverlayClearance,
   } = deps;
-// 8. FLOATING CONTEXTUAL CARDS (Scope-Organized: Parts | Camera | Step | Page)
+// 8. FLOATING CONTEXTUAL CARDS (Direct-Selection Top Bar, ⋯ Menu & Parts Bar)
 // =========================================================================
-function renderScopeBadge(tier: any, label: any) {
-  if (tier === 'range') {
-    return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--warning-soft)] text-[var(--warning)] border border-[var(--warning)]/30 whitespace-nowrap shrink-0" title="Affects multiple steps or pages"><svg class="w-2.5 h-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg><span>${escHtml(label)}</span></span>`;
-  }
-  if (tier === 'manual') {
-    return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--info-soft)] text-[var(--info)] border border-[var(--info)]/30 whitespace-nowrap shrink-0" title="Applies across the whole manual"><svg class="w-2.5 h-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>${escHtml(label)}</span></span>`;
-  }
-  return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--surface-sunken)] text-[var(--muted-foreground)] border border-[var(--border)] whitespace-nowrap shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-current opacity-65"></span><span>${escHtml(label)}</span></span>`;
-}
 
 const DESTRUCTIVE_ALERT_SVG = '<svg class="destructive-notice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
 
@@ -212,52 +200,6 @@ if (confirmActionSecondaryBtnEl) confirmActionSecondaryBtnEl.onclick = () => clo
 const confirmActionConfirmBtnEl: any = document.getElementById('confirmActionConfirm');
 if (confirmActionConfirmBtnEl) confirmActionConfirmBtnEl.onclick = () => closeConfirmActionDialog(true);
 
-// Visual Cube + Simple Stylized Camera SVG icons shared across Cover, Build Complete & Step Camera controls
-function buildCameraViewSvg(kind: any) {
-  if (kind === 'top') {
-    return `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <rect x="8" y="2" width="8" height="4.5" rx="1.2" fill="currentColor"/>
-      <path d="M10.5 6.5 9 9.5h6l-1.5-3" fill="currentColor" opacity="0.5"/>
-      <path d="M12 11.5 18 14.5 12 17.5 6 14.5 12 11.5Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-      <path d="M6 14.5V19.5L12 22.5L18 19.5V14.5M12 17.5V22.5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-    </svg>`;
-  }
-  if (kind === 'bottom') {
-    return `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M12 1.5 18 4.5 12 7.5 6 4.5 12 1.5Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-      <path d="M6 4.5V9.5L12 12.5L18 9.5V4.5M12 7.5V12.5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-      <path d="M10.5 17.5 9 14.5h6l-1.5 3" fill="currentColor" opacity="0.5"/>
-      <rect x="8" y="17.5" width="8" height="4.5" rx="1.2" fill="currentColor"/>
-    </svg>`;
-  }
-  const camPos = ({
-    se: { x: 18.5, y: 18.5, ray: 'M15.8 16.2 13.8 14.6' },
-    ne: { x: 18.5, y: 5.5,  ray: 'M15.8 7.8 13.8 9.4' },
-    nw: { x: 5.5,  y: 5.5,  ray: 'M8.2 7.8 10.2 9.4' },
-    sw: { x: 5.5,  y: 18.5, ray: 'M8.2 16.2 10.2 14.6' },
-  } as Record<string, any>)[kind] || { x: 18.5, y: 18.5, ray: 'M15.8 16.2 13.8 14.6' };
-  return `<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path d="M12 7.2 16.4 9.5 12 11.8 7.6 9.5 12 7.2Z" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
-    <path d="M7.6 9.5V14.5L12 16.8L16.4 14.5V9.5M12 11.8V16.8" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
-    <path d="${camPos.ray}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity="0.7"/>
-    <rect x="${(camPos.x - 3).toFixed(1)}" y="${(camPos.y - 2.3).toFixed(1)}" width="6" height="4.6" rx="1.2" fill="currentColor"/>
-    <circle cx="${camPos.x}" cy="${camPos.y}" r="1.1" fill="var(--card)"/>
-  </svg>`;
-}
-
-function buildCameraRotateSvg(kind: any) {
-  if (kind === 'ccw') {
-    return `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
-      <path d="M3 3v5h5"/>
-    </svg>`;
-  }
-  return `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M21 12a9 9 0 1 1-3-6.7L21 8"/>
-    <path d="M21 3v5h-5"/>
-  </svg>`;
-}
-
 function renderZoomStepperHtml({ downId, upId, pct, downLabel, upLabel }: any) {
   return `<div class="inline-flex items-center gap-0.5 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] p-0.5">
     <button type="button" id="${downId}" aria-label="${escHtml(downLabel)}" title="${escHtml(downLabel)}" class="w-6 h-6 rounded bg-[var(--card)] hover:bg-[var(--surface-hover)] font-bold flex items-center justify-center cursor-pointer">−</button>
@@ -275,622 +217,545 @@ function insertDividerAfterCurrentPage(page: any) {
   return true;
 }
 
-function renderContextOverlay(page: any) {
-  const box: any = document.getElementById('contextOverlay');
-  box.innerHTML = '';
-  box.classList.remove('is-orbit-dragging');
+function clearSelection() {
+  state.selectionKind = 'none';
+  state.mode = 'pan';
+  state.selectedPartIds.clear();
+  state.selectedInsertId = null;
+  state.contextMenuOpen = false;
+  hidePageBreakHelpTooltip();
+  renderAll({ pageNavigationOnly: true });
+}
 
-  // PARTS LIST: Edited directly via the bottom mode pill ("Customize Parts List" -> #bomSetupModal)
-  if (page.kind === 'bom') {
-    box.classList.add('hidden');
+function setContextMenuOpen(open: boolean) {
+  state.contextMenuOpen = Boolean(open);
+  const menuEl: any = document.getElementById('contextOverflowMenu');
+  const btnEl: any = document.getElementById('btnContextMenu');
+  if (btnEl) btnEl.setAttribute('aria-expanded', state.contextMenuOpen ? 'true' : 'false');
+  if (!menuEl) return;
+  if (!state.contextMenuOpen) {
+    menuEl.classList.add('hidden');
     return;
   }
+  const page = state.pages[state.pageIdx];
+  if (page) renderContextOverflowMenu(page);
+  menuEl.classList.remove('hidden');
+}
 
-  if (state.mode === 'pan') { box.classList.add('hidden'); return; }
-  box.classList.remove('hidden');
+function openNavHelpModal() {
+  setContextMenuOpen(false);
+  const modal: any = document.getElementById('navHelpModal');
+  if (modal) modal.classList.remove('hidden');
+}
 
+function closeNavHelpModal() {
+  const modal: any = document.getElementById('navHelpModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+let noteDialogDraft: any = null;
+
+function closeStepNoteDialog() {
+  noteDialogDraft = null;
+  const modal: any = document.getElementById('stepNoteDialogModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function syncStepNoteDialogUI() {
+  if (!noteDialogDraft) return;
+  const textEl: any = document.getElementById('stepNoteDialogText');
+  const imgWrap: any = document.getElementById('stepNoteDialogImgPreviewWrap');
+  const imgEl: any = document.getElementById('stepNoteDialogImgPreview');
+  const imgClear: any = document.getElementById('stepNoteDialogImgClear');
+  const scalePctEl: any = document.getElementById('stepNoteScalePct');
+  const delBtn: any = document.getElementById('stepNoteDialogDelete');
+  const titleEl: any = document.getElementById('stepNoteDialogTitle');
+
+  if (titleEl) titleEl.textContent = noteDialogDraft.insertId ? 'Edit Note' : 'Add Note';
+  if (delBtn) delBtn.classList.toggle('hidden', !noteDialogDraft.insertId);
+  if (textEl && document.activeElement !== textEl) textEl.value = noteDialogDraft.text || '';
+  const hasImg = Boolean(noteDialogDraft.src);
+  if (imgWrap) imgWrap.classList.toggle('hidden', !hasImg);
+  if (imgEl) imgEl.src = noteDialogDraft.src || '';
+  if (imgClear) imgClear.classList.toggle('hidden', !hasImg);
+  if (scalePctEl) scalePctEl.textContent = `${Math.round((noteDialogDraft.scale || 1) * 100)}%`;
+
+  document.querySelectorAll('.note-dialog-corner').forEach((b: any) => {
+    const active = b.getAttribute('data-note-corner') === (noteDialogDraft.corner || 'bottom-right');
+    b.className = `note-dialog-corner px-2 py-1 rounded font-mono text-[11px] font-bold transition-colors cursor-pointer ${active ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--surface-hover)] text-[var(--muted-foreground)]'}`;
+  });
+}
+
+function openStepNoteDialog(step: any, existingInsertId: any = null) {
+  if (!step) return;
+  setContextMenuOpen(false);
+  const existing = existingInsertId
+    ? (state.stepInserts[step.id] || []).find((x: any) => x.id === existingInsertId)
+    : null;
+  noteDialogDraft = {
+    stepId: step.id,
+    stepNum: step.num,
+    insertId: existing ? existing.id : null,
+    text: existing?.kind === 'text' ? (existing.text || '') : (existing?.text || ''),
+    src: existing?.kind === 'image' ? (existing.src || '') : '',
+    corner: existing?.corner || 'bottom-right',
+    scale: existing?.scale || 1,
+    hadCustomXY: Boolean(existing && typeof existing.x === 'number' && typeof existing.y === 'number'),
+    cornerChanged: false,
+  };
+  const modal: any = document.getElementById('stepNoteDialogModal');
+  if (!modal) return;
+  const textEl: any = document.getElementById('stepNoteDialogText');
+  if (textEl) textEl.value = noteDialogDraft.text;
+  syncStepNoteDialogUI();
+  modal.classList.remove('hidden');
+  textEl?.focus?.();
+}
+
+function handleStepNoteDialogImageFile(file: File | null) {
+  if (!file || !noteDialogDraft) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    if (!noteDialogDraft) return;
+    noteDialogDraft.src = String(reader.result || '');
+    syncStepNoteDialogUI();
+  };
+  reader.readAsDataURL(file);
+}
+
+function commitStepNoteDialog() {
+  if (!noteDialogDraft) return;
+  const textEl: any = document.getElementById('stepNoteDialogText');
+  const txt = (textEl?.value ?? noteDialogDraft.text ?? '').trim();
+  const src = (noteDialogDraft.src || '').trim();
+  if (!txt && !src) {
+    showToast('Enter note text or import an image.');
+    textEl?.focus?.();
+    return;
+  }
+  pushUndo();
+  const arr = state.stepInserts[noteDialogDraft.stepId] ? [...state.stepInserts[noteDialogDraft.stepId]] : [];
+  const kind = src ? 'image' : 'text';
+  if (noteDialogDraft.insertId) {
+    const idx = arr.findIndex((x: any) => x.id === noteDialogDraft.insertId);
+    if (idx >= 0) {
+      const prev = arr[idx];
+      const next: any = {
+        ...prev,
+        kind,
+        corner: noteDialogDraft.corner || 'bottom-right',
+        scale: noteDialogDraft.scale || 1,
+      };
+      if (kind === 'image') {
+        next.src = src;
+        if (txt) next.text = txt;
+        else delete next.text;
+      } else {
+        next.text = txt;
+        delete next.src;
+      }
+      if (noteDialogDraft.cornerChanged) {
+        delete next.x;
+        delete next.y;
+      }
+      arr[idx] = next;
+      state.stepInserts[noteDialogDraft.stepId] = arr;
+      state.selectedStepId = noteDialogDraft.stepId;
+      state.selectedInsertId = next.id;
+      state.selectionKind = 'note';
+      state.mode = 'step';
+      showToast('Updated note.');
+    }
+  } else {
+    const newId = 'ins_' + Date.now().toString(36);
+    const next: any = {
+      id: newId,
+      kind,
+      corner: noteDialogDraft.corner || 'bottom-right',
+      scale: noteDialogDraft.scale || 1,
+    };
+    if (kind === 'image') {
+      next.src = src;
+      if (txt) next.text = txt;
+    } else {
+      next.text = txt;
+    }
+    arr.push(next);
+    state.stepInserts[noteDialogDraft.stepId] = arr;
+    state.selectedStepId = noteDialogDraft.stepId;
+    state.selectedInsertId = newId;
+    state.selectionKind = 'note';
+    state.mode = 'step';
+    showToast(`Added note to Step ${noteDialogDraft.stepNum}.`);
+  }
+  closeStepNoteDialog();
+  renderAll();
+}
+
+function deleteStepNoteFromDialog() {
+  if (!noteDialogDraft || !noteDialogDraft.insertId) return;
+  pushUndo();
+  const sid = noteDialogDraft.stepId;
+  const delId = noteDialogDraft.insertId;
+  state.stepInserts[sid] = (state.stepInserts[sid] || []).filter((x: any) => x.id !== delId);
+  if (state.stepInserts[sid].length === 0) delete state.stepInserts[sid];
+  if (state.selectedInsertId === delId) {
+    state.selectedInsertId = null;
+    state.selectionKind = 'none';
+    state.mode = 'pan';
+  }
+  closeStepNoteDialog();
+  showToast('Deleted note.');
+  renderAll();
+}
+
+function closePageEditDialog() {
+  const modal: any = document.getElementById('pageEditDialogModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function openPageEditDialog(page: any) {
+  if (!page) return;
+  setContextMenuOpen(false);
+  const modal: any = document.getElementById('pageEditDialogModal');
+  const titleEl: any = document.getElementById('pageEditDialogTitle');
+  const bodyEl: any = document.getElementById('pageEditDialogBody');
+  if (!modal || !bodyEl) return;
   const icoClose = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
   const icoSpark = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>';
-  const icoOrbit = '<svg class="w-3.5 h-3.5 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.3"/><path d="M3 12a9 9 0 0 1 15.5-6.3"/><polyline points="3 16 3 12 7 12"/><polyline points="21 8 21 12 17 12"/></svg>';
 
-  // =========================================================================
-  // COVER & BUILD COMPLETE — CAMERA MODE (Full Orbit + Top/Bottom + Angles + Zoom)
-  // =========================================================================
-  if ((page.kind === 'cover' || page.kind === 'complete') && state.mode === 'camera') {
-    const isCover = page.kind === 'cover';
-    if (isCover) state.coverMeta = normalizeCoverMeta(state.coverMeta, !state.wordlessMode);
-    else state.completeMeta = normalizeCompleteMeta(state.completeMeta);
-    const meta = isCover ? state.coverMeta : state.completeMeta;
-    const defaults = isCover ? createDefaultCoverMeta() : createDefaultCompleteMeta();
-    const clampedZoom = clampCoverZoom(meta.zoom ?? 1.0);
-    const zoomPct = Math.round(clampedZoom * 100);
-    const customized = isHeroCameraCustomized(meta, defaults);
-    const isBottom = meta.el < 0;
-    const heroReadoutText = `${((Math.round(meta.az) % 360) + 360) % 360}° / ${Math.round(meta.el)}°`;
-
-    box.innerHTML = `
-      <div class="pointer-events-auto studio-surface rounded-xl p-2.5 sm:p-3.5 w-full space-y-1.5 sm:space-y-2.5 text-xs">
-        <div class="hidden sm:flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-2 flex-wrap min-w-0">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--primary-soft)] border border-[var(--primary-border)] text-[var(--foreground)] font-extrabold text-xs tracking-tight">
-              ${icoOrbit}
-              <span>Drag 3D model to orbit</span>
-            </span>
-            ${renderScopeBadge('local', isCover ? 'Cover Page' : 'Build Complete')}
-            <span id="heroCamReadout" class="hero-cam-readout font-mono text-[11px] font-semibold text-[var(--muted-foreground)] tabular-nums shrink-0">${heroReadoutText}</span>
-          </div>
+  if (page.kind === 'cover') {
+    state.coverMeta = normalizeCoverMeta(state.coverMeta, !state.wordlessMode);
+    const meta = state.coverMeta;
+    const defaultTitle = state.model?.title || '';
+    const showCoverText = meta.showText !== false;
+    const hasCreatorLogo = Boolean(meta.creatorLogoSrc);
+    const hasThemeImg = Boolean(meta.themeImageSrc);
+    const hasBg = Boolean(meta.bgSrc);
+    if (titleEl) titleEl.textContent = 'Edit Cover Page';
+    bodyEl.innerHTML = `
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 ${showCoverText ? '' : 'hidden'}">
+        <input id="covTitleIn" value="${escHtml(meta.title || defaultTitle)}" placeholder="Model name" class="px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" />
+        <input id="covSubIn" value="${escHtml(meta.subtitle || '')}" placeholder="Subtitle (optional)" class="px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" />
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button id="covTextToggle" type="button" class="px-2.5 py-1.5 rounded-md font-semibold cursor-pointer ${showCoverText ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">Title Text</button>
+        <div class="inline-flex items-center rounded-md overflow-hidden ${hasCreatorLogo ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">
+          <button id="covCreatorLogoBtn" type="button" class="px-2.5 py-1.5 font-semibold cursor-pointer">Creator Logo</button>
+          ${hasCreatorLogo ? `<button id="covCreatorLogoClr" type="button" aria-label="Remove creator logo" class="pr-2 pl-1 py-1.5 flex items-center justify-center opacity-85 hover:opacity-100 cursor-pointer">${icoClose}</button>` : ''}
         </div>
-        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
-          <span class="hidden sm:inline text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">View</span>
-          <div class="inline-flex rounded-md bg-[var(--surface-sunken)] p-0.5 text-[11px] sm:text-xs font-semibold gap-0.5 shrink-0">
-            <button type="button" id="heroCamTop" title="Look down from above" class="px-1.5 sm:px-2 py-1 rounded inline-flex items-center gap-1 transition-colors cursor-pointer ${!isBottom ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--surface-hover)]'}">${buildCameraViewSvg('top')}<span>Top</span></button>
-            <button type="button" id="heroCamBot" title="Flip model upside down" class="px-1.5 sm:px-2 py-1 rounded inline-flex items-center gap-1 transition-colors cursor-pointer ${isBottom ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--surface-hover)]'}">${buildCameraViewSvg('bottom')}<span class="sm:hidden">Bot</span><span class="hidden sm:inline">Bottom</span></button>
-          </div>
-          <div class="w-px h-4 bg-[var(--border)] shrink-0 sm:hidden" aria-hidden="true"></div>
-          <span class="hidden sm:inline text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] ml-1 mr-0.5">Rotate</span>
-          ${CAMERA_ROTATION_STEPS.map((r: any) => `<button type="button" data-hero-rotate="${r.deltaDeg}" title="${escHtml(r.title)}" class="hero-rotate-btn px-1.5 sm:px-2 py-1 rounded-md text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] active:bg-[var(--primary-soft)] active:text-[var(--primary)]"><span class="hidden sm:inline-flex">${buildCameraRotateSvg(r.icon)}</span><span class="font-mono">${r.label}</span></button>`).join('')}
-          ${customized ? `<button id="heroResetCam" type="button" title="Reset camera to default" class="px-2 sm:px-2.5 py-1 rounded-md bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] text-[11px] sm:text-xs font-semibold shrink-0 cursor-pointer"><span class="sm:hidden">Reset</span><span class="hidden sm:inline">Reset Camera</span></button>` : ''}
+        <div class="inline-flex items-center rounded-md overflow-hidden ${hasThemeImg ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">
+          <button id="covThemeImgBtn" type="button" class="px-2.5 py-1.5 font-semibold cursor-pointer">Series / Theme Logo</button>
+          ${hasThemeImg ? `<button id="covThemeImgClr" type="button" aria-label="Remove series or theme logo" class="pr-2 pl-1 py-1.5 flex items-center justify-center opacity-85 hover:opacity-100 cursor-pointer">${icoClose}</button>` : ''}
         </div>
-        <div class="flex items-center justify-between gap-2 pt-1.5 sm:pt-2 border-t border-[var(--border)]">
-          <div class="flex items-center gap-1.5 sm:gap-2">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Zoom</span>
-            ${renderZoomStepperHtml({ downId: 'heroZoomOut', upId: 'heroZoomIn', pct: zoomPct, downLabel: 'Zoom model out', upLabel: 'Zoom model in' })}
-          </div>
-          <span class="sm:hidden hero-cam-readout font-mono text-[10px] font-semibold text-[var(--muted-foreground)] tabular-nums shrink-0">${heroReadoutText}</span>
+        <div class="inline-flex items-center rounded-md overflow-hidden ${hasBg ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">
+          <button id="covBgBtn" type="button" class="px-2.5 py-1.5 font-semibold cursor-pointer">Background Image</button>
+          ${hasBg ? `<button id="covBgClr" type="button" aria-label="Remove background image" class="pr-2 pl-1 py-1.5 flex items-center justify-center opacity-85 hover:opacity-100 cursor-pointer">${icoClose}</button>` : ''}
         </div>
       </div>`;
-
-    box.querySelector('#heroCamTop').onclick = () => {
-      pushUndo();
-      meta.el = clampCoverElevation(meta.el < 0 ? Math.abs(meta.el) || defaults.el : (meta.el || defaults.el));
-      overviewThumbCache.bumpEpoch();
-      renderAll();
-    };
-    box.querySelector('#heroCamBot').onclick = () => {
-      pushUndo();
-      meta.el = clampCoverElevation(meta.el >= 0 ? -(Math.abs(meta.el) || 24) : meta.el);
-      overviewThumbCache.bumpEpoch();
-      renderAll();
-    };
-    box.querySelectorAll('.hero-rotate-btn').forEach((b: any) => {
-      b.onclick = () => {
-        const deltaDeg = Number(b.getAttribute('data-hero-rotate'));
-        if (!Number.isFinite(deltaDeg)) return;
-        pushUndo();
-        meta.az = rotateCameraAzimuth(meta.az, deltaDeg);
-        meta.el = clampCoverElevation(meta.el);
-        overviewThumbCache.bumpEpoch();
-        renderAll();
-      };
-    });
-    box.querySelector('#heroZoomOut').onclick = () => {
-      pushUndo();
-      meta.zoom = clampCoverZoom((meta.zoom ?? 1.0) - 0.1);
-      overviewThumbCache.bumpEpoch();
-      renderAll();
-    };
-    box.querySelector('#heroZoomIn').onclick = () => {
-      pushUndo();
-      meta.zoom = clampCoverZoom((meta.zoom ?? 1.0) + 0.1);
-      overviewThumbCache.bumpEpoch();
-      renderAll();
-    };
-    const resetBtn: any = box.querySelector('#heroResetCam');
-    if (resetBtn) {
-      resetBtn.onclick = () => {
-        pushUndo();
-        meta.az = defaults.az;
-        meta.el = defaults.el;
-        meta.zoom = defaults.zoom;
-        overviewThumbCache.bumpEpoch();
-        renderAll();
-      };
-    }
-    return;
-  }
-
-  // =========================================================================
-  // COVER / BUILD COMPLETE / BACK COVER — PAGE MODE (Content & Branding Only)
-  // =========================================================================
-  if (page.kind === 'cover' || page.kind === 'complete' || page.kind === 'back') {
-    const isCover = page.kind === 'cover';
+    bodyEl.querySelector('#covTextToggle').onclick = () => { pushUndo(); meta.showText = !(meta.showText !== false); overviewThumbCache.bumpEpoch(); renderAll(); openPageEditDialog(page); };
+    bodyEl.querySelector('#covTitleIn').onchange = (e: any) => { pushUndo(); meta.title = e.target.value; renderAll(); };
+    bodyEl.querySelector('#covSubIn').onchange = (e: any) => { pushUndo(); meta.subtitle = e.target.value; renderAll(); };
+    bodyEl.querySelector('#covCreatorLogoBtn').onclick = () => { closePageEditDialog(); openCoverImagePicker('creatorLogo'); };
+    const clrCreator: any = bodyEl.querySelector('#covCreatorLogoClr');
+    if (clrCreator) clrCreator.onclick = () => { pushUndo(); meta.creatorLogoSrc = null; renderAll(); openPageEditDialog(page); };
+    bodyEl.querySelector('#covThemeImgBtn').onclick = () => { closePageEditDialog(); openCoverImagePicker('themeImage'); };
+    const clrTheme: any = bodyEl.querySelector('#covThemeImgClr');
+    if (clrTheme) clrTheme.onclick = () => { pushUndo(); meta.themeImageSrc = null; renderAll(); openPageEditDialog(page); };
+    bodyEl.querySelector('#covBgBtn').onclick = () => { closePageEditDialog(); openCoverImagePicker('bg'); };
+    const clrBg: any = bodyEl.querySelector('#covBgClr');
+    if (clrBg) clrBg.onclick = () => { pushUndo(); meta.bgSrc = null; renderAll(); openPageEditDialog(page); };
+  } else if (page.kind === 'complete' || page.kind === 'back') {
     const isComplete = page.kind === 'complete';
-    const isBack = page.kind === 'back';
-    if (isCover) state.coverMeta = normalizeCoverMeta(state.coverMeta, !state.wordlessMode);
     if (isComplete) state.completeMeta = normalizeCompleteMeta(state.completeMeta);
-    if (isBack) state.backMeta = normalizeBackMeta(state.backMeta);
-    const meta = isCover ? state.coverMeta : isComplete ? state.completeMeta : state.backMeta;
-    const defaultTitle = isCover ? state.model.title : 'Build Complete!';
-
-    if (isCover) {
-      const showCoverText = meta.showText !== false;
-      const hasCreatorLogo = Boolean(meta.creatorLogoSrc);
-      const hasThemeImg = Boolean(meta.themeImageSrc);
-      const hasBg = Boolean(meta.bgSrc);
-      const paperSpec = PAPER_FORMAT_SPECS[state.paperFormat] || PAPER_FORMAT_SPECS.screen;
-      const orientTxt = paperSpec.supportsOrientation ? (state.orientation === 'portrait' ? 'Portrait' : 'Landscape') : '';
-      const manualSummary = [paperSpec.shortName, orientTxt].filter(Boolean).join(' · ');
-      box.innerHTML = `
-        <div class="pointer-events-auto studio-surface rounded-xl p-3.5 w-full space-y-2.5 text-xs">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <span class="font-bold">Cover Page</span>
-            ${renderScopeBadge('local', 'This Page')}
-          </div>
-          <div class="grid grid-cols-2 gap-2 ${showCoverText ? '' : 'hidden'}">
-            <input id="covTitleIn" value="${escHtml(meta.title || defaultTitle)}" placeholder="Model name" class="px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" />
-            <input id="covSubIn" value="${escHtml(meta.subtitle || '')}" placeholder="Subtitle (optional)" class="px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" />
-          </div>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <button id="covTextToggle" type="button" title="Show or hide front cover title and subtitle" class="px-2.5 py-1.5 rounded-md font-semibold cursor-pointer ${showCoverText ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">Title Text</button>
-            <div class="inline-flex items-center rounded-md overflow-hidden ${hasCreatorLogo ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">
-              <button id="covCreatorLogoBtn" type="button" class="px-2.5 py-1.5 font-semibold cursor-pointer">Creator Logo</button>
-              ${hasCreatorLogo ? `<button id="covCreatorLogoClr" type="button" title="Remove creator logo" aria-label="Remove creator logo" class="pr-2 pl-1 py-1.5 flex items-center justify-center opacity-85 hover:opacity-100 cursor-pointer">${icoClose}</button>` : ''}
-            </div>
-            <div class="inline-flex items-center rounded-md overflow-hidden ${hasThemeImg ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">
-              <button id="covThemeImgBtn" type="button" title="Upload top-right series or theme logo" class="px-2.5 py-1.5 font-semibold cursor-pointer">Series / Theme Logo</button>
-              ${hasThemeImg ? `<button id="covThemeImgClr" type="button" title="Remove series or theme logo" aria-label="Remove series or theme logo" class="pr-2 pl-1 py-1.5 flex items-center justify-center opacity-85 hover:opacity-100 cursor-pointer">${icoClose}</button>` : ''}
-            </div>
-            <div class="inline-flex items-center rounded-md overflow-hidden ${hasBg ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">
-              <button id="covBgBtn" type="button" class="px-2.5 py-1.5 font-semibold cursor-pointer">Background Image</button>
-              ${hasBg ? `<button id="covBgClr" type="button" title="Remove background image" aria-label="Remove background image" class="pr-2 pl-1 py-1.5 flex items-center justify-center opacity-85 hover:opacity-100 cursor-pointer">${icoClose}</button>` : ''}
-            </div>
-          </div>
-          <div class="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2 flex-wrap">
-            <div class="flex items-center gap-2 min-w-0 flex-1">
-              ${renderScopeBadge('manual', 'All Pages')}
-              <span class="font-mono text-[11px] text-[var(--muted-foreground)] truncate">${escHtml(manualSummary)}</span>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button id="covOpenPageSetupBtn" type="button" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold cursor-pointer">Page Setup…</button>
-              <button id="covOpenStyleBtn" type="button" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold cursor-pointer">Style…</button>
-            </div>
-          </div>
-        </div>`;
-
-      box.querySelector('#covOpenPageSetupBtn').onclick = () => openPageSetupModal();
-      box.querySelector('#covOpenStyleBtn').onclick = () => setStylePopoverOpen(true);
-      box.querySelector('#covTextToggle').onclick = () => { pushUndo(); meta.showText = !(meta.showText !== false); overviewThumbCache.bumpEpoch(); renderAll(); };
-      box.querySelector('#covTitleIn').onchange = (e: any) => { pushUndo(); meta.title = e.target.value; renderAll(); };
-      box.querySelector('#covSubIn').onchange = (e: any) => { pushUndo(); meta.subtitle = e.target.value; renderAll(); };
-      box.querySelector('#covCreatorLogoBtn').onclick = () => openCoverImagePicker('creatorLogo');
-      const clrCreator: any = box.querySelector('#covCreatorLogoClr');
-      if (clrCreator) clrCreator.onclick = () => { pushUndo(); meta.creatorLogoSrc = null; renderAll(); };
-      box.querySelector('#covThemeImgBtn').onclick = () => openCoverImagePicker('themeImage');
-      const clrTheme: any = box.querySelector('#covThemeImgClr');
-      if (clrTheme) clrTheme.onclick = () => { pushUndo(); meta.themeImageSrc = null; renderAll(); };
-      box.querySelector('#covBgBtn').onclick = () => openCoverImagePicker('bg');
-      const clrBg: any = box.querySelector('#covBgClr');
-      if (clrBg) clrBg.onclick = () => { pushUndo(); meta.bgSrc = null; renderAll(); };
-      return;
-    }
-
+    else state.backMeta = normalizeBackMeta(state.backMeta);
+    const meta = isComplete ? state.completeMeta : state.backMeta;
     const hasBg = Boolean(meta.bgSrc);
     const showCompText = meta.showText !== false;
-    const paperSpec = PAPER_FORMAT_SPECS[state.paperFormat] || PAPER_FORMAT_SPECS.screen;
-    const orientTxt = paperSpec.supportsOrientation ? (state.orientation === 'portrait' ? 'Portrait' : 'Landscape') : '';
-    const manualSummary = [paperSpec.shortName, orientTxt].filter(Boolean).join(' · ');
-    box.innerHTML = `
-      <div class="pointer-events-auto studio-surface rounded-xl p-3.5 w-full space-y-2.5 text-xs">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-2">
-            <span class="font-bold">${isComplete ? 'Build Complete Page' : 'Back Cover'}</span>
-            ${renderScopeBadge('local', 'This Page')}
-          </div>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            ${isComplete ? `
-              <button id="compToggleText" type="button" class="px-2.5 py-1.5 rounded-md font-semibold cursor-pointer ${showCompText ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">Text</button>
-              <button id="compToggleFw" type="button" class="px-2.5 py-1.5 rounded-md font-semibold inline-flex items-center gap-1 cursor-pointer ${meta.showFireworks !== false ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">${icoSpark}<span>Fireworks</span></button>
-            ` : ''}
-            <div class="inline-flex items-center rounded-md overflow-hidden ${hasBg ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">
-              <button id="covBgBtn" type="button" class="px-2.5 py-1.5 font-semibold cursor-pointer">Background Image</button>
-              ${hasBg ? `<button id="covBgClr" type="button" title="Remove background image" aria-label="Remove background image" class="pr-2 pl-1 py-1.5 flex items-center justify-center opacity-85 hover:opacity-100 cursor-pointer">${icoClose}</button>` : ''}
-            </div>
-          </div>
-        </div>
-        ${!isBack ? `
-          <div class="grid grid-cols-2 gap-2 ${showCompText ? '' : 'hidden'}">
-            <input id="covTitleIn" value="${escHtml(meta.title || defaultTitle)}" placeholder="Title" class="px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" />
-            <input id="covSubIn" value="${escHtml(meta.subtitle || '')}" placeholder="Subtitle" class="px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" />
-          </div>
+    if (titleEl) titleEl.textContent = isComplete ? 'Edit Build Complete Page' : 'Edit Back Cover';
+    bodyEl.innerHTML = `
+      ${isComplete ? `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 ${showCompText ? '' : 'hidden'}">
+          <input id="covTitleIn" value="${escHtml(meta.title || 'Build Complete!')}" placeholder="Title" class="px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" />
+          <input id="covSubIn" value="${escHtml(meta.subtitle || '')}" placeholder="Subtitle" class="px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" />
+        </div>` : ''}
+      <div class="flex items-center gap-1.5 flex-wrap">
+        ${isComplete ? `
+          <button id="compToggleText" type="button" class="px-2.5 py-1.5 rounded-md font-semibold cursor-pointer ${showCompText ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">Text</button>
+          <button id="compToggleFw" type="button" class="px-2.5 py-1.5 rounded-md font-semibold inline-flex items-center gap-1 cursor-pointer ${meta.showFireworks !== false ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">${icoSpark}<span>Fireworks</span></button>
         ` : ''}
-        <div class="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-2 min-w-0 flex-1">
-            ${renderScopeBadge('manual', 'All Pages')}
-            <span class="font-mono text-[11px] text-[var(--muted-foreground)] truncate">${escHtml(manualSummary)}</span>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button id="covOpenPageSetupBtn" type="button" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold cursor-pointer">Page Setup…</button>
-            <button id="covOpenStyleBtn" type="button" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold cursor-pointer">Style…</button>
-          </div>
+        <div class="inline-flex items-center rounded-md overflow-hidden ${hasBg ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">
+          <button id="covBgBtn" type="button" class="px-2.5 py-1.5 font-semibold cursor-pointer">Background Image</button>
+          ${hasBg ? `<button id="covBgClr" type="button" aria-label="Remove background image" class="pr-2 pl-1 py-1.5 flex items-center justify-center opacity-85 hover:opacity-100 cursor-pointer">${icoClose}</button>` : ''}
         </div>
       </div>`;
-    box.querySelector('#covOpenPageSetupBtn').onclick = () => openPageSetupModal();
-    box.querySelector('#covOpenStyleBtn').onclick = () => setStylePopoverOpen(true);
-    const titleIn: any = box.querySelector('#covTitleIn');
+    const titleIn: any = bodyEl.querySelector('#covTitleIn');
     if (titleIn) titleIn.onchange = (e: any) => { pushUndo(); meta.title = e.target.value; renderAll(); };
-    const subIn: any = box.querySelector('#covSubIn');
+    const subIn: any = bodyEl.querySelector('#covSubIn');
     if (subIn) subIn.onchange = (e: any) => { pushUndo(); meta.subtitle = e.target.value; renderAll(); };
-    const tText: any = box.querySelector('#compToggleText');
-    if (tText) tText.onclick = () => { pushUndo(); meta.showText = !(meta.showText !== false); overviewThumbCache.bumpEpoch(); renderAll(); };
-    const tFw: any = box.querySelector('#compToggleFw');
-    if (tFw) tFw.onclick = () => { pushUndo(); meta.showFireworks = !(meta.showFireworks !== false); renderAll(); };
-    box.querySelector('#covBgBtn').onclick = () => openCoverImagePicker('bg');
-    const clrBg: any = box.querySelector('#covBgClr');
-    if (clrBg) clrBg.onclick = () => { pushUndo(); meta.bgSrc = null; renderAll(); };
-    return;
-  }
-
-  // DESIGNER'S NOTE — PAGE MODE
-  if (page.kind === 'spec_sheet') {
+    const tText: any = bodyEl.querySelector('#compToggleText');
+    if (tText) tText.onclick = () => { pushUndo(); meta.showText = !(meta.showText !== false); overviewThumbCache.bumpEpoch(); renderAll(); openPageEditDialog(page); };
+    const tFw: any = bodyEl.querySelector('#compToggleFw');
+    if (tFw) tFw.onclick = () => { pushUndo(); meta.showFireworks = !(meta.showFireworks !== false); renderAll(); openPageEditDialog(page); };
+    bodyEl.querySelector('#covBgBtn').onclick = () => { closePageEditDialog(); openCoverImagePicker('bg'); };
+    const clrBg: any = bodyEl.querySelector('#covBgClr');
+    if (clrBg) clrBg.onclick = () => { pushUndo(); meta.bgSrc = null; renderAll(); openPageEditDialog(page); };
+  } else if (page.kind === 'spec_sheet') {
     state.designerNoteMeta = normalizeDesignerNoteMeta(state.designerNoteMeta);
     const meta = state.designerNoteMeta;
     const defaultHeading = state.model?.title || 'About This Model';
     const hasImg = Boolean(meta.imageSrc);
     const showSpecs = meta.showSpecs !== false;
-    const paperSpec = PAPER_FORMAT_SPECS[state.paperFormat] || PAPER_FORMAT_SPECS.screen;
-    const orientTxt = paperSpec.supportsOrientation ? (state.orientation === 'portrait' ? 'Portrait' : 'Landscape') : '';
-    const manualSummary = [paperSpec.shortName, orientTxt].filter(Boolean).join(' · ');
-    box.innerHTML = `
-      <div class="pointer-events-auto studio-surface rounded-xl p-3.5 w-full space-y-2.5 text-xs">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="font-bold">Designer's Note</span>
-          ${renderScopeBadge('local', 'This Page')}
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <input id="dnHeadingIn" value="${escHtml(meta.heading || '')}" placeholder="${escHtml(defaultHeading)}" class="px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" />
-          <input id="dnAuthorIn" value="${escHtml(meta.author || '')}" placeholder="Designer name (optional)" class="px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" />
-        </div>
-        <textarea id="dnBodyIn" rows="3" placeholder="Share the story, inspiration, or building notes behind this model…" class="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)] resize-y leading-relaxed">${escHtml(meta.body || '')}</textarea>
-        <div class="flex items-center gap-1.5 flex-wrap">
-          <button id="dnSpecsToggle" type="button" title="Show or hide piece count and dimensions footer" class="px-2.5 py-1.5 rounded-md font-semibold cursor-pointer ${showSpecs ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">Model Specs</button>
-          <div class="inline-flex items-center rounded-md overflow-hidden ${hasImg ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">
-            <button id="dnImgBtn" type="button" title="Upload a custom photo or illustration instead of the 3D render" class="px-2.5 py-1.5 font-semibold cursor-pointer">Custom Photo</button>
-            ${hasImg ? `<button id="dnImgClr" type="button" title="Remove custom photo" aria-label="Remove custom photo" class="pr-2 pl-1 py-1.5 flex items-center justify-center opacity-85 hover:opacity-100 cursor-pointer">${icoClose}</button>` : ''}
-          </div>
-        </div>
-        <div class="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-2 min-w-0 flex-1">
-            ${renderScopeBadge('manual', 'All Pages')}
-            <span class="font-mono text-[11px] text-[var(--muted-foreground)] truncate">${escHtml(manualSummary)}</span>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button id="dnOpenPageSetupBtn" type="button" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold cursor-pointer">Page Setup…</button>
-            <button id="dnOpenStyleBtn" type="button" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold cursor-pointer">Style…</button>
-          </div>
+    if (titleEl) titleEl.textContent = "Edit Designer's Note";
+    bodyEl.innerHTML = `
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <input id="dnHeadingIn" value="${escHtml(meta.heading || '')}" placeholder="${escHtml(defaultHeading)}" class="px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" />
+        <input id="dnAuthorIn" value="${escHtml(meta.author || '')}" placeholder="Designer name (optional)" class="px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" />
+      </div>
+      <textarea id="dnBodyIn" rows="3" placeholder="Share the story, inspiration, or building notes behind this model…" class="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)] resize-y leading-relaxed">${escHtml(meta.body || '')}</textarea>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button id="dnSpecsToggle" type="button" class="px-2.5 py-1.5 rounded-md font-semibold cursor-pointer ${showSpecs ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">Model Specs</button>
+        <div class="inline-flex items-center rounded-md overflow-hidden ${hasImg ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">
+          <button id="dnImgBtn" type="button" class="px-2.5 py-1.5 font-semibold cursor-pointer">Custom Photo</button>
+          ${hasImg ? `<button id="dnImgClr" type="button" aria-label="Remove custom photo" class="pr-2 pl-1 py-1.5 flex items-center justify-center opacity-85 hover:opacity-100 cursor-pointer">${icoClose}</button>` : ''}
         </div>
       </div>`;
-    box.querySelector('#dnOpenPageSetupBtn').onclick = () => openPageSetupModal();
-    box.querySelector('#dnOpenStyleBtn').onclick = () => setStylePopoverOpen(true);
-    box.querySelector('#dnHeadingIn').onchange = (e: any) => { pushUndo(); meta.heading = e.target.value; overviewThumbCache.bumpEpoch(); renderAll(); };
-    box.querySelector('#dnAuthorIn').onchange = (e: any) => { pushUndo(); meta.author = e.target.value; overviewThumbCache.bumpEpoch(); renderAll(); };
-    box.querySelector('#dnBodyIn').onchange = (e: any) => { pushUndo(); meta.body = e.target.value; overviewThumbCache.bumpEpoch(); renderAll(); };
-    box.querySelector('#dnSpecsToggle').onclick = () => { pushUndo(); meta.showSpecs = !(meta.showSpecs !== false); overviewThumbCache.bumpEpoch(); renderAll(); };
-    box.querySelector('#dnImgBtn').onclick = () => openCoverImagePicker('designerNote');
-    const clrImg: any = box.querySelector('#dnImgClr');
-    if (clrImg) clrImg.onclick = () => { pushUndo(); meta.imageSrc = null; overviewThumbCache.bumpEpoch(); renderAll(); };
+    bodyEl.querySelector('#dnHeadingIn').onchange = (e: any) => { pushUndo(); meta.heading = e.target.value; overviewThumbCache.bumpEpoch(); renderAll(); };
+    bodyEl.querySelector('#dnAuthorIn').onchange = (e: any) => { pushUndo(); meta.author = e.target.value; overviewThumbCache.bumpEpoch(); renderAll(); };
+    bodyEl.querySelector('#dnBodyIn').onchange = (e: any) => { pushUndo(); meta.body = e.target.value; overviewThumbCache.bumpEpoch(); renderAll(); };
+    bodyEl.querySelector('#dnSpecsToggle').onclick = () => { pushUndo(); meta.showSpecs = !(meta.showSpecs !== false); overviewThumbCache.bumpEpoch(); renderAll(); openPageEditDialog(page); };
+    bodyEl.querySelector('#dnImgBtn').onclick = () => { closePageEditDialog(); openCoverImagePicker('designerNote'); };
+    const clrImg: any = bodyEl.querySelector('#dnImgClr');
+    if (clrImg) clrImg.onclick = () => { pushUndo(); meta.imageSrc = null; overviewThumbCache.bumpEpoch(); renderAll(); openPageEditDialog(page); };
+  } else if (page.kind === 'divider') {
+    const d = state.dividerAfter[page.sourcePgId] || { title: 'Section Divider', note: '' };
+    if (titleEl) titleEl.textContent = 'Edit Divider Page';
+    bodyEl.innerHTML = `
+      <input id="divTitleIn" value="${escHtml(d.title)}" class="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" placeholder="Divider Title" />
+      <input id="divNoteIn" value="${escHtml(d.note || '')}" class="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" placeholder="Optional note…" />
+      <div class="pt-2 border-t border-[var(--border)]">
+        <button id="delDividerBtn" type="button" class="px-3 py-1.5 rounded-md bg-[var(--danger-soft)] text-[var(--danger)] font-semibold cursor-pointer">Delete Divider Page</button>
+      </div>`;
+    bodyEl.querySelector('#divTitleIn').onchange = (e: any) => { pushUndo(); state.dividerAfter[page.sourcePgId].title = e.target.value; renderAll(); };
+    bodyEl.querySelector('#divNoteIn').onchange = (e: any) => { pushUndo(); state.dividerAfter[page.sourcePgId].note = e.target.value; renderAll(); };
+    bodyEl.querySelector('#delDividerBtn').onclick = () => { pushUndo(); delete state.dividerAfter[page.sourcePgId]; state.pageIdx = Math.max(0, state.pageIdx - 1); closePageEditDialog(); renderAll(); };
+  }
+  modal.classList.remove('hidden');
+}
+
+function renderSelectionBar(page: any) {
+  const controlsEl: any = document.getElementById('selectionControls');
+  if (!controlsEl) return;
+  const kind = state.selectionKind || 'none';
+  if (!page || kind === 'none') {
+    controlsEl.innerHTML = '';
+    controlsEl.classList.add('hidden');
     return;
   }
 
-  // DIVIDER — PAGE MODE
-  if (page.kind === 'divider') {
-    const d = state.dividerAfter[page.sourcePgId] || { title:'Section Divider', note:'' };
-    box.innerHTML = `
-      <div class="pointer-events-auto studio-surface rounded-xl p-3.5 w-full space-y-2.5 text-xs">
-        <div class="flex justify-between items-center gap-2">
-          <div class="flex items-center gap-2">
-            <span class="font-bold">Divider Page</span>
-            ${renderScopeBadge('local', 'This Page')}
-          </div>
-          <button id="delDividerBtn" type="button" class="px-3 py-1.5 rounded-md bg-[var(--danger-soft)] text-[var(--danger)] font-semibold cursor-pointer">Delete Page</button>
-        </div>
-        <input id="divTitleIn" value="${escHtml(d.title)}" class="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" placeholder="Divider Title" />
-        <input id="divNoteIn" value="${escHtml(d.note || '')}" class="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" placeholder="Optional note…" />
-      </div>`;
-    box.querySelector('#divTitleIn').onchange = (e: any) => { pushUndo(); state.dividerAfter[page.sourcePgId].title = e.target.value; renderAll(); };
-    box.querySelector('#divNoteIn').onchange = (e: any) => { pushUndo(); state.dividerAfter[page.sourcePgId].note = e.target.value; renderAll(); };
-    box.querySelector('#delDividerBtn').onclick = () => { pushUndo(); delete state.dividerAfter[page.sourcePgId]; state.pageIdx = Math.max(0, state.pageIdx - 1); renderAll(); };
+  const icoClose = '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+  const icoSnap = '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15V5a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v10a1 1 0 0 0 2 0V5a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v10a6 6 0 0 1-12 0Z"/><path d="M6 9h5"/><path d="M13 9h5"/></svg>';
+  const icoReset = '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>';
+
+  let label = '';
+  let showSnap = false;
+  let resetTitle = 'Reset';
+  let onReset: (() => void) | null = null;
+
+  if (kind === 'hero' && (page.kind === 'cover' || page.kind === 'complete')) {
+    const isCover = page.kind === 'cover';
+    label = isCover ? 'Cover selected' : 'Model selected';
+    showSnap = true;
+    resetTitle = 'Reset camera to default';
+    onReset = () => {
+      const meta = isCover ? state.coverMeta : state.completeMeta;
+      const defaults = isCover ? createDefaultCoverMeta() : createDefaultCompleteMeta();
+      pushUndo();
+      meta.az = defaults.az;
+      meta.el = defaults.el;
+      meta.zoom = defaults.zoom;
+      overviewThumbCache.bumpEpoch();
+      showToast('Reset camera.');
+      renderAll();
+    };
+  } else if (page.kind === 'steps') {
+    const active = getActiveStepObj();
+    if (!active) {
+      controlsEl.innerHTML = '';
+      controlsEl.classList.add('hidden');
+      return;
+    }
+    const { step } = active;
+    const ov = state.overrides[step.id] || {};
+    if (kind === 'step') {
+      label = `Step ${step.num} selected`;
+      showSnap = true;
+      resetTitle = `Reset camera for Step ${step.num}`;
+      onReset = () => {
+        pushUndo();
+        state.overrides[step.id] = clearStepCameraOverride(state.overrides[step.id], true);
+        showToast(`Reset camera for Step ${step.num}.`);
+        renderAll();
+      };
+    } else if (kind === 'parts') {
+      const selCount = state.selectedPartIds.size;
+      if (selCount === 0) {
+        controlsEl.innerHTML = '';
+        controlsEl.classList.add('hidden');
+        return;
+      }
+      label = `${formatPartCount(selCount)} selected`;
+      resetTitle = 'Reset selected part positions';
+      onReset = () => {
+        pushUndo();
+        const curOv = state.overrides[step.id] || {};
+        const baseDefOffs = getBaseDefaultPartOffsets(step);
+        const po = { ...(curOv.partOffsets || {}) };
+        for (const id of state.selectedPartIds) {
+          if (baseDefOffs?.[id]) po[id] = { x: 0, y: 0, z: 0, tilt: 0, arrow: false };
+          else delete po[id];
+        }
+        state.overrides[step.id] = { ...curOv, partOffsets: po };
+        showToast('Reset selected parts.');
+        renderAll();
+      };
+    } else if (kind === 'partsBox') {
+      label = 'Parts Box selected';
+      resetTitle = 'Reset Parts Box size';
+      onReset = () => {
+        pushUndo();
+        const nextOv = { ...ov };
+        delete nextOv.pliScale;
+        delete nextOv.pliPos;
+        state.overrides[step.id] = nextOv;
+        showToast('Reset Parts Box.');
+        renderAll();
+      };
+    } else if (kind === 'note') {
+      label = 'Note selected';
+      resetTitle = 'Reset note position and size';
+      onReset = () => {
+        const ins = (state.stepInserts[step.id] || []).find((x: any) => x.id === state.selectedInsertId);
+        if (!ins) return;
+        pushUndo();
+        delete ins.x;
+        delete ins.y;
+        ins.corner = 'bottom-right';
+        ins.scale = 1;
+        showToast('Reset note.');
+        renderAll();
+      };
+    }
+  }
+
+  if (!label) {
+    controlsEl.innerHTML = '';
+    controlsEl.classList.add('hidden');
     return;
   }
 
-  if (page.kind !== 'steps') { box.classList.add('hidden'); return; }
+  const snapOn = state.cameraSnapEnabled !== false;
+  controlsEl.classList.remove('hidden');
+  controlsEl.innerHTML = `
+    <div class="studio-pill h-9 pl-3 pr-1.5 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--foreground)] max-w-full">
+      <span class="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0" aria-hidden="true"></span>
+      <span id="selectionStatusLabel" class="truncate">${escHtml(label)}</span>
+      <button id="btnClearSelection" type="button" title="Deselect (Esc)" aria-label="Clear selection" class="h-6 w-6 rounded-full hover:bg-[var(--surface-hover)] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors shrink-0 cursor-pointer">${icoClose}</button>
+    </div>
+    ${showSnap ? `
+      <button id="btnCameraSnap" type="button" aria-pressed="${snapOn ? 'true' : 'false'}" title="${escHtml(CAMERA_SNAP_TOOLTIP)}" class="studio-pill h-9 px-2.5 sm:px-3 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${snapOn ? '!bg-[var(--primary)] !text-[var(--primary-foreground)] !border-transparent' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-hover)]'}">
+        ${icoSnap}
+        <span>Snap</span>
+      </button>` : ''}
+    ${onReset ? `
+      <button id="btnContextReset" type="button" title="${escHtml(resetTitle)}" class="studio-pill h-9 px-2.5 sm:px-3 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer">
+        ${icoReset}
+        <span>Reset</span>
+      </button>` : ''}`;
+
+  controlsEl.querySelector('#btnClearSelection')?.addEventListener('click', (e: any) => {
+    e.stopPropagation();
+    clearSelection();
+  });
+  controlsEl.querySelector('#btnCameraSnap')?.addEventListener('click', (e: any) => {
+    e.stopPropagation();
+    state.cameraSnapEnabled = !(state.cameraSnapEnabled !== false);
+    renderSelectionBar(page);
+  });
+  controlsEl.querySelector('#btnContextReset')?.addEventListener('click', (e: any) => {
+    e.stopPropagation();
+    onReset?.();
+  });
+}
+
+function renderContextOverflowMenu(page: any) {
+  const menuEl: any = document.getElementById('contextOverflowMenu');
+  if (!menuEl || !page) return;
+
+  if (page.kind === 'bom') {
+    menuEl.innerHTML = `
+      <button type="button" id="menuBomCustomize" role="menuitem" class="w-full px-3 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
+        <span>Customize Parts List…</span>
+      </button>`;
+    menuEl.querySelector('#menuBomCustomize').onclick = () => {
+      setContextMenuOpen(false);
+      deps.openBomSetupModal?.();
+    };
+    return;
+  }
+
+  if (page.kind === 'cover' || page.kind === 'complete' || page.kind === 'back' || page.kind === 'divider' || page.kind === 'spec_sheet') {
+    const editLbl = page.kind === 'cover'
+      ? 'Edit Cover Page…'
+      : page.kind === 'complete'
+        ? 'Edit Build Complete Page…'
+        : page.kind === 'back'
+          ? 'Edit Back Cover…'
+          : page.kind === 'spec_sheet'
+            ? "Edit Designer's Note…"
+            : 'Edit Divider Page…';
+    menuEl.innerHTML = `
+      <div class="space-y-0.5">
+        <button type="button" id="menuEditPageBtn" role="menuitem" class="w-full px-3 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
+          <span>${escHtml(editLbl)}</span>
+        </button>
+        ${(page.kind === 'cover' || page.kind === 'complete') ? `
+          <button type="button" id="menuHeroCamBtn" role="menuitem" class="w-full px-3 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
+            <span>${state.selectionKind === 'hero' ? 'Done Adjusting 3D Model' : 'Adjust 3D Model Camera'}</span>
+          </button>` : ''}
+        <div class="my-1 border-t border-[var(--border)]"></div>
+        <button type="button" id="menuOpenPageSetup" role="menuitem" class="w-full px-3 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">Page Setup…</button>
+        <button type="button" id="menuOpenStyle" role="menuitem" class="w-full px-3 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">Style…</button>
+      </div>`;
+    menuEl.querySelector('#menuEditPageBtn').onclick = () => openPageEditDialog(page);
+    const heroBtn: any = menuEl.querySelector('#menuHeroCamBtn');
+    if (heroBtn) {
+      heroBtn.onclick = () => {
+        setContextMenuOpen(false);
+        if (state.selectionKind === 'hero') {
+          clearSelection();
+        } else {
+          state.selectionKind = 'hero';
+          state.mode = 'camera';
+          renderAll({ pageNavigationOnly: true });
+        }
+      };
+    }
+    menuEl.querySelector('#menuOpenPageSetup').onclick = () => { setContextMenuOpen(false); openPageSetupModal(); };
+    menuEl.querySelector('#menuOpenStyle').onclick = () => { setContextMenuOpen(false); setStylePopoverOpen(true); };
+    return;
+  }
+
+  if (page.kind !== 'steps') {
+    menuEl.innerHTML = `<div class="px-3 py-2 text-[var(--muted-foreground)]">No options for this page.</div>`;
+    return;
+  }
+
   const active = getActiveStepObj();
-  if (!active) { box.classList.add('hidden'); return; }
+  if (!active) return;
   const { ch, step } = active;
   const ov = state.overrides[step.id] || {};
   const slots = page.slots || [];
-
-  // =========================================================================
-  // STEP PAGES — PARTS MODE (Part-Level Controls + Clearly Scoped Split/Move)
-  // =========================================================================
-  if (state.mode === 'parts') {
-    const selCount = state.selectedPartIds.size;
-    if (selCount === 0) {
-      box.innerHTML = `
-        <div class="pointer-events-auto studio-surface rounded-xl px-3.5 py-2.5 w-full space-y-2 text-xs">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0"></span>
-              <span class="font-semibold">Tap parts in the 3D step or Parts Box to nudge, tilt, or split them</span>
-            </div>
-            ${renderScopeBadge('local', `Step ${step.num}`)}
-          </div>
-          ${slots.length > 1 ? `
-            <div class="flex items-center gap-1 flex-wrap">
-              <span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mr-0.5">Active</span>
-              ${slots.map((sl: any) => `<button type="button" data-parts-slot="${sl.step.id}" class="parts-slot-btn px-2 py-0.5 rounded-md font-semibold cursor-pointer ${sl.step.id === step.id ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}">Step ${sl.step.num}</button>`).join('')}
-            </div>` : ''}
-        </div>`;
-      box.querySelectorAll('.parts-slot-btn').forEach((b: any) => {
-        b.onclick = () => {
-          const sid = b.getAttribute('data-parts-slot');
-          if (sid && state.selectedStepId !== sid) { state.selectedStepId = sid; state.selectedPartIds.clear(); renderAll(); }
-        };
-      });
-      return;
-    }
-
-    const selectedPartIdsArr = Array.from<any>(state.selectedPartIds);
-    const firstId = selectedPartIdsArr[0];
-    const baseDefOffs = getBaseDefaultPartOffsets(step);
-    const pOv = ov.partOffsets?.[firstId] || baseDefOffs?.[firstId] || { x:0, y:0, z:0, tilt:0, arrow:true };
-    const studY = Math.round((pOv.y || 0) / 20);
-    const studX = Math.round((pOv.x || 0) / 20);
-    const studZ = Math.round((pOv.z || 0) / 20);
-    const tiltDeg = Math.round(pOv.tilt || 0);
-    const moveStepNotice = getPartsMoveStepDestructiveNotice({
-      stepNum: step.num,
-      totalPartsInStep: step.parts.length,
-      selectedPartCount: selCount,
-      override: ov,
-      defaultPartOffsets: baseDefOffs,
-      insertCount: (state.stepInserts[step.id] || []).length,
-      hasSubassembly: Boolean(step.subassembly),
-    });
-    const icoArrUp = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg>';
-    const icoArrDown = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m18 13-6 6-6-6"/></svg>';
-    const icoArrLeft = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg>';
-    const icoArrRight = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>';
-    const icoArrFwd = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 7 7 17"/><path d="M16 17H7V8"/></svg>';
-    const icoArrBack = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>';
-    const icoTiltL = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="10" width="10" height="7" rx="1.2" transform="rotate(-16 12 13.5)" fill="currentColor" fill-opacity="0.14"/><path d="M6.5 6.5A8 8 0 0 1 16 5"/><path d="M6.5 3.5v3.5H10"/></svg>';
-    const icoTiltR = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="10" width="10" height="7" rx="1.2" transform="rotate(16 12 13.5)" fill="currentColor" fill-opacity="0.14"/><path d="M17.5 6.5A8 8 0 0 0 8 5"/><path d="M17.5 3.5v3.5H14"/></svg>';
-
-    box.innerHTML = `
-      <div class="pointer-events-auto studio-surface rounded-xl p-3.5 w-full max-h-[46vh] overflow-y-auto space-y-2.5 text-xs">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="font-bold text-[var(--primary)]">${formatPartCount(selCount)} selected · Step ${step.num}</span>
-            ${renderScopeBadge('local', 'Selected Parts')}
-          </div>
-          <div class="flex items-center gap-1.5">
-            <button id="btnToggleArrow" type="button" class="px-2.5 py-1 rounded-md border text-xs font-semibold cursor-pointer ${pOv.arrow !== false ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)]' : 'border-[var(--border)] bg-[var(--surface-sunken)]'}">Arrow ${pOv.arrow !== false ? 'On' : 'Off'}</button>
-            <button id="btnResetSelPos" type="button" class="px-2.5 py-1 rounded-md bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] text-xs font-semibold cursor-pointer">Reset</button>
-            <button id="btnClearSel" type="button" aria-label="Clear selection" class="w-7 h-7 rounded-md bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] flex items-center justify-center cursor-pointer">${icoClose}</button>
-          </div>
-        </div>
-
-        <!-- Part-Level Placement: Visual 3D Axis Move Pad + Brick Tilt -->
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <div class="inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)]" title="Move Up / Down">
-              <span class="px-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--success)]">Up/Dn</span>
-              <button data-nudge="0,20,0" type="button" class="nudge-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--success)] flex items-center justify-center cursor-pointer" title="Lift Up 1 stud" aria-label="Lift Up">${icoArrUp}</button>
-              <button data-nudge="0,-20,0" type="button" class="nudge-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--success)] flex items-center justify-center cursor-pointer" title="Lower 1 stud" aria-label="Lower">${icoArrDown}</button>
-              ${studY !== 0 ? `<span class="px-1 font-mono text-[10px] font-bold">${studY > 0 ? `+${studY}` : studY}</span>` : ''}
-            </div>
-            <div class="inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)]" title="Move Left / Right">
-              <span class="px-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--primary)]">L/R</span>
-              <button data-nudge="-20,0,0" type="button" class="nudge-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--primary)] flex items-center justify-center cursor-pointer" title="Move Left 1 stud" aria-label="Left">${icoArrLeft}</button>
-              <button data-nudge="20,0,0" type="button" class="nudge-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--primary)] flex items-center justify-center cursor-pointer" title="Move Right 1 stud" aria-label="Right">${icoArrRight}</button>
-              ${studX !== 0 ? `<span class="px-1 font-mono text-[10px] font-bold">${studX > 0 ? `+${studX}` : studX}</span>` : ''}
-            </div>
-            <div class="inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)]" title="Move Forward / Back">
-              <span class="px-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--info)]">Depth</span>
-              <button data-nudge="0,0,20" type="button" class="nudge-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--info)] flex items-center justify-center cursor-pointer" title="Move Forward 1 stud" aria-label="Forward">${icoArrFwd}</button>
-              <button data-nudge="0,0,-20" type="button" class="nudge-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--info)] flex items-center justify-center cursor-pointer" title="Move Back 1 stud" aria-label="Back">${icoArrBack}</button>
-              ${studZ !== 0 ? `<span class="px-1 font-mono text-[10px] font-bold">${studZ > 0 ? `+${studZ}` : studZ}</span>` : ''}
-            </div>
-          </div>
-          <div class="inline-flex items-center gap-1 p-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)]" title="Tilt selected part">
-            <span class="px-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Tilt</span>
-            <button data-tilt="-15" type="button" class="tilt-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] flex items-center justify-center cursor-pointer" title="Tilt Left −15°" aria-label="Tilt Left">${icoTiltL}</button>
-            <span class="font-mono text-[11px] font-bold min-w-[30px] text-center">${tiltDeg > 0 ? `+${tiltDeg}°` : `${tiltDeg}°`}</span>
-            <button data-tilt="15" type="button" class="tilt-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] flex items-center justify-center cursor-pointer" title="Tilt Right +15°" aria-label="Tilt Right">${icoTiltR}</button>
-          </div>
-        </div>
-
-        <!-- Cross-Step Reorganization (Explicitly marked as affecting other steps) -->
-        <div class="pt-2.5 border-t border-[var(--border)] space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Move or Split Selected Parts</span>
-            ${renderScopeBadge('range', 'Affects Other Steps')}
-          </div>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <button id="actNewBefore" type="button" class="px-2.5 py-1.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold cursor-pointer">New Step Before</button>
-            <button id="actNewAfter" type="button" class="px-2.5 py-1.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold cursor-pointer">New Step After</button>
-            <button id="actMoveStep" type="button" class="px-2.5 py-1.5 rounded-md bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] font-semibold cursor-pointer">Move to Step…</button>
-            <button id="actMakeSub" type="button" class="px-2.5 py-1.5 rounded-md bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] font-semibold cursor-pointer">Make Submodel</button>
-          </div>
-          ${renderDestructiveNoticeHtml(moveStepNotice, { compact: true })}
-        </div>
-      </div>`;
-
-    const nudgeSelected = (dx: any, dy: any, dz: any, dtilt: any) => {
-      pushUndo();
-      const curOv = state.overrides[step.id] || {};
-      const po = { ...(curOv.partOffsets || {}) };
-      for (const id of state.selectedPartIds) {
-        const cur = po[id] || baseDefOffs?.[id] || { x:0, y:0, z:0, tilt:0, arrow:true };
-        po[id] = { x: cur.x + dx, y: cur.y + dy, z: cur.z + dz, tilt: cur.tilt + dtilt, arrow: cur.arrow };
-      }
-      state.overrides[step.id] = { ...curOv, partOffsets: po };
-      renderAll();
-    };
-    box.querySelectorAll('.nudge-btn').forEach((b: any) => {
-      b.onclick = () => { const [dx,dy,dz] = b.getAttribute('data-nudge').split(',').map(Number); nudgeSelected(dx,dy,dz,0); };
-    });
-    box.querySelectorAll('.tilt-btn').forEach((b: any) => {
-      b.onclick = () => nudgeSelected(0,0,0, Number(b.getAttribute('data-tilt')));
-    });
-    box.querySelector('#btnToggleArrow').onclick = () => {
-      pushUndo();
-      const curOv = state.overrides[step.id] || {};
-      const po = { ...(curOv.partOffsets || {}) };
-      const nextVal = pOv.arrow === false;
-      for (const id of state.selectedPartIds) {
-        const cur = po[id] || baseDefOffs?.[id] || { x:0, y:0, z:0, tilt:0, arrow:true };
-        po[id] = { ...cur, arrow: nextVal };
-      }
-      state.overrides[step.id] = { ...curOv, partOffsets: po };
-      renderAll();
-    };
-    box.querySelector('#btnResetSelPos').onclick = () => {
-      pushUndo();
-      const curOv = state.overrides[step.id] || {};
-      const po = { ...(curOv.partOffsets || {}) };
-      for (const id of state.selectedPartIds) {
-        if (baseDefOffs?.[id]) po[id] = { x:0, y:0, z:0, tilt:0, arrow:false };
-        else delete po[id];
-      }
-      state.overrides[step.id] = { ...curOv, partOffsets: po };
-      renderAll();
-    };
-    box.querySelector('#btnClearSel').onclick = () => { state.selectedPartIds.clear(); renderAll(); };
-
-    const splitSelectedToOffset = (deltaIdx: any) => {
-      const moved = step.parts.filter((p: any) => state.selectedPartIds.has(p.id));
-      const kept = step.parts.filter((p: any) => !state.selectedPartIds.has(p.id));
-      if (moved.length === 0 || kept.length === 0) { showToast('Select a subset of parts in this step to split.'); return; }
-      pushUndo();
-      step.parts = kept;
-      const idx = ch.steps.indexOf(step);
-      const newStep = { id: step.id + '_s_' + Date.now().toString(36), num: step.num, side: step.side, corner: step.corner, cue: 'none', parts: moved };
-      ch.steps.splice(idx + (deltaIdx < 0 ? 0 : 1), 0, newStep);
-      state.selectedStepId = newStep.id;
-      state.selectedPartIds.clear();
-      showToast(`Moved ${formatPartCount(moved.length)} into a new step.`);
-      renderAll();
-    };
-    box.querySelector('#actNewBefore').onclick = () => splitSelectedToOffset(-1);
-    box.querySelector('#actNewAfter').onclick = () => splitSelectedToOffset(1);
-    const openStudioInputPrompt = ({
-      title,
-      message,
-      defaultValue = '',
-      placeholder = '',
-      inputType = 'text',
-      min = '',
-      max = '',
-      confirmLabel = 'Confirm',
-    }: any) => new Promise<any>((resolve: any) => {
-      const overlay: any = document.createElement('div');
-      overlay.setAttribute('role', 'dialog');
-      overlay.setAttribute('aria-modal', 'true');
-      overlay.setAttribute('aria-label', title);
-      overlay.className = 'no-print fixed inset-0 z-[70] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4';
-      overlay.innerHTML = `
-        <div class="studio-sheet bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-2xl w-full max-w-sm p-5 space-y-3">
-          <div class="text-base font-semibold text-[var(--foreground)]"></div>
-          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed"></p>
-          <input class="w-full px-3 py-2 text-sm rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
-          <div class="flex items-center justify-end gap-2 pt-1">
-            <button type="button" data-role="cancel" class="px-3.5 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--muted)]">Cancel</button>
-            <button type="button" data-role="ok" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-white hover:opacity-95"></button>
-          </div>
-        </div>
-      `;
-      const titleEl: any = overlay.querySelector('.text-base');
-      const msgEl: any = overlay.querySelector('p');
-      const inputEl: any = overlay.querySelector('input');
-      const cancelBtn: any = overlay.querySelector('[data-role="cancel"]');
-      const okBtn: any = overlay.querySelector('[data-role="ok"]');
-      if (titleEl) titleEl.textContent = title;
-      if (msgEl) msgEl.textContent = message;
-      if (okBtn) okBtn.textContent = confirmLabel;
-      if (inputEl) {
-        inputEl.type = inputType;
-        inputEl.value = String(defaultValue);
-        if (placeholder) inputEl.placeholder = placeholder;
-        if (min !== '') inputEl.min = String(min);
-        if (max !== '') inputEl.max = String(max);
-      }
-      const finish = (val: any) => {
-        document.removeEventListener('keydown', onKey, true);
-        overlay.remove();
-        resolve(val);
-      };
-      const onKey = (ev: any) => {
-        if (ev.key === 'Escape') {
-          ev.preventDefault();
-          ev.stopPropagation();
-          finish(null);
-        } else if (ev.key === 'Enter' && document.activeElement === inputEl) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          finish(inputEl.value);
-        }
-      };
-      overlay.onclick = (ev: any) => { if (ev.target === overlay) finish(null); };
-      if (cancelBtn) cancelBtn.onclick = () => finish(null);
-      if (okBtn) okBtn.onclick = () => finish(inputEl ? inputEl.value : '');
-      document.addEventListener('keydown', onKey, true);
-      document.body.appendChild(overlay);
-      if (inputEl) {
-        inputEl.focus();
-        inputEl.select();
-      }
-    });
-
-    box.querySelector('#actMoveStep').onclick = async () => {
-      const totalSteps = getAllSteps(state.model).length;
-      const rawTarget = await openStudioInputPrompt({
-        title: 'Move Parts to Step',
-        message: `Enter destination absolute Step # (1–${totalSteps}). Current step is #${getAbsStepNum(step)}.`,
-        defaultValue: String(getAbsStepNum(step)),
-        inputType: 'number',
-        min: 1,
-        max: totalSteps,
-        confirmLabel: 'Move',
-      });
-      if (rawTarget === null) return;
-      const targetNum = parseInt(rawTarget, 10);
-      if (!targetNum) return;
-      const all = getAllSteps(state.model);
-      const dest = all.find((x: any) => getAbsStepNum(x.step) === targetNum);
-      if (!dest || dest.step.id === step.id) { showToast('Pick a different valid step number.'); return; }
-      pushUndo();
-      const moved = step.parts.filter((p: any) => state.selectedPartIds.has(p.id));
-      step.parts = step.parts.filter((p: any) => !state.selectedPartIds.has(p.id));
-      dest.step.parts.push(...moved);
-      if (step.parts.length === 0) {
-        ch.steps.splice(ch.steps.indexOf(step), 1);
-        delete state.overrides[step.id];
-      }
-      state.selectedPartIds.clear();
-      showToast(`Moved ${formatPartCount(moved.length)} to ${dest.ch.name ? `${dest.ch.name} ` : ''}Step ${dest.step.num} (#${targetNum}).`);
-      renderAll();
-    };
-    box.querySelector('#actMakeSub').onclick = async () => {
-      const picked = step.parts.filter((p: any) => state.selectedPartIds.has(p.id));
-      if (picked.length === 0) return;
-      const rawName = await openStudioInputPrompt({
-        title: 'Create Submodel Callout',
-        message: 'Name this subassembly callout:',
-        defaultValue: 'Subassembly',
-        placeholder: 'Subassembly',
-        confirmLabel: 'Create',
-      });
-      const name = rawName ? rawName.trim() : '';
-      if (!name) return;
-      pushUndo();
-      step.subassembly = { name, repeatCount: 1, direction: 'horizontal', asPages: false, buildParts: picked };
-      state.selectedPartIds.clear();
-      showToast(`Created "${name}" callout on Step ${step.num}.`);
-      renderAll();
-    };
-    return;
-  }
-
   const allStepsList = getAllSteps(state.model);
   const stepIdxInCh = ch.steps.indexOf(step);
   const followingCount = stepIdxInCh >= 0 ? Math.max(0, ch.steps.length - 1 - stepIdxInCh) : 0;
@@ -909,558 +774,483 @@ function renderContextOverlay(page: any) {
     canInsertDividerAfterPage: canInsertDividerAfterPage(page, state.dividerAfter),
   });
 
-  // =========================================================================
-  // STEP PAGES — STEP MODE (Inline Sub-Tabs: Camera | Layout | Notes)
-  // =========================================================================
-  if (state.mode === 'step') {
-    const subTab = state.stepSubTab || 'camera';
-    const camExpanded = Boolean(state.cameraMobileExpanded);
-    const stepCamForHeader = subTab === 'camera' ? getStepCamera(step) : null;
-    const stepReadoutText = stepCamForHeader ? `${((Math.round(stepCamForHeader.az) % 360) + 360) % 360}° / ${Math.round(stepCamForHeader.el)}°` : '';
-    const absNum = getAbsStepNum(step);
-    const stepHeaderLeft = slots.length > 1
-      ? `<div class="inline-flex items-center gap-0.5 rounded-md bg-[var(--surface-sunken)] p-0.5 text-xs font-bold overflow-x-auto no-scrollbar max-w-full">
-          ${slots.map((sl: any) => `<button type="button" data-pick-slot="${sl.step.id}" class="step-slot-pick-btn px-2 py-0.5 rounded-md whitespace-nowrap transition-colors cursor-pointer ${sl.step.id === step.id ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--surface-hover)]'}">Step ${sl.step.num}</button>`).join('')}
-        </div>`
-      : `<div class="flex items-center gap-1.5 min-w-0">
-          <span class="font-bold truncate">${escHtml(getStepShortLabel(step, ch))}</span>
-          ${absNum !== step.num ? `<span class="px-1 py-0.5 rounded border border-[var(--border)] font-mono text-[10px] font-semibold text-[var(--muted-foreground)]" title="Absolute step number">#${absNum}</span>` : ''}
-          ${subTab === 'camera' ? `<span class="sm:hidden step-cam-readout font-mono text-[10px] font-semibold text-[var(--muted-foreground)] tabular-nums shrink-0">${stepReadoutText}</span>` : ''}
-        </div>`;
+  const selectedNote = state.selectionKind === 'note'
+    ? stepInserts.find((x: any) => x.id === state.selectedInsertId)
+    : null;
+  const pliScalePct = Math.round((ov.pliScale || 1.0) * 100);
+  const activeSlotIdx = slots.findIndex((sl: any) => sl.step.id === step.id);
+  const activeSlot = activeSlotIdx >= 0 ? slots[activeSlotIdx] : null;
+  const isSeqCont = isStepBreakContinuationSlice(activeSlot);
+  const hasBreak = !isSeqCont && hasStepPageBreak(state.overrides, step.id, activeSlot);
+  const breakCount = countStepPageBreaks(state.model?.chapters, state.overrides);
+  const hasDividerAfter = Boolean(page?.id && state.dividerAfter[page.id]);
+  const cam = getStepCamera(step);
+  const fMode = ov.focusMode || 'auto';
+  const prevStep = stepIdxInCh > 0 ? ch.steps[stepIdxInCh - 1] : null;
 
-    const subTabsHtml = `
-      <div class="inline-flex items-center gap-1 shrink-0">
-        <div class="inline-flex items-center gap-0.5 rounded-md bg-[var(--surface-sunken)] p-0.5 text-[11px] sm:text-xs font-semibold shrink-0" role="tablist" aria-label="Step control sections">
-          <button type="button" role="tab" aria-selected="${subTab === 'camera'}" data-step-subtab="camera" class="step-subtab-btn px-2 sm:px-2.5 py-0.5 sm:py-1 rounded transition-colors cursor-pointer ${subTab === 'camera' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-hover)]'}">Camera</button>
-          <button type="button" role="tab" aria-selected="${subTab === 'layout'}" data-step-subtab="layout" class="step-subtab-btn px-2 sm:px-2.5 py-0.5 sm:py-1 rounded transition-colors cursor-pointer ${subTab === 'layout' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-hover)]'}">Layout</button>
-          <button type="button" role="tab" aria-selected="${subTab === 'notes'}" data-step-subtab="notes" class="step-subtab-btn px-2 sm:px-2.5 py-0.5 sm:py-1 rounded transition-colors cursor-pointer inline-flex items-center gap-1 ${subTab === 'notes' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-hover)]'}"><span>Notes</span>${stepInserts.length > 0 ? `<span class="font-mono text-[10px] px-1 rounded ${subTab === 'notes' ? 'bg-white/20' : 'bg-[var(--card)] border border-[var(--border)]'}">${stepInserts.length}</span>` : ''}</button>
+  menuEl.innerHTML = `
+    <div class="space-y-1">
+      ${selectedNote ? `
+        <button type="button" id="menuEditSelectedNote" role="menuitem" class="w-full px-3 py-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
+          <span>Edit Note…</span>
+        </button>
+        <div class="my-1 border-t border-[var(--border)]"></div>` : ''}
+
+      ${caps.hasPartsBox ? `
+        <div class="px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-2 ${state.selectionKind === 'partsBox' ? 'bg-[var(--primary-soft)]' : ''}">
+          <span class="font-semibold">Parts Box Size</span>
+          ${renderZoomStepperHtml({ downId: 'menuPliDown', upId: 'menuPliUp', pct: pliScalePct, downLabel: 'Decrease Parts Box size', upLabel: 'Increase Parts Box size' })}
+        </div>` : ''}
+
+      ${!isSeqCont ? `
+        <button type="button" id="menuPageBreakBtn" role="menuitem" aria-pressed="${hasBreak ? 'true' : 'false'}" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
+          <span>Page Break Before Step ${step.num}</span>
+          <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${hasBreak ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] text-[var(--muted-foreground)]'}">${hasBreak ? 'On' : 'Off'}</span>
+        </button>
+        ${breakCount > 0 ? `
+          <button type="button" id="menuClearBreaksBtn" role="menuitem" class="w-full px-2.5 py-1.5 rounded-lg hover:bg-[var(--surface-hover)] text-[var(--primary)] font-semibold text-left transition-colors cursor-pointer">
+            Clear All Page Breaks (${breakCount})
+          </button>` : ''}` : ''}
+
+      ${caps.canInsertDividerAfterPage ? `
+        <button type="button" id="menuInsertDividerBtn" role="menuitem" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">
+          Insert Blank / Divider Page After Current
+        </button>` : hasDividerAfter ? `
+        <button type="button" id="menuGotoDividerBtn" role="menuitem" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">
+          Edit Divider Page…
+        </button>` : ''}
+
+      <button type="button" id="menuAddNoteBtn" role="menuitem" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
+        <span>Notes — Add Note / Image…</span>
+        ${stepInserts.length > 0 ? `<span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-sunken)] text-[var(--muted-foreground)]">${stepInserts.length}</span>` : ''}
+      </button>
+      ${stepInserts.length > 0 && !selectedNote ? `
+        <div class="px-1.5 space-y-0.5">
+          ${stepInserts.map((ins: any) => `
+            <button type="button" data-menu-edit-note="${ins.id}" role="menuitem" class="menu-edit-note-item w-full px-2 py-1.5 rounded-md hover:bg-[var(--surface-hover)] text-left flex items-center justify-between gap-2 text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+              <span class="truncate">${ins.kind === 'image' ? 'Image Note' : escHtml(ins.text)}</span>
+              <span class="shrink-0 font-semibold text-[var(--primary)]">Edit</span>
+            </button>`).join('')}
+        </div>` : ''}
+
+      <div class="my-1 border-t border-[var(--border)]"></div>
+
+      <div class="px-2.5 py-1.5 space-y-1.5">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Step ${step.num} Camera</div>
+        <div class="flex items-center gap-1 flex-wrap">
+          <div class="inline-flex rounded-md bg-[var(--surface-sunken)] p-0.5 text-[11px] font-semibold gap-0.5">
+            <button type="button" id="menuCamTop" class="px-2 py-1 rounded transition-colors cursor-pointer ${cam.side === 'top' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--surface-hover)]'}">Top</button>
+            <button type="button" id="menuCamBot" class="px-2 py-1 rounded transition-colors cursor-pointer ${cam.side === 'bottom' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--surface-hover)]'}">Bottom</button>
+          </div>
+          ${CAMERA_ROTATION_STEPS.map((r: any) => `<button type="button" data-menu-rotate="${r.deltaDeg}" title="${escHtml(r.title)}" class="menu-rotate-btn px-2 py-1 rounded-md bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] font-mono text-[11px] font-semibold cursor-pointer">${r.label}</button>`).join('')}
         </div>
-        ${subTab === 'camera' ? `<button type="button" id="btnToggleStepCamMore" aria-expanded="${camExpanded}" title="${camExpanded ? 'Hide extra camera options' : 'Show zoom, framing, and step range options'}" class="sm:hidden inline-flex items-center gap-0.5 px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${camExpanded ? 'bg-[var(--primary-soft)] text-[var(--primary)] ring-1 ring-[var(--primary)]' : 'bg-[var(--surface-sunken)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-hover)]'}"><span>${camExpanded ? 'Less' : 'More'}</span><svg class="w-3 h-3 transition-transform ${camExpanded ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>` : ''}
-      </div>`;
+        <div class="inline-flex rounded-md bg-[var(--surface-sunken)] p-0.5 gap-0.5 w-full">
+          ${FOCUS_MODE_OPTIONS.map((opt: any) => `<button type="button" data-menu-focus="${opt.id}" title="${escHtml(opt.description)}" class="menu-focus-btn flex-1 px-1.5 py-1 rounded text-[10px] font-semibold transition-colors cursor-pointer ${fMode === opt.id ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--surface-hover)]'}">${escHtml(opt.label)}</button>`).join('')}
+        </div>
+        ${caps.canApplyAngleToRange ? `
+          <button type="button" id="menuApplyAngleBtn" role="menuitem" class="w-full mt-1 px-2.5 py-1.5 rounded-md bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">
+            Apply Camera to Steps…
+          </button>` : ''}
+      </div>
 
-    let bodyHtml = '';
+      ${(caps.canMergeWithPrev && prevStep) || caps.showSubassemblySettings || caps.showMinifigSettings ? `<div class="my-1 border-t border-[var(--border)]"></div>` : ''}
 
-    if (subTab === 'camera') {
-      const cam = stepCamForHeader;
-      const mfDefaultCam = step.isMinifigPoseStep
-        ? { side: 'top', corner: step.corner || MINIFIG_POSE_CAMERA.corner, az: step.az ?? MINIFIG_POSE_CAMERA.az, el: step.el ?? MINIFIG_POSE_CAMERA.el }
-        : MINIFIG_BUILD_CAMERA;
-      const isMfStep = isMfBuild || Boolean(step.isMinifigPoseStep);
-      const isFront34 = isMfStep && Math.abs(cam.az - mfDefaultCam.az) <= 4 && Math.abs(cam.el - mfDefaultCam.el) <= 4;
-      const modelScalePct = Math.round((ov.modelScale || 1.0) * 100);
-      const fMode = ov.focusMode || 'auto';
+      ${caps.canMergeWithPrev && prevStep ? `
+        <button type="button" id="menuMergePrevBtn" role="menuitem" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">
+          Merge into Step ${prevStep.num}
+        </button>` : ''}
 
-      bodyHtml = `
-        <div class="space-y-1.5 sm:space-y-2">
-          <div class="hidden sm:flex items-center justify-between gap-2 flex-wrap">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--primary-soft)] border border-[var(--primary-border)] text-[var(--foreground)] font-extrabold text-xs tracking-tight">
-                ${icoOrbit}
-                <span>Drag 3D model to orbit</span>
-              </span>
-              ${renderScopeBadge('local', 'This Step')}
-              <span id="stepCamReadout" class="step-cam-readout font-mono text-[11px] font-semibold text-[var(--muted-foreground)] tabular-nums">${stepReadoutText}</span>
-            </div>
+      ${caps.showSubassemblySettings ? `
+        <div class="px-2.5 py-1.5 space-y-1.5">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Subassembly</div>
+          <div class="grid grid-cols-2 gap-1">
+            <button type="button" id="menuSubCallout" class="py-1 px-2 rounded-md text-[11px] font-semibold cursor-pointer ${!ov.calloutAsPages ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}">Callout Box</button>
+            <button type="button" id="menuSubPages" class="py-1 px-2 rounded-md text-[11px] font-semibold cursor-pointer ${ov.calloutAsPages ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}">Full Pages</button>
           </div>
-
-          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
-            <span class="hidden sm:inline text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">View</span>
-            <div class="inline-flex rounded-md bg-[var(--surface-sunken)] p-0.5 text-[11px] sm:text-xs font-semibold gap-0.5 shrink-0">
-              <button type="button" id="camTop" title="Look down from above" class="px-1.5 sm:px-2 py-1 rounded inline-flex items-center gap-1 transition-colors cursor-pointer ${cam.side === 'top' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--surface-hover)]'}">${buildCameraViewSvg('top')}<span>Top</span></button>
-              <button type="button" id="camBot" title="Flip model upside down" class="px-1.5 sm:px-2 py-1 rounded inline-flex items-center gap-1 transition-colors cursor-pointer ${cam.side === 'bottom' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--surface-hover)]'}">${buildCameraViewSvg('bottom')}<span class="sm:hidden">Bot</span><span class="hidden sm:inline">Bottom</span></button>
-            </div>
-            <div class="w-px h-4 bg-[var(--border)] shrink-0 sm:hidden" aria-hidden="true"></div>
-            <span class="hidden sm:inline text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] ml-1 mr-0.5">Rotate</span>
-            ${isMfStep ? `<button type="button" id="btnMfFront34" class="px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer ${isFront34 ? 'bg-[var(--primary-soft)] text-[var(--primary)] ring-1 ring-[var(--primary)]' : 'bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}"><span>3/4</span><span class="hidden sm:inline">Pose</span></button>` : ''}
-            ${CAMERA_ROTATION_STEPS.map((r: any) => `<button type="button" data-step-rotate="${r.deltaDeg}" title="${escHtml(r.title)}" class="step-rotate-btn px-1.5 sm:px-2 py-1 rounded-md text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] active:bg-[var(--primary-soft)] active:text-[var(--primary)]"><span class="hidden sm:inline-flex">${buildCameraRotateSvg(r.icon)}</span><span class="font-mono">${r.label}</span></button>`).join('')}
-            ${caps.hasCustomCameraAny ? `<button type="button" id="btnResetCam" title="Reset camera to default" class="px-2 sm:px-2.5 py-1 rounded-md bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] text-[11px] sm:text-xs font-semibold shrink-0 cursor-pointer">Reset</button>` : ''}
-          </div>
-
-          <div class="${camExpanded ? 'block' : 'hidden'} sm:block space-y-2 pt-1.5 sm:pt-0 border-t sm:border-t-0 border-[var(--border)]">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="flex items-center gap-2 flex-wrap">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Zoom</span>
-                  ${renderZoomStepperHtml({ downId: 'stepCamZoomDown', upId: 'stepCamZoomUp', pct: modelScalePct, downLabel: 'Zoom step model out', upLabel: 'Zoom step model in' })}
-                </div>
-                <div class="flex items-center gap-1.5">
-                  <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Framing</span>
-                  <div class="inline-flex rounded-md bg-[var(--surface-sunken)] p-0.5 gap-0.5">
-                    ${FOCUS_MODE_OPTIONS.map((opt: any) => `<button type="button" data-step-focus="${opt.id}" title="${escHtml(opt.description)}" class="step-focus-btn px-2 py-1 rounded text-[11px] font-semibold transition-colors cursor-pointer ${fMode === opt.id ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--surface-hover)]'}">${escHtml(opt.label)}</button>`).join('')}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            ${caps.canApplyAngleToRange ? `
-              <div class="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-[var(--border)]">
-                <div class="flex items-center gap-2 min-w-0">
-                  ${renderScopeBadge('range', 'Step Range')}
-                  <span class="text-[11px] text-[var(--muted-foreground)] truncate">Share this camera across steps</span>
-                </div>
-                <button type="button" id="btnApplyAngleRange" class="px-3 py-1.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-xs font-semibold shrink-0 cursor-pointer">Apply Camera to Steps…</button>
-              </div>` : ''}
-          </div>
-        </div>`;
-    } else if (subTab === 'layout') {
-      const pliScalePct = Math.round((ov.pliScale || 1.0) * 100);
-      const prevStep = stepIdxInCh > 0 ? ch.steps[stepIdxInCh - 1] : null;
-      const hasLocalLayout = caps.hasPartsBox || (caps.showSubassemblySettings && !ov.calloutAsPages);
-      const sections: any[] = [];
-
-      if (hasLocalLayout) {
-        sections.push(`
-          <div class="space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Step Display</span>
-              ${renderScopeBadge('local', 'This Step')}
-            </div>
-            ${caps.hasPartsBox ? `
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <span class="font-semibold">Parts Box Size</span>
-                <div class="flex items-center gap-1.5">
-                  ${renderZoomStepperHtml({ downId: 'stepPliDown', upId: 'stepPliUp', pct: pliScalePct, downLabel: 'Decrease Parts Box size', upLabel: 'Increase Parts Box size' })}
-                  ${pliScalePct !== 100 ? `<button type="button" id="stepPliReset" class="px-2 py-1 rounded-md bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] text-xs font-semibold cursor-pointer">Reset</button>` : ''}
-                </div>
-              </div>` : ''}
-            ${caps.showSubassemblySettings && !ov.calloutAsPages ? `
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <span class="font-semibold">Callout Position</span>
-                <div class="inline-flex rounded-md bg-[var(--surface-sunken)] p-0.5 gap-0.5">
-                  <button type="button" id="stepSubHoriz" class="px-2.5 py-1 rounded text-xs font-semibold cursor-pointer ${ov.calloutDir !== 'vertical' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--surface-hover)]'}">Side-by-Side</button>
-                  <button type="button" id="stepSubVert" class="px-2.5 py-1 rounded text-xs font-semibold cursor-pointer ${ov.calloutDir === 'vertical' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--surface-hover)]'}">Stacked</button>
-                </div>
-              </div>` : ''}
-          </div>`);
-      }
-
-      if (caps.showSubassemblySettings) {
-        sections.push(`
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="font-semibold">${escHtml(step.subassembly.name || 'Subassembly')} Display</span>
-              ${renderScopeBadge('range', 'Adds / Removes Pages')}
-            </div>
-            <div class="grid grid-cols-2 gap-1.5">
-              <button type="button" id="stepSubCallout" class="py-1.5 px-2.5 rounded-md border font-semibold transition-colors cursor-pointer ${!ov.calloutAsPages ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'}">Inline Callout Box</button>
-              <button type="button" id="stepSubPages" class="py-1.5 px-2.5 rounded-md border font-semibold transition-colors cursor-pointer ${ov.calloutAsPages ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'}">Separate Full Pages</button>
-            </div>
-          </div>`);
-      }
-
-      if (caps.canMergeWithPrev && prevStep) {
-        const mergeNotice = getMergeStepDestructiveNotice({
-          stepNum: step.num,
-          override: ov,
-          insertCount: stepInserts.length,
-          hasSubassembly: Boolean(step.subassembly),
-          defaultPartOffsets: getBaseDefaultPartOffsets(step),
-        });
-        sections.push(`
-          <div class="space-y-2">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="flex items-center gap-2 min-w-0">
-                ${renderScopeBadge('range', 'Affects Prev Step')}
-                <span class="text-[11px] text-[var(--muted-foreground)] truncate">Combine parts into Step ${prevStep.num}</span>
-              </div>
-              <button type="button" id="stepMergePrevBtn" class="px-2.5 py-1.5 rounded-md border font-semibold shrink-0 transition-colors cursor-pointer ${mergeNotice ? 'border-[var(--warning)]/35 bg-[var(--warning-soft)] text-[var(--warning)] hover:bg-[var(--warning)] hover:text-white' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'}">Merge into Step ${prevStep.num}</button>
-            </div>
-            ${renderDestructiveNoticeHtml(mergeNotice, { compact: true })}
-          </div>`);
-      }
-
-      const activeSlotIdx = slots.findIndex((sl: any) => sl.step.id === step.id);
-      const activeSlot = activeSlotIdx >= 0 ? slots[activeSlotIdx] : null;
-      const isSeqCont = isStepBreakContinuationSlice(activeSlot);
-      if (!isSeqCont) {
-        const hasBreak = hasStepPageBreak(state.overrides, step.id, activeSlot);
-        const breakCount = countStepPageBreaks(state.model?.chapters, state.overrides);
-        const stepShortLabel = getStepShortLabel(step, ch);
-        const breakTip = getStepBreakTooltip({
-          stepLabel: stepShortLabel,
-          pinned: hasBreak,
-          slotIndex: Math.max(0, activeSlotIdx),
-        });
-        const showClearAll = breakCount > 1 || (breakCount > 0 && !hasBreak);
-        sections.push(`
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Page Break</span>
-              ${renderScopeBadge('range', 'Affects Later Pages')}
-            </div>
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="pb-btn-group inline-flex items-stretch rounded-md border transition-colors ${hasBreak ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent' : 'border-[var(--border)] bg-[var(--card)]'}">
-                <button id="stepPageBreakBtn" type="button" data-page-break-step="${step.id}" title="${escHtml(breakTip)}" aria-label="${escHtml(`Page break before Step ${step.num}`)}" aria-pressed="${hasBreak ? 'true' : 'false'}" class="page-break-slot-btn pl-2.5 pr-2 py-1.5 rounded-l-[5px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${hasBreak ? 'hover:bg-[var(--primary-hover)]' : 'hover:bg-[var(--surface-hover)]'}">
-                  <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4"/><path d="M10 12h4"/><path d="M17 12h4"/><path d="M6 4v3a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V4"/><path d="M6 20v-3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v3"/></svg>
-                  <span>Page Break</span>
-                </button>
-                <button type="button" aria-label="${escHtml(`What is a Page Break? (${stepShortLabel})`)}" aria-expanded="false" data-pb-help-step="${escHtml(stepShortLabel)}" data-pb-help-pinned="${hasBreak ? '1' : '0'}" class="pb-help-btn page-break-help-btn px-2 py-1.5 rounded-r-[5px] border-l inline-flex items-center justify-center font-bold leading-none transition-colors cursor-pointer ${hasBreak ? 'pb-help-btn-pinned' : 'pb-help-btn-default'}"><span aria-hidden="true">?</span></button>
-              </span>
-              ${showClearAll ? `<button id="stepClearAllPageBreaksBtn" type="button" title="Remove all ${breakCount} page break${breakCount === 1 ? '' : 's'}" class="px-2.5 py-1.5 rounded-md text-xs font-semibold text-[var(--primary)] bg-[var(--primary-soft)] hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] transition-colors cursor-pointer">Clear All</button>` : ''}
-            </div>
-          </div>`);
-      }
-
-      const hasDividerAfter = Boolean(page?.id && state.dividerAfter[page.id]);
-      if (caps.canInsertDividerAfterPage) {
-        sections.push(`
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Page Inserts</span>
-              ${renderScopeBadge('range', 'Affects Later Pages')}
-            </div>
-            <button type="button" id="stepInsertDividerBtn" class="w-full py-2 px-3 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center gap-2 transition-colors cursor-pointer">
-              <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>
-              <span>Insert Blank / Divider Page After Current</span>
-            </button>
-          </div>`);
-      } else if (hasDividerAfter) {
-        sections.push(`
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Page Inserts</span>
-              ${renderScopeBadge('range', 'Affects Later Pages')}
-            </div>
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="text-[11px] text-[var(--muted-foreground)] truncate">Blank / divider page inserted after Page ${page.num}</span>
-              <button type="button" id="stepGotoDividerBtn" class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold shrink-0 transition-colors cursor-pointer">Edit Divider Page…</button>
-            </div>
-          </div>`);
-      }
-
-      if (caps.showMinifigSettings) {
-        const curMfPlacement = normalizeMinifigPlacementMode(state.minifigPlacement);
-        sections.push(`
-          <div class="space-y-2">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="font-semibold">Minifigure Style</span>
-              ${renderScopeBadge('manual', 'All Minifigures')}
-            </div>
-            <div class="grid grid-cols-3 gap-1.5">
-              ${MINIFIG_STYLE_OPTIONS.map((opt: any) => `<button type="button" data-step-mf-style="${opt.id}" title="${escHtml(opt.description)}" class="step-mf-style-btn py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer ${curMfStyle === opt.id ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'}">${escHtml(opt.label)}</button>`).join('')}
-            </div>
-            <div class="flex items-center justify-between gap-2 flex-wrap pt-1">
-              <span class="font-semibold">Minifigure Placement</span>
-            </div>
-            <div class="grid grid-cols-3 gap-1.5">
-              ${MINIFIG_PLACEMENT_OPTIONS.map((opt: any) => `<button type="button" data-step-mf-placement="${opt.id}" title="${escHtml(opt.description)}" class="step-mf-placement-btn py-1.5 px-1.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer ${curMfPlacement === opt.id ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'}">${escHtml(opt.label)}</button>`).join('')}
-            </div>
-            <label class="flex items-center justify-between gap-2 cursor-pointer">
-              <span class="text-[11px] font-medium text-[var(--muted-foreground)]">1:1 Actual-Size Height Card</span>
-              <input id="stepMf1to1Chk" type="checkbox" ${state.showMinifig1to1 ? 'checked' : ''} class="w-4 h-4 accent-[var(--primary)] cursor-pointer" />
-            </label>
-          </div>`);
-      }
-
-      bodyHtml = sections.length > 0
-        ? sections.map((sec: any, idx: any) => `<div class="${idx > 0 ? 'pt-2.5 border-t border-[var(--border)]' : ''}">${sec}</div>`).join('')
-        : `<p class="text-[11px] text-[var(--muted-foreground)]">No additional layout controls for this step.</p>`;
-    } else {
-      // subTab === 'notes'
-      const corners = [
-        { id: 'top-left', lbl: 'TL', title: 'Top Left' },
-        { id: 'top-right', lbl: 'TR', title: 'Top Right' },
-        { id: 'bottom-left', lbl: 'BL', title: 'Bottom Left' },
-        { id: 'bottom-right', lbl: 'BR', title: 'Bottom Right' },
-      ];
-      bodyHtml = `
-        <div class="space-y-2">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <span class="text-[11px] text-[var(--muted-foreground)]">Stays attached to Step ${step.num} even if pages reflow. Drag callouts on the step to position.</span>
-            ${renderScopeBadge('local', 'This Step')}
-          </div>
-          <div class="flex items-center gap-1.5">
-            <input id="stepNoteInput" type="text" maxlength="160" placeholder="Add a builder note for Step ${step.num}…" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" />
-            <button type="button" id="stepAddNoteBtn" class="px-2.5 py-1.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold shrink-0 cursor-pointer">+ Note</button>
-            <button type="button" id="stepAddImgBtn" class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold shrink-0 cursor-pointer">+ Image</button>
-          </div>
-          ${stepInserts.length > 0 ? `
-            <div class="space-y-1.5 max-h-28 overflow-y-auto pr-0.5">
-              ${stepInserts.map((ins: any) => {
-                const curCorner = ins.corner || 'bottom-right';
-                const insPct = Math.round((ins.scale || 1) * 100);
-                return `
-                  <div class="flex items-center justify-between gap-2 flex-wrap px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)]/70">
-                    <div class="flex items-center gap-1.5 min-w-0 flex-1">
-                      ${ins.kind === 'image'
-                        ? `<img src="${ins.src}" alt="Step image" class="w-6 h-6 rounded object-contain border border-[var(--border)] shrink-0 bg-[var(--card)]" />`
-                        : `<span class="px-1.5 py-0.5 rounded bg-[var(--primary-soft)] text-[var(--primary)] text-[10px] font-bold shrink-0">Note</span>`}
-                      <span class="truncate font-medium">${ins.kind === 'text' ? escHtml(ins.text) : `Image (${insPct}%)`}</span>
-                    </div>
-                    <div class="flex items-center gap-1 shrink-0">
-                      ${corners.map((c: any) => `<button type="button" data-ins-corner="${ins.id}:${c.id}" title="${c.title}" class="step-ins-corner px-1.5 py-0.5 rounded border text-[10px] font-mono font-bold cursor-pointer ${curCorner === c.id && typeof ins.x !== 'number' ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'}">${c.lbl}</button>`).join('')}
-                      <div class="inline-flex items-center gap-0.5 rounded border border-[var(--border)] bg-[var(--card)] px-0.5">
-                        <button type="button" data-ins-scale="${ins.id}:down" aria-label="Smaller" class="step-ins-scale w-5 h-5 rounded hover:bg-[var(--surface-hover)] font-bold cursor-pointer">−</button>
-                        <span class="font-mono text-[10px] font-bold min-w-[28px] text-center">${insPct}%</span>
-                        <button type="button" data-ins-scale="${ins.id}:up" aria-label="Larger" class="step-ins-scale w-5 h-5 rounded hover:bg-[var(--surface-hover)] font-bold cursor-pointer">+</button>
-                      </div>
-                      <button type="button" data-del-insert="${ins.id}" title="Delete" aria-label="Delete callout" class="step-del-ins w-6 h-6 rounded bg-[var(--danger-soft)] text-[var(--danger)] flex items-center justify-center cursor-pointer">${icoClose}</button>
-                    </div>
-                  </div>`;
-              }).join('')}
+          ${!ov.calloutAsPages ? `
+            <div class="grid grid-cols-2 gap-1">
+              <button type="button" id="menuSubHoriz" class="py-1 px-2 rounded-md text-[11px] font-semibold cursor-pointer ${ov.calloutDir !== 'vertical' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}">Side-by-Side</button>
+              <button type="button" id="menuSubVert" class="py-1 px-2 rounded-md text-[11px] font-semibold cursor-pointer ${ov.calloutDir === 'vertical' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}">Stacked</button>
             </div>` : ''}
-        </div>`;
-    }
+        </div>` : ''}
 
-    box.innerHTML = `
-      <div class="pointer-events-auto studio-surface rounded-xl p-2.5 sm:p-3.5 w-full max-h-[40vh] sm:max-h-[46vh] overflow-y-auto space-y-1.5 sm:space-y-2.5 text-xs">
-        <div class="flex items-center justify-between gap-2 flex-wrap pb-1.5 sm:pb-2 border-b border-[var(--border)]">
-          ${stepHeaderLeft}
-          ${subTabsHtml}
-        </div>
-        ${bodyHtml}
-      </div>`;
+      ${caps.showMinifigSettings ? `
+        <div class="px-2.5 py-1.5 space-y-1.5">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Minifigure Style</div>
+          <div class="grid grid-cols-3 gap-1">
+            ${MINIFIG_STYLE_OPTIONS.map((opt: any) => `<button type="button" data-menu-mf-style="${opt.id}" class="menu-mf-style-btn py-1 px-1 rounded-md text-[11px] font-semibold cursor-pointer ${curMfStyle === opt.id ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}">${escHtml(opt.label)}</button>`).join('')}
+          </div>
+          <label class="flex items-center justify-between gap-2 pt-1 cursor-pointer">
+            <span class="text-[11px] font-medium text-[var(--muted-foreground)]">1:1 Height Card</span>
+            <input id="menuMf1to1Chk" type="checkbox" ${state.showMinifig1to1 ? 'checked' : ''} class="w-4 h-4 accent-[var(--primary)] cursor-pointer" />
+          </label>
+        </div>` : ''}
+    </div>`;
 
-    box.querySelectorAll('.step-slot-pick-btn').forEach((b: any) => {
-      b.onclick = () => {
-        const sid = b.getAttribute('data-pick-slot');
-        if (sid && state.selectedStepId !== sid) {
-          state.selectedStepId = sid;
-          state.selectedPartIds.clear();
-          renderAll();
-        }
-      };
-    });
-    box.querySelectorAll('.step-subtab-btn').forEach((b: any) => {
-      b.onclick = () => {
-        const nextTab = b.getAttribute('data-step-subtab');
-        if (nextTab && state.stepSubTab !== nextTab) {
-          state.stepSubTab = nextTab;
-          renderAll();
-        }
-      };
-    });
-    const toggleStepCamMoreBtn: any = box.querySelector('#btnToggleStepCamMore');
-    if (toggleStepCamMoreBtn) {
-      toggleStepCamMoreBtn.onclick = () => {
-        state.cameraMobileExpanded = !state.cameraMobileExpanded;
-        renderContextOverlay(page);
-        syncStageOverlayClearance(page);
-        applyStageTransform();
-      };
-    }
+  // Wire menu actions
+  const editSelNoteBtn: any = menuEl.querySelector('#menuEditSelectedNote');
+  if (editSelNoteBtn && selectedNote) {
+    editSelNoteBtn.onclick = () => openStepNoteDialog(step, selectedNote.id);
+  }
+  const pliDown: any = menuEl.querySelector('#menuPliDown');
+  const pliUp: any = menuEl.querySelector('#menuPliUp');
+  if (pliDown) pliDown.onclick = () => { pushUndo(); state.overrides[step.id] = { ...ov, pliScale: Math.max(0.6, Number(((ov.pliScale || 1) - 0.1).toFixed(2))) }; renderAll(); renderContextOverflowMenu(page); };
+  if (pliUp) pliUp.onclick = () => { pushUndo(); state.overrides[step.id] = { ...ov, pliScale: Math.min(1.6, Number(((ov.pliScale || 1) + 0.1).toFixed(2))) }; renderAll(); renderContextOverflowMenu(page); };
 
-    if (subTab === 'camera') {
-      const mfDefaultCam = step.isMinifigPoseStep
-        ? { side: 'top', corner: step.corner || MINIFIG_POSE_CAMERA.corner, az: step.az ?? MINIFIG_POSE_CAMERA.az, el: step.el ?? MINIFIG_POSE_CAMERA.el }
-        : MINIFIG_BUILD_CAMERA;
-      const setCam = (patch: any) => {
-        pushUndo();
-        const cur = state.overrides[step.id] || {};
-        const curCam = getStepCamera(step);
-        const nextSide = patch.side ?? curCam.side ?? 'top';
-        const nextCorner = patch.corner ?? cur.corner ?? step.corner ?? 'front_right';
-        const cObj = CORNERS.find((c: any) => c.id === nextCorner) || CORNERS[0];
-        const nextAz = patch.az ?? (patch.corner !== undefined ? cObj.az : curCam.az);
-        const nextEl = patch.el ?? (nextSide === 'bottom' ? -30 : 30);
-        const matched = findMatchingCameraPreset(nextAz);
-        const nextOv = {
-          ...cur,
-          side: nextSide,
-          az: nextAz,
-          el: nextEl,
-        };
-        if (patch.corner !== undefined) nextOv.corner = nextCorner;
-        else if (matched) nextOv.corner = matched.id;
-        else delete nextOv.corner;
-        state.overrides[step.id] = nextOv;
-        renderAll();
-      };
-      box.querySelector('#camTop').onclick = () => setCam({ side: 'top' });
-      box.querySelector('#camBot').onclick = () => setCam({ side: 'bottom' });
-      const mf34Btn: any = box.querySelector('#btnMfFront34');
-      if (mf34Btn) {
-        mf34Btn.onclick = () => setCam({ side: 'top', corner: mfDefaultCam.corner, az: mfDefaultCam.az, el: mfDefaultCam.el });
+  const pbBtn: any = menuEl.querySelector('#menuPageBreakBtn');
+  if (pbBtn) pbBtn.onclick = () => { toggleStepPageBreak(step, { ch, followToggledStep: true }); setContextMenuOpen(false); };
+  const clearPbBtn: any = menuEl.querySelector('#menuClearBreaksBtn');
+  if (clearPbBtn) {
+    clearPbBtn.onclick = () => {
+      const anchorStepId = step.id;
+      pushUndo();
+      const cleared = clearAllStepPageBreaks(state.overrides);
+      state.overrides = cleared.overrides;
+      rebuildPages();
+      const anchorIdx = findPageIndexForStep(state.pages, anchorStepId);
+      if (anchorIdx >= 0) state.pageIdx = anchorIdx;
+      state.selectedStepId = anchorStepId;
+      setContextMenuOpen(false);
+      renderAll({ skipRebuildPages: true });
+      showToast('Cleared all page breaks.');
+    };
+  }
+  const insDivBtn: any = menuEl.querySelector('#menuInsertDividerBtn');
+  if (insDivBtn) insDivBtn.onclick = () => { setContextMenuOpen(false); insertDividerAfterCurrentPage(page); };
+  const gotoDivBtn: any = menuEl.querySelector('#menuGotoDividerBtn');
+  if (gotoDivBtn) {
+    gotoDivBtn.onclick = () => {
+      setContextMenuOpen(false);
+      const divIdx = state.pages.findIndex((p: any) => p.id === 'div_' + page.id);
+      if (divIdx >= 0) {
+        deps.setLastPageNavDirection(divIdx < state.pageIdx ? -1 : 1);
+        state.pageIdx = divIdx;
+        state.selectionKind = 'none';
+        state.mode = 'pan';
+        state.selectedPartIds.clear();
+        resetZoom();
+        renderAll({ pageNavigationOnly: true });
       }
-      box.querySelectorAll('.step-rotate-btn').forEach((b: any) => {
-        b.onclick = () => {
-          const deltaDeg = Number(b.getAttribute('data-step-rotate'));
-          if (!Number.isFinite(deltaDeg)) return;
-          const curCam = getStepCamera(step);
-          setCam({
-            az: rotateCameraAzimuth(curCam.az, deltaDeg),
-            el: curCam.el,
-          });
-        };
-      });
-      box.querySelector('#stepCamZoomDown').onclick = () => {
-        pushUndo();
-        state.overrides[step.id] = { ...(state.overrides[step.id] || {}), modelScale: clampStepModelScale((ov.modelScale || 1) - 0.1) };
-        renderAll();
-      };
-      box.querySelector('#stepCamZoomUp').onclick = () => {
-        pushUndo();
-        state.overrides[step.id] = { ...(state.overrides[step.id] || {}), modelScale: clampStepModelScale((ov.modelScale || 1) + 0.1) };
-        renderAll();
-      };
-      box.querySelectorAll('.step-focus-btn').forEach((b: any) => {
-        b.onclick = () => {
-          pushUndo();
-          state.overrides[step.id] = { ...(state.overrides[step.id] || {}), focusMode: b.getAttribute('data-step-focus') };
-          renderAll();
-        };
-      });
-      const resetCamBtn: any = box.querySelector('#btnResetCam');
-      if (resetCamBtn) {
-        resetCamBtn.onclick = () => {
-          pushUndo();
-          state.overrides[step.id] = clearStepCameraOverride(state.overrides[step.id], true);
-          showToast(`Reset camera for Step ${step.num}.`);
-          renderAll();
-        };
-      }
-      const applyRangeBtn: any = box.querySelector('#btnApplyAngleRange');
-      if (applyRangeBtn) {
-        applyRangeBtn.onclick = () => openApplyAngleModal(step, ch);
-      }
-    } else if (subTab === 'layout') {
-      const pliDown: any = box.querySelector('#stepPliDown');
-      const pliUp: any = box.querySelector('#stepPliUp');
-      const pliReset: any = box.querySelector('#stepPliReset');
-      if (pliDown) pliDown.onclick = () => { pushUndo(); state.overrides[step.id] = { ...ov, pliScale: Math.max(0.6, Number(((ov.pliScale || 1) - 0.1).toFixed(2))) }; renderAll(); };
-      if (pliUp) pliUp.onclick = () => { pushUndo(); state.overrides[step.id] = { ...ov, pliScale: Math.min(1.6, Number(((ov.pliScale || 1) + 0.1).toFixed(2))) }; renderAll(); };
-      if (pliReset) pliReset.onclick = () => { pushUndo(); state.overrides[step.id] = { ...ov, pliScale: 1 }; renderAll(); };
+    };
+  }
+  menuEl.querySelector('#menuAddNoteBtn')?.addEventListener('click', () => openStepNoteDialog(step, null));
+  menuEl.querySelectorAll('.menu-edit-note-item').forEach((b: any) => {
+    b.onclick = () => openStepNoteDialog(step, b.getAttribute('data-menu-edit-note'));
+  });
 
-      const subHoriz: any = box.querySelector('#stepSubHoriz');
-      const subVert: any = box.querySelector('#stepSubVert');
-      if (subHoriz) subHoriz.onclick = () => { pushUndo(); state.overrides[step.id] = { ...ov, calloutDir: 'horizontal' }; renderAll(); };
-      if (subVert) subVert.onclick = () => { pushUndo(); state.overrides[step.id] = { ...ov, calloutDir: 'vertical' }; renderAll(); };
+  const setCam = (patch: any) => {
+    pushUndo();
+    const cur = state.overrides[step.id] || {};
+    const curCam = getStepCamera(step);
+    const nextSide = patch.side ?? curCam.side ?? 'top';
+    const nextCorner = patch.corner ?? cur.corner ?? step.corner ?? 'front_right';
+    const cObj = CORNERS.find((c: any) => c.id === nextCorner) || CORNERS[0];
+    const nextAz = patch.az ?? (patch.corner !== undefined ? cObj.az : curCam.az);
+    const nextEl = patch.el ?? (nextSide === 'bottom' ? -30 : 30);
+    const matched = findMatchingCameraPreset(nextAz);
+    const nextOv: any = { ...cur, side: nextSide, az: nextAz, el: nextEl };
+    if (patch.corner !== undefined) nextOv.corner = nextCorner;
+    else if (matched) nextOv.corner = matched.id;
+    else delete nextOv.corner;
+    state.overrides[step.id] = nextOv;
+    renderAll();
+    renderContextOverflowMenu(page);
+  };
+  menuEl.querySelector('#menuCamTop')?.addEventListener('click', () => setCam({ side: 'top' }));
+  menuEl.querySelector('#menuCamBot')?.addEventListener('click', () => setCam({ side: 'bottom' }));
+  menuEl.querySelectorAll('.menu-rotate-btn').forEach((b: any) => {
+    b.onclick = () => {
+      const deltaDeg = Number(b.getAttribute('data-menu-rotate'));
+      if (!Number.isFinite(deltaDeg)) return;
+      const curCam = getStepCamera(step);
+      setCam({ az: rotateCameraAzimuth(curCam.az, deltaDeg), el: curCam.el });
+    };
+  });
+  menuEl.querySelectorAll('.menu-focus-btn').forEach((b: any) => {
+    b.onclick = () => {
+      pushUndo();
+      state.overrides[step.id] = { ...(state.overrides[step.id] || {}), focusMode: b.getAttribute('data-menu-focus') };
+      renderAll();
+      renderContextOverflowMenu(page);
+    };
+  });
+  menuEl.querySelector('#menuApplyAngleBtn')?.addEventListener('click', () => {
+    setContextMenuOpen(false);
+    openApplyAngleModal(step, ch);
+  });
+  menuEl.querySelector('#menuMergePrevBtn')?.addEventListener('click', () => {
+    const idx = ch.steps.indexOf(step);
+    if (idx <= 0) return;
+    pushUndo();
+    ch.steps[idx - 1].parts.push(...step.parts);
+    ch.steps.splice(idx, 1);
+    delete state.overrides[step.id];
+    state.selectedStepId = ch.steps[idx - 1].id;
+    state.selectedPartIds.clear();
+    setContextMenuOpen(false);
+    showToast(`Merged into Step ${ch.steps[idx - 1].num}.`);
+    renderAll();
+  });
+  menuEl.querySelector('#menuSubCallout')?.addEventListener('click', () => { pushUndo(); state.overrides[step.id] = { ...ov, calloutAsPages: false }; renderAll(); renderContextOverflowMenu(page); });
+  menuEl.querySelector('#menuSubPages')?.addEventListener('click', () => { pushUndo(); state.overrides[step.id] = { ...ov, calloutAsPages: true }; renderAll(); renderContextOverflowMenu(page); });
+  menuEl.querySelector('#menuSubHoriz')?.addEventListener('click', () => { pushUndo(); state.overrides[step.id] = { ...ov, calloutDir: 'horizontal' }; renderAll(); renderContextOverflowMenu(page); });
+  menuEl.querySelector('#menuSubVert')?.addEventListener('click', () => { pushUndo(); state.overrides[step.id] = { ...ov, calloutDir: 'vertical' }; renderAll(); renderContextOverflowMenu(page); });
+  menuEl.querySelectorAll('.menu-mf-style-btn').forEach((b: any) => {
+    b.onclick = () => { applyMinifigStyleChange(b.getAttribute('data-menu-mf-style'), step.id); renderContextOverflowMenu(page); };
+  });
+  const mf1to1Chk: any = menuEl.querySelector('#menuMf1to1Chk');
+  if (mf1to1Chk) mf1to1Chk.onchange = (e: any) => patchActiveTheme({ showMinifig1to1: Boolean(e.target.checked) });
+}
 
-      const subCallout: any = box.querySelector('#stepSubCallout');
-      const subPages: any = box.querySelector('#stepSubPages');
-      if (subCallout) subCallout.onclick = () => { pushUndo(); state.overrides[step.id] = { ...ov, calloutAsPages: false }; renderAll(); };
-      if (subPages) subPages.onclick = () => { pushUndo(); state.overrides[step.id] = { ...ov, calloutAsPages: true }; renderAll(); };
+function renderContextOverlay(page: any) {
+  renderSelectionBar(page);
+  if (state.contextMenuOpen && page) {
+    renderContextOverflowMenu(page);
+  }
 
-      const mergeBtn: any = box.querySelector('#stepMergePrevBtn');
-      if (mergeBtn) {
-        mergeBtn.onclick = () => {
-          const idx = ch.steps.indexOf(step);
-          if (idx <= 0) { showToast('No previous step in this section to merge into.'); return; }
-          pushUndo();
-          ch.steps[idx - 1].parts.push(...step.parts);
-          ch.steps.splice(idx, 1);
-          delete state.overrides[step.id];
-          state.selectedStepId = ch.steps[idx - 1].id;
-          state.selectedPartIds.clear();
-          showToast(`Merged into Step ${ch.steps[idx - 1].num}.`);
-          renderAll();
-        };
-      }
+  const box: any = document.getElementById('contextOverlay');
+  if (!box) return;
+  box.innerHTML = '';
+  box.classList.remove('is-orbit-dragging');
 
-      const stepPageBreakBtn: any = box.querySelector('#stepPageBreakBtn');
-      if (stepPageBreakBtn) {
-        stepPageBreakBtn.onclick = () => {
-          toggleStepPageBreak(step, { ch, followToggledStep: true });
-        };
-      }
-      box.querySelectorAll('.page-break-help-btn').forEach((helpBtn: any) => {
-        helpBtn.onclick = (e: any) => {
-          e.stopPropagation();
-          togglePageBreakHelpTooltip(helpBtn);
-        };
-      });
-      const stepClearAllPageBreaksBtn: any = box.querySelector('#stepClearAllPageBreaksBtn');
-      if (stepClearAllPageBreaksBtn) {
-        stepClearAllPageBreaksBtn.onclick = () => {
-          const anchorStepId = step.id;
-          pushUndo();
-          const cleared = clearAllStepPageBreaks(state.overrides);
-          state.overrides = cleared.overrides;
-          rebuildPages();
-          const anchorIdx = findPageIndexForStep(state.pages, anchorStepId);
-          if (anchorIdx >= 0) state.pageIdx = anchorIdx;
-          state.selectedStepId = anchorStepId;
-          renderAll({ skipRebuildPages: true });
-          showToast('Cleared all page breaks — pages can reflow freely.');
-        };
-      }
-
-      const stepDivBtn: any = box.querySelector('#stepInsertDividerBtn');
-      if (stepDivBtn) {
-        stepDivBtn.onclick = () => insertDividerAfterCurrentPage(page);
-      }
-      const stepGotoDivBtn: any = box.querySelector('#stepGotoDividerBtn');
-      if (stepGotoDivBtn) {
-        stepGotoDivBtn.onclick = () => {
-          const divIdx = state.pages.findIndex((p: any) => p.id === 'div_' + page.id);
-          if (divIdx >= 0) {
-            deps.setLastPageNavDirection(divIdx < state.pageIdx ? -1 : 1);
-            state.pageIdx = divIdx;
-            state.mode = 'page';
-            state.selectedPartIds.clear();
-            resetZoom();
-            renderAll({ pageNavigationOnly: true });
-          }
-        };
-      }
-
-      box.querySelectorAll('.step-mf-style-btn').forEach((b: any) => {
-        b.onclick = () => applyMinifigStyleChange(b.getAttribute('data-step-mf-style'), step.id);
-      });
-      box.querySelectorAll('.step-mf-placement-btn').forEach((b: any) => {
-        b.onclick = () => applyMinifigPlacementChange(b.getAttribute('data-step-mf-placement'), step.id);
-      });
-      const mf1to1Chk: any = box.querySelector('#stepMf1to1Chk');
-      if (mf1to1Chk) {
-        mf1to1Chk.onchange = (e: any) => patchActiveTheme({ showMinifig1to1: Boolean(e.target.checked) });
-      }
-    } else {
-      // subTab === 'notes'
-      const noteInput: any = box.querySelector('#stepNoteInput');
-      const addNote = () => {
-        const txt = (noteInput?.value || '').trim();
-        if (!txt) {
-          showToast('Enter note text first.');
-          noteInput?.focus();
-          return;
-        }
-        pushUndo();
-        const arr = state.stepInserts[step.id] || [];
-        arr.push({ id: 'ins_' + Date.now().toString(36), kind: 'text', text: txt, corner: 'bottom-right', scale: 1 });
-        state.stepInserts[step.id] = arr;
-        showToast(`Added note to Step ${step.num}.`);
-        renderAll();
-      };
-      box.querySelector('#stepAddNoteBtn').onclick = addNote;
-      if (noteInput) {
-        noteInput.onkeydown = (e: any) => { if (e.key === 'Enter') { e.preventDefault(); addNote(); } };
-      }
-      box.querySelector('#stepAddImgBtn').onclick = () => (document.getElementById('insertImageInput') as any)?.click();
-      box.querySelectorAll('.step-ins-corner').forEach((b: any) => {
-        b.onclick = () => {
-          const [id, corner] = (b.getAttribute('data-ins-corner') || '').split(':');
-          const ins = (state.stepInserts[step.id] || []).find((x: any) => x.id === id);
-          if (!ins || !corner) return;
-          pushUndo();
-          ins.corner = corner;
-          delete ins.x;
-          delete ins.y;
-          renderAll();
-        };
-      });
-      box.querySelectorAll('.step-ins-scale').forEach((b: any) => {
-        b.onclick = () => {
-          const [id, dir] = (b.getAttribute('data-ins-scale') || '').split(':');
-          const ins = (state.stepInserts[step.id] || []).find((x: any) => x.id === id);
-          if (!ins) return;
-          pushUndo();
-          const delta = dir === 'up' ? 0.15 : -0.15;
-          ins.scale = Math.max(0.5, Math.min(2.2, Number(((ins.scale || 1) + delta).toFixed(2))));
-          renderAll();
-        };
-      });
-      box.querySelectorAll('.step-del-ins').forEach((b: any) => {
-        b.onclick = () => {
-          const id = b.getAttribute('data-del-insert');
-          pushUndo();
-          state.stepInserts[step.id] = (state.stepInserts[step.id] || []).filter((x: any) => x.id !== id);
-          if (state.stepInserts[step.id].length === 0) delete state.stepInserts[step.id];
-          renderAll();
-        };
-      });
-    }
+  // Bottom contextual bar is ONLY shown when 1+ parts are selected (for fast nudge/tilt/split)
+  if (!page || page.kind !== 'steps' || state.selectionKind !== 'parts' || state.selectedPartIds.size === 0) {
+    box.classList.add('hidden');
     return;
   }
+
+  const active = getActiveStepObj();
+  if (!active) { box.classList.add('hidden'); return; }
+  const { ch, step } = active;
+  const ov = state.overrides[step.id] || {};
+  const selCount = state.selectedPartIds.size;
+  const selectedPartIdsArr = Array.from<any>(state.selectedPartIds);
+  const firstId = selectedPartIdsArr[0];
+  const baseDefOffs = getBaseDefaultPartOffsets(step);
+  const pOv = ov.partOffsets?.[firstId] || baseDefOffs?.[firstId] || { x: 0, y: 0, z: 0, tilt: 0, arrow: true };
+  const studY = Math.round((pOv.y || 0) / 20);
+  const studX = Math.round((pOv.x || 0) / 20);
+  const studZ = Math.round((pOv.z || 0) / 20);
+  const tiltDeg = Math.round(pOv.tilt || 0);
+  const moveStepNotice = getPartsMoveStepDestructiveNotice({
+    stepNum: step.num,
+    totalPartsInStep: step.parts.length,
+    selectedPartCount: selCount,
+    override: ov,
+    defaultPartOffsets: baseDefOffs,
+    insertCount: (state.stepInserts[step.id] || []).length,
+    hasSubassembly: Boolean(step.subassembly),
+  });
+
+  const icoArrUp = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg>';
+  const icoArrDown = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m18 13-6 6-6-6"/></svg>';
+  const icoArrLeft = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg>';
+  const icoArrRight = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>';
+  const icoArrFwd = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 7 7 17"/><path d="M16 17H7V8"/></svg>';
+  const icoArrBack = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>';
+  const icoTiltL = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="10" width="10" height="7" rx="1.2" transform="rotate(-16 12 13.5)" fill="currentColor" fill-opacity="0.14"/><path d="M6.5 6.5A8 8 0 0 1 16 5"/><path d="M6.5 3.5v3.5H10"/></svg>';
+  const icoTiltR = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="10" width="10" height="7" rx="1.2" transform="rotate(16 12 13.5)" fill="currentColor" fill-opacity="0.14"/><path d="M17.5 6.5A8 8 0 0 0 8 5"/><path d="M17.5 3.5v3.5H14"/></svg>';
+
+  box.classList.remove('hidden');
+  box.innerHTML = `
+    <div class="pointer-events-auto studio-surface rounded-xl p-2.5 sm:p-3 w-full max-h-[40vh] overflow-y-auto space-y-2 text-xs">
+      <div class="flex items-center justify-between gap-1.5 flex-wrap">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <div class="inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)]" title="Move Up / Down">
+            <span class="px-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--success)]">Up/Dn</span>
+            <button data-nudge="0,20,0" type="button" class="nudge-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--success)] flex items-center justify-center cursor-pointer" title="Lift Up 1 stud" aria-label="Lift Up">${icoArrUp}</button>
+            <button data-nudge="0,-20,0" type="button" class="nudge-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--success)] flex items-center justify-center cursor-pointer" title="Lower 1 stud" aria-label="Lower">${icoArrDown}</button>
+            ${studY !== 0 ? `<span class="px-1 font-mono text-[10px] font-bold">${studY > 0 ? `+${studY}` : studY}</span>` : ''}
+          </div>
+          <div class="inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)]" title="Move Left / Right">
+            <span class="px-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--primary)]">L/R</span>
+            <button data-nudge="-20,0,0" type="button" class="nudge-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--primary)] flex items-center justify-center cursor-pointer" title="Move Left 1 stud" aria-label="Left">${icoArrLeft}</button>
+            <button data-nudge="20,0,0" type="button" class="nudge-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--primary)] flex items-center justify-center cursor-pointer" title="Move Right 1 stud" aria-label="Right">${icoArrRight}</button>
+            ${studX !== 0 ? `<span class="px-1 font-mono text-[10px] font-bold">${studX > 0 ? `+${studX}` : studX}</span>` : ''}
+          </div>
+          <div class="inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)]" title="Move Forward / Back">
+            <span class="px-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--info)]">Depth</span>
+            <button data-nudge="0,0,20" type="button" class="nudge-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--info)] flex items-center justify-center cursor-pointer" title="Move Forward 1 stud" aria-label="Forward">${icoArrFwd}</button>
+            <button data-nudge="0,0,-20" type="button" class="nudge-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--info)] flex items-center justify-center cursor-pointer" title="Move Back 1 stud" aria-label="Back">${icoArrBack}</button>
+            ${studZ !== 0 ? `<span class="px-1 font-mono text-[10px] font-bold">${studZ > 0 ? `+${studZ}` : studZ}</span>` : ''}
+          </div>
+          <div class="inline-flex items-center gap-1 p-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)]" title="Tilt selected part">
+            <span class="px-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Tilt</span>
+            <button data-tilt="-15" type="button" class="tilt-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] flex items-center justify-center cursor-pointer" title="Tilt Left −15°" aria-label="Tilt Left">${icoTiltL}</button>
+            <span class="font-mono text-[11px] font-bold min-w-[30px] text-center">${tiltDeg > 0 ? `+${tiltDeg}°` : `${tiltDeg}°`}</span>
+            <button data-tilt="15" type="button" class="tilt-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] flex items-center justify-center cursor-pointer" title="Tilt Right +15°" aria-label="Tilt Right">${icoTiltR}</button>
+          </div>
+        </div>
+        <button id="btnToggleArrow" type="button" class="px-2.5 py-1.5 rounded-md border text-xs font-semibold cursor-pointer ${pOv.arrow !== false ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)]' : 'border-[var(--border)] bg-[var(--surface-sunken)]'}">Arrow ${pOv.arrow !== false ? 'On' : 'Off'}</button>
+      </div>
+
+      <div class="pt-2 border-t border-[var(--border)] flex items-center gap-1.5 flex-wrap">
+        <button id="actNewBefore" type="button" class="px-2.5 py-1 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold cursor-pointer">New Step Before</button>
+        <button id="actNewAfter" type="button" class="px-2.5 py-1 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold cursor-pointer">New Step After</button>
+        <button id="actMoveStep" type="button" class="px-2.5 py-1 rounded-md bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] font-semibold cursor-pointer">Move to Step…</button>
+        <button id="actMakeSub" type="button" class="px-2.5 py-1 rounded-md bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] font-semibold cursor-pointer">Make Submodel</button>
+      </div>
+      ${renderDestructiveNoticeHtml(moveStepNotice, { compact: true })}
+    </div>`;
+
+  const nudgeSelected = (dx: any, dy: any, dz: any, dtilt: any) => {
+    pushUndo();
+    const curOv = state.overrides[step.id] || {};
+    const po = { ...(curOv.partOffsets || {}) };
+    for (const id of state.selectedPartIds) {
+      const cur = po[id] || baseDefOffs?.[id] || { x: 0, y: 0, z: 0, tilt: 0, arrow: true };
+      po[id] = { x: cur.x + dx, y: cur.y + dy, z: cur.z + dz, tilt: cur.tilt + dtilt, arrow: cur.arrow };
+    }
+    state.overrides[step.id] = { ...curOv, partOffsets: po };
+    renderAll();
+  };
+  box.querySelectorAll('.nudge-btn').forEach((b: any) => {
+    b.onclick = () => { const [dx, dy, dz] = b.getAttribute('data-nudge').split(',').map(Number); nudgeSelected(dx, dy, dz, 0); };
+  });
+  box.querySelectorAll('.tilt-btn').forEach((b: any) => {
+    b.onclick = () => nudgeSelected(0, 0, 0, Number(b.getAttribute('data-tilt')));
+  });
+  box.querySelector('#btnToggleArrow').onclick = () => {
+    pushUndo();
+    const curOv = state.overrides[step.id] || {};
+    const po = { ...(curOv.partOffsets || {}) };
+    const nextVal = pOv.arrow === false;
+    for (const id of state.selectedPartIds) {
+      const cur = po[id] || baseDefOffs?.[id] || { x: 0, y: 0, z: 0, tilt: 0, arrow: true };
+      po[id] = { ...cur, arrow: nextVal };
+    }
+    state.overrides[step.id] = { ...curOv, partOffsets: po };
+    renderAll();
+  };
+
+  const splitSelectedToOffset = (deltaIdx: any) => {
+    const moved = step.parts.filter((p: any) => state.selectedPartIds.has(p.id));
+    const kept = step.parts.filter((p: any) => !state.selectedPartIds.has(p.id));
+    if (moved.length === 0 || kept.length === 0) { showToast('Select a subset of parts in this step to split.'); return; }
+    pushUndo();
+    step.parts = kept;
+    const idx = ch.steps.indexOf(step);
+    const newStep = { id: step.id + '_s_' + Date.now().toString(36), num: step.num, side: step.side, corner: step.corner, cue: 'none', parts: moved };
+    ch.steps.splice(idx + (deltaIdx < 0 ? 0 : 1), 0, newStep);
+    state.selectedStepId = newStep.id;
+    state.selectedPartIds.clear();
+    state.selectionKind = 'none';
+    state.mode = 'pan';
+    showToast(`Moved ${formatPartCount(moved.length)} into a new step.`);
+    renderAll();
+  };
+  box.querySelector('#actNewBefore').onclick = () => splitSelectedToOffset(-1);
+  box.querySelector('#actNewAfter').onclick = () => splitSelectedToOffset(1);
+
+  const openStudioInputPrompt = ({
+    title,
+    message,
+    defaultValue = '',
+    placeholder = '',
+    inputType = 'text',
+    min = '',
+    max = '',
+    confirmLabel = 'Confirm',
+  }: any) => new Promise<any>((resolve: any) => {
+    const overlay: any = document.createElement('div');
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', title);
+    overlay.className = 'no-print fixed inset-0 z-[70] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4';
+    overlay.innerHTML = `
+      <div class="studio-sheet bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-2xl w-full max-w-sm p-5 space-y-3">
+        <div class="text-base font-semibold text-[var(--foreground)]"></div>
+        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed"></p>
+        <input class="w-full px-3 py-2 text-sm rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" data-role="cancel" class="px-3.5 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--muted)]">Cancel</button>
+          <button type="button" data-role="ok" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-white hover:opacity-95"></button>
+        </div>
+      </div>`;
+    const titleEl: any = overlay.querySelector('.text-base');
+    const msgEl: any = overlay.querySelector('p');
+    const inputEl: any = overlay.querySelector('input');
+    const cancelBtn: any = overlay.querySelector('[data-role="cancel"]');
+    const okBtn: any = overlay.querySelector('[data-role="ok"]');
+    if (titleEl) titleEl.textContent = title;
+    if (msgEl) msgEl.textContent = message;
+    if (okBtn) okBtn.textContent = confirmLabel;
+    if (inputEl) {
+      inputEl.type = inputType;
+      inputEl.value = String(defaultValue);
+      if (placeholder) inputEl.placeholder = placeholder;
+      if (min !== '') inputEl.min = String(min);
+      if (max !== '') inputEl.max = String(max);
+    }
+    const finish = (val: any) => {
+      document.removeEventListener('keydown', onKey, true);
+      overlay.remove();
+      resolve(val);
+    };
+    const onKey = (ev: any) => {
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(null); }
+      else if (ev.key === 'Enter' && document.activeElement === inputEl) { ev.preventDefault(); ev.stopPropagation(); finish(inputEl.value); }
+    };
+    overlay.onclick = (ev: any) => { if (ev.target === overlay) finish(null); };
+    if (cancelBtn) cancelBtn.onclick = () => finish(null);
+    if (okBtn) okBtn.onclick = () => finish(inputEl ? inputEl.value : '');
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(overlay);
+    if (inputEl) { inputEl.focus(); inputEl.select(); }
+  });
+
+  box.querySelector('#actMoveStep').onclick = async () => {
+    const totalSteps = getAllSteps(state.model).length;
+    const rawTarget = await openStudioInputPrompt({
+      title: 'Move Parts to Step',
+      message: `Enter destination absolute Step # (1–${totalSteps}). Current step is #${getAbsStepNum(step)}.`,
+      defaultValue: String(getAbsStepNum(step)),
+      inputType: 'number',
+      min: 1,
+      max: totalSteps,
+      confirmLabel: 'Move',
+    });
+    if (rawTarget === null) return;
+    const targetNum = parseInt(rawTarget, 10);
+    if (!targetNum) return;
+    const all = getAllSteps(state.model);
+    const dest = all.find((x: any) => getAbsStepNum(x.step) === targetNum);
+    if (!dest || dest.step.id === step.id) { showToast('Pick a different valid step number.'); return; }
+    pushUndo();
+    const moved = step.parts.filter((p: any) => state.selectedPartIds.has(p.id));
+    step.parts = step.parts.filter((p: any) => !state.selectedPartIds.has(p.id));
+    dest.step.parts.push(...moved);
+    if (step.parts.length === 0) {
+      ch.steps.splice(ch.steps.indexOf(step), 1);
+      delete state.overrides[step.id];
+    }
+    state.selectedPartIds.clear();
+    state.selectionKind = 'none';
+    state.mode = 'pan';
+    showToast(`Moved ${formatPartCount(moved.length)} to ${dest.ch.name ? `${dest.ch.name} ` : ''}Step ${dest.step.num} (#${targetNum}).`);
+    renderAll();
+  };
+
+  box.querySelector('#actMakeSub').onclick = async () => {
+    const picked = step.parts.filter((p: any) => state.selectedPartIds.has(p.id));
+    if (picked.length === 0) return;
+    const rawName = await openStudioInputPrompt({
+      title: 'Create Submodel Callout',
+      message: 'Name this subassembly callout:',
+      defaultValue: 'Subassembly',
+      placeholder: 'Subassembly',
+      confirmLabel: 'Create',
+    });
+    const name = rawName ? rawName.trim() : '';
+    if (!name) return;
+    pushUndo();
+    step.subassembly = { name, repeatCount: 1, direction: 'horizontal', asPages: false, buildParts: picked };
+    state.selectedPartIds.clear();
+    state.selectionKind = 'none';
+    state.mode = 'pan';
+    showToast(`Created "${name}" callout on Step ${step.num}.`);
+    renderAll();
+  };
 }
 
 // =========================================================================
@@ -2038,15 +1828,6 @@ function showPageBreakHelpTooltip(triggerEl: any, opts: any = {}) {
   positionPageBreakHelpTooltip(triggerEl);
 }
 
-function togglePageBreakHelpTooltip(triggerEl: any) {
-  if (!triggerEl) return;
-  if (isPageBreakHelpTooltipOpen() && pageBreakHelpState.activeTrigger === triggerEl && pageBreakHelpState.pinned) {
-    hidePageBreakHelpTooltip();
-    return;
-  }
-  showPageBreakHelpTooltip(triggerEl, { pinned: true });
-}
-
 function scheduleHidePageBreakHelpTooltip() {
   if (pageBreakHelpState.pinned) return;
   if (pageBreakHelpState.hideTimer) clearTimeout(pageBreakHelpState.hideTimer);
@@ -2158,6 +1939,19 @@ function syncMinifigPlacementButtonsUI(rawMode = state.minifigPlacement) {
     closeConfirmActionDialog,
     openConfirmActionDialog,
     openChoiceActionDialog,
+    clearSelection,
+    setContextMenuOpen,
+    openNavHelpModal,
+    closeNavHelpModal,
+    openStepNoteDialog,
+    closeStepNoteDialog,
+    handleStepNoteDialogImageFile,
+    commitStepNoteDialog,
+    deleteStepNoteFromDialog,
+    syncStepNoteDialogUI,
+    getNoteDialogDraft: () => noteDialogDraft,
+    openPageEditDialog,
+    closePageEditDialog,
     renderContextOverlay,
     attachStepRangeTouchDrag,
     applyAngleState,

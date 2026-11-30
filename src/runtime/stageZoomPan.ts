@@ -34,26 +34,26 @@ function syncStageOverlayClearance(page: any) {
   const stage: any = document.getElementById('stageViewport');
   const box: any = document.getElementById('contextOverlay');
   if (!stage) return;
-  const isCameraOverlayOpen = Boolean(
+  const isOverlayOpen = Boolean(
     page
     && box
     && !box.classList.contains('hidden')
-    && isLiveCameraOverlayMode(page.kind, state.mode, state.stepSubTab),
+    && (isLiveCameraOverlayMode(page.kind, state.mode, state.stepSubTab) || state.selectionKind === 'parts'),
   );
   const cs = getComputedStyle(stage);
   const padTop = parseFloat(cs.paddingTop) || 0;
   const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-  const overlayH = isCameraOverlayOpen ? box.getBoundingClientRect().height : 0;
-  const overlayBottomOffset = isCameraOverlayOpen
-    ? (parseFloat(getComputedStyle(box).bottom) || 114)
-    : 114;
+  const overlayH = isOverlayOpen ? box.getBoundingClientRect().height : 0;
+  const overlayBottomOffset = isOverlayOpen
+    ? (parseFloat(getComputedStyle(box).bottom) || 66)
+    : 66;
   const clearance = computeStageOverlayClearance({
-    isCameraOverlayOpen,
+    isCameraOverlayOpen: isOverlayOpen,
     stageHeight: stage.clientHeight || window.innerHeight,
     stageWidth: stage.clientWidth || window.innerWidth,
     stagePaddingTop: padTop,
     stagePaddingX: padX,
-    defaultPaddingBottom: 112,
+    defaultPaddingBottom: 80,
     overlayBottomOffset,
     overlayHeight: overlayH,
     pageWidth: currentPageCanonicalWidth,

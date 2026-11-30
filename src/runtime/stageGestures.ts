@@ -45,9 +45,22 @@ export function initStageGestures(deps: StageGesturesDeps): void {
   let blankPress: any = null;
   let pinchTracker: any = null;
 
-  // Desktop mouse wheel focal-point zoom
+  const isDirectInteractiveTarget = (target: any) => {
+    if (!target || typeof target.closest !== 'function') return false;
+    if (target.closest('#liveRotateCanvas, #liveHeroCanvas')) return true;
+    const insEl = target.closest('[data-drag="step-insert"]');
+    if (insEl && state.selectionKind === 'note' && insEl.getAttribute('data-insert-id') === state.selectedInsertId) {
+      return true;
+    }
+    return false;
+  };
+
+  let lastPanMovedAt = 0;
+
+  // Desktop mouse wheel focal-point zoom (yields to active 3D canvas wheel zoom)
   stage.addEventListener('wheel', (e: any) => {
     if (!state.model) return;
+    if (isDirectInteractiveTarget(e.target)) return;
     blankPress = null;
     e.preventDefault();
     const factor = Math.exp(-e.deltaY * 0.0018);
@@ -55,9 +68,11 @@ export function initStageGestures(deps: StageGesturesDeps): void {
   }, { passive: false });
 
   // Native synchronous Touch Events (iOS Safari samples both fingers on the exact same timestamp -> ZERO jitter!)
+  let touchPanMoved = false;
   stage.addEventListener('touchstart', (e: any) => {
     if (!state.model) return;
     if (e.target?.closest?.('a[href]')) return;
+    if (isDirectInteractiveTarget(e.target)) return;
     const t = e.touches;
     if (t.length >= 2 && blankPress) {
       blankPress.multiTouch = true;
@@ -66,16 +81,24 @@ export function initStageGestures(deps: StageGesturesDeps): void {
       e.preventDefault();
       cancelStageZoomAnimation();
       lastTapTime = 0;
+      touchPanMoved = true;
       modeTouch = 'pinch'; startZoom = state.zoom; startPanX = state.panX; startPanY = state.panY;
       startDist = Math.max(10, Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY));
       startMidX = (t[0].clientX + t[1].clientX) / 2;
       startMidY = (t[0].clientY + t[1].clientY) / 2;
       pinchTracker = createQuickPinchTracker(startDist, performance.now());
     } else if (t.length === 1 && isPanGestureEnabled()) {
-      e.preventDefault();
       cancelStageZoomAnimation();
+      touchPanMoved = false;
       const now = Date.now();
-      if (now - lastTapTime < 280) { animateResetZoom(); modeTouch = null; lastTapTime = 0; return; }
+      if (now - lastTapTime < 280 && state.selectionKind === 'none') {
+        e.preventDefault();
+        animateResetZoom();
+        modeTouch = null;
+        lastTapTime = 0;
+        lastPanMovedAt = now;
+        return;
+      }
       lastTapTime = now;
       modeTouch = 'pan'; startPanX = state.panX; startPanY = state.panY;
       startX = t[0].clientX; startY = t[0].clientY;
@@ -101,16 +124,26 @@ export function initStageGestures(deps: StageGesturesDeps): void {
       state.panY = (midY - cy) - ((startMidY - cy) - startPanY) * ratio;
       applyStageTransform();
     } else if (modeTouch === 'pan' && t.length === 1 && isPanGestureEnabled()) {
-      e.preventDefault();
-      if (Math.hypot(t[0].clientX - startX, t[0].clientY - startY) > 10) state.panX = startPanX + (t[0].clientX - startX);
-      state.panY = startPanY + (t[0].clientY - startY);
-      applyStageTransform();
+      const dx = t[0].clientX - startX;
+      const dy = t[0].clientY - startY;
+      if (!touchPanMoved && Math.hypot(dx, dy) > 8) {
+        touchPanMoved = true;
+      }
+      if (touchPanMoved) {
+        e.preventDefault();
+        state.panX = startPanX + dx;
+        state.panY = startPanY + dy;
+        applyStageTransform();
+      }
     }
   }, { passive: false });
 
   const endTouch = (e: any) => {
     const t = e.touches;
     const isCancel = e.type === 'touchcancel';
+    if (touchPanMoved) {
+      lastPanMovedAt = Date.now();
+    }
     if (modeTouch === 'pinch' && t.length < 2) {
       const shouldFit = !isCancel && shouldTriggerQuickPinchFit(pinchTracker, performance.now());
       pinchTracker = null;
@@ -127,6 +160,7 @@ export function initStageGestures(deps: StageGesturesDeps): void {
     if (isCancel) {
       pinchTracker = null;
       modeTouch = null;
+      touchPanMoved = false;
       return;
     }
     if (t.length === 1 && isPanGestureEnabled()) {
@@ -136,17 +170,19 @@ export function initStageGestures(deps: StageGesturesDeps): void {
     } else if (t.length === 0) {
       pinchTracker = null;
       modeTouch = null;
+      touchPanMoved = false;
     }
   };
   stage.addEventListener('touchend', endTouch, { passive: true });
   stage.addEventListener('touchcancel', endTouch, { passive: true });
 
-  // Desktop mouse drag panning (Pan mode or read-only pages)
+  // Desktop mouse drag panning (default page view or when parts/partsBox selected)
   let mouseDragging = false;
   let mousePanMoved = false;
   stage.addEventListener('mousedown', (e: any) => {
     if (!state.model || !isPanGestureEnabled() || e.button !== 0) return;
     if (e.target?.closest?.('a[href]')) return;
+    if (isDirectInteractiveTarget(e.target)) return;
     cancelStageZoomAnimation();
     mouseDragging = true;
     mousePanMoved = false;
@@ -158,7 +194,7 @@ export function initStageGestures(deps: StageGesturesDeps): void {
     const dx = e.clientX - startX;
     const dy = e.clientY - startY;
     if (!mousePanMoved) {
-      if (Math.hypot(dx, dy) < 4) return;
+      if (Math.hypot(dx, dy) < 5) return;
       mousePanMoved = true;
       stage.classList.add('is-panning');
       window.getSelection?.()?.removeAllRanges?.();
@@ -168,12 +204,23 @@ export function initStageGestures(deps: StageGesturesDeps): void {
     applyStageTransform();
   });
   window.addEventListener('mouseup', () => {
-    if (mousePanMoved) stage.classList.remove('is-panning');
+    if (mousePanMoved) {
+      stage.classList.remove('is-panning');
+      lastPanMovedAt = Date.now();
+    }
     mouseDragging = false;
     mousePanMoved = false;
   });
 
-  // Clicking/tapping blank proofing-table space outside #pageFrame switches editor mode back to Pan
+  // Suppress synthetic click immediately following a drag-pan so panning never accidentally selects
+  stage.addEventListener('click', (e: any) => {
+    if (Date.now() - lastPanMovedAt < 250) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  }, true);
+
+  // Clicking/tapping blank proofing-table space outside #pageFrame clears selection back to default Pan
   document.addEventListener('pointerdown', (e: any) => {
     if (blankPress && blankPress.isDown && e.pointerId !== blankPress.pointerId) {
       blankPress.multiTouch = true;
@@ -232,7 +279,8 @@ export function initStageGestures(deps: StageGesturesDeps): void {
       Math.hypot(e.clientX - press.startX, e.clientY - press.startY),
     );
     const curPage = state.pages[state.pageIdx];
-    if (shouldResetModeOnBlankStageClick({
+    const hasActiveSelection = state.selectionKind && state.selectionKind !== 'none';
+    if (hasActiveSelection || shouldResetModeOnBlankStageClick({
       hasModel: Boolean(state.model),
       mode: state.mode,
       pageKind: curPage?.kind,
@@ -243,7 +291,9 @@ export function initStageGestures(deps: StageGesturesDeps): void {
       wasMultiTouch: press.multiTouch,
       dismissedTransientOverlay: press.dismissedTransientOverlay,
     })) {
-      switchStudioMode('pan');
+      if (movedPx <= 8 && isBlankStageClickTarget(e.target, stage, pageFrame) && !press.wasMultiTouch && !press.dismissedTransientOverlay) {
+        switchStudioMode('pan');
+      }
     }
   });
 

@@ -191,39 +191,43 @@ describe('studioRuntime safety checks', () => {
     expect(html).toContain('id="pageBreakHelpTooltip"');
     expect(html).not.toContain('id="overviewPinsBar"');
 
-    // Step bottom sheet Page Break button includes integrated `?` trigger wired to tooltip controller; Overview no longer renders per-step page breaks
-    expect(runtime).toContain('id="stepPageBreakBtn"');
-    expect(runtime).toContain('id="stepClearAllPageBreaksBtn"');
+    // Overflow menu exposes Page Break toggle and Clear All; Overview no longer renders per-step page breaks
+    expect(runtime).toContain('id="menuPageBreakBtn"');
+    expect(runtime).toContain('id="menuClearBreaksBtn"');
     expect(runtime).not.toContain('class="ov-step-pin');
-    expect(runtime).toContain('page-break-help-btn');
-    expect(runtime).toContain('class="pb-help-btn');
     expect(runtime).toContain('function showPageBreakHelpTooltip(');
-    expect(runtime).toContain('function togglePageBreakHelpTooltip(');
     expect(runtime).toContain('function hidePageBreakHelpTooltip(');
     expect(runtime).toContain('computeHelpTooltipPosition(');
     expect(runtime).toContain('getPageBreakHelpExplanation(');
   });
 
-  it('wires scope-based editor cards, 3-tier scope badges, and full Cover/Complete + Step drag-to-orbit camera controls', () => {
+  it('wires direct tap-to-select navigation, top selection bar with Snap & Reset, 3-dots menu, and live Cover/Complete + Step 3D camera controls', () => {
+    const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
     const sourceText = readStudioRuntimeSource();
 
-    expect(sourceText).toContain('function renderScopeBadge(');
-    expect(sourceText).toContain('resolveModeForPage(');
+    expect(html).not.toContain('id="modePill"');
+    expect(html).toContain('id="selectionBar"');
+    expect(html).toContain('id="btnNavHelp"');
+    expect(html).toContain('id="navHelpModal"');
+    expect(html).toContain('id="btnContextMenu"');
+    expect(html).toContain('id="contextOverflowMenu"');
+    expect(html).toContain('id="stepNoteDialogModal"');
+    expect(html).toContain('id="pageEditDialogModal"');
+
+    expect(sourceText).toContain('function renderSelectionBar(');
+    expect(sourceText).toContain('function renderContextOverflowMenu(');
     expect(sourceText).toContain('function bindHeroCameraInteractions(');
     expect(sourceText).toContain('id="liveHeroCanvas"');
-    expect(sourceText).toContain('id="heroCamTop"');
-    expect(sourceText).toContain('id="heroCamBot"');
-    expect(sourceText).toContain('data-hero-rotate=');
-    expect(sourceText).toContain('data-step-rotate=');
+    expect(sourceText).toContain('id="btnCameraSnap"');
+    expect(sourceText).toContain('id="btnContextReset"');
+    expect(sourceText).toContain('snapCameraAngles(');
     expect(sourceText).toContain('rotateCameraAzimuth(');
     expect(sourceText).not.toContain('hero-corner-btn');
     expect(sourceText).not.toContain('class="corner-btn');
-    expect(sourceText.match(/Drag 3D model to orbit/g)?.length).toBe(2);
     expect(sourceText).not.toContain('openStepEditModal');
     expect(sourceText).not.toContain('closeStepEditModal');
 
-    // Regression guard: renderContextOverlay replaces state.coverMeta / state.completeMeta via normalize*Meta
-    // right after bindHeroCameraInteractions runs, so drag-to-orbit must always read/write the live state ref.
+    // Regression guard: drag-to-orbit must always read/write the live coverMeta/completeMeta state ref.
     const heroFnStart = sourceText.indexOf('function bindHeroCameraInteractions(');
     const heroFnEnd = sourceText.indexOf('function bindStepPageInteractions(', heroFnStart);
     expect(heroFnStart).toBeGreaterThan(-1);
@@ -322,7 +326,7 @@ describe('studioRuntime safety checks', () => {
 
     const canvasIntSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/canvasInteractions.ts'), 'utf8');
     const orbitStart = canvasIntSrc.indexOf("document.getElementById('liveRotateCanvas');");
-    const orbitEnd = canvasIntSrc.indexOf('liveCanvas.onpointercancel = endOrbit;', orbitStart);
+    const orbitEnd = canvasIntSrc.indexOf('liveCanvas.onpointercancel = endPointer;', orbitStart);
     expect(orbitStart).toBeGreaterThan(-1);
     expect(orbitEnd).toBeGreaterThan(orbitStart);
     const orbitBody = canvasIntSrc.slice(orbitStart, orbitEnd);
@@ -389,7 +393,7 @@ describe('studioRuntime safety checks', () => {
 
     for (const fnName of [
       'getApplyCameraDestructiveNotice(',
-      'getMergeStepDestructiveNotice(',
+      'getWordlessToggleDestructiveNotice(',
       'getPartsMoveStepDestructiveNotice(',
       'getStepGenerationDestructiveNotice(',
       'getStepRegenerationPageBreakDialog(',
@@ -599,29 +603,28 @@ describe('studioRuntime safety checks', () => {
     expect(runtime).not.toContain('styleToggleBomPartId');
   });
 
-  it('moves Insert Blank / Divider Page After Current from the menu drawer into Step -> Layout', () => {
+  it('places Insert Blank / Divider Page After Current in the ⋯ overflow menu rather than the side menu drawer', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
     const runtime = readStudioRuntimeSource();
 
     expect(html).not.toContain('id="menuPageInsertsSection"');
     expect(html).not.toContain('id="menuAddDivider"');
-    expect(html).not.toContain('Insert Blank / Divider Page After Current');
     expect(runtime).not.toContain('menuPageInsertsSection');
     expect(runtime).not.toContain('menuAddDivider');
 
-    const stepLayoutStart = runtime.indexOf("} else if (subTab === 'layout') {");
-    const stepNotesStart = runtime.indexOf("// subTab === 'notes'", stepLayoutStart);
-    expect(stepLayoutStart).toBeGreaterThan(-1);
-    expect(stepNotesStart).toBeGreaterThan(stepLayoutStart);
+    const overflowStart = runtime.indexOf('function renderContextOverflowMenu(');
+    const overlayStart = runtime.indexOf('function renderContextOverlay(', overflowStart);
+    expect(overflowStart).toBeGreaterThan(-1);
+    expect(overlayStart).toBeGreaterThan(overflowStart);
 
-    const stepLayoutHtml = runtime.slice(stepLayoutStart, stepNotesStart);
-    expect(stepLayoutHtml).toContain('id="stepInsertDividerBtn"');
-    expect(stepLayoutHtml).toContain('Insert Blank / Divider Page After Current');
-    expect(stepLayoutHtml).toContain('id="stepGotoDividerBtn"');
+    const overflowHtml = runtime.slice(overflowStart, overlayStart);
+    expect(overflowHtml).toContain('id="menuInsertDividerBtn"');
+    expect(overflowHtml).toContain('Insert Blank / Divider Page After Current');
+    expect(overflowHtml).toContain('id="menuGotoDividerBtn"');
 
     expect(runtime).toContain('function insertDividerAfterCurrentPage(');
-    expect(runtime).toContain("box.querySelector('#stepInsertDividerBtn')");
-    expect(runtime).toContain("box.querySelector('#stepGotoDividerBtn')");
+    expect(runtime).toContain("menuEl.querySelector('#menuInsertDividerBtn')");
+    expect(runtime).toContain("menuEl.querySelector('#menuGotoDividerBtn')");
   });
 
   it('combines the menu button and site title into the side menu without Instruction Studio copy and expands by default on desktop', () => {
@@ -1125,13 +1128,13 @@ describe('studioRuntime safety checks', () => {
     // Live step orbit must throttle all drags via requestAnimationFrame and use single-tap interactive LOD
     const canvasIntSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/canvasInteractions.ts'), 'utf8');
     const orbitStart = canvasIntSrc.indexOf("document.getElementById('liveRotateCanvas');");
-    const orbitEnd = canvasIntSrc.indexOf('liveCanvas.onpointercancel = endOrbit;', orbitStart);
+    const orbitEnd = canvasIntSrc.indexOf('liveCanvas.onpointercancel = endPointer;', orbitStart);
     expect(orbitStart).toBeGreaterThan(-1);
     expect(orbitEnd).toBeGreaterThan(orbitStart);
     const orbitBody = canvasIntSrc.slice(orbitStart, orbitEnd);
     expect(orbitBody).toContain('requestAnimationFrame(');
     expect(orbitBody).toContain("outlineLineWeight: 'light'");
-    expect(orbitBody).toContain('activePointerId');
+    expect(orbitBody).toContain('activePointers');
     expect(orbitBody).toContain('snapshotEngine.draw(');
   });
 

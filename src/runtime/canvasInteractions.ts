@@ -4,7 +4,15 @@
 
 import { textureStore } from '../engine/textureStore';
 import { computeAttachmentStarburstPlacement } from '../engine/calloutCraft';
-import { findMatchingCameraPreset } from '../engine/stepToolbar';
+import { clampStepModelScale, findMatchingCameraPreset } from '../engine/stepToolbar';
+import {
+  HERO_BOTTOM_ELEVATION,
+  HERO_TOP_ELEVATION,
+  STEP_BOTTOM_ELEVATION,
+  STEP_TOP_ELEVATION,
+  clampStepCameraPan,
+  snapCameraAngles,
+} from '../engine/cameraSnap';
 import { computeLiveOrbitRenderSize } from '../engine/stepRenderResolution';
 import { isDarkHexColor, sanitizePlacementArrowStyle, toHexColor } from '../themes/customThemes';
 import { clampCoverElevation, clampCoverZoom } from '../cover/coverLayout';
@@ -48,7 +56,6 @@ export function createCanvasInteractions(deps: CanvasInteractionsDeps) {
     renderAll,
     renderContextOverlay,
     renderRotationCueBadgeHtml,
-    showToast,
     snapshotCanvas,
     snapshotEngine,
     state,
@@ -177,7 +184,77 @@ function syncVisibleStepRotationBadges() {
   }
 }
 
+function pickNewPartAtClientPoint(el: any, info: any, clientX: number, clientY: number) {
+  const mvp = info?.liveMvp || info?.snap?.mvp;
+  const snapW = info?.liveW || info?.snap?.w;
+  const snapH = info?.liveH || info?.snap?.h;
+  if (!el || !info || !mvp || !snapW || !snapH || !Array.isArray(info.step?.parts)) return null;
+  const rect = el.getBoundingClientRect();
+  if (rect.width <= 4 || rect.height <= 4) return null;
+  const imgAspect = snapW / snapH;
+  const boxAspect = rect.width / rect.height;
+  let drawW = rect.width, drawH = rect.height, ox = 0, oy = 0;
+  if (boxAspect > imgAspect) { drawW = rect.height * imgAspect; ox = (rect.width - drawW) / 2; }
+  else { drawH = rect.width / imgAspect; oy = (rect.height - drawH) / 2; }
+  const ndcX = ((clientX - rect.left - ox) / drawW) * 2 - 1;
+  const ndcY = 1 - ((clientY - rect.top - oy) / drawH) * 2;
+  if (ndcX < -1.05 || ndcX > 1.05 || ndcY < -1.05 || ndcY > 1.05) return null;
+
+  const ov = info.ov || {};
+  const baseDefOffs = getBaseDefaultPartOffsets(info.step);
+  let bestId: any = null;
+  let bestScore = Infinity;
+
+  for (const p of info.step.parts) {
+    const pOv = ov.partOffsets?.[p.id] || baseDefOffs?.[p.id] || {};
+    const box = computeWorldBox(p);
+    const dx = (pOv.x || 0) + (ov.offX || 0);
+    const dy = (pOv.y || 0) + (ov.offY || 0);
+    const dz = (pOv.z || 0) + (ov.offZ || 0);
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    const xs = [box.min[0] + dx, box.max[0] + dx];
+    const ys = [box.min[1] + dy, box.max[1] + dy];
+    const zs = [box.min[2] + dz, box.max[2] + dz];
+    for (let ix = 0; ix < 2; ix++) {
+      for (let iy = 0; iy < 2; iy++) {
+        for (let iz = 0; iz < 2; iz++) {
+          const pt = projectWorldToNdc([xs[ix], ys[iy], zs[iz]], mvp);
+          if (pt[0] < minX) minX = pt[0];
+          if (pt[0] > maxX) maxX = pt[0];
+          if (pt[1] < minY) minY = pt[1];
+          if (pt[1] > maxY) maxY = pt[1];
+        }
+      }
+    }
+    const pad = 0.045;
+    const inBox = ndcX >= minX - pad && ndcX <= maxX + pad && ndcY >= minY - pad && ndcY <= maxY + pad;
+    if (!inBox) continue;
+    const cx = (minX + maxX) * 0.5;
+    const cy = (minY + maxY) * 0.5;
+    const dist = Math.hypot(cx - ndcX, cy - ndcY);
+    if (dist < bestScore) {
+      bestScore = dist;
+      bestId = p.id;
+    }
+  }
+  return bestId;
+}
+
 function bindHeroCameraInteractions(page: any) {
+  const frame: any = document.getElementById('pageFrame');
+  const heroPickEl: any = frame?.querySelector('[data-hero-pick="true"]');
+  if (heroPickEl && state.selectionKind !== 'hero') {
+    heroPickEl.addEventListener('click', (e: any) => {
+      e.stopPropagation();
+      state.selectionKind = 'hero';
+      state.mode = 'camera';
+      state.contextMenuOpen = false;
+      renderAll({ pageNavigationOnly: true });
+    });
+    return;
+  }
+
   const liveCanvas: any = document.getElementById('liveHeroCanvas');
   const info = getCoverInfo();
   if (!liveCanvas || !info || !info.mesh) return;
@@ -242,160 +319,305 @@ function bindHeroCameraInteractions(page: any) {
   };
 
   const initialMeta = getHeroMeta();
+  let rawAz = initialMeta.az;
+  let rawEl = initialMeta.el;
   let az = initialMeta.az;
   let el = initialMeta.el;
   drawLiveHero(az, el, false);
 
-  let dragging = false, moved = false, pushedUndo = false, startX = 0, startY = 0, lx = 0, ly = 0;
-  let activePointerId: any = null;
+  const activePointers = new Map<number, { x: number; y: number }>();
+  let gestureMode: 'none' | 'orbit' | 'pinch' = 'none';
+  let moved = false;
+  let pushedUndo = false;
+  let startX = 0, startY = 0, lx = 0, ly = 0;
+  let pinchStartDist = 1;
+  let pinchStartZoom = 1;
   let dragRaf = 0;
+  let wheelCommitTimer = 0;
+
+  const scheduleDraw = (interactive: boolean) => {
+    if (!dragRaf) {
+      dragRaf = requestAnimationFrame(() => {
+        dragRaf = 0;
+        drawLiveHero(az, el, interactive);
+      });
+    }
+  };
+
   liveCanvas.onpointerdown = (e: any) => {
-    if (activePointerId !== null && activePointerId !== e.pointerId) return;
     e.preventDefault();
     e.stopPropagation();
-    dragging = true;
-    activePointerId = e.pointerId;
-    moved = false;
-    pushedUndo = false;
-    startX = lx = e.clientX;
-    startY = ly = e.clientY;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { liveCanvas.setPointerCapture(e.pointerId); } catch (_: any) {}
+    if (activePointers.size === 1) {
+      gestureMode = 'orbit';
+      moved = false;
+      pushedUndo = false;
+      startX = lx = e.clientX;
+      startY = ly = e.clientY;
+      const curMeta = getHeroMeta();
+      rawAz = curMeta?.az ?? az;
+      rawEl = curMeta?.el ?? el;
+    } else if (activePointers.size === 2) {
+      gestureMode = 'pinch';
+      const pts = Array.from(activePointers.values());
+      pinchStartDist = Math.max(10, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+      pinchStartZoom = clampCoverZoom(getHeroMeta()?.zoom ?? 1.0);
+    }
   };
+
   liveCanvas.onpointermove = (e: any) => {
-    if (!dragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+    if (!activePointers.has(e.pointerId)) return;
     e.stopPropagation();
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (gestureMode === 'pinch' && activePointers.size >= 2) {
+      const pts = Array.from(activePointers.values());
+      const dist = Math.max(10, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+      if (!pushedUndo) { pushUndo(); pushedUndo = true; }
+      moved = true;
+      const nextZoom = clampCoverZoom(pinchStartZoom * (dist / pinchStartDist));
+      const curMeta = getHeroMeta();
+      if (curMeta) curMeta.zoom = nextZoom;
+      info.zoom = nextZoom;
+      scheduleDraw(true);
+      return;
+    }
+
+    if (gestureMode !== 'orbit' || activePointers.size !== 1) return;
     const dx = e.clientX - lx;
     const dy = e.clientY - ly;
     lx = e.clientX;
     ly = e.clientY;
     if (!moved && Math.hypot(e.clientX - startX, e.clientY - startY) < 2) return;
-    if (!pushedUndo) {
-      pushUndo();
-      pushedUndo = true;
-    }
-    if (!moved) {
-      document.getElementById('contextOverlay')?.classList.add('is-orbit-dragging');
-    }
+    if (!pushedUndo) { pushUndo(); pushedUndo = true; }
+    if (!moved) document.getElementById('contextOverlay')?.classList.add('is-orbit-dragging');
     moved = true;
-    const isBotDrag = el < 0;
-    az = (((az + (isBotDrag ? dx : -dx) * 0.7) % 360) + 360) % 360;
-    el = isBotDrag
-      ? clampCoverElevation(Math.min(-2, el - dy * 0.5))
-      : clampCoverElevation(Math.max(2, el + dy * 0.5));
-    const roundedAz = ((Math.round(az) % 360) + 360) % 360;
-    const roundedEl = Math.round(el);
+
+    rawAz = (((rawAz - dx * 0.7) % 360) + 360) % 360;
+    rawEl = clampCoverElevation(rawEl + dy * 0.5);
+    const snapped = snapCameraAngles(rawAz, rawEl, {
+      enabled: state.cameraSnapEnabled !== false,
+      topElevation: HERO_TOP_ELEVATION,
+      bottomElevation: HERO_BOTTOM_ELEVATION,
+      minElevation: -65,
+      maxElevation: 65,
+    });
+    az = snapped.az;
+    el = snapped.el;
     const curMeta = getHeroMeta();
     if (curMeta) {
-      curMeta.az = roundedAz;
-      curMeta.el = roundedEl;
+      curMeta.az = az;
+      curMeta.el = el;
     }
-    info.az = roundedAz;
-    info.el = roundedEl;
-    const readoutText = `${roundedAz}° / ${roundedEl}°`;
+    info.az = az;
+    info.el = el;
+    const readoutText = `${az}° / ${el}°`;
     document.querySelectorAll('.hero-cam-readout').forEach((elNode: any) => { elNode.textContent = readoutText; });
-    const isBottom = roundedEl < 0;
-    const topBtn: any = document.getElementById('heroCamTop');
-    const botBtn: any = document.getElementById('heroCamBot');
-    if (topBtn && botBtn) {
-      topBtn.className = `px-1.5 sm:px-2 py-1 rounded inline-flex items-center gap-1 transition-colors cursor-pointer ${!isBottom ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--surface-hover)]'}`;
-      botBtn.className = `px-1.5 sm:px-2 py-1 rounded inline-flex items-center gap-1 transition-colors cursor-pointer ${isBottom ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--surface-hover)]'}`;
-    }
-    if (!dragRaf) {
-      dragRaf = requestAnimationFrame(() => {
-        dragRaf = 0;
-        drawLiveHero(az, el, true);
-      });
+    scheduleDraw(true);
+  };
+
+  const endPointer = (e: any) => {
+    if (!activePointers.has(e.pointerId)) return;
+    e.stopPropagation();
+    activePointers.delete(e.pointerId);
+    try { liveCanvas.releasePointerCapture(e.pointerId); } catch (_: any) {}
+    if (activePointers.size === 0) {
+      gestureMode = 'none';
+      document.getElementById('contextOverlay')?.classList.remove('is-orbit-dragging');
+      if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
+      if (moved) {
+        overviewThumbCache.bumpEpoch();
+        renderAll();
+      }
+    } else if (activePointers.size === 1) {
+      const pt = Array.from(activePointers.values())[0];
+      gestureMode = 'orbit';
+      lx = pt.x;
+      ly = pt.y;
     }
   };
-  const endOrbit = (e: any) => {
-    if (!dragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+  liveCanvas.onpointerup = endPointer;
+  liveCanvas.onpointercancel = endPointer;
+
+  liveCanvas.addEventListener('wheel', (e: any) => {
+    e.preventDefault();
     e.stopPropagation();
-    dragging = false;
-    activePointerId = null;
-    try { liveCanvas.releasePointerCapture(e.pointerId); } catch (_: any) {}
-    document.getElementById('contextOverlay')?.classList.remove('is-orbit-dragging');
-    if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
-    if (moved) {
+    if (!wheelCommitTimer) pushUndo();
+    const curMeta = getHeroMeta();
+    const curZoom = clampCoverZoom(curMeta?.zoom ?? 1.0);
+    const nextZoom = clampCoverZoom(curZoom * Math.exp(-e.deltaY * 0.0016));
+    if (curMeta) curMeta.zoom = nextZoom;
+    info.zoom = nextZoom;
+    scheduleDraw(true);
+    if (wheelCommitTimer) clearTimeout(wheelCommitTimer);
+    wheelCommitTimer = window.setTimeout(() => {
+      wheelCommitTimer = 0;
       overviewThumbCache.bumpEpoch();
       renderAll();
-    }
-  };
-  liveCanvas.onpointerup = endOrbit;
-  liveCanvas.onpointercancel = endOrbit;
+    }, 180);
+  }, { passive: false });
 }
 
 function bindStepPageInteractions(page: any) {
   const frame: any = document.getElementById('pageFrame');
-  const isPartsMode = state.mode === 'parts';
-  const isLiveStepCamera = state.mode === 'step' && state.stepSubTab === 'camera';
-  const isStepNotesMode = state.mode === 'step' && state.stepSubTab === 'notes';
+  const isLiveStepCamera = state.selectionKind === 'step';
 
-  // Tap a step slot to make it active (and pick 3D parts when tapping .step-render-img in Parts Mode)
-  frame.querySelectorAll('.step-slot').forEach((slotEl: any) => {
-    slotEl.addEventListener('click', (e: any) => {
-      const target = e.target;
-      const pickEl = target && typeof target.closest === 'function' ? target.closest('.step-render-img') : null;
-      if (isPartsMode && pickEl) {
+  // 1. Notes / Image Callouts: tap to select ("Note selected"), drag directly when selected
+  frame.querySelectorAll('[data-drag="step-insert"]').forEach((el: any) => {
+    const sid = el.getAttribute('data-step');
+    const insId = el.getAttribute('data-insert-id');
+    const isSelectedNote = state.selectionKind === 'note' && state.selectedStepId === sid && state.selectedInsertId === insId;
+
+    if (!isSelectedNote) {
+      el.addEventListener('click', (e: any) => {
         e.stopPropagation();
-        const sid = pickEl.getAttribute('data-pick-step');
-        const info = getSlotInfo().get(sid);
-        if (!info || !info.snap?.mvp) return;
-        const rect = pickEl.getBoundingClientRect();
-        // Account for object-contain letterboxing inside the element
-        const imgAspect = info.snap.w / info.snap.h;
-        const boxAspect = rect.width / rect.height;
-        let drawW = rect.width, drawH = rect.height, ox = 0, oy = 0;
-        if (boxAspect > imgAspect) { drawW = rect.height * imgAspect; ox = (rect.width - drawW) / 2; }
-        else { drawH = rect.width / imgAspect; oy = (rect.height - drawH) / 2; }
-        const ndcX = ((e.clientX - rect.left - ox) / drawW) * 2 - 1;
-        const ndcY = 1 - ((e.clientY - rect.top - oy) / drawH) * 2;
-
-        // Pick closest new part in this step whose projected 3D box contains (or is nearest to) tap
-        let bestId: any = null, bestScore = 0.28;
-        const ov = info.ov || {};
-        for (const p of info.step.parts) {
-          const baseDefOffs = getBaseDefaultPartOffsets(info.step);
-          const pOv = ov.partOffsets?.[p.id] || baseDefOffs?.[p.id] || {};
-          const box = computeWorldBox(p);
-          const dx = (pOv.x || 0) + (ov.offX || 0), dy = (pOv.y || 0) + (ov.offY || 0), dz = (pOv.z || 0) + (ov.offZ || 0);
-          const c = projectWorldToNdc([box.center[0]+dx, box.center[1]+dy, box.center[2]+dz], info.snap.mvp);
-          const dist = Math.hypot(c[0] - ndcX, c[1] - ndcY);
-          if (dist < bestScore) { bestScore = dist; bestId = p.id; }
-        }
-        if (bestId) {
-          if (state.selectedStepId !== sid) { state.selectedStepId = sid; state.selectedPartIds.clear(); }
-          if (state.selectedPartIds.has(bestId)) state.selectedPartIds.delete(bestId);
-          else state.selectedPartIds.add(bestId);
-          renderAll({ pageNavigationOnly: true });
-        } else {
-          showToast('Tap a highlighted part or a part in the Parts Box.');
-        }
-        return;
-      }
-      const sid = slotEl.getAttribute('data-step');
-      if (state.selectedStepId !== sid) {
+        state.selectionKind = 'note';
+        state.mode = 'step';
+        state.stepSubTab = 'notes';
         state.selectedStepId = sid;
+        state.selectedInsertId = insId;
         state.selectedPartIds.clear();
+        state.contextMenuOpen = false;
         renderAll({ pageNavigationOnly: true });
+      });
+      return;
+    }
+
+    let dragging = false, sx = 0, sy = 0, origX = 0, origY = 0, moved = false, pushedUndo = false;
+    el.onpointerdown = (e: any) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dragging = true; moved = false; pushedUndo = false;
+      sx = e.clientX; sy = e.clientY;
+      try { el.setPointerCapture(e.pointerId); } catch (_: any) {}
+      const slotEl: any = el.closest('.step-slot');
+      const slotRect = slotEl ? slotEl.getBoundingClientRect() : null;
+      const elRect = el.getBoundingClientRect();
+      const effScale = getEffectiveStageScale();
+      origX = slotRect ? Math.round((elRect.left - slotRect.left) / effScale) : 12;
+      origY = slotRect ? Math.round((elRect.top - slotRect.top) / effScale) : 12;
+    };
+    el.onpointermove = (e: any) => {
+      if (!dragging) return;
+      e.stopPropagation();
+      const effScale = getEffectiveStageScale();
+      const dx = (e.clientX - sx) / effScale, dy = (e.clientY - sy) / effScale;
+      if (Math.hypot(dx, dy) > 2) moved = true;
+      if (!moved) return;
+      if (!pushedUndo) { pushUndo(); pushedUndo = true; }
+      const nx = Math.max(0, Math.round(origX + dx));
+      const ny = Math.max(0, Math.round(origY + dy));
+      const ins = (state.stepInserts[sid] || []).find((x: any) => x.id === insId);
+      if (ins) {
+        ins.x = nx; ins.y = ny;
+        el.style.right = 'auto';
+        el.style.bottom = 'auto';
+        el.style.left = nx + 'px';
+        el.style.top = ny + 'px';
+        el.style.transformOrigin = 'top left';
       }
-    });
+    };
+    el.onpointerup = (e: any) => {
+      if (dragging && moved) {
+        e.stopPropagation();
+        renderContextOverlay(page);
+      }
+      dragging = false;
+    };
+    el.onpointercancel = () => { dragging = false; };
   });
 
-  // PARTS MODE: Tap PLI chip to select/toggle those exact parts
+  // 2. PLI Chips inside Parts Box: tap directly to select/toggle those parts
   frame.querySelectorAll('.pli-chip').forEach((btn: any) => {
     btn.addEventListener('click', (e: any) => {
-      if (!isPartsMode) return;
       e.stopPropagation();
       const sid = btn.getAttribute('data-step');
-      const ids = btn.getAttribute('data-pli-ids').split(',').filter(Boolean);
-      if (state.selectedStepId !== sid) { state.selectedStepId = sid; state.selectedPartIds.clear(); }
+      const ids = (btn.getAttribute('data-pli-ids') || '').split(',').filter(Boolean);
+      if (!sid || ids.length === 0) return;
+      if (state.selectedStepId !== sid || state.selectionKind !== 'parts') {
+        state.selectedStepId = sid;
+        state.selectedPartIds.clear();
+      }
       const allSelected = ids.every((id: any) => state.selectedPartIds.has(id));
       ids.forEach((id: any) => allSelected ? state.selectedPartIds.delete(id) : state.selectedPartIds.add(id));
+      state.selectedInsertId = null;
+      state.contextMenuOpen = false;
+      if (state.selectedPartIds.size > 0) {
+        state.selectionKind = 'parts';
+        state.mode = 'parts';
+      } else {
+        state.selectionKind = 'none';
+        state.mode = 'pan';
+      }
       renderAll({ pageNavigationOnly: true });
     });
   });
 
-  // STEP -> CAMERA MODE: Reuse shared GPU-cached engine with capped 2D live canvas (0 duplicate WebGL contexts/VBOs!)
+  // 3. Parts Box container (outside chips): tap to select Parts Box ("Parts Box selected")
+  frame.querySelectorAll('[data-drag="pli"]').forEach((pliEl: any) => {
+    pliEl.addEventListener('click', (e: any) => {
+      if (e.target?.closest?.('.pli-chip')) return;
+      e.stopPropagation();
+      const sid = pliEl.getAttribute('data-step');
+      if (!sid) return;
+      state.selectedStepId = sid;
+      state.selectedPartIds.clear();
+      state.selectedInsertId = null;
+      state.selectionKind = 'partsBox';
+      state.mode = 'step';
+      state.contextMenuOpen = false;
+      renderAll({ pageNavigationOnly: true });
+    });
+  });
+
+  // 4. Tap inside a Step slot: if a new part is tapped -> select part; otherwise -> select step
+  frame.querySelectorAll('.step-slot').forEach((slotEl: any) => {
+    slotEl.addEventListener('click', (e: any) => {
+      const target = e.target;
+      if (target?.closest?.('[data-drag="step-insert"], [data-drag="pli"], .pli-chip, #liveRotateCanvas')) return;
+      const sid = slotEl.getAttribute('data-step');
+      if (!sid) return;
+      const pickEl = target && typeof target.closest === 'function' ? target.closest('.step-render-img') : null;
+      if (pickEl) {
+        const info = getSlotInfo().get(sid);
+        const hitPartId = pickNewPartAtClientPoint(pickEl, info, e.clientX, e.clientY);
+        if (hitPartId) {
+          e.stopPropagation();
+          if (state.selectedStepId !== sid || state.selectionKind !== 'parts') {
+            state.selectedStepId = sid;
+            state.selectedPartIds.clear();
+          }
+          if (state.selectedPartIds.has(hitPartId)) state.selectedPartIds.delete(hitPartId);
+          else state.selectedPartIds.add(hitPartId);
+          state.selectedInsertId = null;
+          state.contextMenuOpen = false;
+          if (state.selectedPartIds.size > 0) {
+            state.selectionKind = 'parts';
+            state.mode = 'parts';
+          } else {
+            state.selectionKind = 'none';
+            state.mode = 'pan';
+          }
+          renderAll({ pageNavigationOnly: true });
+          return;
+        }
+      }
+
+      // Tapped inside step, not on a new part -> select Step for 3D camera interaction
+      e.stopPropagation();
+      state.selectedStepId = sid;
+      state.selectedPartIds.clear();
+      state.selectedInsertId = null;
+      state.selectionKind = 'step';
+      state.mode = 'step';
+      state.stepSubTab = 'camera';
+      state.contextMenuOpen = false;
+      renderAll({ pageNavigationOnly: true });
+    });
+  });
+
+  // 5. LIVE 3D STEP CAMERA: 1-finger drag = Orbit (with Snap), 2-finger pinch = Zoom, 2-finger drag = Pan
   if (isLiveStepCamera) {
     const liveCanvas: any = document.getElementById('liveRotateCanvas');
     const info = getSlotInfo().get(state.selectedStepId);
@@ -419,12 +641,26 @@ function bindStepPageInteractions(page: any) {
       liveCanvas.width = liveSize.width;
       liveCanvas.height = liveSize.height;
 
-      const drawLiveStep = (curAz: any, curEl: any, interactive: any) => {
+      const curOvInit = state.overrides[info.step.id] || {};
+      let rawAz = info.cam.az;
+      let rawEl = info.cam.el;
+      let az = info.cam.az;
+      let el = info.cam.el;
+      let modelScale = clampStepModelScale(curOvInit.modelScale ?? info.modelScale ?? 1.0);
+      let camPanX = clampStepCameraPan(curOvInit.camPanX ?? 0);
+      let camPanY = clampStepCameraPan(curOvInit.camPanY ?? 0);
+
+      const drawLiveStep = (curAz: any, curEl: any, curScale: number, curPanX: number, curPanY: number, interactive: any) => {
         const targetSize = computeLiveOrbitRenderSize(w, h, {
           interactive,
           budget: deviceGpuBudget,
           gpuMaxDim,
         });
+        const basePanX = typeof liveDrawOpts?.panX === 'number' ? liveDrawOpts.panX : 0;
+        const basePanY = typeof liveDrawOpts?.panY === 'number' ? liveDrawOpts.panY : 0;
+        const effPanX = basePanX + curPanX;
+        const effPanY = basePanY + curPanY;
+
         if (useStudioLive && photo) {
           const rendered = photo.renderToCanvas(info.snap.mesh, {
             projection: 'ortho',
@@ -432,11 +668,11 @@ function bindStepPageInteractions(page: any) {
             elDeg: curEl,
             width: targetSize.width,
             height: targetSize.height,
-            zoom: info.modelScale || 1.0,
+            zoom: curScale || 1.0,
             fixedHalfH,
             fixedCenter: liveDrawOpts?.fixedCenter,
-            panX: liveDrawOpts?.panX || 0,
-            panY: liveDrawOpts?.panY || 0,
+            panX: effPanX,
+            panY: effPanY,
             showFloor: false,
             lineAlpha: typeof liveDrawOpts?.lineAlpha === 'number' ? liveDrawOpts.lineAlpha : 1.0,
             boldLines: interactive ? false : Boolean(liveDrawOpts?.starkBlackOutlines || liveDrawOpts?.boldLines),
@@ -461,16 +697,19 @@ function bindStepPageInteractions(page: any) {
             ctx2d.drawImage(rendered, 0, 0, rendered.width, rendered.height, 0, 0, liveSize.width, liveSize.height);
           }
         } else if (snapshotEngine.ensureContext()) {
-          const stepDrawOpts = interactive
-            ? { ...(liveDrawOpts || {}), outlineLineWeight: 'light', highlightLineWeight: 'light', boldLines: false }
-            : liveDrawOpts;
+          const stepDrawOpts = {
+            ...(liveDrawOpts || {}),
+            panX: effPanX,
+            panY: effPanY,
+            ...(interactive ? { outlineLineWeight: 'light', highlightLineWeight: 'light', boldLines: false } : {}),
+          };
           const liveMvp = snapshotEngine.draw(
             info.snap.mesh,
             targetSize.width,
             targetSize.height,
             curAz,
             curEl,
-            info.modelScale,
+            curScale,
             fixedHalfH,
             stepDrawOpts,
           );
@@ -490,137 +729,195 @@ function bindStepPageInteractions(page: any) {
         positionStepAttachmentStarburst(info.step.id, info, document.getElementById('pageFrame'));
       };
 
-      let az = info.cam.az, el = info.cam.el;
-      drawLiveStep(az, el, false);
+      drawLiveStep(az, el, modelScale, camPanX, camPanY, false);
 
-      let dragging = false, moved = false, pushedUndo = false, startX = 0, startY = 0, lx = 0, ly = 0;
-      let activePointerId: any = null;
+      const activePointers = new Map<number, { x: number; y: number }>();
+      let gestureMode: 'none' | 'orbit' | 'pan' | 'two-finger' = 'none';
+      let moved = false;
+      let pushedUndo = false;
+      let startX = 0, startY = 0, lx = 0, ly = 0;
+      let pinchStartDist = 1;
+      let pinchStartScale = 1;
+      let lastMidX = 0, lastMidY = 0;
       let dragRaf = 0;
-      liveCanvas.onpointerdown = (e: any) => {
-        if (activePointerId !== null && activePointerId !== e.pointerId) return;
-        e.preventDefault();
-        e.stopPropagation();
-        dragging = true;
-        activePointerId = e.pointerId;
-        moved = false;
-        pushedUndo = false;
-        startX = lx = e.clientX;
-        startY = ly = e.clientY;
-        try { liveCanvas.setPointerCapture(e.pointerId); } catch (_: any) {}
-      };
-      liveCanvas.onpointermove = (e: any) => {
-        if (!dragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
-        e.stopPropagation();
-        const dx = e.clientX - lx;
-        const dy = e.clientY - ly;
-        lx = e.clientX;
-        ly = e.clientY;
-        if (!moved && Math.hypot(e.clientX - startX, e.clientY - startY) < 2) return;
-        if (!pushedUndo) {
-          pushUndo();
-          pushedUndo = true;
-        }
-        if (!moved) {
-          document.getElementById('contextOverlay')?.classList.add('is-orbit-dragging');
-        }
-        moved = true;
-        const isBotDrag = el < 0;
-        az = (((az + (isBotDrag ? dx : -dx) * 0.7) % 360) + 360) % 360;
-        el = isBotDrag
-          ? Math.max(-75, Math.min(-2, el - dy * 0.5))
-          : Math.max(2, Math.min(75, el + dy * 0.5));
+      let wheelCommitTimer = 0;
+
+      const persistStepCameraState = () => {
         const nextSide = el < 0 ? 'bottom' : 'top';
         const matchedPreset = findMatchingCameraPreset(az);
-        const roundedAz = ((Math.round(az) % 360) + 360) % 360;
-        const roundedEl = Math.round(el);
-        const nextOv = {
+        const nextOv: any = {
           ...(state.overrides[info.step.id] || {}),
           side: nextSide,
-          az: roundedAz,
-          el: roundedEl,
+          az,
+          el,
+          modelScale,
         };
+        if (Math.abs(camPanX) > 0.001) nextOv.camPanX = camPanX;
+        else delete nextOv.camPanX;
+        if (Math.abs(camPanY) > 0.001) nextOv.camPanY = camPanY;
+        else delete nextOv.camPanY;
         if (matchedPreset) nextOv.corner = matchedPreset.id;
         else delete nextOv.corner;
         state.overrides[info.step.id] = nextOv;
+        info.ov = nextOv;
         info.cam = getStepCamera(info.step);
-        const readoutText = `${roundedAz}° / ${roundedEl}°`;
+        info.modelScale = modelScale;
+        const readoutText = `${az}° / ${el}°`;
         document.querySelectorAll('.step-cam-readout').forEach((elNode: any) => { elNode.textContent = readoutText; });
-        syncVisibleStepRotationBadges();
+      };
+
+      const scheduleDraw = (interactive: boolean) => {
         if (!dragRaf) {
           dragRaf = requestAnimationFrame(() => {
             dragRaf = 0;
-            drawLiveStep(az, el, true);
+            drawLiveStep(az, el, modelScale, camPanX, camPanY, interactive);
             syncVisibleStepRotationBadges();
           });
         }
       };
-      const endOrbit = (e: any) => {
-        if (!dragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
-        e.stopPropagation();
-        dragging = false;
-        activePointerId = null;
-        try { liveCanvas.releasePointerCapture(e.pointerId); } catch (_: any) {}
-        document.getElementById('contextOverlay')?.classList.remove('is-orbit-dragging');
-        if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
-        if (moved) {
-          renderAll();
-        }
-      };
-      liveCanvas.onpointerup = endOrbit;
-      liveCanvas.onpointercancel = endOrbit;
-    }
-  }
 
-  // STEP -> NOTES MODE: Allow dragging step-bound custom callouts directly inside their step slot
-  if (isStepNotesMode) {
-    frame.querySelectorAll('[data-drag="step-insert"]').forEach((el: any) => {
-      let dragging = false, sx = 0, sy = 0, origX = 0, origY = 0, moved = false, pushedUndo = false;
-      const sid = el.getAttribute('data-step');
-      const insId = el.getAttribute('data-insert-id');
-      el.onpointerdown = (e: any) => {
+      liveCanvas.addEventListener('contextmenu', (e: any) => {
         e.preventDefault();
         e.stopPropagation();
-        dragging = true; moved = false; pushedUndo = false;
-        sx = e.clientX; sy = e.clientY;
-        el.setPointerCapture(e.pointerId);
-        const slotEl: any = el.closest('.step-slot');
-        const slotRect = slotEl ? slotEl.getBoundingClientRect() : null;
-        const elRect = el.getBoundingClientRect();
-        const effScale = getEffectiveStageScale();
-        origX = slotRect ? Math.round((elRect.left - slotRect.left) / effScale) : 12;
-        origY = slotRect ? Math.round((elRect.top - slotRect.top) / effScale) : 12;
-      };
-      el.onpointermove = (e: any) => {
-        if (!dragging) return;
+      });
+
+      liveCanvas.onpointerdown = (e: any) => {
+        e.preventDefault();
         e.stopPropagation();
-        const effScale = getEffectiveStageScale();
-        const dx = (e.clientX - sx) / effScale, dy = (e.clientY - sy) / effScale;
-        if (Math.hypot(dx, dy) > 2) moved = true;
-        if (!moved) return;
-        if (!pushedUndo) {
-          pushUndo();
-          pushedUndo = true;
-        }
-        const nx = Math.max(0, Math.round(origX + dx));
-        const ny = Math.max(0, Math.round(origY + dy));
-        const ins = (state.stepInserts[sid] || []).find((x: any) => x.id === insId);
-        if (ins) {
-          ins.x = nx; ins.y = ny;
-          el.style.right = 'auto';
-          el.style.bottom = 'auto';
-          el.style.left = nx + 'px';
-          el.style.top = ny + 'px';
-          el.style.transformOrigin = 'top left';
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        try { liveCanvas.setPointerCapture(e.pointerId); } catch (_: any) {}
+        if (activePointers.size === 1) {
+          const isDesktopPan = e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || e.shiftKey);
+          gestureMode = isDesktopPan ? 'pan' : 'orbit';
+          moved = false;
+          pushedUndo = false;
+          startX = lx = e.clientX;
+          startY = ly = e.clientY;
+          rawAz = az;
+          rawEl = el;
+        } else if (activePointers.size === 2) {
+          gestureMode = 'two-finger';
+          const pts = Array.from(activePointers.values());
+          pinchStartDist = Math.max(10, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+          pinchStartScale = modelScale;
+          lastMidX = (pts[0].x + pts[1].x) * 0.5;
+          lastMidY = (pts[0].y + pts[1].y) * 0.5;
         }
       };
-      el.onpointerup = (e: any) => {
-        if (dragging && moved) {
-          e.stopPropagation();
-          renderContextOverlay(page);
+
+      liveCanvas.onpointermove = (e: any) => {
+        if (!activePointers.has(e.pointerId)) return;
+        e.stopPropagation();
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (gestureMode === 'two-finger' && activePointers.size >= 2) {
+          const pts = Array.from(activePointers.values());
+          const dist = Math.max(10, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+          const midX = (pts[0].x + pts[1].x) * 0.5;
+          const midY = (pts[0].y + pts[1].y) * 0.5;
+          const dxMid = midX - lastMidX;
+          const dyMid = midY - lastMidY;
+          lastMidX = midX;
+          lastMidY = midY;
+          if (!pushedUndo) { pushUndo(); pushedUndo = true; }
+          moved = true;
+          modelScale = clampStepModelScale(pinchStartScale * (dist / pinchStartDist));
+          const rect = liveCanvas.getBoundingClientRect();
+          const cssW = Math.max(80, rect.width);
+          const cssH = Math.max(80, rect.height);
+          camPanX = clampStepCameraPan(camPanX + (dxMid / cssW) * (2.0 / Math.max(0.4, modelScale)));
+          camPanY = clampStepCameraPan(camPanY + (dyMid / cssH) * (2.0 / Math.max(0.4, modelScale)));
+          persistStepCameraState();
+          scheduleDraw(true);
+          return;
         }
-        dragging = false;
+
+        if (activePointers.size !== 1) return;
+        const dx = e.clientX - lx;
+        const dy = e.clientY - ly;
+        lx = e.clientX;
+        ly = e.clientY;
+        if (!moved && Math.hypot(e.clientX - startX, e.clientY - startY) < 3) return;
+        if (!pushedUndo) { pushUndo(); pushedUndo = true; }
+        if (!moved) document.getElementById('contextOverlay')?.classList.add('is-orbit-dragging');
+        moved = true;
+
+        if (gestureMode === 'pan') {
+          const rect = liveCanvas.getBoundingClientRect();
+          const cssW = Math.max(80, rect.width);
+          const cssH = Math.max(80, rect.height);
+          camPanX = clampStepCameraPan(camPanX + (dx / cssW) * (2.0 / Math.max(0.4, modelScale)));
+          camPanY = clampStepCameraPan(camPanY + (dy / cssH) * (2.0 / Math.max(0.4, modelScale)));
+        } else {
+          rawAz = (((rawAz - dx * 0.7) % 360) + 360) % 360;
+          rawEl = Math.max(-75, Math.min(75, rawEl + dy * 0.5));
+          const snapped = snapCameraAngles(rawAz, rawEl, {
+            enabled: state.cameraSnapEnabled !== false,
+            topElevation: STEP_TOP_ELEVATION,
+            bottomElevation: STEP_BOTTOM_ELEVATION,
+            minElevation: -75,
+            maxElevation: 75,
+          });
+          az = snapped.az;
+          el = snapped.el;
+        }
+        persistStepCameraState();
+        syncVisibleStepRotationBadges();
+        scheduleDraw(true);
       };
-    });
+
+      const endPointer = (e: any) => {
+        if (!activePointers.has(e.pointerId)) return;
+        e.stopPropagation();
+        activePointers.delete(e.pointerId);
+        try { liveCanvas.releasePointerCapture(e.pointerId); } catch (_: any) {}
+        if (activePointers.size === 0) {
+          const wasMoved = moved;
+          gestureMode = 'none';
+          document.getElementById('contextOverlay')?.classList.remove('is-orbit-dragging');
+          if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
+          if (wasMoved) {
+            renderAll();
+          } else if (e.type === 'pointerup') {
+            // Tapped without dragging on the active step: if user tapped a new part, select that part!
+            const hitPartId = pickNewPartAtClientPoint(liveCanvas, info, e.clientX, e.clientY);
+            if (hitPartId) {
+              state.selectedStepId = info.step.id;
+              state.selectedPartIds.clear();
+              state.selectedPartIds.add(hitPartId);
+              state.selectedInsertId = null;
+              state.selectionKind = 'parts';
+              state.mode = 'parts';
+              state.contextMenuOpen = false;
+              renderAll({ pageNavigationOnly: true });
+            }
+          }
+        } else if (activePointers.size === 1) {
+          const pt = Array.from(activePointers.values())[0];
+          gestureMode = 'orbit';
+          lx = pt.x;
+          ly = pt.y;
+          rawAz = az;
+          rawEl = el;
+        }
+      };
+      liveCanvas.onpointerup = endPointer;
+      liveCanvas.onpointercancel = endPointer;
+
+      liveCanvas.addEventListener('wheel', (e: any) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!wheelCommitTimer) pushUndo();
+        modelScale = clampStepModelScale(modelScale * Math.exp(-e.deltaY * 0.0016));
+        persistStepCameraState();
+        scheduleDraw(true);
+        if (wheelCommitTimer) clearTimeout(wheelCommitTimer);
+        wheelCommitTimer = window.setTimeout(() => {
+          wheelCommitTimer = 0;
+          renderAll();
+        }, 180);
+      }, { passive: false });
+    }
   }
 }
 

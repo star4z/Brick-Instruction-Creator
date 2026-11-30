@@ -840,19 +840,29 @@ function renderStepWithStudioPhoto(mesh: any, az: any, el: any, w: any, h: any, 
   });
 }
 
+function withOverrideCameraPan(opts: any) {
+  const ovPanX = typeof opts?.ov?.camPanX === 'number' && Number.isFinite(opts.ov.camPanX) ? opts.ov.camPanX : 0;
+  const ovPanY = typeof opts?.ov?.camPanY === 'number' && Number.isFinite(opts.ov.camPanY) ? opts.ov.camPanY : 0;
+  if (Math.abs(ovPanX) <= 0.0005 && Math.abs(ovPanY) <= 0.0005) return opts;
+  const basePanX = typeof opts?.panX === 'number' && Number.isFinite(opts.panX) ? opts.panX : 0;
+  const basePanY = typeof opts?.panY === 'number' && Number.isFinite(opts.panY) ? opts.panY : 0;
+  return { ...(opts || {}), panX: basePanX + ovPanX, panY: basePanY + ovPanY };
+}
+
 function renderSnapshot(prev: any, next: any, az: any, el: any, w: any, h: any, zoom: any, opts: any) {
-  const lightingMode = opts?.stepLighting ?? (opts?.highQualityStepRender ? 'studio' : 'standard');
+  const resolvedOpts = withOverrideCameraPan(opts);
+  const lightingMode = resolvedOpts?.stepLighting ?? (resolvedOpts?.highQualityStepRender ? 'studio' : 'standard');
   const useStudio = lightingMode === 'studio' && Boolean(getStudioPhotoEngine()?.isAvailable());
   const meshOpts = useStudio
-    ? { ...opts, heroQuality: true, includeHeroEdges: true }
-    : opts;
+    ? { ...resolvedOpts, heroQuality: true, includeHeroEdges: true }
+    : resolvedOpts;
   const mesh = buildMeshBuffers(prev, next, meshOpts);
   if (useStudio) {
-    const hq = renderStepWithStudioPhoto(mesh, az, el, w, h, zoom, opts);
+    const hq = renderStepWithStudioPhoto(mesh, az, el, w, h, zoom, resolvedOpts);
     if (hq) return hq;
   }
-  const drawOpts = lightingMode === 'none' ? { ...(opts || {}), unlit: true } : opts;
-  const mvp = snapshotEngine.draw(mesh, w, h, az, el, zoom, opts?.fixedHalfH || 0, drawOpts);
+  const drawOpts = lightingMode === 'none' ? { ...(resolvedOpts || {}), unlit: true } : resolvedOpts;
+  const mvp = snapshotEngine.draw(mesh, w, h, az, el, zoom, resolvedOpts?.fixedHalfH || 0, drawOpts);
   const captured = captureOffscreenCanvas(snapshotEngine.canvas);
   return createCanvasRenderResult(captured, {
     mesh,
@@ -863,13 +873,14 @@ function renderSnapshot(prev: any, next: any, az: any, el: any, w: any, h: any, 
 }
 
 function renderMeshSnapshot(mesh: any, az: any, el: any, w: any, h: any, zoom: any, opts: any) {
-  const lightingMode = opts?.stepLighting ?? (opts?.highQualityStepRender ? 'studio' : 'standard');
+  const resolvedOpts = withOverrideCameraPan(opts);
+  const lightingMode = resolvedOpts?.stepLighting ?? (resolvedOpts?.highQualityStepRender ? 'studio' : 'standard');
   if (lightingMode === 'studio') {
-    const hq = renderStepWithStudioPhoto(mesh, az, el, w, h, zoom, opts);
+    const hq = renderStepWithStudioPhoto(mesh, az, el, w, h, zoom, resolvedOpts);
     if (hq) return hq;
   }
-  const drawOpts = lightingMode === 'none' ? { ...(opts || {}), unlit: true } : opts;
-  const mvp = snapshotEngine.draw(mesh, w, h, az, el, zoom, opts?.fixedHalfH || 0, drawOpts);
+  const drawOpts = lightingMode === 'none' ? { ...(resolvedOpts || {}), unlit: true } : resolvedOpts;
+  const mvp = snapshotEngine.draw(mesh, w, h, az, el, zoom, resolvedOpts?.fixedHalfH || 0, drawOpts);
   const captured = captureOffscreenCanvas(snapshotEngine.canvas);
   return createCanvasRenderResult(captured, {
     mesh,
@@ -1685,6 +1696,10 @@ const state: any = {
   stepFramingMeta: new Map<any, any>(), // stepId -> { readableTarget, pliObstacle, canOverlayPli }
   mode: 'pan',             // pan | parts | camera | step | page
   stepSubTab: 'camera',    // camera | layout | notes
+  selectionKind: 'none',   // none | step | parts | partsBox | note | hero
+  cameraSnapEnabled: true, // snap 3D orbit to Top, Bottom, and 90° isometric corners
+  selectedInsertId: null,  // selected step insert (note/image) id when selectionKind === 'note'
+  contextMenuOpen: false,  // whether top-right ⋯ overflow dropdown is open
   cameraMobileExpanded: false,
   selectedStepId: null,
   selectedPartIds: new Set<any>(),
@@ -3132,6 +3147,19 @@ const {
   closeConfirmActionDialog,
   openConfirmActionDialog,
   openChoiceActionDialog,
+  clearSelection,
+  setContextMenuOpen,
+  openNavHelpModal,
+  closeNavHelpModal,
+  openStepNoteDialog,
+  closeStepNoteDialog,
+  handleStepNoteDialogImageFile,
+  commitStepNoteDialog,
+  deleteStepNoteFromDialog,
+  syncStepNoteDialogUI,
+  getNoteDialogDraft,
+  openPageEditDialog,
+  closePageEditDialog,
   renderContextOverlay,
   attachStepRangeTouchDrag,
   applyAngleState,
@@ -3162,6 +3190,7 @@ const {
   getRenderNewPartsForStep,
   getStepCamera,
   setLastPageNavDirection: (v: any) => { lastPageNavDirection = v; },
+  openBomSetupModal: (...a: any[]) => (openBomSetupModal as any)(...a),
   openCoverImagePicker: (...a: any[]) => (openCoverImagePicker as any)(...a),
   openPageSetupModal: (...a: any[]) => (openPageSetupModal as any)(...a),
   overviewThumbCache,
@@ -3619,13 +3648,26 @@ const {
   lookupExactRawDat,
   movedToAliases,
   notFoundDatCache,
+  clearSelection,
+  closeNavHelpModal,
+  closePageEditDialog,
+  closeStepNoteDialog,
+  commitStepNoteDialog,
+  deleteStepNoteFromDialog,
+  getNoteDialogDraft,
+  handleStepNoteDialogImageFile,
   openBomSetupModal,
   openBricksLibraryModal,
   openChoiceActionDialog,
   openConfirmActionDialog,
   openErrorsModal,
   openLayoutGroupEditor,
+  openNavHelpModal,
+  openPageEditDialog,
   openPageSetupModal,
+  openStepNoteDialog,
+  setContextMenuOpen,
+  syncStepNoteDialogUI,
   overviewRangeState,
   overviewThumbCache,
   pageBreakHelpState,

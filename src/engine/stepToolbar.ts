@@ -484,6 +484,8 @@ export interface StepOverrideLike {
   el?: number;
   focusMode?: string;
   modelScale?: number;
+  camPanX?: number;
+  camPanY?: number;
   pliPos?: { x: number; y: number };
   pliScale?: number;
   calloutPos?: { x: number; y: number };
@@ -555,8 +557,11 @@ export function resolveStepToolbarCapabilities(
     typeof ov.az === 'number' ||
     typeof ov.el === 'number';
   const hasCustomModelZoom = typeof ov.modelScale === 'number' && Math.abs(ov.modelScale - 1) > 0.001;
+  const hasCustomCameraPan =
+    (typeof ov.camPanX === 'number' && Math.abs(ov.camPanX) > 0.001) ||
+    (typeof ov.camPanY === 'number' && Math.abs(ov.camPanY) > 0.001);
   const hasCustomFocusMode = Boolean(ov.focusMode && ov.focusMode !== 'auto');
-  const hasCustomCameraAny = hasCustomCameraAngle || hasCustomModelZoom || hasCustomFocusMode;
+  const hasCustomCameraAny = hasCustomCameraAngle || hasCustomModelZoom || hasCustomCameraPan || hasCustomFocusMode;
 
   const pliPos = ov.pliPos;
   const calloutPos = ov.calloutPos;
@@ -605,6 +610,8 @@ export function clearStepCameraOverride<T extends StepOverrideLike>(
   if (includeZoomAndFraming) {
     delete next.modelScale;
     delete next.focusMode;
+    delete next.camPanX;
+    delete next.camPanY;
   }
   return next;
 }

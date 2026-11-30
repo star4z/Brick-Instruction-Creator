@@ -31,7 +31,7 @@ import { analyzePageBreakChangesOnRegeneration, clearAllStepPageBreaks, remapPag
 import { createDefaultPageLayoutSpec, describePageLayoutSpec, DEFAULT_PAGE_NUMBER_POSITION, normalizeLayoutGroups, normalizePageLayoutSpec, normalizePageNumberPosition, withDerivedStepsPerPage } from '../engine/pageLayout';
 import { canOpenExtraPageSettings, getExtraPageSettingsAction, normalizeExtraPagesConfig } from '../engine/extraPages';
 import { MAX_BOM_GRID_TRACKS, MAX_BOM_TABLE_ROWS, MIN_BOM_GRID_TRACKS, MIN_BOM_TABLE_ROWS, getEnabledBomFields, normalizeBomConfig } from '../engine/partsList';
-import { applyCameraAngleToStepSelection, clearStepCameraOverride, findMatchingCameraPreset, getVisibleModeTabs, resolveStepToolbarCapabilities, rotateCameraAzimuth } from '../engine/stepToolbar';
+import { applyCameraAngleToStepSelection, clearStepCameraOverride, findMatchingCameraPreset, resolveStepToolbarCapabilities, rotateCameraAzimuth } from '../engine/stepToolbar';
 import { computePdfPagePixelDimensions } from '../engine/stepRenderResolution';
 import { getCloseModelConfirmDialog, getDeleteThemeConfirmDialog, getLibraryClearSavedConfirmDialog, getReplaceModelConfirmDialog, getStepGenerationDestructiveNotice, getStepRegenerationPageBreakDialog } from '../engine/destructiveActions';
 import { SHORTCUT_ACTION_MAP, SHORTCUT_CATEGORIES, countCustomizedShortcuts, eventToCanonicalCombo, filterShortcutActions, findShortcutConflict, formatShortcutCombo, formatShortcutTooltip, getEffectiveShortcut, getResetAllShortcutsNotice, isEditableEventTarget, isInteractiveActivationTarget, isShortcutCustomized, resetAllShortcutOverrides, resetShortcutOverride, resolveShortcutActionForEvent, saveShortcutOverridesToStorage, setShortcutOverride, validateRecordedCombo } from '../engine/keyboardShortcuts';
@@ -168,13 +168,25 @@ export function createEventWiring(deps: Record<string, any>) {
     lookupExactRawDat,
     movedToAliases,
     notFoundDatCache,
+    clearSelection,
+    closeNavHelpModal,
+    closePageEditDialog,
+    closeStepNoteDialog,
+    commitStepNoteDialog,
+    deleteStepNoteFromDialog,
+    getNoteDialogDraft,
+    handleStepNoteDialogImageFile,
     openBomSetupModal,
     openBricksLibraryModal,
     openChoiceActionDialog,
     openConfirmActionDialog,
     openErrorsModal,
     openLayoutGroupEditor,
+    openNavHelpModal,
+    openPageEditDialog,
     openPageSetupModal,
+    setContextMenuOpen,
+    syncStepNoteDialogUI,
     overviewRangeState,
     overviewThumbCache,
     pageBreakHelpState,
@@ -1640,23 +1652,47 @@ function openOverviewModal() {
 function switchStudioMode(nextMode: any) {
   if (!state.model || !nextMode) return;
   const curPage = state.pages[state.pageIdx];
-  const visible = getVisibleModeTabs(curPage?.kind);
-  let target = nextMode;
-  if (target === 'step' && (curPage?.kind === 'cover' || curPage?.kind === 'complete')) {
-    target = 'camera';
-  }
-  if (!visible.includes(target)) return;
-  if (target === 'page' && curPage?.kind === 'bom') {
-    if (isBomSetupModalOpen()) closeBomSetupModal();
-    else openBomSetupModal();
+  setContextMenuOpen(false);
+  if (nextMode === 'pan') {
+    clearSelection();
     return;
   }
-  if (isBomSetupModalOpen()) closeBomSetupModal();
-  hidePageBreakHelpTooltip();
-  state.mode = target;
-  if (state.mode !== 'parts') state.selectedPartIds.clear();
-  state.selectedArrangeEl = null;
-  renderAll({ pageNavigationOnly: true });
+  if (nextMode === 'page') {
+    if (curPage?.kind === 'bom') {
+      if (isBomSetupModalOpen()) closeBomSetupModal();
+      else openBomSetupModal();
+      return;
+    }
+    if (curPage?.kind === 'cover' || curPage?.kind === 'complete' || curPage?.kind === 'back' || curPage?.kind === 'divider') {
+      openPageEditDialog(curPage);
+      return;
+    }
+  }
+  if ((nextMode === 'step' || nextMode === 'camera') && (curPage?.kind === 'cover' || curPage?.kind === 'complete')) {
+    state.selectionKind = 'hero';
+    state.mode = 'camera';
+    state.selectedPartIds.clear();
+    state.selectedInsertId = null;
+    renderAll({ pageNavigationOnly: true });
+    return;
+  }
+  if (curPage?.kind === 'steps') {
+    if (nextMode === 'step') {
+      state.selectionKind = 'step';
+      state.mode = 'step';
+      state.stepSubTab = 'camera';
+      state.selectedPartIds.clear();
+      state.selectedInsertId = null;
+      renderAll({ pageNavigationOnly: true });
+      return;
+    }
+    if (nextMode === 'parts') {
+      state.selectionKind = state.selectedPartIds.size > 0 ? 'parts' : 'none';
+      state.mode = state.selectedPartIds.size > 0 ? 'parts' : 'pan';
+      renderAll({ pageNavigationOnly: true });
+      return;
+    }
+  }
 }
 
 function rotateActiveCameraByStep(dir: any) {
@@ -2261,19 +2297,28 @@ function handleGlobalEscapeKey() {
     closeOverviewModal();
     return true;
   }
+  if (isOpen('stepNoteDialogModal')) {
+    closeStepNoteDialog();
+    return true;
+  }
+  if (isOpen('pageEditDialogModal')) {
+    closePageEditDialog();
+    return true;
+  }
+  if (isOpen('navHelpModal')) {
+    closeNavHelpModal();
+    return true;
+  }
+  if (state.contextMenuOpen) {
+    setContextMenuOpen(false);
+    return true;
+  }
   if (isMenuOpen()) {
     closeMenu();
     return true;
   }
-  if (state.selectedPartIds.size > 0) {
-    state.selectedPartIds.clear();
-    renderAll();
-    return true;
-  }
-  if (state.model && state.mode !== 'pan') {
-    state.mode = 'pan';
-    state.selectedArrangeEl = null;
-    renderAll();
+  if (state.model && (state.selectionKind !== 'none' || state.selectedPartIds.size > 0 || state.mode !== 'pan')) {
+    clearSelection();
     return true;
   }
   return false;
@@ -2839,11 +2884,76 @@ if (btnConfirmApplyAngle) {
   };
 }
 
-document.querySelectorAll('.mode-btn').forEach((b: any) => {
-  b.onclick = () => {
-    const nextMode = b.getAttribute('data-mode');
-    if (nextMode) switchStudioMode(nextMode);
-  };
+// Top Contextual Bar: Navigation Help (?) + 3-dots Overflow Menu (⋯) + Dialogs
+(document.getElementById('btnNavHelp') as any)?.addEventListener('click', (e: any) => {
+  e.stopPropagation();
+  openNavHelpModal();
+});
+(document.getElementById('closeNavHelpModal') as any)?.addEventListener('click', closeNavHelpModal);
+(document.getElementById('navHelpDoneBtn') as any)?.addEventListener('click', closeNavHelpModal);
+(document.getElementById('navHelpModal') as any)?.addEventListener('click', (e: any) => {
+  if (e.target === e.currentTarget) closeNavHelpModal();
+});
+
+(document.getElementById('btnContextMenu') as any)?.addEventListener('click', (e: any) => {
+  e.stopPropagation();
+  setContextMenuOpen(!state.contextMenuOpen);
+});
+document.addEventListener('pointerdown', (e: any) => {
+  if (!state.contextMenuOpen) return;
+  const target = e.target;
+  if (target instanceof Element && (target.closest('#contextOverflowMenu') || target.closest('#btnContextMenu'))) return;
+  setContextMenuOpen(false);
+}, true);
+
+// Edit / Add Step Note Dialog
+(document.getElementById('closeStepNoteDialog') as any)?.addEventListener('click', closeStepNoteDialog);
+(document.getElementById('stepNoteDialogCancel') as any)?.addEventListener('click', closeStepNoteDialog);
+(document.getElementById('stepNoteDialogSave') as any)?.addEventListener('click', commitStepNoteDialog);
+(document.getElementById('stepNoteDialogDelete') as any)?.addEventListener('click', deleteStepNoteFromDialog);
+(document.getElementById('stepNoteDialogModal') as any)?.addEventListener('click', (e: any) => {
+  if (e.target === e.currentTarget) closeStepNoteDialog();
+});
+(document.getElementById('stepNoteDialogText') as any)?.addEventListener('input', (e: any) => {
+  const draft = getNoteDialogDraft();
+  if (draft) draft.text = e.target.value;
+});
+(document.getElementById('stepNoteDialogImgBtn') as any)?.addEventListener('click', () => {
+  (document.getElementById('insertImageInput') as any)?.click();
+});
+(document.getElementById('stepNoteDialogImgClear') as any)?.addEventListener('click', () => {
+  const draft = getNoteDialogDraft();
+  if (!draft) return;
+  draft.src = '';
+  syncStepNoteDialogUI();
+});
+document.querySelectorAll('.note-dialog-corner').forEach((b: any) => {
+  b.addEventListener('click', () => {
+    const draft = getNoteDialogDraft();
+    if (!draft) return;
+    draft.corner = b.getAttribute('data-note-corner') || 'bottom-right';
+    draft.cornerChanged = true;
+    syncStepNoteDialogUI();
+  });
+});
+(document.getElementById('stepNoteScaleDown') as any)?.addEventListener('click', () => {
+  const draft = getNoteDialogDraft();
+  if (!draft) return;
+  draft.scale = Math.max(0.5, Number(((draft.scale || 1) - 0.15).toFixed(2)));
+  syncStepNoteDialogUI();
+});
+(document.getElementById('stepNoteScaleUp') as any)?.addEventListener('click', () => {
+  const draft = getNoteDialogDraft();
+  if (!draft) return;
+  draft.scale = Math.min(2.2, Number(((draft.scale || 1) + 0.15).toFixed(2)));
+  syncStepNoteDialogUI();
+});
+
+// Edit Cover / Complete / Back / Divider Page Dialog
+(document.getElementById('closePageEditDialog') as any)?.addEventListener('click', closePageEditDialog);
+(document.getElementById('pageEditDialogDone') as any)?.addEventListener('click', closePageEditDialog);
+(document.getElementById('pageEditDialogModal') as any)?.addEventListener('click', (e: any) => {
+  if (e.target === e.currentTarget) closePageEditDialog();
 });
 
 function navigatePage(action: any) {
@@ -2852,7 +2962,11 @@ function navigatePage(action: any) {
   if (targetIdx !== state.pageIdx) {
     deps.setLastPageNavDirection(targetIdx < state.pageIdx ? -1 : 1);
     state.pageIdx = targetIdx;
+    state.selectionKind = 'none';
+    state.mode = 'pan';
     state.selectedPartIds.clear();
+    state.selectedInsertId = null;
+    setContextMenuOpen(false);
     resetZoom();
     renderAll({ pageNavigationOnly: true });
   }
@@ -4769,6 +4883,10 @@ function openCoverImagePicker(slot = 'bg') {
 
 (document.getElementById('insertImageInput') as any).onchange = (e: any) => {
   const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+  if (getNoteDialogDraft()) {
+    handleStepNoteDialogImageFile(f);
+    return;
+  }
   const r = new FileReader();
   r.onload = () => {
     const active = getActiveStepObj();

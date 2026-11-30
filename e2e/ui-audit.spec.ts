@@ -306,86 +306,110 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       await expect(page.locator('#desktopModelSep')).toBeHidden();
       await expect(page.locator('#desktopModelName')).toBeHidden();
     }
-    await auditSurface(page, `${testInfo.project.name}: Cover Page (Pan)`, {
+    await auditSurface(page, `${testInfo.project.name}: Cover Page (Default Pan)`, {
       checkWorkspaceChrome: true,
       hasModel: true,
     });
 
-    // Cover Modes: Camera -> Page -> Pan
-    const cameraModeBtn = page.locator('#modePill [data-mode="camera"]');
-    if (await cameraModeBtn.isVisible()) {
-      await cameraModeBtn.click();
-      await expect(page.locator('#contextOverlay')).toBeVisible();
-      const heroRotateBtns = page.locator('#contextOverlay .hero-rotate-btn');
-      await expect(heroRotateBtns).toHaveText(['−90°', '+90°']);
-      await heroRotateBtns.last().click();
-      const heroResetBtn = page.locator('#heroResetCam');
-      await expect(heroResetBtn).toBeVisible();
-      const heroLastRotateBox = await heroRotateBtns.last().boundingBox();
-      const heroResetBox = await heroResetBtn.boundingBox();
-      expect(heroLastRotateBox && heroResetBox).toBeTruthy();
-      if (heroLastRotateBox && heroResetBox) {
-        expect(Math.abs(heroResetBox.y - heroLastRotateBox.y)).toBeLessThanOrEqual(6);
-        expect(heroResetBox.x).toBeGreaterThanOrEqual(heroLastRotateBox.x + heroLastRotateBox.width - 1);
-      }
-      await auditSurface(page, `${testInfo.project.name}: Cover Page (Camera Mode)`, {
-        checkWorkspaceChrome: true,
-        hasModel: true,
-      });
-      await heroResetBtn.click();
-      await expect(heroResetBtn).toBeHidden();
-    }
-    await page.locator('#modePill [data-mode="page"]').click();
-    await expect(page.locator('#contextOverlay')).toBeVisible();
-    await auditSurface(page, `${testInfo.project.name}: Cover Page (Page Mode)`, {
+    // Bottom mode pill is removed; top contextual bar has ? Help and ⋯ More Options
+    await expect(page.locator('#modePill')).toHaveCount(0);
+    await expect(page.locator('#btnNavHelp')).toBeVisible();
+    await expect(page.locator('#btnContextMenu')).toBeVisible();
+
+    // Open Navigation Help (?) dialog and audit on desktop & mobile
+    await page.locator('#btnNavHelp').click();
+    await expect(page.locator('#navHelpModal')).toBeVisible();
+    await auditSurface(page, `${testInfo.project.name}: Navigation Help Modal`, {
+      activeContainerSelector: '#navHelpModal',
+    });
+    await page.locator('#navHelpDoneBtn').click();
+    await expect(page.locator('#navHelpModal')).toBeHidden();
+
+    // Cover Page: tap 3D hero to select ("Cover selected" + Snap + Reset), then Edit Cover via ⋯ menu
+    await page.locator('[data-hero-pick="true"]').click();
+    await expect(page.locator('#selectionStatusLabel')).toHaveText('Cover selected');
+    await expect(page.locator('#btnCameraSnap')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#btnContextReset')).toBeVisible();
+    await auditSurface(page, `${testInfo.project.name}: Cover Page (Hero Selected)`, {
       checkWorkspaceChrome: true,
       hasModel: true,
     });
-    await page.locator('#modePill [data-mode="pan"]').click();
+    await page.locator('#btnClearSelection').click();
+    await expect(page.locator('#selectionControls')).toBeHidden();
+
+    await page.locator('#btnContextMenu').click();
+    await expect(page.locator('#contextOverflowMenu')).toBeVisible();
+    await page.locator('#menuEditPageBtn').click();
+    await expect(page.locator('#pageEditDialogModal')).toBeVisible();
+    await auditSurface(page, `${testInfo.project.name}: Edit Cover Page Modal`, {
+      activeContainerSelector: '#pageEditDialogModal',
+    });
+    await page.locator('#pageEditDialogDone').click();
+    await expect(page.locator('#pageEditDialogModal')).toBeHidden();
 
     // Navigate to Step Page (Page 2)
     await page.locator('#nextPage').click();
-    await expect(page.locator('#modePill [data-mode="step"]')).toBeVisible();
-    await auditSurface(page, `${testInfo.project.name}: Step Page (Pan)`, {
+    await expect(page.locator('#selectionControls')).toBeHidden();
+    await auditSurface(page, `${testInfo.project.name}: Step Page (Default Pan)`, {
       checkWorkspaceChrome: true,
       hasModel: true,
     });
 
-    // Step Page Modes: Parts -> Step (+ Apply Camera Modal) -> Page -> Pan
-    await page.locator('#modePill [data-mode="parts"]').click();
-    await expect(page.locator('#contextOverlay')).toBeVisible();
-    await auditSurface(page, `${testInfo.project.name}: Step Page (Parts Mode)`, {
-      checkWorkspaceChrome: true,
-      hasModel: true,
-    });
-
-    await page.locator('#modePill [data-mode="step"]').click();
-    await expect(page.locator('#contextOverlay')).toBeVisible();
-    const stepRotateBtns = page.locator('#contextOverlay .step-rotate-btn');
-    await expect(stepRotateBtns).toHaveText(['−90°', '+90°']);
-    await stepRotateBtns.last().click();
-    const stepResetBtn = page.locator('#btnResetCam');
-    await expect(stepResetBtn).toBeVisible();
-    const stepLastRotateBox = await stepRotateBtns.last().boundingBox();
-    const stepResetBox = await stepResetBtn.boundingBox();
-    expect(stepLastRotateBox && stepResetBox).toBeTruthy();
-    if (stepLastRotateBox && stepResetBox) {
-      expect(Math.abs(stepResetBox.y - stepLastRotateBox.y)).toBeLessThanOrEqual(6);
-      expect(stepResetBox.x).toBeGreaterThanOrEqual(stepLastRotateBox.x + stepLastRotateBox.width - 1);
+    // Tap a part chip in the Parts Box -> "N parts selected" + bottom part nudge bar
+    const firstPliChip = page.locator('#pageFrame .pli-chip').first();
+    if (await firstPliChip.isVisible()) {
+      await firstPliChip.click();
+      await expect(page.locator('#selectionStatusLabel')).toContainText(/part/i);
+      await expect(page.locator('#contextOverlay')).toBeVisible();
+      await auditSurface(page, `${testInfo.project.name}: Step Page (Part Selected)`, {
+        checkWorkspaceChrome: true,
+        hasModel: true,
+      });
+      await page.locator('#btnClearSelection').click();
+      await expect(page.locator('#contextOverlay')).toBeHidden();
     }
-    await auditSurface(page, `${testInfo.project.name}: Step Page (Step Mode)`, {
+
+    // Tap inside the step slot (top-left corner away from parts) -> "Step N selected" + Snap + Reset
+    const firstStepSlot = page.locator('#pageFrame .step-slot').first();
+    await firstStepSlot.click({ position: { x: 8, y: 8 } });
+    await expect(page.locator('#selectionStatusLabel')).toContainText(/Step \d+ selected/);
+    await expect(page.locator('#btnCameraSnap')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#btnContextReset')).toBeVisible();
+    await auditSurface(page, `${testInfo.project.name}: Step Page (Step Selected)`, {
       checkWorkspaceChrome: true,
       hasModel: true,
     });
-    await stepResetBtn.click();
-    await expect(stepResetBtn).toBeHidden();
 
-    // Open Apply Camera to Steps modal from Step context overlay if present
-    const applyCameraBtn = page.locator('#contextOverlay button').filter({ hasText: /Apply to Steps|Apply Camera|Steps…/i }).first();
+    // Open ⋯ overflow menu -> verify Parts Box Size, Page Break, Insert Divider, Notes, Apply Camera
+    await page.locator('#btnContextMenu').click();
+    await expect(page.locator('#contextOverflowMenu')).toBeVisible();
+    await auditSurface(page, `${testInfo.project.name}: Step Overflow Menu`, {
+      activeContainerSelector: '#contextOverflowMenu',
+    });
+
+    // Add a Note via ⋯ menu -> #stepNoteDialogModal -> tap Note -> Edit Note…
+    await page.locator('#menuAddNoteBtn').click();
+    await expect(page.locator('#stepNoteDialogModal')).toBeVisible();
+    await page.locator('#stepNoteDialogText').fill('Test builder note');
+    await auditSurface(page, `${testInfo.project.name}: Add Step Note Dialog`, {
+      activeContainerSelector: '#stepNoteDialogModal',
+    });
+    await page.locator('#stepNoteDialogSave').click();
+    await expect(page.locator('#stepNoteDialogModal')).toBeHidden();
+    await expect(page.locator('#selectionStatusLabel')).toHaveText('Note selected');
+    await page.locator('#btnContextMenu').click();
+    await expect(page.locator('#menuEditSelectedNote')).toBeVisible();
+    await page.locator('#menuEditSelectedNote').click();
+    await expect(page.locator('#stepNoteDialogModal')).toBeVisible();
+    await page.locator('#stepNoteDialogDelete').click();
+    await expect(page.locator('#stepNoteDialogModal')).toBeHidden();
+
+    // Open Apply Camera to Steps modal from ⋯ menu
+    await page.locator('#btnContextMenu').click();
+    const applyCameraBtn = page.locator('#menuApplyAngleBtn');
     if (await applyCameraBtn.isVisible()) {
       await applyCameraBtn.click();
       await expect(page.locator('#applyAngleModal')).toBeVisible();
-      // Toggle an interior step off to verify discontinuous selection + multi-segment slider
       const angleRows = page.locator('#angleStepList .angle-step-row');
       if ((await angleRows.count()) >= 3) {
         await angleRows.nth(1).click();
@@ -396,11 +420,9 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       });
       await page.locator('#btnCancelApplyAngle').click();
       await expect(page.locator('#applyAngleModal')).toBeHidden();
+    } else {
+      await page.locator('#btnContextMenu').click();
     }
-
-    // Step pages omit the redundant Page button (controls live in Parts / Step bottom sheet)
-    await expect(page.locator('#modePill [data-mode="page"]')).toBeHidden();
-    await page.locator('#modePill [data-mode="pan"]').click();
 
     // Zoom controls: visible on desktop, hidden on mobile
     if (isDesktop) {
@@ -692,16 +714,20 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#stylePopover')).toBeHidden();
 
     // Verify Undo & Redo via a manual-level Cover Page edit
-    await page.locator('#modePill [data-mode="page"]').click();
+    await page.locator('#btnContextMenu').click();
+    await page.locator('#menuEditPageBtn').click();
+    await expect(page.locator('#pageEditDialogModal')).toBeVisible();
     const covTextToggle = page.locator('#covTextToggle');
     if (await covTextToggle.isVisible()) {
       await covTextToggle.click();
+      await page.locator('#pageEditDialogDone').click();
       await expect(page.locator('#btnUndo')).toBeEnabled();
       await page.locator('#btnUndo').click();
       await expect(page.locator('#btnRedo')).toBeEnabled();
       await page.locator('#btnRedo').click();
+    } else {
+      await page.locator('#pageEditDialogDone').click();
     }
-    await page.locator('#modePill [data-mode="pan"]').click();
 
     runtime.assertClean(`${testInfo.project.name}: Style Popover & Undo/Redo`);
   });
@@ -1420,20 +1446,18 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await step3Row.click();
     await expect(page.locator('#overviewModal')).toBeHidden();
 
-    // Verify Page mode button is hidden on step pages
-    await expect(page.locator('#modePill [data-mode="page"]')).toBeHidden();
-
-    // Pin a page break before Step 3 via the Step bottom sheet (Layout sub-tab)
-    await page.locator('#modePill [data-mode="step"]').click();
-    await page.locator('#contextOverlay [data-step-subtab="layout"]').click();
-    const stepPageBreakBtn = page.locator('#stepPageBreakBtn');
+    // Pin a page break before Step 3 via the ⋯ overflow menu
+    await page.locator('#btnContextMenu').click();
+    const stepPageBreakBtn = page.locator('#menuPageBreakBtn');
     await expect(stepPageBreakBtn).toBeVisible();
     await expect(stepPageBreakBtn).toHaveAttribute('aria-pressed', 'false');
     await stepPageBreakBtn.click();
-    await expect(stepPageBreakBtn).toHaveAttribute('aria-pressed', 'true');
-    await auditSurface(page, `${testInfo.project.name}: Step Bottom Sheet Layout (Page Break On)`, {
-      activeContainerSelector: '#contextOverlay',
+    await page.locator('#btnContextMenu').click();
+    await expect(page.locator('#menuPageBreakBtn')).toHaveAttribute('aria-pressed', 'true');
+    await auditSurface(page, `${testInfo.project.name}: Step Overflow Menu (Page Break On)`, {
+      activeContainerSelector: '#contextOverflowMenu',
     });
+    await page.locator('#btnContextMenu').click();
 
     // Open Step Generation and switch to Keep Existing File Steps (changes parts before Step 3)
     await ensureMenuOpen(page);
@@ -1477,9 +1501,9 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#overviewModal')).toBeVisible();
     await page.locator('#overviewList .divide-y > div').nth(1).click();
     await expect(page.locator('#overviewModal')).toBeHidden();
-    await page.locator('#modePill [data-mode="step"]').click();
-    await page.locator('#contextOverlay [data-step-subtab="layout"]').click();
-    await expect(page.locator('#stepPageBreakBtn')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#btnContextMenu').click();
+    await expect(page.locator('#menuPageBreakBtn')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#btnContextMenu').click();
 
     // 3) Switching back to Auto-Step and choosing Proceed & Remove Page Breaks clears all page breaks
     await ensureMenuOpen(page);
@@ -1496,10 +1520,10 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#overviewModal')).toBeVisible();
     await page.locator('#overviewList .divide-y > div').nth(2).click();
     await expect(page.locator('#overviewModal')).toBeHidden();
-    await page.locator('#modePill [data-mode="step"]').click();
-    await page.locator('#contextOverlay [data-step-subtab="layout"]').click();
-    await expect(page.locator('#stepPageBreakBtn')).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.locator('#stepClearAllPageBreaksBtn')).toHaveCount(0);
+    await page.locator('#btnContextMenu').click();
+    await expect(page.locator('#menuPageBreakBtn')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#menuClearBreaksBtn')).toHaveCount(0);
+    await page.locator('#btnContextMenu').click();
 
     runtime.assertClean(`${testInfo.project.name}: Step Regeneration Page Break Warning`);
   });
