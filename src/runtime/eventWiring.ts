@@ -3092,17 +3092,25 @@ if (toggleSkipColorCamoEl) toggleSkipColorCamoEl.onchange = (e: any) => {
   overviewThumbCache.bumpEpoch();
   patchEditedTheme({ skipColorCamoOffsetsWhenFaded: e.target.checked });
 };
-document.querySelectorAll('.hl-weight-chip').forEach((b: any) => {
-  b.onclick = () => {
+const toggleOutlineAllPartsEl: any = document.getElementById('toggleOutlineAllParts');
+if (toggleOutlineAllPartsEl) {
+  toggleOutlineAllPartsEl.onchange = (e: any) => {
+    pliThumbCache.clear();
+    clearMinifigDiagramCaches();
+    libThumbCache.clear();
+    libStorage.setLibPreviewMeshCache({ key: '', mesh: null });
     overviewThumbCache.bumpEpoch();
-    const raw = b.getAttribute('data-hl-weight');
-    if (raw === 'off') {
-      patchEditedTheme({ highlightNew: false });
-      return;
-    }
-    patchEditedTheme({ highlightNew: true, highlightLineWeight: sanitizeLineWeight(raw, 'medium') });
+    patchEditedTheme({ starkBlackOutlines: e.target.checked });
+    if (isBricksLibraryModalOpen()) renderBricksLibraryModal(false);
   };
-});
+}
+const toggleOutlineNewPartsEl: any = document.getElementById('toggleOutlineNewParts');
+if (toggleOutlineNewPartsEl) {
+  toggleOutlineNewPartsEl.onchange = (e: any) => {
+    overviewThumbCache.bumpEpoch();
+    patchEditedTheme({ highlightNew: e.target.checked });
+  };
+}
 document.querySelectorAll('.outline-weight-chip').forEach((b: any) => {
   b.onclick = () => {
     pliThumbCache.clear();
@@ -3110,12 +3118,8 @@ document.querySelectorAll('.outline-weight-chip').forEach((b: any) => {
     libThumbCache.clear();
     libStorage.setLibPreviewMeshCache({ key: '', mesh: null });
     overviewThumbCache.bumpEpoch();
-    const raw = b.getAttribute('data-outline-weight');
-    if (raw === 'off') {
-      patchEditedTheme({ starkBlackOutlines: false });
-    } else {
-      patchEditedTheme({ starkBlackOutlines: true, outlineLineWeight: sanitizeLineWeight(raw, 'medium') });
-    }
+    const w = sanitizeLineWeight(b.getAttribute('data-outline-weight'), 'medium');
+    patchEditedTheme({ outlineLineWeight: w, highlightLineWeight: w });
     if (isBricksLibraryModalOpen()) renderBricksLibraryModal(false);
   };
 });

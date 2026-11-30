@@ -597,10 +597,11 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await page.locator('#btnCloseFontPicker').click();
     await expect(page.locator('#themeFontPickerPanel')).toBeHidden();
 
-    // Verify default rendering style: lighting off, outline all parts on (medium), outline new parts off, fade earlier parts off
+    // Verify default rendering style: lighting flat, all-parts outlines on (medium), new-parts outlines off, fade earlier parts off
     await expect(page.locator('#stepLightingHint')).toHaveText('Flat uniform colors');
-    await expect(page.locator('.hl-weight-chip[data-hl-weight="off"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.outline-weight-chip[data-outline-weight="off"]')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#toggleOutlineAllParts')).toBeChecked();
+    await expect(page.locator('#toggleOutlineNewParts')).not.toBeChecked();
+    await expect(page.locator('.outline-weight-chip[data-outline-weight="medium"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#fadeVisibilityPreview')).toHaveCount(0);
     await expect(page.locator('.fade-chip[data-fade="1.0"]')).toHaveAttribute('aria-pressed', 'true');
 

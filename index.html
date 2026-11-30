@@ -784,60 +784,40 @@
                 </label>
               </div>
             </div>
-            <div id="highlightWeightWrap" class="space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="inline-flex items-center gap-1.5 font-medium min-w-0">
-                  <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>
-                  <span class="truncate">Outline New Parts</span>
-                </span>
-                <input id="highlightColor" type="color" value="#ff2d55" aria-label="New parts outline color" class="w-6 h-6 rounded border border-[var(--border)] bg-transparent cursor-pointer shrink-0 transition-opacity" />
-              </div>
-              <div class="grid grid-cols-5 gap-1">
-                <button data-hl-weight="off" type="button" class="hl-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer" title="Off — do not highlight new parts with colored outlines">
-                  <span>Off</span>
-                </button>
-                <button data-hl-weight="light" type="button" class="hl-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
-                  <svg class="w-5 h-2 shrink-0" viewBox="0 0 20 8" aria-hidden="true"><line x1="2" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg>
-                  <span>Light</span>
-                </button>
-                <button data-hl-weight="medium" type="button" class="hl-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
-                  <svg class="w-5 h-2 shrink-0" viewBox="0 0 20 8" aria-hidden="true"><line x1="2" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                  <span>Medium</span>
-                </button>
-                <button data-hl-weight="heavy" type="button" class="hl-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
-                  <svg class="w-5 h-2 shrink-0" viewBox="0 0 20 8" aria-hidden="true"><line x1="2" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>
-                  <span>Heavy</span>
-                </button>
-                <button data-hl-weight="extra-heavy" type="button" class="hl-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
-                  <svg class="w-5 h-2 shrink-0" viewBox="0 0 20 8" aria-hidden="true"><line x1="2" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="4.6" stroke-linecap="round"/></svg>
-                  <span>X-Heavy</span>
-                </button>
-              </div>
-            </div>
             <div id="outlineWeightWrap" class="space-y-1.5">
               <div class="flex items-center justify-between gap-2">
                 <span class="inline-flex items-center gap-1.5 font-medium min-w-0">
                   <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>
-                  <span class="truncate">Outline All Parts</span>
+                  <span class="truncate">Outlines</span>
                 </span>
               </div>
-              <div class="grid grid-cols-5 gap-1">
-                <button data-outline-weight="off" type="button" class="outline-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer" title="Off — hide black outlines on all parts">
-                  <span>Off</span>
-                </button>
-                <button data-outline-weight="light" type="button" class="outline-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
+              <div class="flex items-center justify-between gap-3 pt-0.5">
+                <label class="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer" title="Draw black outlines around all parts">
+                  <input id="toggleOutlineAllParts" type="checkbox" checked class="w-3.5 h-3.5 accent-[var(--primary)] cursor-pointer" />
+                  <span>All Parts</span>
+                </label>
+                <div class="inline-flex items-center gap-2">
+                  <label class="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer" title="Highlight newly added parts with a colored outline">
+                    <input id="toggleOutlineNewParts" type="checkbox" class="w-3.5 h-3.5 accent-[var(--primary)] cursor-pointer" />
+                    <span>New Parts</span>
+                  </label>
+                  <input id="highlightColor" type="color" value="#ff2d55" aria-label="New parts outline color" class="hidden w-6 h-6 rounded border border-[var(--border)] bg-transparent cursor-pointer shrink-0" />
+                </div>
+              </div>
+              <div id="outlineThicknessRow" class="grid grid-cols-4 gap-1.5" role="group" aria-label="Outline thickness">
+                <button data-outline-weight="light" type="button" class="outline-weight-chip flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
                   <svg class="w-5 h-2 shrink-0" viewBox="0 0 20 8" aria-hidden="true"><line x1="2" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg>
                   <span>Light</span>
                 </button>
-                <button data-outline-weight="medium" type="button" class="outline-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
+                <button data-outline-weight="medium" type="button" class="outline-weight-chip flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
                   <svg class="w-5 h-2 shrink-0" viewBox="0 0 20 8" aria-hidden="true"><line x1="2" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                   <span>Medium</span>
                 </button>
-                <button data-outline-weight="heavy" type="button" class="outline-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
+                <button data-outline-weight="heavy" type="button" class="outline-weight-chip flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
                   <svg class="w-5 h-2 shrink-0" viewBox="0 0 20 8" aria-hidden="true"><line x1="2" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>
                   <span>Heavy</span>
                 </button>
-                <button data-outline-weight="extra-heavy" type="button" class="outline-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
+                <button data-outline-weight="extra-heavy" type="button" class="outline-weight-chip flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md border font-semibold text-[11px] leading-tight cursor-pointer">
                   <svg class="w-5 h-2 shrink-0" viewBox="0 0 20 8" aria-hidden="true"><line x1="2" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="4.6" stroke-linecap="round"/></svg>
                   <span>X-Heavy</span>
                 </button>

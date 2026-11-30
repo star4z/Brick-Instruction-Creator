@@ -252,13 +252,13 @@ describe('studioRuntime safety checks', () => {
     expect(renderStyleChunk).toContain('data-step-lighting="standard"');
     expect(renderStyleChunk).toContain('data-step-lighting="studio"');
     expect(renderStyleChunk).toContain('data-arrow-style="off"');
-    expect(renderStyleChunk).toContain('data-hl-weight="off"');
-    expect(renderStyleChunk).toContain('data-outline-weight="off"');
+    expect(renderStyleChunk).toContain('id="toggleOutlineAllParts"');
+    expect(renderStyleChunk).toContain('id="toggleOutlineNewParts"');
     expect(renderStyleChunk).not.toContain('id="toggleAutoPlacementArrows"');
     expect(renderStyleChunk).not.toContain('id="toggleHighlight"');
     expect(renderStyleChunk).not.toContain('id="toggleStarkBlackOutlines"');
-    expect(renderStyleChunk).toContain('Outline All Parts');
-    expect(renderStyleChunk).toContain('data-hl-weight="extra-heavy"');
+    expect(renderStyleChunk).not.toContain('data-hl-weight=');
+    expect(renderStyleChunk).toContain('data-outline-weight="light"');
     expect(renderStyleChunk).toContain('data-outline-weight="extra-heavy"');
     expect(renderStyleChunk).toContain('Fade Earlier Parts');
 

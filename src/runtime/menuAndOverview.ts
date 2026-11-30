@@ -969,22 +969,29 @@ function syncArrowStyleUI(opts = state) {
 
 function syncHighlightWeightUI(opts = state) {
   const hlOn = Boolean(opts?.highlightNew);
-  const activeWeight = hlOn ? sanitizeLineWeight(opts?.highlightLineWeight, 'medium') : 'off';
+  const newChk: any = document.getElementById('toggleOutlineNewParts');
+  if (newChk) newChk.checked = hlOn;
   const hlCol: any = document.getElementById('highlightColor');
-  if (hlCol) hlCol.classList.toggle('opacity-40', !hlOn);
-  document.querySelectorAll('.hl-weight-chip').forEach((b: any) => {
-    const act = b.getAttribute('data-hl-weight') === activeWeight;
-    b.className = `hl-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)]'}`;
-    b.setAttribute('aria-pressed', act ? 'true' : 'false');
-  });
+  if (hlCol) hlCol.classList.toggle('hidden', !hlOn);
 }
 
 function syncOutlineWeightUI(opts = state) {
   const outOn = Boolean(opts?.starkBlackOutlines);
-  const activeWeight = outOn ? sanitizeLineWeight(opts?.outlineLineWeight, 'medium') : 'off';
+  const hlOn = Boolean(opts?.highlightNew);
+  const arrowOutOn = opts?.autoPlacementArrows !== false && Boolean(opts?.arrowOutlines);
+  const anyOutlineOn = outOn || hlOn || arrowOutOn;
+  const allChk: any = document.getElementById('toggleOutlineAllParts');
+  if (allChk) allChk.checked = outOn;
+  const newChk: any = document.getElementById('toggleOutlineNewParts');
+  if (newChk) newChk.checked = hlOn;
+  const hlCol: any = document.getElementById('highlightColor');
+  if (hlCol) hlCol.classList.toggle('hidden', !hlOn);
+  const rowEl: any = document.getElementById('outlineThicknessRow');
+  if (rowEl) rowEl.classList.toggle('opacity-45', !anyOutlineOn);
+  const activeWeight = sanitizeLineWeight(opts?.outlineLineWeight, 'medium');
   document.querySelectorAll('.outline-weight-chip').forEach((b: any) => {
     const act = b.getAttribute('data-outline-weight') === activeWeight;
-    b.className = `outline-weight-chip flex flex-col items-center justify-end gap-1 py-1.5 px-0.5 rounded-md border font-semibold text-[11px] leading-tight transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)]'}`;
+    b.className = `outline-weight-chip flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md border font-semibold text-[11px] leading-tight transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)]'}`;
     b.setAttribute('aria-pressed', act ? 'true' : 'false');
   });
 }
