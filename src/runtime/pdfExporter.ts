@@ -7,7 +7,15 @@ import { collectStep1to1RulerRows, computeRulerCardLayout, detectCoaxialPosition
 import { drawProgressBarCanvas } from '../engine/buildRoadmap';
 import { computeAttachmentStarburstPlacement, detectConfusablePliColors, detectNonOrthogonalArticulationAngle, drawAttachmentStarburstCanvas, drawCalmCelebrationCanvas, drawCurvedMotionArrowCanvas, drawOrthogonalLeadersCanvas, routeOrthogonalLeaders } from '../engine/calloutCraft';
 import { detectRadialSymmetricCompletion } from '../engine/substepStrips';
-import { detectPlayFeaturePanels, drawPlayFeatureArrowCanvas } from '../engine/playFeatures';
+import {
+  applyPlayFeaturePoseToParts,
+  collectPlayFeatureModelInputs,
+  computePlayFeatureGridLayout,
+  detectPlayFeaturePanels,
+  drawPlayFeatureArrowCanvas,
+  drawProjectedPlayFeatureArrowCanvas,
+  projectPlayFeatureArrow2D,
+} from '../engine/playFeatures';
 import { BRICK_SEPARATOR_PANELS, drawBrickSeparatorPanelCanvas } from '../engine/brickSeparatorGuide';
 import { detectMosaicGridStep, drawMosaicChartCanvas } from '../engine/mosaicChart';
 import { computePageDividerLines, computePageSlotRects, resolveEffectiveStepBorderStyle, resolvePageNumberSide } from '../engine/pageLayout';
@@ -725,13 +733,12 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
     }
   } else if (page.kind === 'play_features') {
     const pfParts = getAllParts(state.model);
-    const panels = detectPlayFeaturePanels(
-      pfParts.map((p: any) => ({ id: p.id, partId: p.p, title: resolvePart(p.p).name || '', m: p.m })),
-      (state.model?.chapters || []).map((c: any) => ({ id: c.id, kind: c.kind, name: c.name, isSectionModule: Boolean(c.isSectionModule) })),
-    );
+    const pfInputs = collectPlayFeatureModelInputs(state.model, pfParts, resolvePart, computeWorldBox);
+    const panels = detectPlayFeaturePanels(pfInputs.parts, pfInputs.chapters, {
+      hingePoses: pfInputs.hingePoses,
+    });
     const isLand = isPageLandscape(pxW, pxH);
-    const cols = isLand ? panels.length : 1;
-    const rows = isLand ? 1 : panels.length;
+    const grid = computePlayFeatureGridLayout(panels.length, isLand);
     const headerH = wordless ? 0 : Math.round(typo.pt(26));
     if (!wordless) {
       ctx.fillStyle = theme.text;
@@ -742,22 +749,29 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
     const gridTop = pad + headerH;
     const gridW = pxW - pad * 2;
     const gridH = pxH - gridTop - pad - footerH;
-    const cardW = (gridW - (cols - 1) * gapPx) / cols;
-    const cardH = (gridH - (rows - 1) * gapPx) / rows;
+    const darkBg = isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff'));
+    const subtleTint = darkBg ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.025)';
+    const subtleBorder = darkBg ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.10)';
     for (let idx = 0; idx < panels.length; idx++) {
       const pn = panels[idx];
-      const c = idx % cols;
-      const r = Math.floor(idx / cols);
-      const cx = pad + c * (cardW + gapPx);
-      const cy = gridTop + r * (cardH + gapPx);
+      const slot = grid.slots[idx] || grid.slots[0];
+      const halfGapX = grid.cols > 1 ? gapPx * 0.5 : 0;
+      const halfGapY = grid.rows > 1 ? gapPx * 0.5 : 0;
+      const cx = pad + slot.x * gridW + (slot.x > 0 ? halfGapX : 0);
+      const cy = gridTop + slot.y * gridH + (slot.y > 0 ? halfGapY : 0);
+      const cardW = slot.w * gridW - (slot.x > 0 ? halfGapX : 0) - (slot.x + slot.w < 0.99 ? halfGapX : 0);
+      const cardH = slot.h * gridH - (slot.y > 0 ? halfGapY : 0) - (slot.y + slot.h < 0.99 ? halfGapY : 0);
+
       ctx.beginPath();
-      ctx.roundRect(cx, cy, cardW, cardH, Math.round(typo.pt(10)));
-      ctx.fillStyle = theme.calloutBg;
+      ctx.roundRect(cx, cy, cardW, cardH, Math.round(typo.pt(8)));
+      ctx.fillStyle = subtleTint;
       ctx.fill();
-      ctx.strokeStyle = theme.calloutBorder;
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = subtleBorder;
+      ctx.lineWidth = 1;
       ctx.stroke();
-      const snap = renderSnapshot([], pfParts, pn.az, pn.el, Math.min(1100, Math.round(cardW * 1.6)), Math.min(1100, Math.round(cardH * 1.6)), 1.0, {
+
+      const posedParts = applyPlayFeaturePoseToParts(pfParts, pn);
+      const snap = renderSnapshot([], posedParts, pn.az, pn.el, Math.min(1100, Math.round(cardW * 1.6)), Math.min(1100, Math.round(cardH * 1.6)), pn.zoom ?? 1.0, {
         highlightNew: false,
         fadePrev: false,
         showArrows: false,
@@ -765,13 +779,20 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
         highQualityStepRender: state.highQualityStepRender,
         starkBlackOutlines: state.starkBlackOutlines,
         outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
-        darkBackground: isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff')),
+        darkBackground: darkBg,
         accent: theme.accent,
       });
       const img = await resolveRenderDrawable(snap);
       const labelSpace = wordless ? 0 : Math.round(typo.pt(18));
-      drawContain(ctx, img, cx + 8, cy + 8, cardW - 16, cardH - 16 - labelSpace);
-      drawPlayFeatureArrowCanvas(ctx, pn.kind, cx + cardW - Math.round(typo.pt(22)), cy + Math.round(typo.pt(22)), Math.round(typo.pt(32)));
+      const drawn = drawContain(ctx, img, cx + 8, cy + 8, cardW - 16, cardH - 16 - labelSpace);
+      const projected = (pn.arrow3d && snap?.mvp && drawn)
+        ? projectPlayFeatureArrow2D(pn.arrow3d, snap.mvp, drawn.x, drawn.y, drawn.w, drawn.h)
+        : null;
+      if (projected) {
+        drawProjectedPlayFeatureArrowCanvas(ctx, projected);
+      } else {
+        drawPlayFeatureArrowCanvas(ctx, pn.kind, cx + cardW - Math.round(typo.pt(22)), cy + Math.round(typo.pt(22)), Math.round(typo.pt(32)));
+      }
       if (!wordless) {
         ctx.fillStyle = theme.text;
         ctx.font = themeCanvasFont(theme, 700, Math.round(typo.pt(9.5)));

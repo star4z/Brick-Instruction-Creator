@@ -8,7 +8,15 @@ import { build1to1RulerCardSvg, buildLengthBadgeSvg, collectStep1to1RulerRows, d
 import { buildProgressBarHtml, classifyLooseUnbaggedParts } from '../engine/buildRoadmap';
 import { buildAttachmentStarburstSvg, buildCalmCelebrationSvg, buildCurvedMotionArrowSvg, buildOrthogonalLeadersSvg, computeAttachmentStarburstPlacement, detectConfusablePliColors, detectNonOrthogonalArticulationAngle, routeOrthogonalLeaders, shouldShowGhostSubmodelPreview } from '../engine/calloutCraft';
 import { detectRadialSymmetricCompletion } from '../engine/substepStrips';
-import { buildPlayFeatureArrowSvg, detectPlayFeaturePanels } from '../engine/playFeatures';
+import {
+  applyPlayFeaturePoseToParts,
+  buildPlayFeatureArrowSvg,
+  buildProjectedPlayFeatureArrowSvg,
+  collectPlayFeatureModelInputs,
+  computePlayFeatureGridLayout,
+  detectPlayFeaturePanels,
+  projectPlayFeatureArrow2D,
+} from '../engine/playFeatures';
 import { BRICK_SEPARATOR_PANELS, buildBrickSeparatorPanelSvg } from '../engine/brickSeparatorGuide';
 import { buildMosaicChartSvg, detectMosaicGridStep } from '../engine/mosaicChart';
 import { hasStepPageBreak } from '../engine/pageBreaks';
@@ -1218,46 +1226,73 @@ function renderAll(renderOpts: any = {}) {
     });
   } else if (page.kind === 'play_features') {
     const pfParts = allParts || getAllParts(state.model);
-    const panels = detectPlayFeaturePanels(
-      pfParts.map((p: any) => ({ id: p.id, partId: p.p, title: resolvePart(p.p).name || '', m: p.m })),
-      (state.model?.chapters || []).map((c: any) => ({ id: c.id, kind: c.kind, name: c.name, isSectionModule: Boolean(c.isSectionModule) })),
-    );
+    const pfInputs = collectPlayFeatureModelInputs(state.model, pfParts, resolvePart, computeWorldBox);
+    const panels = detectPlayFeaturePanels(pfInputs.parts, pfInputs.chapters, {
+      hingePoses: pfInputs.hingePoses,
+    });
     const isLand = dims.width >= dims.height;
-    const cols = isLand ? panels.length : 1;
-    const rows = isLand ? 1 : panels.length;
-    const panelW = Math.max(200, Math.round((dims.width - padPx * 2 - (cols - 1) * 14) / cols));
-    const panelH = Math.max(180, Math.round((dims.height - padPx * 2 - footerH - 36 - (rows - 1) * 14) / rows));
-    const snaps = panels.map((pn: any) => renderSnapshot([], pfParts, pn.az, pn.el, Math.min(900, panelW * 2), Math.min(900, panelH * 2), 1.0, {
-      highlightNew: false,
-      fadePrev: false,
-      showArrows: false,
-      stepLighting: state.stepLighting,
-      highQualityStepRender: state.highQualityStepRender,
-      starkBlackOutlines: state.starkBlackOutlines,
-      outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
-      darkBackground: isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff')),
-      accent: theme.accent,
-    }));
+    const grid = computePlayFeatureGridLayout(panels.length, isLand);
+    const gapPx = Math.round(typo.pt(10));
+    const usableW = Math.max(200, dims.width - padPx * 2);
+    const usableH = Math.max(180, dims.height - padPx * 2 - footerH - (wordless ? 0 : Math.round(typo.pt(26))));
+    const darkBg = isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff'));
+    const snaps = panels.map((pn: any, idx: number) => {
+      const slot = grid.slots[idx] || grid.slots[0];
+      const panelW = Math.max(180, Math.round(usableW * slot.w - gapPx));
+      const panelH = Math.max(160, Math.round(usableH * slot.h - gapPx));
+      const snapW = Math.min(960, Math.round(panelW * 2));
+      const snapH = Math.min(960, Math.round(panelH * 2));
+      const posedParts = applyPlayFeaturePoseToParts(pfParts, pn);
+      return renderSnapshot([], posedParts, pn.az, pn.el, snapW, snapH, pn.zoom ?? 1.0, {
+        highlightNew: false,
+        fadePrev: false,
+        showArrows: false,
+        stepLighting: state.stepLighting,
+        highQualityStepRender: state.highQualityStepRender,
+        starkBlackOutlines: state.starkBlackOutlines,
+        outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+        darkBackground: darkBg,
+        accent: theme.accent,
+      });
+    });
+    const arrowOverlays = panels.map((pn: any, idx: number) => {
+      const snap = snaps[idx];
+      const sw = snap?.w || snap?.canvas?.width || 0;
+      const sh = snap?.h || snap?.canvas?.height || 0;
+      const projected = (pn.arrow3d && snap?.mvp && sw > 0 && sh > 0)
+        ? projectPlayFeatureArrow2D(pn.arrow3d, snap.mvp, 0, 0, sw, sh)
+        : null;
+      if (projected) {
+        return buildProjectedPlayFeatureArrowSvg(projected, sw, sh);
+      }
+      if (pn.kind === 'view') {
+        return `<div class="absolute top-2 right-2 pointer-events-none opacity-80">${buildPlayFeatureArrowSvg(pn.kind, Math.max(28, Math.round(typo.pt(28))))}</div>`;
+      }
+      return `<div class="absolute top-2 right-2 pointer-events-none drop-shadow-xs">${buildPlayFeatureArrowSvg(pn.kind, Math.max(32, Math.round(typo.pt(32))))}</div>`;
+    });
+    const subtleTint = darkBg ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.025)';
+    const subtleBorder = darkBg ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.10)';
     frame.innerHTML = `
-      <div class="relative w-full h-full flex flex-col overflow-hidden" style="padding:${padPx}px;padding-bottom:${padPx + footerH}px;gap:${Math.round(typo.pt(10))}px">
+      <div class="relative w-full h-full flex flex-col overflow-hidden" style="padding:${padPx}px;padding-bottom:${padPx + footerH}px;gap:${gapPx}px">
         ${wordless ? '' : `
           <div class="shrink-0 flex items-center justify-between">
             <div class="font-extrabold tracking-tight" style="font-size:${Math.round(typo.pt(15))}px;color:${theme.text}">Play &amp; Display Features</div>
-            <span class="text-xs font-bold uppercase tracking-wider opacity-60" style="color:${theme.muted}">${panels.length} Views</span>
           </div>`}
-        <div class="flex-1 min-h-0 grid" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr));gap:${Math.round(typo.pt(10))}px">
-          ${panels.map((pn: any, idx: any) => `
-            <div class="relative rounded-xl overflow-hidden flex flex-col items-center justify-center p-2" style="background:${theme.calloutBg};border:1.5px solid ${theme.calloutBorder}">
+        <div class="flex-1 min-h-0 grid" style="grid-template-columns:repeat(${grid.cols},minmax(0,1fr));grid-template-rows:repeat(${grid.rows},minmax(0,1fr));gap:${gapPx}px">
+          ${panels.map((pn: any, idx: number) => {
+            const slot = grid.slots[idx] || grid.slots[0];
+            return `
+            <div class="relative rounded-lg overflow-hidden flex flex-col items-center justify-center p-2" style="grid-column:${slot.colStart} / span ${slot.colSpan};grid-row:${slot.rowStart} / span ${slot.rowSpan};background:${subtleTint};border:1px solid ${subtleBorder}">
               <div class="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden">
                 <span data-canvas-mount="pf_${idx}" class="w-full h-full flex items-center justify-center"></span>
-                <div class="absolute top-2 right-2 pointer-events-none drop-shadow-xs">${buildPlayFeatureArrowSvg(pn.kind, Math.max(32, Math.round(typo.pt(32))))}</div>
+                ${arrowOverlays[idx]}
               </div>
               ${wordless ? '' : `<div class="shrink-0 font-bold tracking-tight pt-1" style="font-size:${Math.round(typo.pt(9.5))}px;color:${theme.text}">${escHtml(pn.label)}</div>`}
-            </div>
-          `).join('')}
+            </div>`;
+          }).join('')}
         </div>
       </div>`;
-    panels.forEach((pn: any, idx: any) => {
+    panels.forEach((pn: any, idx: number) => {
       mountRenderedCanvas(
         frame.querySelector(`[data-canvas-mount="pf_${idx}"]`),
         snaps[idx],
