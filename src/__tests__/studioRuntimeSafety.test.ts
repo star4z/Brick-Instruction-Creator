@@ -504,7 +504,11 @@ describe('studioRuntime safety checks', () => {
     for (const icon of manifest.icons) {
       const relPath = icon.src.replace(/^\.\//, '');
       const buf = fs.readFileSync(path.join(publicDir, relPath));
-      expect(buf.subarray(0, 8).equals(pngMagic)).toBe(true);
+      if (icon.type === 'image/svg+xml') {
+        expect(buf.toString('utf8')).toContain('<svg');
+      } else {
+        expect(buf.subarray(0, 8).equals(pngMagic)).toBe(true);
+      }
     }
   });
 
