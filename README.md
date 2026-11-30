@@ -120,7 +120,7 @@ npm run dev
 
 ## Product & Design Documentation
 
-- [User Manual](docs/USER_MANUAL.md) — Illustrated step-by-step guide with desktop and mobile screenshots
+- [User Manual](docs/manual/README.md) — Multi-page illustrated handbook with desktop and mobile screenshots
 - [PRODUCT.md](PRODUCT.md) — Durable product truth, audiences, workflows, and brand commitments
 - [DESIGN.md](DESIGN.md) — Billund Print-Proofing Table visual baseline, design tokens, typography, and component rules
 - All architecture specs and feature design proposals live in [`docs/`](docs/README.md) and are updated as the project evolves:

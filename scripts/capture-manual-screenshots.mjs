@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Captures reproducible desktop (1280x800) and mobile (390x844) screenshots of
- * Brick Instruction Works for docs/USER_MANUAL.md.
+ * Brick Instruction Works for the multi-page user manual under docs/manual/.
  *
  * Usage:
  *   npm run build
@@ -71,6 +71,14 @@ const DEMO_MODEL_MPD = [
   '1 0 0 -24 0 1 0 0 0 1 0 0 0 1 3005.dat',
   '0 STEP',
   '1 14 0 -32 0 1 0 0 0 1 0 0 0 1 3024.dat',
+  '0 STEP',
+].join('\n');
+
+const MISSING_PART_LDR = [
+  '0 Title: Missing Part Example',
+  '0 Name: missing-part-example.ldr',
+  '1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat',
+  '1 1 0 -24 0 1 0 0 0 1 0 0 0 1 999999custom.dat',
   '0 STEP',
 ].join('\n');
 
@@ -192,6 +200,9 @@ async function main() {
       if (await firstPartCard.isVisible()) await firstPartCard.click();
       await page.waitForTimeout(600);
       await shoot(page, '14-bricks-library.png');
+      await page.locator('[data-lib-tab="manage"]').click();
+      await page.locator('#libTabManage').waitFor({ state: 'visible' });
+      await shoot(page, '22-bricks-library-manage.png');
       await page.locator('#btnCloseBricksLib').click();
       await page.locator('#bricksLibraryModal').waitFor({ state: 'hidden' });
 
@@ -208,6 +219,22 @@ async function main() {
       await shoot(page, '17-keyboard-shortcuts.png');
       await page.locator('#btnCloseShortcuts').click();
       await page.locator('#shortcutsModal').waitFor({ state: 'hidden' });
+
+      // 23. Missing Parts Modal (cancel afterward before loading clean demo model)
+      await page.locator('#fileInput').setInputFiles({
+        name: 'missing-part-example.ldr',
+        mimeType: 'text/plain',
+        buffer: Buffer.from(MISSING_PART_LDR, 'utf8'),
+      });
+      await page.locator('#missingPartsModal').waitFor({ state: 'visible' });
+      await shoot(page, '23-missing-parts.png');
+      const mpCancel = page.locator('#mpBtnCancel, #btnCloseMissingParts').first();
+      if (await mpCancel.isVisible()) {
+        await mpCancel.click();
+      } else {
+        await page.keyboard.press('Escape');
+      }
+      await page.locator('#missingPartsModal').waitFor({ state: 'hidden' });
 
       // Upload demo model -> Import Wizard
       await uploadDemoModel(page);
@@ -233,6 +260,23 @@ async function main() {
       // 04. Front Cover Page
       await shoot(page, '04-cover-page.png');
 
+      // 19. Front Cover Camera Mode
+      const coverCamBtn = page.locator('#modePill [data-mode="camera"]');
+      if (await coverCamBtn.isVisible()) {
+        await coverCamBtn.click();
+        await page.locator('#contextOverlay').waitFor({ state: 'visible' });
+        await shoot(page, '19-cover-camera-mode.png');
+      }
+
+      // 20. Front Cover Page Mode
+      const coverPageBtn = page.locator('#modePill [data-mode="page"]');
+      if (await coverPageBtn.isVisible()) {
+        await coverPageBtn.click();
+        await page.locator('#contextOverlay').waitFor({ state: 'visible' });
+        await shoot(page, '20-cover-page-mode.png');
+      }
+      await page.locator('#modePill [data-mode="pan"]').click();
+
       // Navigate to a step page (advance until we hit a step page with visuals)
       for (let i = 0; i < 6; i++) {
         await page.locator('#nextPage').click();
@@ -257,10 +301,19 @@ async function main() {
       // 05. Step Page (Pan mode)
       await shoot(page, '05-step-page.png');
 
-      // 07. Step Mode active
+      // 07. Step Mode active (Camera tab)
       await page.locator('#modePill [data-mode="step"]').click();
       await page.locator('#contextOverlay').waitFor({ state: 'visible' });
       await shoot(page, '07-step-mode.png');
+
+      // 21. Step Mode Layout tab
+      const stepLayoutTab = page.locator('#contextOverlay button').filter({ hasText: /^Layout$/i }).first();
+      if (await stepLayoutTab.isVisible()) {
+        await stepLayoutTab.click();
+        await shoot(page, '21-step-mode-layout.png');
+        const stepCamTab = page.locator('#contextOverlay button').filter({ hasText: /^Camera$/i }).first();
+        if (await stepCamTab.isVisible()) await stepCamTab.click();
+      }
 
       // 08. Apply Camera to Steps dialog
       const applyCameraBtn = page

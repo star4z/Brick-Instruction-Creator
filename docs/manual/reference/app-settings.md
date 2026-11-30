@@ -1,0 +1,64 @@
+[User Manual](../README.md) › Settings & Reference
+
+# App Settings
+
+Configure browser-wide preferences for new manuals, the Import Wizard, editor appearance, default creator branding, measurement units, and missing-parts handling.
+
+---
+
+## Opening Settings
+
+Click **Settings** in the left Side Menu (available both on the Welcome screen and while a model is open):
+
+![App Settings modal showing New Manual Defaults, Import Wizard behavior, Appearance, and workspace preferences](../../images/manual/16-settings.png)
+
+> **Note:** App Settings are stored in your browser and apply only to future imports or workspace chrome—they never modify existing `.biw` project files.
+
+---
+
+## Settings Reference
+
+### New Manual Defaults
+
+- **Built-in** *(default)* — Start every new import with `Classic Blue` (Flat lighting, Outline All Parts, No Fade), `Screen Fit`, `Landscape`, `Auto` grid, `Wordless`, and standard booklet pages enabled.
+- **Custom Defaults** — Choose your own default theme (including custom themes, with a direct link to the Theme Editor), paper format, orientation, grid, margins, page number position (`Bottom Right` or `Outside Edge (Booklet)`), Wordless mode, and included pages. When a model is open, click **Copy from Current Project** to capture its settings in one click.
+- **Remember Last Used** — Carry over your most recent project's layout and theme choices into the next import.
+
+### Show Import Wizard on Import
+
+- **Always** *(default)* — Show the Import Wizard on every fresh model import.
+- **When Needed** — Open the wizard only when the model has existing `STEP` markers, submodels, or suggested subdivision sections.
+- **Never** — Immediately generate the manual using your resolved defaults.
+
+### Creator & Cover Defaults
+
+- **Default Creator Logo** — Upload a logo image (up to 2 MB) applied automatically to the Front Cover of every newly imported manual.
+- **Default Cover Subtitle** — Optional default subtitle (for example, `Designed by Your Studio`) applied to new manuals.
+
+### Editor & Workspace
+
+- **Appearance** — Switch editor chrome between **System**, **Light**, and **Dark** (independent of your manual's page theme).
+- **Measurement Units** — Choose **Inches (`in`)** or **Centimeters (`cm`)** for paper size readouts and custom dimensions.
+- **Desktop Side Menu on Startup** — Choose **Expanded**, **Collapsed**, or **Remember**.
+
+### Missing Parts on Import
+
+- **Ask First** *(default)* — Show the Missing Parts prompt before step generation.
+- **Fetch Automatically** — Download missing fetchable shapes automatically during import.
+- **Never Fetch** — Skip the prompt and stay completely offline on import.
+
+### Reset Settings
+
+Click **Reset Settings** in the bottom-left corner to restore all app preferences to factory defaults. Your saved Bricks Library shapes, custom themes, and custom keyboard shortcuts are preserved.
+
+---
+
+## Related Topics
+
+- [Importing Models & the Import Wizard](../getting-started/importing-models.md)
+- [Themes & Visual Styles](../styling-and-layout/themes-and-styles.md)
+- [Keyboard Shortcuts](./keyboard-shortcuts.md)
+
+---
+
+[← Previous: Saving Projects & Smart Re-Import](../library-and-export/saving-and-reimporting.md) · [User Manual](../README.md) · [Next: Keyboard Shortcuts →](./keyboard-shortcuts.md)
