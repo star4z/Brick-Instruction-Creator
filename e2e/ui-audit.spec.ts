@@ -1280,10 +1280,45 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     const viewportContent = await page.locator('meta[name="viewport"]').getAttribute('content');
     expect(viewportContent || '').not.toMatch(/user-scalable\s*=\s*no/i);
 
+    // Skip link & landmarks
+    const skipLink = page.locator('#skipToMainLink');
+    await expect(skipLink).toHaveAttribute('href', '#workspaceArea');
+    await skipLink.focus();
+    await skipLink.click();
+    await expect(page.locator('#stageViewport')).toBeFocused();
+
     // Live regions & modal ARIA roles
+    await expect(page.locator('#a11yLivePolite')).toHaveAttribute('aria-live', 'polite');
+    await expect(page.locator('#a11yLiveAssertive')).toHaveAttribute('aria-live', 'assertive');
     await expect(page.locator('#errorBanner')).toHaveAttribute('role', 'alert');
     await expect(page.locator('#toast')).toHaveAttribute('role', 'status');
     await expect(page.locator('#toast')).toHaveAttribute('aria-live', 'polite');
+
+    // Page nav announces changes via polite live region
+    if (await page.locator('#nextPage').isEnabled()) {
+      await page.locator('#nextPage').click();
+      await expect(page.locator('#a11yLivePolite')).not.toHaveText('', { timeout: 5_000 });
+    }
+
+    // Modal focus trap + background inert + focus restoration on Escape
+    await ensureMenuOpen(page);
+    const settingsBtn = page.locator('#menuSettingsBtn');
+    await settingsBtn.focus();
+    await settingsBtn.click();
+    await expect(page.locator('#settingsModal')).toBeVisible();
+    await expect(page.locator('#workspaceArea')).toHaveAttribute('data-a11y-inert', 'true');
+    await page.waitForFunction(() => {
+      const modal = document.getElementById('settingsModal');
+      return Boolean(modal && document.activeElement && modal.contains(document.activeElement));
+    });
+    await page.keyboard.press('Tab');
+    await page.waitForFunction(() => {
+      const modal = document.getElementById('settingsModal');
+      return Boolean(modal && document.activeElement && modal.contains(document.activeElement));
+    });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#settingsModal')).toBeHidden();
+    await expect(page.locator('#workspaceArea')).not.toHaveAttribute('data-a11y-inert', 'true');
 
     for (const popoverId of ['#stylePopover', '#exportModal']) {
       await expect(page.locator(popoverId)).toHaveAttribute('role', 'dialog');
@@ -1311,14 +1346,19 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#interactiveHtmlPreviewFrame')).toHaveAttribute('src', /^blob:/);
     const previewFrame = page.frameLocator('#interactiveHtmlPreviewFrame');
     await expect(previewFrame.locator('html')).toHaveClass(/js-3d-active/, { timeout: 15_000 });
+    await expect(previewFrame.locator('main#mainStage')).toBeVisible();
+    await expect(previewFrame.locator('#srStatus')).toHaveAttribute('aria-live', 'polite');
     await expect(previewFrame.locator('#glStage')).toBeVisible();
     await expect(previewFrame.locator('#btnNext')).toBeVisible();
-    // Open steps drawer via bottom dock picker and verify live 3D preview thumbnails render
+    // Open steps drawer via bottom dock picker and verify ARIA + live 3D preview thumbnails render
     await previewFrame.locator('#btnPagePicker').click();
+    await expect(previewFrame.locator('#btnPagePicker')).toHaveAttribute('aria-expanded', 'true');
     await expect(previewFrame.locator('#drawerBackdrop')).toHaveClass(/open/);
+    await expect(previewFrame.locator('#drawerList .drawer-item[aria-current="page"]')).toHaveCount(1);
     await expect(previewFrame.locator('#drawerList .drawer-thumb img').first()).toBeVisible({ timeout: 10_000 });
     await previewFrame.locator('#btnCloseDrawer').click();
     await expect(previewFrame.locator('#drawerBackdrop')).not.toHaveClass(/open/);
+    await expect(previewFrame.locator('#btnPagePicker')).toHaveAttribute('aria-expanded', 'false');
     await auditSurface(page, `${testInfo.project.name}: Interactive 3D Viewer Preview Modal`);
     await page.locator('#btnCloseInteractiveHtmlPreview').click();
     await expect(page.locator('#interactiveHtmlPreviewModal')).toBeHidden();

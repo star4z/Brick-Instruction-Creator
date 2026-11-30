@@ -914,6 +914,14 @@ function buildThemeSelectorCard(
     openThemeCardContextMenu(t, e.clientX, e.clientY, source);
   });
 
+  card.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+      e.preventDefault();
+      const rect = card.getBoundingClientRect();
+      openThemeCardContextMenu(t, rect.left + rect.width / 2, rect.top + rect.height / 2, source);
+    }
+  });
+
   // Touch long-press to open context menu
   card.addEventListener('pointerdown', (e: any) => {
     if (e.button !== 0) return;
@@ -2018,7 +2026,7 @@ function renderKeyboardShortcutsPanel() {
           : '';
       const recStripHtml = isRec
         ? `<div class="mt-2 pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2 flex-wrap">
-            <span class="text-xs font-medium ${shortcutUiState.validationMsg ? 'text-[var(--danger)]' : 'text-[var(--primary)]'}">${escHtml(shortcutUiState.validationMsg || 'Press any key or combo…')}</span>
+            <span class="text-xs font-medium ${shortcutUiState.validationMsg ? 'text-[var(--danger)]' : 'text-[var(--primary-ink)]'}">${escHtml(shortcutUiState.validationMsg || 'Press any key or combo…')}</span>
             <div class="flex items-center gap-1.5 shrink-0">
               ${eff ? `<button type="button" data-shortcut-clear="${act.id}" class="shortcut-clear-btn px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-xs font-semibold cursor-pointer">Clear</button>` : ''}
               ${customized ? `<button type="button" data-shortcut-reset="${act.id}" class="shortcut-reset-btn px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-xs font-semibold cursor-pointer">Default</button>` : ''}
@@ -2038,7 +2046,7 @@ function renderKeyboardShortcutsPanel() {
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" data-shortcut-record="${act.id}" title="${escHtml(isRec ? 'Listening for keys…' : `${act.label}: click to customize (default ${defaultFormatted})`)}" aria-pressed="${isRec ? 'true' : 'false'}" class="shortcut-kbd-btn cursor-pointer" data-recording="${isRec ? 'true' : 'false'}" data-customized="${customized ? 'true' : 'false'}" data-unbound="${eff === null ? 'true' : 'false'}">${escHtml(isRec ? 'Press keys…' : formatted)}</button>
-            ${customized && !isRec ? `<button type="button" data-shortcut-reset="${act.id}" title="${escHtml(`Reset ${act.label} to default (${defaultFormatted})`)}" aria-label="${escHtml(`Reset ${act.label} to default`)}" class="shortcut-reset-btn w-6 h-6 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:text-[var(--primary)] text-[var(--muted-foreground)] flex items-center justify-center shrink-0 transition-colors cursor-pointer">${icoReset}</button>` : ''}
+            ${customized && !isRec ? `<button type="button" data-shortcut-reset="${act.id}" title="${escHtml(`Reset ${act.label} to default (${defaultFormatted})`)}" aria-label="${escHtml(`Reset ${act.label} to default`)}" class="shortcut-reset-btn w-6 h-6 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:text-[var(--primary-ink)] text-[var(--muted-foreground)] flex items-center justify-center shrink-0 transition-colors cursor-pointer">${icoReset}</button>` : ''}
           </div>
         </div>
         ${recStripHtml}
@@ -6330,7 +6338,7 @@ function renderImportWizardUI() {
             ? `linear-gradient(135deg, ${escHtml(item.swatch.bgColor)}, ${escHtml(item.swatch.bgColorEnd)})`
             : escHtml(item.swatch.bgColor)
         }" aria-hidden="true"><span class="text-[10px] font-black leading-none" style="color:${escHtml(item.swatch.text)}">1</span><span class="w-2.5 h-2.5 rounded-full border border-white/70" style="background:${escHtml(item.swatch.accent)}"></span></span>`
-      : `<span class="w-9 h-9 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary-border)] shrink-0 flex items-center justify-center" aria-hidden="true">${getImportWizardItemIconSvg(item.id)}</span>`;
+      : `<span class="w-9 h-9 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-ink)] border border-[var(--primary-border)] shrink-0 flex items-center justify-center" aria-hidden="true">${getImportWizardItemIconSvg(item.id)}</span>`;
 
     return `
       <button type="button" data-wiz-subpage="${escHtml(item.targetSubpage)}" data-wiz-section="${escHtml(item.targetSection)}"
@@ -6341,7 +6349,7 @@ function renderImportWizardUI() {
           <span class="block text-sm font-bold text-[var(--foreground)] truncate mt-0.5">${escHtml(item.value)}</span>
           ${item.detail ? `<span class="block text-[11px] text-[var(--muted-foreground)] truncate mt-0.5">${escHtml(item.detail)}</span>` : ''}
         </span>
-        <span class="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--primary)]">
+        <span class="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--primary-ink)]">
           <span>${escHtml(item.targetPageLabel)}</span>
           <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
         </span>
@@ -6814,7 +6822,7 @@ function renderMissingPartsPromptUI(statusMsg: any = null, statusTone = 'info') 
       name: getHumanPartName(item.partId),
       code: `${item.partId}.dat`,
       count: item.count,
-      tag: '<span class="text-xs font-bold px-1.5 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--primary)] shrink-0">Printed</span>',
+      tag: '<span class="text-xs font-bold px-1.5 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--primary-ink)] shrink-0">Printed</span>',
     });
   }
   for (const tn of analysis.missingTextures) {
@@ -6822,7 +6830,7 @@ function renderMissingPartsPromptUI(statusMsg: any = null, statusTone = 'info') 
       name: 'Decal Texture',
       code: tn,
       count: null,
-      tag: '<span class="text-xs font-bold px-1.5 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--primary)] shrink-0">Decal PNG</span>',
+      tag: '<span class="text-xs font-bold px-1.5 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--primary-ink)] shrink-0">Decal PNG</span>',
     });
   }
 

@@ -207,7 +207,10 @@ function flushStageTransform() {
   if (txt !== lastZoomText) {
     lastZoomText = txt;
     const lbl: any = document.getElementById('btnZoomFit');
-    if (lbl) lbl.textContent = txt;
+    if (lbl) {
+      lbl.textContent = txt;
+      lbl.setAttribute('aria-label', `Reset Page View Zoom, ${txt}`);
+    }
   }
   scheduleZoomHiResRefresh();
 }

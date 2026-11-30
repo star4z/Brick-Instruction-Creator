@@ -985,53 +985,87 @@ ${customFontFacesCss}  :root {
     .nav-btn { height: 34px; padding: 0 10px; font-size: 12px; }
     .nav-btn.icon-only { width: 34px; padding: 0; }
   }
+
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  .skip-link {
+    position: fixed; top: 10px; left: 10px; z-index: 200;
+    padding: 8px 14px; border-radius: 999px;
+    background: var(--text); color: var(--bg); font-weight: 700; font-size: 13px;
+    text-decoration: none; transform: translateY(-200%); opacity: 0;
+  }
+  .skip-link:focus, .skip-link:focus-visible {
+    transform: translateY(0); opacity: 1;
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+  @media (forced-colors: active) {
+    .glass, .tool-btn, .nav-btn, .page-btn, .drawer, .drawer-item {
+      border: 1px solid CanvasText !important;
+    }
+    :focus-visible { outline: 2px solid Highlight !important; }
+  }
 </style>
 </head>
 <body>
 ${staticFallbackHtml}
 
 <div id="interactiveApp" class="app">
+  <a class="skip-link" href="#mainStage">Skip to 3D manual</a>
+  <div id="srStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
   ${showTopEditorLink ? `<header class="topbar" style="justify-content:flex-end">
     <a class="pill editor-link" href="${safeEditorUrl}" target="_blank" rel="noopener noreferrer" title="Open ${TOOL_DISPLAY_NAME}" aria-label="${TOOL_DISPLAY_NAME}">
       <span>${TOOL_DISPLAY_NAME} ↗</span>
     </a>
   </header>` : ''}
 
-  <div class="stage-wrap">
-    <canvas id="glStage"></canvas>
+  <main id="mainStage" class="stage-wrap" tabindex="-1" aria-label="Interactive 3D manual stage">
+    <canvas id="glStage" tabindex="0" role="img" aria-label="Interactive 3D brick model view. Drag or use W, A, S, D keys to rotate, plus and minus to zoom, R to reset camera."></canvas>
     <div id="heroOverlay" class="hero-overlay" style="display:none"></div>
     <div id="stepHud" class="step-hud" style="display:none"></div>
-    <div id="camTools" class="cam-tools" style="display:none">
+    <div id="camTools" class="cam-tools" role="toolbar" aria-label="3D view tools" style="display:none">
       <button id="btnResetCam" class="tool-btn" type="button" title="Reset camera (R)" aria-label="Reset camera">↺</button>
       <button id="btnZoomIn" class="tool-btn" type="button" title="Zoom in (+)" aria-label="Zoom in">+</button>
       <button id="btnZoomOut" class="tool-btn" type="button" title="Zoom out (-)" aria-label="Zoom out">−</button>
-      <button id="btnTogglePli" class="tool-btn" type="button" title="Toggle parts list" aria-label="Toggle parts list" style="display:none">
+      <button id="btnTogglePli" class="tool-btn" type="button" aria-pressed="true" title="Toggle parts list" aria-label="Toggle parts list" style="display:none">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="10.8" rx="1"/><path d="M4.8 8V6a.5.5 0 0 1 .5-.5h4.4a.5.5 0 0 1 .5.5v2"/><path d="M13.8 8V6a.5.5 0 0 1 .5-.5h4.4a.5.5 0 0 1 .5.5v2"/></svg>
       </button>
-      <button id="btnXrayToggle" class="tool-btn" type="button" title="${payload.highlightNew && !payload.fadePrev ? 'Outline new pieces' : (payload.highlightNew && payload.fadePrev ? 'Fade previous & outline new pieces' : 'Fade previous pieces')}" aria-label="${payload.highlightNew && !payload.fadePrev ? 'Outline new pieces' : (payload.highlightNew && payload.fadePrev ? 'Fade previous & outline new pieces' : 'Fade previous pieces')}" style="display:none">
+      <button id="btnXrayToggle" class="tool-btn" type="button" aria-pressed="true" title="${payload.highlightNew && !payload.fadePrev ? 'Outline new pieces' : (payload.highlightNew && payload.fadePrev ? 'Fade previous & outline new pieces' : 'Fade previous pieces')}" aria-label="${payload.highlightNew && !payload.fadePrev ? 'Outline new pieces' : (payload.highlightNew && payload.fadePrev ? 'Fade previous & outline new pieces' : 'Fade previous pieces')}" style="display:none">
         ${payload.highlightNew && !payload.fadePrev
           ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="11" height="11" rx="2" opacity="0.45"/><rect x="10" y="10" width="11" height="11" rx="2" stroke-width="2.6"/></svg>'
           : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="11" height="11" rx="2" stroke-dasharray="3 2.5" opacity="0.55"/><rect x="10" y="10" width="11" height="11" rx="2" fill="currentColor" fill-opacity="0.22"/></svg>'}
       </button>
-      <button id="btnToggleExplode" class="tool-btn" type="button" title="Toggle piece placement offset" aria-label="Toggle piece placement offset" style="display:none">
+      <button id="btnToggleExplode" class="tool-btn" type="button" aria-pressed="false" title="Toggle piece placement offset" aria-label="Toggle piece placement offset" style="display:none">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="m8 11 4 4 4-4"/><path d="M5 20h14"/></svg>
       </button>
     </div>
     <div id="flatView" class="flat-view"></div>
-  </div>
+  </main>
 
   <footer id="bottomDock" class="bottom-dock glass">
-    <div class="dock-row">
+    <nav class="dock-row" aria-label="Step navigation">
       <button id="btnFirst" class="nav-btn icon-only" type="button" title="First page" aria-label="First page">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 18-6-6 6-6"/><path d="M7 6v12"/></svg>
       </button>
       <button id="btnPrev" class="nav-btn primary" type="button" aria-label="Previous">${wordless ? '←' : '← Prev'}</button>
-      <button id="btnPagePicker" class="page-btn" type="button">${wordless ? '1' : 'Page 1'}</button>
+      <button id="btnPagePicker" class="page-btn" type="button" aria-haspopup="dialog" aria-expanded="false">${wordless ? '1' : 'Page 1'}</button>
       <button id="btnNext" class="nav-btn primary" type="button" aria-label="Next">${wordless ? '→' : 'Next →'}</button>
       <button id="btnLast" class="nav-btn icon-only" type="button" title="Last page" aria-label="Last page">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 18 6-6-6-6"/><path d="M17 6v12"/></svg>
       </button>
-    </div>
+    </nav>
     <input id="pageScrubber" class="scrubber" type="range" min="0" max="0" value="0" aria-label="Jump to step" />
   </footer>
 
@@ -2011,12 +2045,19 @@ ${staticFallbackHtml}
   }
 
   function closeDrawer() {
-    document.getElementById('drawerBackdrop').classList.remove('open');
+    const bd = document.getElementById('drawerBackdrop');
+    const wasOpen = bd && bd.classList.contains('open');
+    if (bd) bd.classList.remove('open');
+    const picker = document.getElementById('btnPagePicker');
+    if (picker) picker.setAttribute('aria-expanded', 'false');
     if (drawerThumbObserver) {
       drawerThumbObserver.disconnect();
       drawerThumbObserver = null;
     }
     drawerThumbQueue = [];
+    if (wasOpen && picker && typeof picker.focus === 'function') {
+      picker.focus();
+    }
   }
 
   const pointers = new Map();
@@ -2157,15 +2198,18 @@ ${staticFallbackHtml}
       camTools.style.display = 'flex';
       btnPli.style.display = step && step.pli && step.pli.length > 0 ? 'flex' : 'none';
       btnPli.classList.toggle('active', showPli);
+      btnPli.setAttribute('aria-pressed', showPli ? 'true' : 'false');
       const btnXray = document.getElementById('btnXrayToggle');
       if (btnXray) {
         btnXray.style.display = hasPrevAssembly ? 'flex' : 'none';
         btnXray.classList.toggle('active', emphasisActive);
+        btnXray.setAttribute('aria-pressed', emphasisActive ? 'true' : 'false');
       }
       const btnExplode = document.getElementById('btnToggleExplode');
       if (btnExplode) {
         btnExplode.style.display = hasPrevAssembly ? 'flex' : 'none';
         btnExplode.classList.remove('active');
+        btnExplode.setAttribute('aria-pressed', 'false');
       }
       try { localStorage.setItem(STORAGE_KEY, String(curIdx)); } catch {}
     } else {
@@ -2404,12 +2448,14 @@ ${staticFallbackHtml}
     document.getElementById('btnNext').disabled = curIdx >= viewerItems.length - 1;
     document.getElementById('btnLast').disabled = curIdx >= viewerItems.length - 1;
     const pgPicker = document.getElementById('btnPagePicker');
+    const stepText = step ? ('Step ' + step.stepNum) : pg.label;
     if (isWordless) {
       pgPicker.textContent = (curIdx + 1) + ' / ' + viewerItems.length;
     } else {
-      const stepText = step ? ('Step ' + step.stepNum) : pg.label;
       pgPicker.textContent = stepText + ' · ' + (curIdx + 1) + ' / ' + viewerItems.length;
     }
+    const srEl = document.getElementById('srStatus');
+    if (srEl) srEl.textContent = stepText + ', ' + (curIdx + 1) + ' of ' + viewerItems.length;
     const scrub = document.getElementById('pageScrubber');
     const maxScrub = Math.max(0, viewerItems.length - 1);
     scrub.max = String(maxScrub);
@@ -2477,7 +2523,7 @@ ${staticFallbackHtml}
       const subPreviewHtml = subThumbUrl
         ? '<span class="drawer-sub-preview"><img src="' + subThumbUrl + '" alt="" /></span>'
         : '';
-      return '<button type="button" class="drawer-item ' + (idx === curIdx ? 'active' : '') + '" data-idx="' + idx + '">' +
+      return '<button type="button" class="drawer-item ' + (idx === curIdx ? 'active' : '') + '"' + (idx === curIdx ? ' aria-current="page"' : '') + ' data-idx="' + idx + '">' +
         '<span class="drawer-thumb"' + thumbAttr + '>' + thumbInner + '</span>' +
         subPreviewHtml +
         '<span class="drawer-label">' + esc(label) + '</span>' +
@@ -2491,9 +2537,17 @@ ${staticFallbackHtml}
       };
     });
     document.getElementById('drawerBackdrop').classList.add('open');
+    const pickerBtn = document.getElementById('btnPagePicker');
+    if (pickerBtn) pickerBtn.setAttribute('aria-expanded', 'true');
     const activeItem = list.querySelector('.drawer-item.active');
     if (activeItem && typeof activeItem.scrollIntoView === 'function') {
       activeItem.scrollIntoView({ block: 'center' });
+    }
+    const closeBtn = document.getElementById('btnCloseDrawer');
+    if (activeItem && typeof activeItem.focus === 'function') {
+      activeItem.focus({ preventScroll: true });
+    } else if (closeBtn && typeof closeBtn.focus === 'function') {
+      closeBtn.focus({ preventScroll: true });
     }
     const queueThumb = (idx) => {
       if (drawerThumbQueue.indexOf(idx) < 0) drawerThumbQueue.push(idx);
@@ -2540,27 +2594,47 @@ ${staticFallbackHtml}
   document.getElementById('btnZoomOut').onclick = () => { targetCam = null; cam.zoom = Math.max(0.4, cam.zoom / 1.2); requestDraw(); };
   document.getElementById('btnTogglePli').onclick = () => { showPli = !showPli; renderView(); };
   const btnXrayEl = document.getElementById('btnXrayToggle');
-  if (btnXrayEl) btnXrayEl.onclick = () => { emphasisActive = !emphasisActive; btnXrayEl.classList.toggle('active', emphasisActive); requestDraw(); };
+  if (btnXrayEl) btnXrayEl.onclick = () => { emphasisActive = !emphasisActive; btnXrayEl.classList.toggle('active', emphasisActive); btnXrayEl.setAttribute('aria-pressed', emphasisActive ? 'true' : 'false'); requestDraw(); };
   const btnExplodeEl = document.getElementById('btnToggleExplode');
   if (btnExplodeEl) {
     btnExplodeEl.onclick = () => {
       explodeActive = !explodeActive;
       btnExplodeEl.classList.toggle('active', explodeActive);
+      btnExplodeEl.setAttribute('aria-pressed', explodeActive ? 'true' : 'false');
       targetExplodeT = explodeActive ? 1 : 0;
       requestDraw();
     };
   }
 
   window.addEventListener('keydown', (e) => {
+    const drawerBd = document.getElementById('drawerBackdrop');
+    if (drawerBd && drawerBd.classList.contains('open')) {
+      if (e.key === 'Escape') { e.preventDefault(); closeDrawer(); return; }
+      if (e.key === 'Tab') {
+        const focusables = Array.from(drawerBd.querySelectorAll('button:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"])'));
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+        return;
+      }
+      return;
+    }
     const tgt = e.target;
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) {
       if (e.key === 'Escape') tgt.blur();
       return;
     }
-    if (e.key === 'ArrowRight' || e.key === ' ') { if (curIdx < viewerItems.length - 1) { curIdx++; renderView(); } }
+    if (e.key === 'ArrowRight' || (e.key === ' ' && !(tgt && (tgt.tagName === 'BUTTON' || tgt.tagName === 'A')))) { if (curIdx < viewerItems.length - 1) { curIdx++; renderView(); } }
     else if (e.key === 'ArrowLeft') { if (curIdx > 0) { curIdx--; renderView(); } }
     else if (e.key === 'Home') { if (curIdx > 0) { curIdx = 0; renderView(); } }
     else if (e.key === 'End') { if (curIdx < viewerItems.length - 1) { curIdx = viewerItems.length - 1; renderView(); } }
+    else if (e.key === 'a' || e.key === 'A') { targetCam = null; cam.az -= 15; requestDraw(); }
+    else if (e.key === 'd' || e.key === 'D') { targetCam = null; cam.az += 15; requestDraw(); }
+    else if (e.key === 'w' || e.key === 'W') { targetCam = null; cam.el = Math.min(82, cam.el + 12); requestDraw(); }
+    else if (e.key === 's' || e.key === 'S') { targetCam = null; cam.el = Math.max(-75, cam.el - 12); requestDraw(); }
     else if (e.key === 'r' || e.key === 'R') { resetCameraSmooth(); }
     else if (e.key === '+' || e.key === '=') { cam.zoom = Math.min(4.8, cam.zoom * 1.15); requestDraw(); }
     else if (e.key === '-' || e.key === '_') { cam.zoom = Math.max(0.4, cam.zoom / 1.15); requestDraw(); }

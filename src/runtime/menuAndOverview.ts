@@ -3,6 +3,7 @@
 // Compiled & bundled locally by Vite for GitHub Pages and Neocities deployment.
 
 import { getWizardSubpageVisibility } from '../engine/importWizard';
+import { announceA11y } from './a11yManager';
 import { isRestorableModelRecord } from '../engine/startupLoading';
 import { computeMenuVisibility } from '../engine/menuVisibility';
 import { computeScrollJumpVisibility } from '../engine/scrollJump';
@@ -96,7 +97,7 @@ function renderSlotSizeButtons(containerEl: any, count: any, sizesArr: any, onCh
       ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
       : val === 'sm'
         ? 'border-[var(--border)] bg-[var(--card)] opacity-75'
-        : 'border-[var(--primary)]/50 bg-[var(--primary-soft)] text-[var(--primary)]';
+        : 'border-[var(--primary)]/50 bg-[var(--primary-soft)] text-[var(--primary-ink)]';
     return `<button type="button" data-slot-idx="${i}" class="slot-size-chip px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${tone}">#${i + 1} · ${(nextLabel as Record<string, string>)[val]}</button>`;
   }).join('');
   containerEl.querySelectorAll('.slot-size-chip').forEach((btn: any) => {
@@ -159,7 +160,7 @@ function renderPaperFormatPreviewUI() {
         <span class="absolute top-0.5 right-0.5 w-1.5 h-1.5 border-t border-r border-[var(--primary)]/60"></span>
         <span class="absolute bottom-0.5 left-0.5 w-1.5 h-1.5 border-b border-l border-[var(--primary)]/60"></span>
         <span class="absolute bottom-0.5 right-0.5 w-1.5 h-1.5 border-b border-r border-[var(--primary)]/60"></span>
-        <span class="font-mono text-[9px] font-bold text-[var(--primary)] leading-tight text-center px-1 truncate max-w-full">${escHtml(shortLbl)}</span>
+        <span class="font-mono text-[9px] font-bold text-[var(--primary-ink)] leading-tight text-center px-1 truncate max-w-full">${escHtml(shortLbl)}</span>
         ${state.paperFormat !== 'screen' ? `<span class="font-mono text-[8px] text-[var(--muted-foreground)] leading-none mt-0.5">${preview.widthIn.toFixed(1)}×${preview.heightIn.toFixed(1)}"</span>` : ''}
       </div>`;
   }
@@ -443,8 +444,8 @@ function renderGridPreviewInto(containerEl: any, spec: any, maxW = 136, maxH = 9
           const widthPct = (r.w / innerW) * 100;
           const heightPct = (r.h / innerH) * 100;
           const accentFill = borderStyle === 'lines'
-            ? (r.isFeatured ? 'bg-[var(--primary-soft)]/55 text-[var(--primary)]' : 'bg-transparent text-[var(--foreground)]')
-            : (r.isFeatured ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)]' : 'bg-[var(--surface-sunken)] border-[var(--border-strong)] text-[var(--foreground)]');
+            ? (r.isFeatured ? 'bg-[var(--primary-soft)]/55 text-[var(--primary-ink)]' : 'bg-transparent text-[var(--foreground)]')
+            : (r.isFeatured ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary-ink)]' : 'bg-[var(--surface-sunken)] border-[var(--border-strong)] text-[var(--foreground)]');
           const borderCls = borderStyle === 'boxes'
             ? 'border'
             : borderStyle === 'none'
@@ -508,7 +509,7 @@ function renderLayoutGroupsList() {
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="font-bold text-xs truncate">${escHtml(grp.name)}</span>
-            <span class="px-1.5 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] text-[10px] font-bold font-mono" title="Absolute step range">${escHtml(rangeLabel)}</span>
+            <span class="px-1.5 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary-ink)] text-[10px] font-bold font-mono" title="Absolute step range">${escHtml(rangeLabel)}</span>
             ${themeObj ? `<span class="px-1.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--card)] text-[10px] font-semibold">${escHtml(themeObj.name)}</span>` : ''}
           </div>
           <div class="text-[10px] text-[var(--muted-foreground)] mt-0.5">${escHtml(summary)}${rangeDetail ? ` · ${escHtml(rangeDetail)}` : ''}</div>
@@ -1351,12 +1352,24 @@ function renderBomFieldsList(bc: any) {
       if (idx <= 0) return;
       const nextFields = reorderBomFields(normalizeBomConfig(state.bomConfig).fields, idx, idx - 1);
       patchBomConfig({ fields: nextFields }, { immediate: true });
+      announceA11y(`Moved ${meta.label} up to position ${idx}`);
+      requestAnimationFrame(() => {
+        const movedRow: HTMLElement | null = listEl.querySelector(`.bom-field-row[data-field-id="${f.id}"]`);
+        const nextFocus = movedRow?.querySelector(idx - 1 === 0 ? '.bom-field-down' : '.bom-field-up') as HTMLButtonElement | null;
+        nextFocus?.focus();
+      });
     };
     const downBtn: any = row.querySelector('.bom-field-down');
     downBtn.onclick = () => {
       if (idx >= fields.length - 1) return;
       const nextFields = reorderBomFields(normalizeBomConfig(state.bomConfig).fields, idx, idx + 1);
       patchBomConfig({ fields: nextFields }, { immediate: true });
+      announceA11y(`Moved ${meta.label} down to position ${idx + 2}`);
+      requestAnimationFrame(() => {
+        const movedRow: HTMLElement | null = listEl.querySelector(`.bom-field-row[data-field-id="${f.id}"]`);
+        const nextFocus = movedRow?.querySelector(idx + 1 === fields.length - 1 ? '.bom-field-up' : '.bom-field-down') as HTMLButtonElement | null;
+        nextFocus?.focus();
+      });
     };
 
     // Touch/Pen pointer-drag on grip handle (iOS/Android support)
@@ -1850,7 +1863,7 @@ function syncOverviewRangeSelectionDOM() {
     }
     const titleEl: any = row.querySelector('.ov-step-title');
     if (titleEl) {
-      titleEl.classList.toggle('text-[var(--primary)]', inSelRange || isStepActive);
+      titleEl.classList.toggle('text-[var(--primary-ink)]', inSelRange || isStepActive);
     }
     const activeDot: any = row.querySelector('.ov-active-dot');
     if (activeDot) {
@@ -2091,7 +2104,7 @@ function renderOverviewModal(opts: any = {}) {
       textWrap.innerHTML = `
         <div class="flex items-center gap-1.5 min-w-0">
           ${active ? '<span class="w-1.5 h-1.5 rounded-full bg-[var(--primary)] shrink-0" aria-hidden="true"></span>' : ''}
-          <span class="font-bold truncate ${active ? 'text-[var(--primary)]' : ''}">${escHtml(`Page ${pg.num} · ${pg.label}`)}</span>
+          <span class="font-bold truncate ${active ? 'text-[var(--primary-ink)]' : ''}">${escHtml(`Page ${pg.num} · ${pg.label}`)}</span>
         </div>
         ${showChapterSub ? `<div class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">${escHtml(pg.chapterName)}</div>` : ''}`;
       infoWrap.appendChild(textWrap);
@@ -2111,7 +2124,7 @@ function renderOverviewModal(opts: any = {}) {
     pageHeader.className = `flex items-center justify-between gap-2 px-3 py-1.5 border-b cursor-pointer transition ${active ? 'border-[var(--primary-border)] bg-[var(--primary-soft)]' : 'border-[var(--border)]/70 bg-black/[0.02] dark:bg-white/[0.03] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'}`;
     const showChapterName = Boolean(pg.chapterName);
     const grpBadge = pg.layoutGroup
-      ? `<span class="px-1.5 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] text-[9px] font-bold truncate max-w-[110px]">${escHtml(pg.layoutGroup.name)}</span>`
+      ? `<span class="px-1.5 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary-ink)] text-[9px] font-bold truncate max-w-[110px]">${escHtml(pg.layoutGroup.name)}</span>`
       : '';
     pageHeader.innerHTML = `
       <div class="flex items-center gap-1.5 min-w-0 text-xs">
@@ -2255,7 +2268,7 @@ function renderOverviewModal(opts: any = {}) {
       const subThumbUrl = isSubStep ? getOverviewSubmodelThumb(slot.ch) : '';
       const rawSubRep = isSubStep ? Number(step.submodelRepeat || slot.ch?.repeatCount || 1) : 1;
       const subPreviewHtml = subThumbUrl
-        ? `<span class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--background)]/90 shrink-0" title="Submodel"><img src="${subThumbUrl}" alt="" class="w-6 h-4 object-contain pointer-events-none" />${rawSubRep > 1 ? `<span class="text-[10px] font-extrabold text-[var(--primary)] leading-none">${rawSubRep}×</span>` : ''}</span>`
+        ? `<span class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--background)]/90 shrink-0" title="Submodel"><img src="${subThumbUrl}" alt="" class="w-6 h-4 object-contain pointer-events-none" />${rawSubRep > 1 ? `<span class="text-[10px] font-extrabold text-[var(--primary-ink)] leading-none">${rawSubRep}×</span>` : ''}</span>`
         : '';
 
       const bagStartNum = !isSeqCont ? (state.manualBags?.bagStartByStepId?.get(step.id) ?? null) : null;
@@ -2269,7 +2282,7 @@ function renderOverviewModal(opts: any = {}) {
         <div class="flex items-center gap-1.5 min-w-0">
           ${isStepActive ? `<span class="ov-active-dot w-1.5 h-1.5 rounded-full bg-[var(--primary)] shrink-0 ${inSelRange ? 'hidden' : ''}" aria-hidden="true"></span>` : ''}
           ${subPreviewHtml}
-          <span class="ov-step-title font-semibold truncate ${inSelRange || isStepActive ? 'text-[var(--primary)]' : ''}">${escHtml(stepTitle)}</span>
+          <span class="ov-step-title font-semibold truncate ${inSelRange || isStepActive ? 'text-[var(--primary-ink)]' : ''}">${escHtml(stepTitle)}</span>
           <span class="shrink-0 px-1 py-0.5 rounded border border-[var(--border)] font-mono text-[10px] font-semibold text-[var(--muted-foreground)]" title="Absolute step number (unique across the whole manual)">${absBadge}</span>
           ${bagPillHtml}
         </div>

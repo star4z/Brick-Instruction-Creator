@@ -54,12 +54,14 @@ import { createEventWiring } from './runtime/eventWiring';
 import { drawMinifigCelebrationStarburst, drawMinifigRoundedRect, drawProjectedMinifigArrows, drawVectorArrow2D, projectWorldToCanvasPt } from './runtime/canvasDrawHelpers';
 import { canEvictRenderEntry, captureOffscreenCanvas, createCanvasRenderResult, createManagedRenderCache, getRenderEntryPixels, isRenderEntryUsable, releaseRenderEntryCanvas } from './runtime/renderCache';
 import { computePliThumbCanvasSpec, estimateBoxProjectedExtents, PLI_THUMB_AZ, PLI_THUMB_EL, PLI_THUMB_MARGIN_FACTOR, resolvePartThumbCamera } from './engine/pliProportional';
+import { initA11yManager } from './runtime/a11yManager';
 
 let initialized = false;
 
 export function initBrickInstructionCreator(): void {
   if (initialized) return;
   initialized = true;
+  initA11yManager();
 
 // =========================================================================
 // 1. COLORS, THEMES, PAPER FORMATS & PART CATALOG

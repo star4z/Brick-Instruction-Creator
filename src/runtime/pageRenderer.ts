@@ -3,6 +3,7 @@
 // Compiled & bundled locally by Vite for GitHub Pages and Neocities deployment.
 
 import { computePageNavigationState } from '../engine/pageNavigation';
+import { announceA11y } from './a11yManager';
 import { MINIFIG_BUILD_CAMERA } from '../engine/minifigPose';
 import { build1to1RulerCardSvg, buildLengthBadgeSvg, collectStep1to1RulerRows, detectCoaxialPositionCallout, shouldShowCoaxialPositionCallout } from '../engine/lengthBadges';
 import { buildProgressBarHtml, classifyLooseUnbaggedParts } from '../engine/buildRoadmap';
@@ -815,6 +816,10 @@ function renderAll(renderOpts: any = {}) {
   (document.getElementById('pageLabelText') as any).textContent = page.label;
   const pageCountEl: any = document.getElementById('pageCountText');
   if (pageCountEl) pageCountEl.textContent = `· ${page.num}/${state.pages.length}`;
+  if (state._lastAnnouncedPage !== fullLabel) {
+    state._lastAnnouncedPage = fullLabel;
+    announceA11y(`${page.label}, page ${page.num} of ${state.pages.length}`);
+  }
   (document.getElementById('btnPageOverview') as any).title = formatShortcutTooltip(
     fullLabel,
     getEffectiveShortcut('toggleOverview', deps.getShortcutOverrides()),

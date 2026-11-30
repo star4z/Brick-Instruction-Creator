@@ -812,7 +812,7 @@ function renderContextOverflowMenu(page: any) {
           <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${hasBreak ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] text-[var(--muted-foreground)]'}">${hasBreak ? 'On' : 'Off'}</span>
         </button>
         ${breakCount > 0 ? `
-          <button type="button" id="menuClearBreaksBtn" role="menuitem" class="w-full px-2.5 py-1.5 rounded-lg hover:bg-[var(--surface-hover)] text-[var(--primary)] font-semibold text-left transition-colors cursor-pointer">
+          <button type="button" id="menuClearBreaksBtn" role="menuitem" class="w-full px-2.5 py-1.5 rounded-lg hover:bg-[var(--surface-hover)] text-[var(--primary-ink)] font-semibold text-left transition-colors cursor-pointer">
             Clear All Page Breaks (${breakCount})
           </button>` : ''}
         <button type="button" id="menuBagBreakBtn" role="menuitem" aria-pressed="${hasBagBreak ? 'true' : 'false'}" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
@@ -820,7 +820,7 @@ function renderContextOverflowMenu(page: any) {
           <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${hasBagBreak ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] text-[var(--muted-foreground)]'}">${hasBagBreak && stepBagNum != null ? `Bag ${stepBagNum}` : 'Off'}</span>
         </button>
         ${bagBreakCount > 0 ? `
-          <button type="button" id="menuClearBagBreaksBtn" role="menuitem" class="w-full px-2.5 py-1.5 rounded-lg hover:bg-[var(--surface-hover)] text-[var(--primary)] font-semibold text-left transition-colors cursor-pointer">
+          <button type="button" id="menuClearBagBreaksBtn" role="menuitem" class="w-full px-2.5 py-1.5 rounded-lg hover:bg-[var(--surface-hover)] text-[var(--primary-ink)] font-semibold text-left transition-colors cursor-pointer">
             Clear All Bag Starts (${bagBreakCount})
           </button>` : ''}` : ''}
 
@@ -841,7 +841,7 @@ function renderContextOverflowMenu(page: any) {
           ${stepInserts.map((ins: any) => `
             <button type="button" data-menu-edit-note="${ins.id}" role="menuitem" class="menu-edit-note-item w-full px-2 py-1.5 rounded-md hover:bg-[var(--surface-hover)] text-left flex items-center justify-between gap-2 text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
               <span class="truncate">${ins.kind === 'image' ? 'Image Note' : escHtml(ins.text)}</span>
-              <span class="shrink-0 font-semibold text-[var(--primary)]">Edit</span>
+              <span class="shrink-0 font-semibold text-[var(--primary-ink)]">Edit</span>
             </button>`).join('')}
         </div>` : ''}
 
@@ -1097,9 +1097,9 @@ function renderContextOverlay(page: any) {
             ${studY !== 0 ? `<span class="px-1 font-mono text-[10px] font-bold">${studY > 0 ? `+${studY}` : studY}</span>` : ''}
           </div>
           <div class="inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)]" title="Move Left / Right">
-            <span class="px-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--primary)]">L/R</span>
-            <button data-nudge="-20,0,0" type="button" class="nudge-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--primary)] flex items-center justify-center cursor-pointer" title="Move Left 1 stud" aria-label="Left">${icoArrLeft}</button>
-            <button data-nudge="20,0,0" type="button" class="nudge-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--primary)] flex items-center justify-center cursor-pointer" title="Move Right 1 stud" aria-label="Right">${icoArrRight}</button>
+            <span class="px-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--primary-ink)]">L/R</span>
+            <button data-nudge="-20,0,0" type="button" class="nudge-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--primary-ink)] flex items-center justify-center cursor-pointer" title="Move Left 1 stud" aria-label="Left">${icoArrLeft}</button>
+            <button data-nudge="20,0,0" type="button" class="nudge-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--primary-ink)] flex items-center justify-center cursor-pointer" title="Move Right 1 stud" aria-label="Right">${icoArrRight}</button>
             ${studX !== 0 ? `<span class="px-1 font-mono text-[10px] font-bold">${studX > 0 ? `+${studX}` : studX}</span>` : ''}
           </div>
           <div class="inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)]" title="Move Forward / Back">
@@ -1115,7 +1115,7 @@ function renderContextOverlay(page: any) {
             <button data-tilt="15" type="button" class="tilt-btn h-7 w-7 rounded-md bg-[var(--card)] hover:bg-[var(--surface-hover)] flex items-center justify-center cursor-pointer" title="Tilt Right +15°" aria-label="Tilt Right">${icoTiltR}</button>
           </div>
         </div>
-        <button id="btnToggleArrow" type="button" class="px-2.5 py-1.5 rounded-md border text-xs font-semibold cursor-pointer ${pOv.arrow !== false ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)]' : 'border-[var(--border)] bg-[var(--surface-sunken)]'}">Arrow ${pOv.arrow !== false ? 'On' : 'Off'}</button>
+        <button id="btnToggleArrow" type="button" class="px-2.5 py-1.5 rounded-md border text-xs font-semibold cursor-pointer ${pOv.arrow !== false ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary-ink)]' : 'border-[var(--border)] bg-[var(--surface-sunken)]'}">Arrow ${pOv.arrow !== false ? 'On' : 'Off'}</button>
       </div>
 
       <div class="pt-2 border-t border-[var(--border)] flex items-center gap-1.5 flex-wrap">

@@ -1706,7 +1706,7 @@ function getSourceBadgeHtml(item: any) {
     return '<span class="px-1.5 py-0.5 rounded-md text-xs font-bold bg-purple-500/15 text-purple-700 dark:text-purple-300">.io</span>';
   }
   if (item.primarySource === 'saved') {
-    return '<span class="px-1.5 py-0.5 rounded-md text-xs font-bold bg-[var(--primary-soft)] text-[var(--primary)]">LDraw</span>';
+    return '<span class="px-1.5 py-0.5 rounded-md text-xs font-bold bg-[var(--primary-soft)] text-[var(--primary-ink)]">LDraw</span>';
   }
   if (item.primarySource === 'official') {
     return '<span class="px-1.5 py-0.5 rounded-md text-xs font-semibold bg-sky-500/12 text-sky-700 dark:text-sky-300">Official</span>';
@@ -1890,7 +1890,7 @@ function renderLibColorFilterControls() {
     btn.setAttribute('aria-expanded', libUiState.colorFilterOpen ? 'true' : 'false');
     btn.classList.toggle('border-[var(--primary)]', isFiltering);
     btn.classList.toggle('bg-[var(--primary-soft)]', isFiltering);
-    btn.classList.toggle('text-[var(--primary)]', isFiltering);
+    btn.classList.toggle('text-[var(--primary-ink)]', isFiltering);
     btn.classList.toggle('border-[var(--border)]', !isFiltering);
     btn.classList.toggle('bg-[var(--surface-sunken)]', !isFiltering);
   }
@@ -1904,7 +1904,7 @@ function renderLibColorFilterControls() {
   if (allBtn) {
     allBtn.className = `w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${
       !isFiltering
-        ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+        ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-ink)]'
         : 'border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary-border)] text-[var(--foreground)]'
     }`;
   }
@@ -2031,7 +2031,7 @@ function renderLibColorSwatches() {
     if (state.model) {
       modelModeWrap.classList.remove('hidden');
       modelModeWrap.innerHTML = `
-        <button type="button" data-lib-color="model" class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${isModelMode ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]' : 'border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary-border)] text-[var(--foreground)]'}">
+        <button type="button" data-lib-color="model" class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${isModelMode ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-ink)]' : 'border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary-border)] text-[var(--foreground)]'}">
           <span class="inline-flex items-center gap-2 min-w-0">
             <span class="w-4 h-4 rounded-full border border-black/25 dark:border-white/25 shrink-0" style="background:${LIB_MODEL_MOSAIC_BG}"></span>
             <span class="truncate">Match model colors</span>
@@ -2199,7 +2199,7 @@ function renderLibPreviewInspector() {
 
   const sourceLabels: any[] = [];
   if (item.sources.includes('embedded')) sourceLabels.push('<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-purple-500/15 text-purple-700 dark:text-purple-300">Embedded (.io)</span>');
-  if (item.sources.includes('saved')) sourceLabels.push('<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-[var(--primary-soft)] text-[var(--primary)]">Downloaded</span>');
+  if (item.sources.includes('saved')) sourceLabels.push('<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-[var(--primary-soft)] text-[var(--primary-ink)]">Downloaded</span>');
   if (item.sources.includes('builtin')) sourceLabels.push('<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-black/6 dark:bg-white/10 text-[var(--muted-foreground)]">Built-in Shape</span>');
   if (item.sources.includes('official')) sourceLabels.push('<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-sky-500/12 text-sky-700 dark:text-sky-300">Official LDraw</span>');
   if (item.sources.includes('unofficial')) sourceLabels.push('<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">Unofficial &amp; Studio</span>');
@@ -2218,7 +2218,7 @@ function renderLibPreviewInspector() {
           ${partModelColors.map((mc: any) => {
             const cDef = COLORS[mc.id];
             const isSel = effectiveColor === mc.id;
-            return `<button type="button" data-inspector-color="${mc.id}" title="${escHtml(`${cDef?.name || `Color ${mc.id}`} (#${mc.id}) — ×${mc.count} in model`)}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[11px] font-mono transition cursor-pointer ${isSel ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-bold' : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:border-[var(--primary-border)]'}"><span class="w-3 h-3 rounded-full border border-black/25 dark:border-white/25 shrink-0" style="${getSwatchStyleAttr(cDef)}"></span><span>×${mc.count}</span></button>`;
+            return `<button type="button" data-inspector-color="${mc.id}" title="${escHtml(`${cDef?.name || `Color ${mc.id}`} (#${mc.id}) — ×${mc.count} in model`)}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[11px] font-mono transition cursor-pointer ${isSel ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-ink)] font-bold' : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:border-[var(--primary-border)]'}"><span class="w-3 h-3 rounded-full border border-black/25 dark:border-white/25 shrink-0" style="${getSwatchStyleAttr(cDef)}"></span><span>×${mc.count}</span></button>`;
           }).join('')}
         </div>
       </div>
@@ -2239,7 +2239,7 @@ function renderLibPreviewInspector() {
         <div class="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
           <span>Available colors (${sortedAvailableColors.length})</span>
           ${sortedAvailableColors.length > AVAIL_COLLAPSED_MAX
-            ? `<button type="button" id="libInspectorToggleAvailColors" class="normal-case font-medium text-[var(--primary)] hover:underline cursor-pointer">${availExpanded ? 'Show fewer' : `+${hiddenAvailableCount} more`}</button>`
+            ? `<button type="button" id="libInspectorToggleAvailColors" class="normal-case font-medium text-[var(--primary-ink)] hover:underline cursor-pointer">${availExpanded ? 'Show fewer' : `+${hiddenAvailableCount} more`}</button>`
             : ''}
         </div>
         <div class="flex items-center gap-1 flex-wrap">
@@ -2266,7 +2266,7 @@ function renderLibPreviewInspector() {
   const subfileRefCount = item.subfileRefs && item.subfileRefs.length > 0 ? item.subfileRefs.length : item.subpartRefCount;
   const subfileRefsHtml = subfileRefCount > 0
     ? item.subfileRefs && item.subfileRefs.length > 0
-      ? `<button type="button" id="libInspectorSubfilesBtn" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:text-[var(--primary)] text-[var(--foreground)] font-semibold transition cursor-pointer" title="Filter Bricks Library to show these referenced subfiles"><span>${item.subpartRefCount} subfile ref${item.subpartRefCount === 1 ? '' : 's'}</span><svg class="w-3 h-3 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></button>`
+      ? `<button type="button" id="libInspectorSubfilesBtn" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:text-[var(--primary-ink)] text-[var(--foreground)] font-semibold transition cursor-pointer" title="Filter Bricks Library to show these referenced subfiles"><span>${item.subpartRefCount} subfile ref${item.subpartRefCount === 1 ? '' : 's'}</span><svg class="w-3 h-3 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></button>`
       : `<span>· ${item.subpartRefCount} subfile ref${item.subpartRefCount === 1 ? '' : 's'}</span>`
     : '';
 
@@ -2486,7 +2486,7 @@ function renderLibBrowseTab(resetLimit: any = false) {
       subfileBannerEl.classList.remove('hidden');
       subfileBannerEl.innerHTML = `
         <div class="text-xs min-w-0">
-          <div class="font-bold text-[var(--primary)]">Showing subfiles referenced by <span class="font-mono">${escHtml(sf.parentId)}.dat</span></div>
+          <div class="font-bold text-[var(--primary-ink)]">Showing subfiles referenced by <span class="font-mono">${escHtml(sf.parentId)}.dat</span></div>
           <div class="text-[var(--muted-foreground)] truncate">${escHtml(sf.parentName || '')}</div>
         </div>
         <button id="libClearSubfileFilterBtn" type="button" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-semibold shrink-0 transition cursor-pointer">
@@ -2556,7 +2556,7 @@ function renderLibBrowseTab(resetLimit: any = false) {
       fetchBannerEl.classList.remove('hidden');
       fetchBannerEl.innerHTML = `
         <div class="text-xs min-w-0">
-          <div class="font-bold text-[var(--primary)]">Fetch <span class="font-mono">${escHtml(fetchableId)}.dat</span> from online LDraw library?</div>
+          <div class="font-bold text-[var(--primary-ink)]">Fetch <span class="font-mono">${escHtml(fetchableId)}.dat</span> from online LDraw library?</div>
           <div class="text-[var(--muted-foreground)]">Not listed in the local catalog — downloads its exact 3D geometry and subparts into your saved library.</div>
         </div>
         <button id="libQuickSearchFetchBtn" class="px-3.5 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold shrink-0 hover:opacity-95 transition cursor-pointer">
@@ -2593,7 +2593,7 @@ function renderLibBrowseTab(resetLimit: any = false) {
 
   if (filtered.length === 0) {
     const clearColorBtnHtml = activeFilterColName
-      ? `<div class="pt-1"><button id="libEmptyClearColorFilterBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--primary-border)] bg-[var(--primary-soft)] text-[var(--primary)] text-xs font-semibold hover:opacity-90 transition cursor-pointer">Clear ${escHtml(activeFilterColName)} color filter</button></div>`
+      ? `<div class="pt-1"><button id="libEmptyClearColorFilterBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--primary-border)] bg-[var(--primary-soft)] text-[var(--primary-ink)] text-xs font-semibold hover:opacity-90 transition cursor-pointer">Clear ${escHtml(activeFilterColName)} color filter</button></div>`
       : '';
     gridEl.innerHTML = `
       <div class="col-span-full py-10 text-center space-y-2 text-[var(--muted-foreground)]">
@@ -2770,7 +2770,7 @@ function renderLibManageTab() {
             </div>
             <p class="text-xs text-[var(--muted-foreground)] leading-snug">${escHtml(pack.description)}</p>
           </div>
-          <button type="button" data-fetch-pack="${escHtml(pack.id)}" ${done || fetchPartsInFlight ? 'disabled' : ''} class="w-full py-1.5 px-3 rounded-xl font-semibold transition ${done ? 'border border-[var(--success)]/35 bg-[var(--success-soft)] text-[var(--success)] cursor-default' : 'border border-[var(--primary-border)] bg-[var(--primary-soft)] text-[var(--primary)] hover:bg-[var(--primary-soft)] disabled:opacity-45'}">
+          <button type="button" data-fetch-pack="${escHtml(pack.id)}" ${done || fetchPartsInFlight ? 'disabled' : ''} class="w-full py-1.5 px-3 rounded-xl font-semibold transition ${done ? 'border border-[var(--success)]/35 bg-[var(--success-soft)] text-[var(--success)] cursor-default' : 'border border-[var(--primary-border)] bg-[var(--primary-soft)] text-[var(--primary-ink)] hover:bg-[var(--primary-soft)] disabled:opacity-45'}">
             ${done ? 'Downloaded ✓' : `Download ${prog.missingIds.length} Part${prog.missingIds.length === 1 ? '' : 's'}`}
           </button>
         </div>
@@ -2846,7 +2846,7 @@ function renderBricksLibraryModal(resetLimit: any = false) {
   if (statsPillsEl) {
     const pills: any[] = [];
     if (stats.savedParts > 0) {
-      pills.push(`<span class="px-2 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--primary)] font-semibold">${stats.savedParts.toLocaleString()} downloaded</span>`);
+      pills.push(`<span class="px-2 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--primary-ink)] font-semibold">${stats.savedParts.toLocaleString()} downloaded</span>`);
     }
     if (stats.embeddedParts > 0) {
       pills.push(`<span class="px-2 py-0.5 rounded-md bg-purple-500/12 text-purple-700 dark:text-purple-300 font-semibold">${stats.embeddedParts.toLocaleString()} embedded (.io)</span>`);
@@ -3217,12 +3217,12 @@ function renderErrorsModal() {
     html += `
       <div class="p-3 rounded-2xl bg-[var(--primary-soft)] border border-[var(--primary-border)] flex items-center justify-between gap-2 flex-wrap">
         <div class="text-xs">
-          <div class="font-bold text-[var(--primary)]">Missing ${counts.missing_shape} piece shape${counts.missing_shape > 1 ? 's' : ''}</div>
+          <div class="font-bold text-[var(--primary-ink)]">Missing ${counts.missing_shape} piece shape${counts.missing_shape > 1 ? 's' : ''}</div>
           <div class="text-[var(--muted-foreground)]">Fetch missing shapes from the public LDraw library or import <b>complete.zip</b>.</div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <button id="errFetchLibQuick" class="px-3 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Fetch Online</button>
-          <button id="errImportLibQuick" class="px-3 py-1.5 rounded-md border border-[var(--primary-border)] text-[var(--primary)] bg-[var(--card)] font-semibold">Import .zip</button>
+          <button id="errImportLibQuick" class="px-3 py-1.5 rounded-md border border-[var(--primary-border)] text-[var(--primary-ink)] bg-[var(--card)] font-semibold">Import .zip</button>
         </div>
       </div>`;
   }
@@ -3264,7 +3264,7 @@ function renderErrorsModal() {
           <p class="text-xs text-[var(--muted-foreground)] leading-relaxed break-words">${detailHtml}</p>
           ${extraStepListHtml}
         </div>
-        ${d.stepId ? `<button data-jump-step="${escHtml(d.stepId)}" class="jump-step-btn shrink-0 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] font-semibold hover:border-[var(--primary)] hover:text-[var(--primary)]">Step ${d.stepNum}${d.stepAbsNum && d.stepAbsNum !== d.stepNum ? ` · #${d.stepAbsNum}` : ''} →</button>` : ''}
+        ${d.stepId ? `<button data-jump-step="${escHtml(d.stepId)}" class="jump-step-btn shrink-0 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] font-semibold hover:border-[var(--primary)] hover:text-[var(--primary-ink)]">Step ${d.stepNum}${d.stepAbsNum && d.stepAbsNum !== d.stepNum ? ` · #${d.stepAbsNum}` : ''} →</button>` : ''}
       </div>`;
   }).join('');
 

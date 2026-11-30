@@ -27,28 +27,32 @@
     />
   </head>
   <body class="bg-[var(--background)] text-[var(--foreground)] antialiased">
+  <a id="skipToMainLink" href="#workspaceArea" class="skip-link no-print">Skip to workspace</a>
   <!-- Full-Screen App Shell -->
   <div id="appShell" class="relative w-full h-full overflow-hidden flex">
+    <!-- Screen Reader Live Regions -->
+    <div id="a11yLivePolite" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div id="a11yLiveAssertive" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
     <!-- Hidden File Inputs -->
-    <input id="fileInput" type="file" class="hidden" />
-    <input id="reimportInput" type="file" class="hidden" />
-    <input id="libImportInput" type="file" multiple class="hidden" />
-    <input id="projectLoadInput" type="file" accept=".biw" class="hidden" />
-    <input id="insertImageInput" type="file" accept="image/*" class="hidden" />
-    <input id="coverImageInput" type="file" accept="image/*" class="hidden" />
-    <input id="themeImportInput" type="file" accept=".biwtheme" class="hidden" />
-    <input id="customFontUploadInput" type="file" accept=".ttf,.otf,.woff2,.woff" multiple class="hidden" />
+    <input id="fileInput" type="file" class="hidden" aria-hidden="true" tabindex="-1" />
+    <input id="reimportInput" type="file" class="hidden" aria-hidden="true" tabindex="-1" />
+    <input id="libImportInput" type="file" multiple class="hidden" aria-hidden="true" tabindex="-1" />
+    <input id="projectLoadInput" type="file" accept=".biw" class="hidden" aria-hidden="true" tabindex="-1" />
+    <input id="insertImageInput" type="file" accept="image/*" class="hidden" aria-hidden="true" tabindex="-1" />
+    <input id="coverImageInput" type="file" accept="image/*" class="hidden" aria-hidden="true" tabindex="-1" />
+    <input id="themeImportInput" type="file" accept=".biwtheme" class="hidden" aria-hidden="true" tabindex="-1" />
+    <input id="customFontUploadInput" type="file" accept=".ttf,.otf,.woff2,.woff" multiple class="hidden" aria-hidden="true" tabindex="-1" />
 
     <!-- ================================================================ -->
     <!-- MOBILE / TABLET OVERLAY BACKDROP (hidden on desktop docked mode) -->
     <!-- ================================================================ -->
-    <div id="menuBackdrop" class="no-print hidden fixed inset-0 z-[46] bg-black/45"></div>
+    <div id="menuBackdrop" class="no-print hidden fixed inset-0 z-[46] bg-black/45" aria-hidden="true"></div>
 
     <!-- ================================================================ -->
     <!-- TOP-LEFT FLOATING HEADER: Menu Button + Borderless Site Title    -->
     <!-- ================================================================ -->
-    <div id="menuHeaderBar" data-has-model="false" data-overlay="false" class="no-print fixed top-3 left-3 z-40 flex items-center gap-2.5 pointer-events-none">
+    <header id="menuHeaderBar" data-has-model="false" data-overlay="false" class="no-print fixed top-3 left-3 z-40 flex items-center gap-2.5 pointer-events-none">
       <button id="btnOpenMenu" type="button" title="Open menu" aria-label="Open menu" aria-expanded="false" aria-haspopup="true" aria-controls="menuDrawerPanel" class="studio-pill relative z-[48] h-10 w-10 rounded-full flex items-center justify-center text-[var(--foreground)] hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer pointer-events-auto">
         <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
           <line x1="4" x2="20" y1="7" y2="7"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="17" y2="17"/>
@@ -69,7 +73,7 @@
         <span id="desktopModelSep" class="hidden w-px h-4 bg-[var(--border-strong)] shrink-0" aria-hidden="true"></span>
         <span id="desktopModelName" class="hidden text-xs font-semibold text-[var(--muted-foreground)] truncate min-w-0"></span>
       </div>
-    </div>
+    </header>
 
     <!-- ================================================================ -->
     <!-- ANCHORED MAIN MENU POPOVER DIALOG (Docked by default on desktop) -->
@@ -95,7 +99,7 @@
             </div>
             <div class="pt-2 border-t border-[var(--border)]">
               <button id="menuCloseModelBtn" type="button" class="hidden w-full py-2 px-3 rounded-md border border-[var(--border-strong)] bg-[var(--card)] hover:border-[var(--danger)] hover:text-[var(--danger)] hover:bg-[var(--danger-soft)] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
-                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                 <span>Close Model</span>
               </button>
             </div>
@@ -113,7 +117,7 @@
             </button>
             <button id="menuErrorsBtn" type="button" class="hidden w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
               <span class="flex items-center gap-2 min-w-0">
-                <svg id="menuErrorsIcon" class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+                <svg id="menuErrorsIcon" class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
                 <span>Model Issues</span>
               </span>
               <span id="menuErrorCountBadge" class="px-2 py-0.5 rounded font-mono text-xs font-semibold bg-[var(--danger)] text-white">0</span>
@@ -124,7 +128,7 @@
           <div id="menuAutoGenSection" class="hidden flex flex-col gap-2 pt-3.5 border-t border-[var(--border)]">
             <button id="menuStepGenBtn" type="button" class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
               <span class="flex items-center gap-2 min-w-0">
-                <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" x2="21" y1="6" y2="6"/><line x1="10" x2="21" y1="12" y2="12"/><line x1="10" x2="21" y1="18" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>
+                <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" x2="21" y1="6" y2="6"/><line x1="10" x2="21" y1="12" y2="12"/><line x1="10" x2="21" y1="18" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>
                 <span>Step Generation</span>
               </span>
               <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
@@ -135,7 +139,7 @@
           <div id="menuPagePrintSection" class="hidden flex flex-col gap-2 pt-3.5 border-t border-[var(--border)]">
             <button id="menuPageSetupBtn" type="button" class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
               <span class="flex items-center gap-2 min-w-0">
-                <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" x2="16" y1="8" y2="8"/><line x1="8" x2="16" y1="12" y2="12"/><line x1="8" x2="12" y1="16" y2="16"/></svg>
+                <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" x2="16" y1="8" y2="8"/><line x1="8" x2="16" y1="12" y2="12"/><line x1="8" x2="12" y1="16" y2="16"/></svg>
                 <span>Page Setup</span>
                 <span id="menuPageSetupWarnDot" class="hidden w-2 h-2 rounded-full bg-[var(--warning)] shrink-0" title="Some steps need a larger page size"></span>
               </span>
@@ -143,7 +147,7 @@
             </button>
             <button id="menuStyleBtn" type="button" title="Style & Themes" aria-label="Style and themes" aria-haspopup="true" aria-expanded="false" class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
               <span class="flex items-center gap-2 min-w-0">
-                <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".6" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".6" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+                <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".6" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".6" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
                 <span>Style</span>
               </span>
               <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
@@ -154,7 +158,7 @@
           <div id="menuSettingsSection" class="flex flex-col gap-2 transition-all">
             <button id="menuSettingsBtn" type="button" class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
               <span class="flex items-center gap-2 min-w-0">
-                <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <circle cx="12" cy="12" r="3"/>
                   <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
                 </svg>
@@ -191,17 +195,17 @@
     <!-- ================================================================ -->
     <!-- FLOATING TOP-RIGHT PILLS: Loaded-Model Actions                   -->
     <!-- ================================================================ -->
-    <div id="topRightPills" class="no-print hidden fixed top-3 right-3 z-40 flex items-center gap-1.5 shrink-0">
+    <div id="topRightPills" role="toolbar" aria-label="Manual actions" class="no-print hidden fixed top-3 right-3 z-40 flex items-center gap-1.5 shrink-0">
       <div class="studio-pill h-10 rounded-full px-1 inline-flex items-center gap-0.5">
         <button id="btnUndo" type="button" title="Undo" aria-label="Undo" class="h-8 w-8 rounded-full flex items-center justify-center hover:bg-[var(--surface-hover)] disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-default">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
         </button>
         <button id="btnRedo" type="button" title="Redo" aria-label="Redo" class="h-8 w-8 rounded-full flex items-center justify-center hover:bg-[var(--surface-hover)] disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-default">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/></svg>
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/></svg>
         </button>
       </div>
       <button id="btnStylePop" type="button" title="Style & Themes" aria-label="Style and themes" aria-haspopup="true" aria-expanded="false" class="studio-pill h-10 w-10 sm:w-auto sm:px-3.5 rounded-full hover:bg-[var(--surface-hover)] flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer">
-        <svg class="w-4 h-4 shrink-0 transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".6" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".6" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+        <svg class="w-4 h-4 shrink-0 transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".6" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".6" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
         <span class="hidden sm:inline">Style</span>
       </button>
       <button id="btnHeaderExport" type="button" title="Print or export" aria-label="Export and print" aria-haspopup="true" aria-expanded="false" class="studio-pill h-10 w-10 sm:w-auto sm:px-3.5 rounded-full hover:bg-[var(--surface-hover)] flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer">
@@ -296,7 +300,7 @@
           <div class="w-full min-w-0 space-y-1.5">
             <h2 id="startupLoadingTitle" class="text-base font-bold tracking-tight text-[var(--foreground)] truncate">Loading Last Model</h2>
             <div class="flex items-center justify-center gap-2 text-xs font-medium text-[var(--muted-foreground)]">
-              <svg class="w-3.5 h-3.5 animate-spin text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+              <svg class="w-3.5 h-3.5 animate-spin text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
                 <circle cx="12" cy="12" r="9" class="opacity-25"></circle>
                 <path d="M21 12a9 9 0 0 0-9-9" stroke-linecap="round"></path>
               </svg>
@@ -349,7 +353,7 @@
       <!-- ================================================================ -->
       <!-- FULL-SCREEN ZOOMABLE LIVE PAGE STAGE                             -->
       <!-- ================================================================ -->
-      <main id="stageViewport" class="stage-viewport proofing-stage hidden flex-1 min-h-0 relative w-full h-full overflow-hidden flex items-center justify-center pt-16 pb-20 px-3">
+      <main id="stageViewport" tabindex="-1" aria-label="Manual page workspace" class="stage-viewport proofing-stage hidden flex-1 min-h-0 relative w-full h-full overflow-hidden flex items-center justify-center pt-16 pb-20 px-3">
         <div id="stageContainer" class="relative z-10 w-0 h-0 overflow-visible origin-center will-change-transform flex items-center justify-center">
           <div id="pageFrame" class="shrink-0 studio-page-frame overflow-hidden relative transition-colors"></div>
         </div>
@@ -363,20 +367,20 @@
       <!-- ================================================================ -->
       <!-- FLOATING BOTTOM DOCK: Page Navigation & Desktop Zoom Pill        -->
       <!-- ================================================================ -->
-      <div id="bottomDock" class="no-print hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-2 max-w-[calc(100%-24px)]">
+      <div id="bottomDock" role="region" aria-label="Manual navigation" class="no-print hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-2 max-w-[calc(100%-24px)]">
         <!-- Page & Desktop Zoom Pill -->
-        <div class="studio-pill w-[min(calc(100vw-24px),420px)] md:w-[min(calc(100vw-24px),492px)] max-w-full min-w-0 px-1.5 py-1 rounded-full flex items-center gap-1 text-xs font-semibold">
+        <nav aria-label="Page navigation" class="studio-pill w-[min(calc(100vw-24px),420px)] md:w-[min(calc(100vw-24px),492px)] max-w-full min-w-0 px-1.5 py-1 rounded-full flex items-center gap-1 text-xs font-semibold">
           <button id="firstPage" type="button" title="First Page" aria-label="First Page" class="h-8 w-8 rounded-full enabled:hover:bg-[var(--surface-hover)] text-[var(--foreground)] flex items-center justify-center disabled:opacity-35 transition-colors shrink-0 cursor-pointer disabled:cursor-default">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 18-6-6 6-6"/><path d="M7 6v12"/></svg>
           </button>
           <button id="prevPage" type="button" title="Previous Page" aria-label="Previous Page" class="h-8 w-8 rounded-full bg-[var(--primary)] enabled:hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] flex items-center justify-center disabled:opacity-35 transition-colors shrink-0 cursor-pointer disabled:cursor-default">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
           </button>
-          <button id="btnPageOverview" type="button" class="h-8 px-2 rounded-full hover:bg-[var(--surface-hover)] flex items-center justify-center min-w-0 flex-1 overflow-hidden transition-colors cursor-pointer touch-pan-y select-none">
+          <button id="btnPageOverview" type="button" aria-haspopup="dialog" class="h-8 px-2 rounded-full hover:bg-[var(--surface-hover)] flex items-center justify-center min-w-0 flex-1 overflow-hidden transition-colors cursor-pointer touch-pan-y select-none">
             <span id="pageOverviewSwipeTrack" class="flex items-center justify-center gap-1.5 min-w-0 max-w-full">
               <span id="pageLabelText" class="truncate min-w-0 font-semibold">Page 1</span>
               <span id="pageCountText" class="shrink-0 font-mono text-xs text-[var(--muted-foreground)] whitespace-nowrap"></span>
-              <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+              <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </span>
           </button>
           <button id="nextPage" type="button" title="Next Page" aria-label="Next Page" class="h-8 w-8 rounded-full bg-[var(--primary)] enabled:hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] flex items-center justify-center disabled:opacity-35 transition-colors shrink-0 cursor-pointer disabled:cursor-default">
@@ -389,14 +393,14 @@
           <div id="zoomControlsBar" class="hidden md:inline-flex items-center gap-1 shrink-0">
             <div class="w-px h-5 bg-[var(--border)] mx-0.5 shrink-0" aria-hidden="true"></div>
             <button id="btnZoomOut" type="button" title="Zoom Page View Out" aria-label="Zoom Page View Out" class="h-8 w-8 rounded-full flex items-center justify-center hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" x2="19" y1="12" y2="12"/></svg>
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="5" x2="19" y1="12" y2="12"/></svg>
             </button>
-            <button id="btnZoomFit" type="button" title="Reset Page View Zoom" class="h-8 w-12 rounded-full font-mono text-xs font-semibold flex items-center justify-center hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer">100%</button>
+            <button id="btnZoomFit" type="button" title="Reset Page View Zoom" aria-label="Reset Page View Zoom, 100%" class="h-8 w-12 rounded-full font-mono text-xs font-semibold flex items-center justify-center hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer">100%</button>
             <button id="btnZoomIn" type="button" title="Zoom Page View In" aria-label="Zoom Page View In" class="h-8 w-8 rounded-full flex items-center justify-center hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>
             </button>
           </div>
-        </div>
+        </nav>
       </div>
 
       <!-- ================================================================ -->
@@ -432,7 +436,7 @@
             <button id="btnStyleBack" type="button" title="Back" aria-label="Back" class="hidden w-8 h-8 -ml-1 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] shrink-0 transition-colors cursor-pointer">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
             </button>
-            <svg id="styleHeaderIcon" class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+            <svg id="styleHeaderIcon" class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
             <div class="min-w-0 flex-1">
               <h2 id="styleHeaderTitle" class="text-sm font-bold tracking-tight text-[var(--foreground)] truncate">Styles</h2>
               <input id="themeNameInput" type="text" maxlength="40" aria-label="Theme Name" placeholder="Theme name" class="hidden w-full min-w-0 px-1.5 py-0.5 -ml-1.5 rounded-md border border-transparent hover:border-[var(--border)] focus:border-[var(--primary)] focus:bg-[var(--card)] bg-transparent text-sm font-bold tracking-tight text-[var(--foreground)] outline-none transition-colors truncate" />
@@ -440,17 +444,17 @@
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <div id="styleSelectorHeaderActions" class="flex items-center gap-1.5 shrink-0">
-              <button id="btnNewCustomTheme" type="button" title="New theme from current" aria-label="New theme" class="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:text-[var(--primary)] text-[11px] font-semibold transition-colors cursor-pointer">
+              <button id="btnNewCustomTheme" type="button" title="New theme from current" aria-label="New theme" class="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:text-[var(--primary-ink)] text-[11px] font-semibold transition-colors cursor-pointer">
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>
                 <span class="hidden sm:inline">New</span>
               </button>
-              <button id="btnImportTheme" type="button" title="Import theme file (.biwtheme)" aria-label="Import theme" class="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:text-[var(--primary)] text-[11px] font-semibold transition-colors cursor-pointer">
+              <button id="btnImportTheme" type="button" title="Import theme file (.biwtheme)" aria-label="Import theme" class="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:text-[var(--primary-ink)] text-[11px] font-semibold transition-colors cursor-pointer">
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
                 <span class="hidden sm:inline">Import</span>
               </button>
             </div>
             <div id="styleEditorHeaderActions" class="hidden items-center gap-1.5 shrink-0">
-              <button id="btnExportTheme" type="button" title="Export this theme (.biwtheme)" aria-label="Export theme" class="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:text-[var(--primary)] text-[11px] font-semibold transition-colors cursor-pointer">
+              <button id="btnExportTheme" type="button" title="Export this theme (.biwtheme)" aria-label="Export theme" class="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:text-[var(--primary-ink)] text-[11px] font-semibold transition-colors cursor-pointer">
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
                 <span class="hidden sm:inline">Export</span>
               </button>
@@ -460,7 +464,7 @@
               </button>
             </div>
             <button id="btnCloseStyleWizard" type="button" aria-label="Close" class="hidden w-8 h-8 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] shrink-0 transition-colors cursor-pointer">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
             </button>
           </div>
         </div>
@@ -667,7 +671,7 @@
                 <div id="themeFontList" class="max-h-60 overflow-y-auto overscroll-contain space-y-1 pr-0.5" role="listbox" aria-label="Available fonts"></div>
               </div>
 
-              <button id="btnUploadCustomFont" type="button" title="Import your own .ttf, .otf, .woff2, or .woff font" class="w-full py-1.5 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)] hover:text-[var(--primary)] text-xs font-semibold text-[var(--foreground)] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+              <button id="btnUploadCustomFont" type="button" title="Import your own .ttf, .otf, .woff2, or .woff font" class="w-full py-1.5 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)] hover:text-[var(--primary-ink)] text-xs font-semibold text-[var(--foreground)] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
                 <span>Import Font</span>
               </button>
@@ -889,14 +893,14 @@
                 </button>
               </div>
             </div>
-            <label id="togglePageTitleLabel" class="flex items-center justify-between gap-2 cursor-pointer">
+            <div id="togglePageTitleLabel" class="flex items-center justify-between gap-2">
               <span class="font-medium inline-flex items-center gap-2 min-w-0">
                 <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h8"/><path d="M4 18V6"/><path d="M12 18V6"/><path d="M17 12h3"/><path d="M17 18h3"/><path d="M17 6h3"/></svg>
-                <span class="truncate">Model Title on Every Page</span>
-                <button id="pageTitleWordlessNote" type="button" title="Jump to Wordless Instructions setting" class="hidden text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--surface-sunken)] text-[var(--primary)] hover:bg-[var(--primary-soft)] hover:underline underline-offset-2 shrink-0 cursor-pointer">Wordless</button>
+                <label for="togglePageTitle" class="truncate cursor-pointer">Model Title on Every Page</label>
+                <button id="pageTitleWordlessNote" type="button" title="Jump to Wordless Instructions setting" class="hidden text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--surface-sunken)] text-[var(--primary-ink)] hover:bg-[var(--primary-soft)] hover:underline underline-offset-2 shrink-0 cursor-pointer">Wordless</button>
               </span>
               <input id="togglePageTitle" type="checkbox" checked class="w-4 h-4 accent-[var(--primary)] cursor-pointer shrink-0" />
-            </label>
+            </div>
             <div class="space-y-1.5 pt-1">
               <div class="font-medium">Build Progress Bar</div>
               <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="Build progress bar">
@@ -926,9 +930,9 @@
             <svg class="style-section-chevron w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </summary>
           <div class="pt-2">
-            <button id="btnStyleOpenBomSetup" type="button" class="w-full py-2 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)] hover:text-[var(--primary)] font-semibold text-xs inline-flex items-center justify-between gap-2 transition-colors cursor-pointer">
+            <button id="btnStyleOpenBomSetup" type="button" class="w-full py-2 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)] hover:text-[var(--primary-ink)] font-semibold text-xs inline-flex items-center justify-between gap-2 transition-colors cursor-pointer">
               <span class="flex items-center gap-2 min-w-0">
-                <svg class="w-3.5 h-3.5 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                <svg class="w-3.5 h-3.5 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
                 <span class="truncate">Parts List Setup</span>
               </span>
               <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
@@ -974,12 +978,12 @@
           <div class="flex items-center gap-1 shrink-0">
             <button id="btnOverviewRangeMode" type="button" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-semibold transition-colors cursor-pointer">Select</button>
             <button id="btnCloseOverview" type="button" aria-label="Close Pages and Steps" class="w-9 h-9 -mr-4 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] transition-colors cursor-pointer">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
             </button>
           </div>
         </div>
         <div id="overviewRangeBar" class="hidden px-5 py-3 border-b border-[var(--border)] bg-[var(--primary-soft)] flex items-center justify-between gap-2.5 text-xs shrink-0">
-          <span id="overviewRangeStatus" class="font-semibold text-[var(--primary)] truncate">Click steps to select · Shift+click or hold &amp; drag for ranges</span>
+          <span id="overviewRangeStatus" class="font-semibold text-[var(--primary-ink)] truncate">Click steps to select · Shift+click or hold &amp; drag for ranges</span>
           <div class="flex items-center gap-2 shrink-0">
             <button id="btnOverviewRangeClear" type="button" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] font-semibold cursor-pointer">Reset</button>
             <button id="btnOverviewRangeCreate" type="button" disabled class="px-3 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold disabled:opacity-40 cursor-pointer">Style / Layout Group…</button>
@@ -987,10 +991,10 @@
         </div>
         <div class="relative flex-auto min-h-0 flex flex-col overflow-hidden">
           <div id="overviewList" class="flex-auto min-h-0 overflow-y-auto overscroll-contain p-4 space-y-2.5 text-xs"></div>
-          <button id="btnOverviewJumpTop" type="button" title="Jump to top" aria-label="Jump to top" class="hidden absolute top-2.5 left-1/2 -translate-x-1/2 z-10 studio-pill h-9 w-9 rounded-full flex items-center justify-center text-[var(--primary)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer">
+          <button id="btnOverviewJumpTop" type="button" title="Jump to top" aria-label="Jump to top" class="hidden absolute top-2.5 left-1/2 -translate-x-1/2 z-10 studio-pill h-9 w-9 rounded-full flex items-center justify-center text-[var(--primary-ink)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14"/><path d="m6 13 6-6 6 6"/><path d="M12 7v13"/></svg>
           </button>
-          <button id="btnOverviewJumpBottom" type="button" title="Jump to bottom" aria-label="Jump to bottom" class="hidden absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 studio-pill h-9 w-9 rounded-full flex items-center justify-center text-[var(--primary)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer">
+          <button id="btnOverviewJumpBottom" type="button" title="Jump to bottom" aria-label="Jump to bottom" class="hidden absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 studio-pill h-9 w-9 rounded-full flex items-center justify-center text-[var(--primary-ink)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20h14"/><path d="m6 11 6 6 6-6"/><path d="M12 4v13"/></svg>
           </button>
         </div>
@@ -1003,8 +1007,8 @@
     <div id="importFetchOverlay" role="dialog" aria-modal="true" aria-label="Fetching missing parts" class="no-print hidden fixed inset-0 z-[55] bg-black/50 flex items-center justify-center p-4">
       <div class="w-full max-w-sm rounded-xl studio-sheet p-5 space-y-4 text-xs">
         <div class="flex items-start gap-3">
-          <div class="w-10 h-10 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
-            <svg class="w-5 h-5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <div class="w-10 h-10 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-ink)] flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
               <circle cx="12" cy="12" r="9" class="opacity-25"></circle>
               <path d="M21 12a9 9 0 0 0-9-9" stroke-linecap="round"></path>
             </svg>
@@ -1037,14 +1041,14 @@
     <div id="operationLoadingOverlay" role="status" aria-live="polite" aria-busy="true" class="no-print hidden fixed inset-0 z-[56] bg-black/50 flex items-center justify-center p-4">
       <div class="w-full max-w-sm rounded-xl studio-sheet p-5 space-y-4 text-xs">
         <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+          <div class="w-9 h-9 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-ink)] flex items-center justify-center shrink-0">
             <svg class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
               <circle cx="12" cy="12" r="9" class="opacity-25"></circle>
               <path d="M21 12a9 9 0 0 0-9-9" stroke-linecap="round"></path>
             </svg>
           </div>
           <div class="min-w-0 flex-1">
-            <h3 id="opLoadTitle" class="text-sm font-bold text-[var(--foreground)] truncate">Loading…</h3>
+            <h2 id="opLoadTitle" class="text-sm font-bold text-[var(--foreground)] truncate">Loading…</h2>
             <p id="opLoadStatus" class="text-xs text-[var(--muted-foreground)] mt-0.5 truncate">Please wait…</p>
           </div>
           <span id="opLoadPct" class="font-mono text-xs font-semibold text-[var(--muted-foreground)] shrink-0">0%</span>
@@ -1064,20 +1068,20 @@
         <div class="px-5 py-4 border-b border-[var(--border)] bg-[var(--chrome)] flex items-start justify-between gap-3 shrink-0">
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <h3 id="mpTitle" class="text-base font-bold tracking-tight truncate">Missing Parts Found</h3>
+              <h2 id="mpTitle" class="text-base font-bold tracking-tight truncate">Missing Parts Found</h2>
               <span id="mpCountBadge" class="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-[var(--warning-soft)] text-[var(--warning)] shrink-0"></span>
             </div>
             <p id="mpSummary" class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed"></p>
           </div>
           <button id="mpBtnCloseX" type="button" aria-label="Cancel import" class="w-9 h-9 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] shrink-0 transition-colors cursor-pointer">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
 
         <!-- Body -->
         <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-4">
           <div class="p-3.5 rounded-lg bg-[var(--surface-sunken)] text-xs leading-relaxed text-[var(--foreground)]">
-            <strong class="font-semibold text-[var(--primary)]">Recommended before step generation:</strong>
+            <strong class="font-semibold text-[var(--primary-ink)]">Recommended before step generation:</strong>
             Fetching missing 3D shapes and printed decals first keeps the 3D preview, subdivision splits, and step instructions accurate. Downloaded parts stay cached locally.
           </div>
 
@@ -1089,7 +1093,7 @@
           <div id="mpProgressWrap" class="hidden p-3.5 rounded-lg bg-[var(--primary-soft)] space-y-2">
             <div class="flex items-center justify-between gap-2 text-xs font-semibold">
               <span id="mpProgressLabel" class="truncate">Fetching missing parts from public LDraw library…</span>
-              <span id="mpProgressPct" class="shrink-0 font-mono text-[var(--primary)]">0%</span>
+              <span id="mpProgressPct" class="shrink-0 font-mono text-[var(--primary-ink)]">0%</span>
             </div>
             <div class="w-full h-2 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
               <div id="mpProgressBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" class="h-full bg-[var(--primary)] transition-all duration-100" style="width:0%"></div>
@@ -1121,12 +1125,12 @@
         <!-- Header -->
         <div class="px-5 py-4 border-b border-[var(--border)] bg-[var(--chrome)] flex items-start justify-between gap-3 shrink-0">
           <div class="min-w-0">
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--primary)]">Import Wizard</div>
-            <h3 id="impWizTitle" class="text-base font-bold tracking-tight truncate mt-0.5">Import Model</h3>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--primary-ink)]">Import Wizard</div>
+            <h2 id="impWizTitle" class="text-base font-bold tracking-tight truncate mt-0.5">Import Model</h2>
             <p id="impWizSummary" class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed"></p>
           </div>
           <button id="impWizBtnCloseX" type="button" aria-label="Close Import Wizard" class="w-9 h-9 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] shrink-0 transition-colors cursor-pointer">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
 
@@ -1160,12 +1164,12 @@
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
             </button>
             <div class="min-w-0">
-              <h3 id="impTitle" class="text-base font-bold tracking-tight truncate">Step Generation</h3>
+              <h2 id="impTitle" class="text-base font-bold tracking-tight truncate">Step Generation</h2>
               <p id="impSummary" class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed"></p>
             </div>
           </div>
           <button id="impBtnCloseX" type="button" aria-label="Close" class="w-9 h-9 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] shrink-0 transition-colors cursor-pointer">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
 
@@ -1284,7 +1288,7 @@
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
             </button>
             <div class="min-w-0">
-              <h3 id="expModalTitle" class="text-sm font-bold tracking-tight">Export &amp; Print</h3>
+              <h2 id="expModalTitle" class="text-sm font-bold tracking-tight">Export &amp; Print</h2>
               <p id="expFormatSummary" class="font-mono text-xs text-[var(--muted-foreground)] mt-0.5"></p>
             </div>
           </div>
@@ -1371,7 +1375,7 @@
     <div id="interactiveHtmlPreviewModal" role="dialog" aria-modal="true" aria-label="Interactive 3D Viewer preview" class="no-print hidden fixed inset-0 z-[60] bg-[var(--background)] flex flex-col">
       <div class="px-3 sm:px-4 py-2 border-b border-[var(--border)] bg-[var(--chrome)] flex items-center justify-between gap-2 shrink-0" style="padding-top: max(0.5rem, env(safe-area-inset-top));">
         <div class="flex items-center gap-2 min-w-0">
-          <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="M3 7.5V16.5L12 21l9-4.5V7.5"/><path d="M12 12v9"/></svg>
+          <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="M3 7.5V16.5L12 21l9-4.5V7.5"/><path d="M12 12v9"/></svg>
           <span class="text-xs sm:text-sm font-bold tracking-tight truncate">3D Viewer Preview</span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
@@ -1403,7 +1407,7 @@
             </div>
           </div>
           <button id="btnClosePageSetup" type="button" aria-label="Close Page Setup" class="w-9 h-9 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] shrink-0 transition-colors cursor-pointer">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
 
@@ -1466,7 +1470,7 @@
             <div class="grid grid-cols-2 gap-2.5">
               <button data-orient="landscape" type="button" class="orient-btn py-2.5 px-3 rounded-lg border font-semibold flex items-center justify-center gap-2.5 cursor-pointer">
                 <span class="inline-flex items-center justify-center w-8 h-6 shrink-0" aria-hidden="true">
-                  <svg class="w-7 h-5" viewBox="0 0 28 20" fill="none">
+                  <svg class="w-7 h-5" viewBox="0 0 28 20" fill="none" aria-hidden="true">
                     <rect x="1.5" y="1.5" width="25" height="17" rx="2" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity="0.1"/>
                     <line x1="5" y1="6.5" x2="14" y2="6.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
                     <line x1="5" y1="10.5" x2="22" y2="10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.4"/>
@@ -1476,7 +1480,7 @@
               </button>
               <button data-orient="portrait" type="button" class="orient-btn py-2.5 px-3 rounded-lg border font-semibold flex items-center justify-center gap-2.5 cursor-pointer">
                 <span class="inline-flex items-center justify-center w-8 h-6 shrink-0" aria-hidden="true">
-                  <svg class="w-5 h-6" viewBox="0 0 20 26" fill="none">
+                  <svg class="w-5 h-6" viewBox="0 0 20 26" fill="none" aria-hidden="true">
                     <rect x="1.5" y="1.5" width="17" height="23" rx="2" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity="0.1"/>
                     <line x1="5" y1="7" x2="13" y2="7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
                     <line x1="5" y1="11.5" x2="15" y2="11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.4"/>
@@ -1496,7 +1500,7 @@
                 <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Default Page Grid</div>
                 <span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--info-soft)] text-[var(--info)] border border-[var(--info)]/30 whitespace-nowrap">All Step Pages</span>
               </div>
-              <span id="layoutSummaryChip" class="font-mono text-xs font-semibold text-[var(--primary)]">Auto</span>
+              <span id="layoutSummaryChip" class="font-mono text-xs font-semibold text-[var(--primary-ink)]">Auto</span>
             </div>
 
             <!-- Live Page Grid Preview -->
@@ -1602,15 +1606,15 @@
                 </div>
                 <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Apply custom grids, mixed layouts, or styles to specific step ranges</p>
               </div>
-              <button id="btnNewLayoutGroup" type="button" class="px-3 py-1.5 rounded-md bg-[var(--primary-soft)] border border-[var(--primary-border)] text-[var(--primary)] font-semibold text-xs shrink-0 cursor-pointer">+ New Group</button>
+              <button id="btnNewLayoutGroup" type="button" class="px-3 py-1.5 rounded-md bg-[var(--primary-soft)] border border-[var(--primary-border)] text-[var(--primary-ink)] font-semibold text-xs shrink-0 cursor-pointer">+ New Group</button>
             </div>
             <div id="layoutGroupsList" class="space-y-2"></div>
 
             <!-- Inline Group Editor -->
             <div id="layoutGroupEditor" class="hidden p-4 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] space-y-3">
               <div class="flex items-center justify-between gap-2">
-                <span id="grpEditorTitle" class="font-bold text-xs text-[var(--primary)]">New Step Group</span>
-                <button id="btnGrpUseCurrentPage" type="button" class="text-xs font-semibold text-[var(--primary)] underline cursor-pointer">Use current page steps</button>
+                <span id="grpEditorTitle" class="font-bold text-xs text-[var(--primary-ink)]">New Step Group</span>
+                <button id="btnGrpUseCurrentPage" type="button" class="text-xs font-semibold text-[var(--primary-ink)] underline cursor-pointer">Use current page steps</button>
               </div>
               <div class="flex items-center justify-center p-2.5 rounded-md border border-[var(--border)] bg-[var(--card)]/70">
                 <div id="grpGridPreview" class="flex items-center justify-center" aria-label="Group grid preview"></div>
@@ -1797,13 +1801,13 @@
                 </button>
               </div>
             </div>
-            <label id="togglePageTitleSetupLabel" class="flex items-center justify-between py-1 cursor-pointer">
+            <div id="togglePageTitleSetupLabel" class="flex items-center justify-between py-1">
               <span class="font-medium inline-flex items-center gap-1.5 min-w-0">
-                <span class="truncate">Model Title on Every Page</span>
-                <button id="pageTitleSetupWordlessNote" type="button" title="Jump to Wordless Instructions setting" class="hidden text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--surface-sunken)] text-[var(--primary)] hover:bg-[var(--primary-soft)] hover:underline underline-offset-2 shrink-0 cursor-pointer">Wordless</button>
+                <label for="togglePageTitleSetup" class="truncate cursor-pointer">Model Title on Every Page</label>
+                <button id="pageTitleSetupWordlessNote" type="button" title="Jump to Wordless Instructions setting" class="hidden text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--surface-sunken)] text-[var(--primary-ink)] hover:bg-[var(--primary-soft)] hover:underline underline-offset-2 shrink-0 cursor-pointer">Wordless</button>
               </span>
               <input id="togglePageTitleSetup" type="checkbox" checked class="w-4 h-4 accent-[var(--primary)] cursor-pointer" />
-            </label>
+            </div>
             <div id="progressBarSpanSetupGroup" class="space-y-2 pt-1">
               <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Build Progress Bar</div>
               <div class="grid grid-cols-3 gap-2" role="group" aria-label="Build progress bar">
@@ -1834,7 +1838,7 @@
             <div class="flex items-center justify-between gap-2 min-h-[30px]">
               <label for="toggleShowCover" class="font-medium cursor-pointer flex-1 min-w-0 py-1">Cover</label>
               <div class="flex items-center gap-2.5 shrink-0">
-                <button id="btnOpenCoverSettings" type="button" title="Open Cover page settings" aria-label="Open Cover page settings" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)] hover:text-[var(--primary)] text-[11px] font-semibold transition-colors cursor-pointer">
+                <button id="btnOpenCoverSettings" type="button" title="Open Cover page settings" aria-label="Open Cover page settings" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)] hover:text-[var(--primary-ink)] text-[11px] font-semibold transition-colors cursor-pointer">
                   <span>Settings</span>
                   <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                 </button>
@@ -1844,7 +1848,7 @@
             <div class="flex items-center justify-between gap-2 min-h-[30px]">
               <label for="toggleShowSpecSheet" class="font-medium cursor-pointer flex-1 min-w-0 py-1">Designer's Note</label>
               <div class="flex items-center gap-2.5 shrink-0">
-                <button id="btnOpenDesignerNoteSettings" type="button" title="Open Designer's Note page settings" aria-label="Open Designer's Note page settings" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)] hover:text-[var(--primary)] text-[11px] font-semibold transition-colors cursor-pointer">
+                <button id="btnOpenDesignerNoteSettings" type="button" title="Open Designer's Note page settings" aria-label="Open Designer's Note page settings" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)] hover:text-[var(--primary-ink)] text-[11px] font-semibold transition-colors cursor-pointer">
                   <span>Settings</span>
                   <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                 </button>
@@ -1872,7 +1876,7 @@
             <div class="flex items-center justify-between gap-2 min-h-[30px]">
               <label for="toggleShowComplete" class="font-medium cursor-pointer flex-1 min-w-0 py-1">Build Complete</label>
               <div class="flex items-center gap-2.5 shrink-0">
-                <button id="btnOpenCompleteSettings" type="button" title="Open Build Complete page settings" aria-label="Open Build Complete page settings" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)] hover:text-[var(--primary)] text-[11px] font-semibold transition-colors cursor-pointer">
+                <button id="btnOpenCompleteSettings" type="button" title="Open Build Complete page settings" aria-label="Open Build Complete page settings" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)] hover:text-[var(--primary-ink)] text-[11px] font-semibold transition-colors cursor-pointer">
                   <span>Settings</span>
                   <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                 </button>
@@ -1882,7 +1886,7 @@
             <div class="flex items-center justify-between gap-2 min-h-[30px]">
               <label for="toggleShowPartsList" class="font-medium cursor-pointer flex-1 min-w-0 py-1">Parts List</label>
               <div class="flex items-center gap-2.5 shrink-0">
-                <button id="btnOpenPartsListSettings" type="button" title="Open Parts List settings" aria-label="Open Parts List settings" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)] hover:text-[var(--primary)] text-[11px] font-semibold transition-colors cursor-pointer">
+                <button id="btnOpenPartsListSettings" type="button" title="Open Parts List settings" aria-label="Open Parts List settings" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)] hover:text-[var(--primary-ink)] text-[11px] font-semibold transition-colors cursor-pointer">
                   <span>Settings</span>
                   <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                 </button>
@@ -1892,7 +1896,7 @@
             <div class="flex items-center justify-between gap-2 min-h-[30px]">
               <label for="toggleShowBackCover" class="font-medium cursor-pointer flex-1 min-w-0 py-1">Back Cover</label>
               <div class="flex items-center gap-2.5 shrink-0">
-                <button id="btnOpenBackCoverSettings" type="button" title="Open Back Cover page settings" aria-label="Open Back Cover page settings" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)] hover:text-[var(--primary)] text-[11px] font-semibold transition-colors cursor-pointer">
+                <button id="btnOpenBackCoverSettings" type="button" title="Open Back Cover page settings" aria-label="Open Back Cover page settings" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)] hover:text-[var(--primary-ink)] text-[11px] font-semibold transition-colors cursor-pointer">
                   <span>Settings</span>
                   <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                 </button>
@@ -1922,7 +1926,7 @@
             <p id="bomSetupSubtitle" class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">Format, grid sizing, flow direction, columns, and sorting</p>
           </div>
           <button id="btnCloseBomSetup" type="button" aria-label="Close Parts List Setup" class="w-9 h-9 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] shrink-0 transition-colors cursor-pointer">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
 
@@ -1934,7 +1938,7 @@
               <span class="hidden sm:inline text-[var(--border-strong)] shrink-0" aria-hidden="true">·</span>
               <span id="bomPreviewCaption" class="hidden sm:inline font-mono text-[11px] text-[var(--muted-foreground)] truncate">Grid · Left → Right · Top → Bottom</span>
             </div>
-            <span id="bomLiveMetrics" class="font-mono text-[11px] font-semibold text-[var(--primary)] shrink-0">Auto</span>
+            <span id="bomLiveMetrics" class="font-mono text-[11px] font-semibold text-[var(--primary-ink)] shrink-0">Auto</span>
           </div>
           <div class="flex flex-row items-center justify-center gap-3 sm:gap-4">
             <div id="bomLayoutPreview" class="flex items-center justify-center shrink-0" aria-label="Parts list page preview"></div>
@@ -1952,7 +1956,7 @@
                 <span id="bomThemeBuiltInNote" class="hidden"> · Changes create a custom copy</span>
               </span>
             </span>
-            <span class="inline-flex items-center gap-1 shrink-0 text-[11px] font-semibold text-[var(--muted-foreground)] group-hover:text-[var(--primary)] transition-colors">
+            <span class="inline-flex items-center gap-1 shrink-0 text-[11px] font-semibold text-[var(--muted-foreground)] group-hover:text-[var(--primary-ink)] transition-colors">
               <span>Edit Theme</span>
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </span>
@@ -2034,7 +2038,7 @@
               <div id="bomAutoSizeWrap" class="p-3.5 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-semibold">Minimum Size per Part <span class="font-normal text-[var(--muted-foreground)]">(incl. labels)</span></span>
-                  <span id="bomMinCellReadout" class="font-mono font-bold text-[var(--primary)]">0.50 in · 12.7 mm</span>
+                  <span id="bomMinCellReadout" class="font-mono font-bold text-[var(--primary-ink)]">0.50 in · 12.7 mm</span>
                 </div>
                 <div class="grid grid-cols-4 gap-1.5">
                   <button data-bom-minsize="0.5" type="button" class="bom-minsize-btn py-2 px-1.5 rounded-md border font-semibold flex flex-col items-center gap-1 transition cursor-pointer">
@@ -2320,8 +2324,8 @@
             </div>
             <p id="bomFieldsHint" class="text-[11px] text-[var(--muted-foreground)] leading-snug">Shared across both formats: controls left-to-right columns in Table mode and the display order of image &amp; labels inside each Grid cell.</p>
             <div id="bomWordlessFieldsBanner" class="hidden flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] text-[11px]">
-              <span class="text-[var(--muted-foreground)] leading-snug"><button id="btnBomJumpWordless" type="button" title="Jump to Wordless Instructions setting" class="font-semibold text-[var(--primary)] hover:underline underline-offset-2 cursor-pointer">Wordless mode</button> hides <strong class="text-[var(--foreground)] font-semibold">Part Name</strong> &amp; <strong class="text-[var(--foreground)] font-semibold">Color</strong> text labels.</span>
-              <button id="btnBomEnableTextFields" type="button" class="shrink-0 px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:text-[var(--primary)] font-semibold transition-colors cursor-pointer">Show Text</button>
+              <span class="text-[var(--muted-foreground)] leading-snug"><button id="btnBomJumpWordless" type="button" title="Jump to Wordless Instructions setting" class="font-semibold text-[var(--primary-ink)] hover:underline underline-offset-2 cursor-pointer">Wordless mode</button> hides <strong class="text-[var(--foreground)] font-semibold">Part Name</strong> &amp; <strong class="text-[var(--foreground)] font-semibold">Color</strong> text labels.</span>
+              <button id="btnBomEnableTextFields" type="button" class="shrink-0 px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:text-[var(--primary-ink)] font-semibold transition-colors cursor-pointer">Show Text</button>
             </div>
             <div id="bomFieldsList" class="space-y-1.5" role="list" aria-label="Parts list columns and fields"></div>
             <label id="bomWrapPartNamesRow" class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] cursor-pointer">
@@ -2382,7 +2386,7 @@
             <p id="applyAngleSubtitle" class="text-xs text-[var(--muted-foreground)] mt-0.5 truncate">Select steps to share this 3D camera</p>
           </div>
           <button id="btnCloseApplyAngle" type="button" aria-label="Close Apply Camera to Steps" class="w-9 h-9 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
 
@@ -2390,12 +2394,12 @@
         <div class="px-5 py-4 border-b border-[var(--border)] bg-[var(--surface-sunken)] space-y-3 shrink-0">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div id="angleRangeFromToWrap" class="flex items-center gap-2">
-              <span class="px-2.5 py-1 rounded-md border border-[var(--primary)]/40 bg-[var(--card)] font-mono font-bold text-xs">From <span id="angleRangeStartLbl" class="text-[var(--primary)]">Step 1</span></span>
+              <span class="px-2.5 py-1 rounded-md border border-[var(--primary)]/40 bg-[var(--card)] font-mono font-bold text-xs">From <span id="angleRangeStartLbl" class="text-[var(--primary-ink)]">Step 1</span></span>
               <span class="text-[var(--muted-foreground)] font-bold">→</span>
-              <span class="px-2.5 py-1 rounded-md border border-[var(--primary)]/40 bg-[var(--card)] font-mono font-bold text-xs">To <span id="angleRangeEndLbl" class="text-[var(--primary)]">Step 1</span></span>
+              <span class="px-2.5 py-1 rounded-md border border-[var(--primary)]/40 bg-[var(--card)] font-mono font-bold text-xs">To <span id="angleRangeEndLbl" class="text-[var(--primary-ink)]">Step 1</span></span>
             </div>
-            <span id="angleRangeSummaryPill" class="hidden px-2.5 py-1 rounded-md border border-[var(--primary)]/40 bg-[var(--card)] font-mono font-bold text-xs text-[var(--primary)] truncate max-w-[72%]"></span>
-            <span id="angleRangeCountBadge" class="font-mono text-xs font-bold text-[var(--primary)]">1 step</span>
+            <span id="angleRangeSummaryPill" class="hidden px-2.5 py-1 rounded-md border border-[var(--primary)]/40 bg-[var(--card)] font-mono font-bold text-xs text-[var(--primary-ink)] truncate max-w-[72%]"></span>
+            <span id="angleRangeCountBadge" class="font-mono text-xs font-bold text-[var(--primary-ink)]">1 step</span>
           </div>
 
           <div class="dual-range-wrap" aria-label="Step range slider">
@@ -2459,7 +2463,7 @@
               </div>
             </div>
             <button id="btnCloseOpenModel" type="button" aria-label="Close Open Model dialog" class="w-8 h-8 -mt-1 -mr-1 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] shrink-0 transition-colors cursor-pointer">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
             </button>
           </div>
         </div>
@@ -2471,7 +2475,7 @@
               <span>Import Model File</span>
             </button>
             <button id="openModalLoadProjBtn" type="button" class="sm:flex-1 shrink-0 h-11 px-5 rounded-full border border-[var(--border-strong)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)] text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer">
-              <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 12v6"/><path d="m9 15 3 3 3-3"/></svg>
+              <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 12v6"/><path d="m9 15 3 3 3-3"/></svg>
               <span>Import Project</span>
             </button>
           </div>
@@ -2493,7 +2497,7 @@
             <p id="errModalSubtitle" class="text-xs text-[var(--muted-foreground)] mt-0.5">Import, geometry, and page layout warnings</p>
           </div>
           <button id="btnCloseErrors" type="button" aria-label="Close Model Issues" class="w-9 h-9 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] transition-colors cursor-pointer">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
         <div id="errFilterBar" class="px-5 py-3 border-b border-[var(--border)] bg-[var(--surface-sunken)] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"></div>
@@ -2514,14 +2518,14 @@
             </button>
             <div class="min-w-0">
               <h2 class="text-base font-bold tracking-tight flex items-center gap-2">
-                <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg>
+                <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg>
                 <span>Bricks Library</span>
               </h2>
               <p id="libModalSubtitle" class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">Preview, search, fetch online, or import LDraw 3D part shapes</p>
             </div>
           </div>
           <button id="btnCloseBricksLib" type="button" aria-label="Close Bricks Library" class="w-9 h-9 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] shrink-0 transition-colors cursor-pointer">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
 
@@ -2560,10 +2564,10 @@
           <div id="libBrowseFiltersBar" class="px-5 py-3.5 border-b border-[var(--border)] space-y-3 shrink-0">
             <div class="flex items-center gap-2.5 flex-wrap">
               <div class="relative flex-1 min-w-[200px]">
-                <svg class="w-4 h-4 text-[var(--muted-foreground)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <svg class="w-4 h-4 text-[var(--muted-foreground)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                 <input id="libSearchInput" aria-label="Search bricks library" type="search" placeholder="Search by part ID or name (e.g. 3001, brick 2x4, slope, minifig)…" class="w-full pl-9 pr-9 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] text-xs outline-none focus:border-[var(--primary)]" />
                 <button id="libSearchClearBtn" type="button" title="Clear search" aria-label="Clear search" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded hover:bg-[var(--surface-hover)] text-[var(--muted-foreground)] flex items-center justify-center cursor-pointer">
-                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                 </button>
               </div>
               <select id="libCategorySelect" aria-label="Filter by category" class="py-2.5 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] text-xs font-semibold outline-none focus:border-[var(--primary)]">
@@ -2581,10 +2585,10 @@
                 <button id="libColorFilterBtn" type="button" aria-haspopup="dialog" aria-expanded="false" title="Filter parts by colors they are actually produced in" class="inline-flex items-center gap-2 py-2.5 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary-border)] text-xs font-semibold transition-colors cursor-pointer">
                   <span id="libColorFilterBtnSwatch" class="w-3.5 h-3.5 rounded-full border border-black/25 dark:border-white/25 shrink-0" style="background:conic-gradient(#c91a09 0 90deg,#f2cd37 90deg 180deg,#0055bf 180deg 270deg,#237841 270deg 360deg)"></span>
                   <span id="libColorFilterBtnLabel" class="max-w-[130px] truncate">All Colors</span>
-                  <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                  <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                 </button>
-                <button id="libColorFilterClearBtn" type="button" title="Clear color filter" aria-label="Clear color filter" class="hidden w-8 h-9 rounded-lg border border-[var(--primary-border)] bg-[var(--primary-soft)] text-[var(--primary)] hover:opacity-90 flex items-center justify-center shrink-0 transition cursor-pointer">
-                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                <button id="libColorFilterClearBtn" type="button" title="Clear color filter" aria-label="Clear color filter" class="hidden w-8 h-9 rounded-lg border border-[var(--primary-border)] bg-[var(--primary-soft)] text-[var(--primary-ink)] hover:opacity-90 flex items-center justify-center shrink-0 transition cursor-pointer">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                 </button>
               </div>
             </div>
@@ -2608,7 +2612,7 @@
                     <span id="libColorBtnSwatch" class="w-3.5 h-3.5 rounded-full border border-black/25 dark:border-white/25 shrink-0"></span>
                     <span class="text-[var(--muted-foreground)] font-medium">Preview:</span>
                     <span id="libColorBtnLabel" class="font-semibold text-[var(--foreground)] max-w-[140px] truncate">Red</span>
-                    <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                    <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                   </button>
                 </div>
               </div>
@@ -2624,20 +2628,20 @@
             <aside id="libPreviewPane" class="hidden md:flex flex-1 min-h-0 md:flex-none md:w-[300px] shrink-0 md:border-l border-[var(--border)] bg-[var(--chrome)] flex-col overflow-y-auto overscroll-contain p-5 space-y-4">
               <div class="flex items-center justify-between gap-2">
                 <button id="btnCloseLibPreview" type="button" class="md:hidden px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer">
-                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
                   <span>Back to Parts</span>
                 </button>
                 <span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Part Preview</span>
               </div>
               <div id="libPreviewEmpty" class="py-12 text-center space-y-3 text-[var(--muted-foreground)]">
-                <svg class="w-7 h-7 mx-auto opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg>
+                <svg class="w-7 h-7 mx-auto opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg>
                 <p class="text-xs leading-relaxed">Select any part from the list to inspect its 3D shape, drag to orbit, and view library details.</p>
               </div>
               <div id="libPreviewDetail" class="hidden space-y-3.5">
                 <div id="libPreviewStage" title="Drag to orbit · Double-click to reset view" class="aspect-square w-full max-w-[280px] md:max-w-[240px] mx-auto rounded-lg border border-[var(--border)] bg-[radial-gradient(circle_at_50%_40%,var(--card)_0%,var(--surface-sunken)_100%)] flex items-center justify-center p-3 overflow-hidden relative cursor-grab active:cursor-grabbing select-none touch-none">
                   <canvas id="libPreviewCanvas" width="480" height="480" aria-label="Interactive 3D part preview (drag to orbit)" class="w-full h-full object-contain drop-shadow-[0_6px_12px_rgba(15,23,42,0.14)] pointer-events-none"></canvas>
                   <div id="libPreviewLoading" class="hidden absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-xs text-[var(--muted-foreground)] pointer-events-none">
-                    <svg viewBox="0 0 24 24" class="w-7 h-7 opacity-60 animate-pulse" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 7.97"/><path d="M12 12v8"/><path d="m9 17 3 3 3-3"/></svg>
+                    <svg viewBox="0 0 24 24" class="w-7 h-7 opacity-60 animate-pulse" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 7.97"/><path d="M12 12v8"/><path d="m9 17 3 3 3-3"/></svg>
                     <span>Downloading 3D shape…</span>
                   </div>
                   <div id="libPreviewOrbitHint" class="absolute bottom-1.5 inset-x-0 text-center text-[10px] font-medium text-[var(--muted-foreground)]/75 pointer-events-none transition-opacity">Drag to orbit</div>
@@ -2661,7 +2665,7 @@
                 </p>
               </div>
               <button id="libFetchModelBtn" type="button" disabled class="px-4 py-2.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold flex items-center gap-1.5 shrink-0 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m9 9a9 9 0 0 1-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/></svg>
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m9 9a9 9 0 0 1-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/></svg>
                 <span id="libFetchModelBtnLabel">Load a Model to Check Missing Parts</span>
               </button>
             </div>
@@ -2677,7 +2681,7 @@
                   Fetch official LDraw and LDraw Unofficial &amp; BrickLink Studio 3D shapes (plus required subparts &amp; primitives) on demand. The selected source is tried first; all other sources are always used as fallbacks. Saved shapes persist in this browser across sessions.
                 </p>
               </div>
-              <button id="libFetchAllPacksBtn" type="button" class="px-4 py-2 rounded-md border border-[var(--primary-border)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold shrink-0 transition-colors cursor-pointer">
+              <button id="libFetchAllPacksBtn" type="button" class="px-4 py-2 rounded-md border border-[var(--primary-border)] bg-[var(--primary-soft)] text-[var(--primary-ink)] font-semibold shrink-0 transition-colors cursor-pointer">
                 Fetch All Starter Packs
               </button>
             </div>
@@ -2709,7 +2713,7 @@
               <div class="text-xs font-semibold">Fetch Specific LDraw Part IDs</div>
               <div class="flex items-center gap-2">
                 <input id="libCustomIdsInput" aria-label="Custom part IDs to download" type="text" placeholder="Enter part IDs separated by commas or spaces (e.g. 3001, 3069b, 3626c)" class="flex-1 py-2.5 px-3 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] text-xs outline-none focus:border-[var(--primary)]" />
-                <button id="libFetchCustomIdsBtn" type="button" class="px-4 py-2.5 rounded-md border border-[var(--primary-border)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold shrink-0 transition-colors cursor-pointer">Fetch IDs</button>
+                <button id="libFetchCustomIdsBtn" type="button" class="px-4 py-2.5 rounded-md border border-[var(--primary-border)] bg-[var(--primary-soft)] text-[var(--primary-ink)] font-semibold shrink-0 transition-colors cursor-pointer">Fetch IDs</button>
               </div>
             </div>
           </section>
@@ -2724,12 +2728,12 @@
             </div>
             <div class="flex items-center gap-2.5 flex-wrap">
               <button id="libImportLocalBtn" type="button" class="px-4 py-2.5 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)] font-semibold flex items-center gap-2 transition-colors cursor-pointer">
-                <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
                 <span>Import .zip / .dat Files…</span>
               </button>
               <a href="https://library.ldraw.org/updates?latest" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-semibold inline-flex items-center gap-1.5 transition-colors">
                 <span>Get complete.zip at LDraw.org</span>
-                <svg class="w-3.5 h-3.5 opacity-65" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                <svg class="w-3.5 h-3.5 opacity-65" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
               </a>
             </div>
           </section>
@@ -2765,11 +2769,11 @@
             <div class="text-[11px] text-[var(--muted-foreground)]">Changes how shapes render — does not filter parts</div>
           </div>
           <button id="libColorPopoverClose" type="button" aria-label="Close color picker" class="w-6 h-6 rounded-md hover:bg-[var(--surface-hover)] text-[var(--muted-foreground)] flex items-center justify-center shrink-0 cursor-pointer">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
         <div class="relative shrink-0">
-          <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
           <input id="libColorSearchInput" aria-label="Search brick colors" type="search" placeholder="Search 150+ LDraw colors by name or ID…" class="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] text-xs outline-none focus:border-[var(--primary)]" />
         </div>
         <div id="libColorModelModeWrap" class="hidden shrink-0"></div>
@@ -2785,11 +2789,11 @@
             <div class="text-[11px] text-[var(--muted-foreground)]">Only show parts actually produced in this LEGO color</div>
           </div>
           <button id="libColorFilterPopoverClose" type="button" aria-label="Close color filter" class="w-6 h-6 rounded-md hover:bg-[var(--surface-hover)] text-[var(--muted-foreground)] flex items-center justify-center shrink-0 cursor-pointer">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
         <div class="relative shrink-0">
-          <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
           <input id="libColorFilterSearchInput" aria-label="Filter library by brick color" type="search" placeholder="Search available colors by name or ID…" class="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] text-xs outline-none focus:border-[var(--primary)]" />
         </div>
         <button id="libColorFilterAllBtn" type="button" class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer shrink-0">
@@ -2817,18 +2821,18 @@
             </button>
             <div class="min-w-0">
               <h2 id="shortcutsModalTitle" class="text-base font-bold tracking-tight flex items-center gap-2">
-                <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="2" y="5" width="20" height="14" rx="2"/>
                   <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 17h10"/>
                 </svg>
                 <span>Keyboard Shortcuts</span>
-                <span id="shortcutsModalCustomBadge" class="hidden px-2 py-0.5 rounded font-mono text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary-border)]">0 custom</span>
+                <span id="shortcutsModalCustomBadge" class="hidden px-2 py-0.5 rounded font-mono text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary-ink)] border border-[var(--primary-border)]">0 custom</span>
               </h2>
               <p class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">Click any keycap to rebind. Press <kbd class="shortcut-kbd-inline">Esc</kbd> to cancel recording.</p>
             </div>
           </div>
           <button id="btnCloseShortcuts" type="button" aria-label="Close Keyboard Shortcuts" class="w-9 h-9 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] shrink-0 transition-colors cursor-pointer">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
 
@@ -2838,7 +2842,7 @@
             <svg class="w-4 h-4 text-[var(--muted-foreground)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
             <input id="shortcutsSearchInput" type="search" aria-label="Filter keyboard shortcuts" placeholder="Filter shortcuts (e.g. undo, camera, zoom)…" class="w-full pl-9 pr-9 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs outline-none focus:border-[var(--primary)]" />
             <button id="shortcutsSearchClearBtn" type="button" title="Clear filter" aria-label="Clear shortcut filter" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded hover:bg-[var(--surface-hover)] text-[var(--muted-foreground)] flex items-center justify-center cursor-pointer">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
             </button>
           </div>
           <!-- Live Conflict / Validation Banner -->
@@ -2878,7 +2882,7 @@
             <p class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">App-wide defaults and workspace preferences</p>
           </div>
           <button id="btnCloseSettings" type="button" aria-label="Close Settings" class="w-9 h-9 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] shrink-0 transition-colors cursor-pointer">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
 
@@ -2899,13 +2903,13 @@
             <div id="settingsCustomDefaultsWrap" class="hidden p-4 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)]/55 space-y-3.5">
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <span class="font-bold text-xs text-[var(--foreground)]">Custom Default Values</span>
-                <button id="btnSettingsCopyFromProject" type="button" class="hidden px-2.5 py-1 rounded-md border border-[var(--primary-border)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold text-[11px] hover:opacity-90 transition cursor-pointer">Copy from Current Project</button>
+                <button id="btnSettingsCopyFromProject" type="button" class="hidden px-2.5 py-1 rounded-md border border-[var(--primary-border)] bg-[var(--primary-soft)] text-[var(--primary-ink)] font-semibold text-[11px] hover:opacity-90 transition cursor-pointer">Copy from Current Project</button>
               </div>
 
               <div class="space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-xs text-[var(--muted-foreground)]">Default Theme</span>
-                  <button id="btnSettingsEditDefTheme" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:text-[var(--primary)] font-semibold text-[11px] transition-colors cursor-pointer">
+                  <button id="btnSettingsEditDefTheme" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:text-[var(--primary-ink)] font-semibold text-[11px] transition-colors cursor-pointer">
                     <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                     <span>Edit Theme</span>
                   </button>
@@ -2939,7 +2943,7 @@
                 <div class="grid grid-cols-2 gap-2.5">
                   <button type="button" data-settings-orient="landscape" class="settings-orient-btn py-2.5 px-3 rounded-lg border font-semibold flex items-center justify-center gap-2.5 transition cursor-pointer">
                     <span class="inline-flex items-center justify-center w-8 h-6 shrink-0" aria-hidden="true">
-                      <svg class="w-7 h-5" viewBox="0 0 28 20" fill="none">
+                      <svg class="w-7 h-5" viewBox="0 0 28 20" fill="none" aria-hidden="true">
                         <rect x="1.5" y="1.5" width="25" height="17" rx="2" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity="0.1"/>
                         <line x1="5" y1="6.5" x2="14" y2="6.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
                         <line x1="5" y1="10.5" x2="22" y2="10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.4"/>
@@ -2949,7 +2953,7 @@
                   </button>
                   <button type="button" data-settings-orient="portrait" class="settings-orient-btn py-2.5 px-3 rounded-lg border font-semibold flex items-center justify-center gap-2.5 transition cursor-pointer">
                     <span class="inline-flex items-center justify-center w-8 h-6 shrink-0" aria-hidden="true">
-                      <svg class="w-5 h-6" viewBox="0 0 20 26" fill="none">
+                      <svg class="w-5 h-6" viewBox="0 0 20 26" fill="none" aria-hidden="true">
                         <rect x="1.5" y="1.5" width="17" height="23" rx="2" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity="0.1"/>
                         <line x1="5" y1="7" x2="13" y2="7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
                         <line x1="5" y1="11.5" x2="15" y2="11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.4"/>
@@ -3089,7 +3093,7 @@
                 <button id="btnSettingsUploadLogo" type="button" class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-semibold text-xs transition cursor-pointer">Upload…</button>
                 <button id="btnSettingsClearLogo" type="button" class="hidden px-2.5 py-1.5 rounded-md border border-[var(--danger)]/35 bg-[var(--danger-soft)] text-[var(--danger)] font-semibold text-xs transition cursor-pointer">Clear</button>
               </div>
-              <input id="settingsLogoInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" />
+              <input id="settingsLogoInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" aria-hidden="true" tabindex="-1" />
             </div>
 
             <label class="block space-y-1">
@@ -3127,14 +3131,14 @@
             <div class="pt-1">
               <button id="btnSettingsShortcuts" type="button" class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
                 <span class="flex items-center gap-2 min-w-0">
-                  <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="2" y="5" width="20" height="14" rx="2"/>
                     <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 17h10"/>
                   </svg>
                   <span>Keyboard Shortcuts</span>
                 </span>
                 <span class="flex items-center gap-1.5 shrink-0">
-                  <span id="settingsShortcutsCustomBadge" class="hidden px-2 py-0.5 rounded font-mono text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary-border)]"></span>
+                  <span id="settingsShortcutsCustomBadge" class="hidden px-2 py-0.5 rounded font-mono text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary-ink)] border border-[var(--primary-border)]"></span>
                   <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                 </span>
               </button>
@@ -3146,7 +3150,7 @@
             <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Bricks Library</div>
             <button id="btnSettingsBricksLib" type="button" class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
               <span class="flex items-center gap-2 min-w-0">
-                <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg>
+                <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg>
                 <span>Bricks Library</span>
               </span>
               <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
@@ -3180,11 +3184,11 @@
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-[var(--shadow-sheet)] w-full max-w-[460px] max-h-[85dvh] flex flex-col overflow-hidden text-[var(--foreground)]">
         <div class="px-5 py-3.5 border-b border-[var(--border)] bg-[var(--chrome)] flex items-center justify-between gap-2 shrink-0">
           <div class="flex items-center gap-2 min-w-0">
-            <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
+            <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
             <h3 id="navHelpTitle" class="text-sm font-bold truncate">Navigation &amp; Controls</h3>
           </div>
           <button id="closeNavHelpModal" type="button" aria-label="Close navigation help" class="w-8 h-8 rounded-md hover:bg-[var(--surface-hover)] flex items-center justify-center transition-colors cursor-pointer">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
         <div class="p-5 overflow-y-auto space-y-4 text-xs leading-relaxed">
@@ -3217,7 +3221,7 @@
           </div>
         </div>
         <div class="px-5 py-3 border-t border-[var(--border)] bg-[var(--chrome)] flex items-center justify-between gap-2 shrink-0 text-xs">
-          <a href="https://github.com/star4z/Brick-Instruction-Creator/blob/main/docs/manual/getting-started/navigating-pages.md" target="_blank" rel="noopener noreferrer" class="font-semibold text-[var(--primary)] hover:underline">Full Navigation Guide ↗</a>
+          <a href="https://github.com/star4z/Brick-Instruction-Creator/blob/main/docs/manual/getting-started/navigating-pages.md" target="_blank" rel="noopener noreferrer" class="font-semibold text-[var(--primary-ink)] hover:underline">Full Navigation Guide ↗</a>
           <button id="navHelpDoneBtn" type="button" class="px-4 py-1.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold transition-colors cursor-pointer">Got It</button>
         </div>
       </div>
@@ -3231,7 +3235,7 @@
         <div class="px-5 py-3.5 border-b border-[var(--border)] bg-[var(--chrome)] flex items-center justify-between gap-2 shrink-0">
           <h3 id="stepNoteDialogTitle" class="text-sm font-bold truncate">Edit Note</h3>
           <button id="closeStepNoteDialog" type="button" aria-label="Close note dialog" class="w-8 h-8 rounded-md hover:bg-[var(--surface-hover)] flex items-center justify-center transition-colors cursor-pointer">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
         <div class="p-5 overflow-y-auto space-y-4">
@@ -3289,7 +3293,7 @@
         <div class="px-5 py-3.5 border-b border-[var(--border)] bg-[var(--chrome)] flex items-center justify-between gap-2 shrink-0">
           <h3 id="pageEditDialogTitle" class="text-sm font-bold truncate">Edit Page</h3>
           <button id="closePageEditDialog" type="button" aria-label="Close page dialog" class="w-8 h-8 rounded-md hover:bg-[var(--surface-hover)] flex items-center justify-center transition-colors cursor-pointer">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
         <div id="pageEditDialogBody" class="p-5 overflow-y-auto space-y-3"></div>
@@ -3306,10 +3310,10 @@
       <div id="confirmActionCard" class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-[var(--shadow-sheet)] w-full max-w-[420px] overflow-hidden text-[var(--foreground)]">
         <div class="p-5 flex items-start gap-3.5">
           <div id="confirmActionIcon" class="w-9 h-9 rounded-lg bg-[var(--danger-soft)] text-[var(--danger)] flex items-center justify-center shrink-0" aria-hidden="true">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
           </div>
           <div class="min-w-0 flex-1 space-y-1.5">
-            <h3 id="confirmActionTitle" class="text-sm font-bold leading-snug text-[var(--foreground)]">Are you sure?</h3>
+            <h2 id="confirmActionTitle" class="text-sm font-bold leading-snug text-[var(--foreground)]">Are you sure?</h2>
             <p id="confirmActionMessage" class="text-xs text-[var(--muted-foreground)] leading-relaxed"></p>
             <p id="confirmActionDetail" class="hidden text-xs font-medium text-[var(--foreground)] leading-relaxed pt-1 [overflow-wrap:anywhere]"></p>
           </div>
