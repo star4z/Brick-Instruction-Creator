@@ -16,7 +16,7 @@ import {
   drawProjectedPlayFeatureArrowCanvas,
   projectPlayFeatureArrow2D,
 } from '../engine/playFeatures';
-import { BRICK_SEPARATOR_PANELS, drawBrickSeparatorPanelCanvas } from '../engine/brickSeparatorGuide';
+import { BRICK_SEPARATOR_PANELS, drawBrickSeparatorActionArrows } from '../engine/brickSeparatorGuide';
 import { detectMosaicGridStep, drawMosaicChartCanvas } from '../engine/mosaicChart';
 import { computePageDividerLines, computePageSlotRects, resolveEffectiveStepBorderStyle, resolvePageNumberSide } from '../engine/pageLayout';
 import { computeBomCellTypography, computeBomTableColumns, computeBomTableTypography, getEnabledBomFields, wrapBomTextLines } from '../engine/partsList';
@@ -38,6 +38,7 @@ export interface PdfExporterDeps {
   computeWorldBox: (part: any) => any;
   drawFireworksCanvas: (...args: any[]) => any;
   drawRotationCueBadgeCanvasAt: (...args: any[]) => any;
+  ensureBrickSeparatorPartsLoaded?: (rerenderOnLoad?: boolean) => Promise<boolean>;
   formatPageNumber: (...args: any[]) => any;
   getActivePagePhysicalInches: (...args: any[]) => any;
   getActualSizeGuide: (...args: any[]) => any;
@@ -79,6 +80,7 @@ export function createPdfExporter(deps: PdfExporterDeps) {
     computeWorldBox,
     drawFireworksCanvas,
     drawRotationCueBadgeCanvasAt,
+    ensureBrickSeparatorPartsLoaded,
     formatPageNumber,
     getActivePagePhysicalInches,
     getActualSizeGuide,
@@ -750,8 +752,10 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
       ctx.fillText(`${spParts.length} pcs  ·  ${wStuds} × ${dStuds} studs  ·  ${wCm} × ${dCm} × ${hCm} cm`, textX, specY);
     }
   } else if (page.kind === 'brick_separator') {
+    if (typeof ensureBrickSeparatorPartsLoaded === 'function') {
+      await ensureBrickSeparatorPartsLoaded(false);
+    }
     const isDarkSep = isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff'));
-    const sepInk = isDarkSep ? '#e2e8f0' : '#0f172a';
     const headerH = wordless ? 0 : Math.round(typo.pt(26));
     if (!wordless) {
       ctx.fillStyle = theme.text;
@@ -762,14 +766,32 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
     const gridTop = pad + headerH;
     const cardW = (pxW - pad * 2 - gapPx) / 2;
     const cardH = (pxH - gridTop - pad - footerH - gapPx) / 2;
+    const captionAreaH = wordless ? Math.round(typo.pt(22)) : Math.round(typo.pt(34));
+    const cardPad = Math.round(typo.pt(8));
     for (let idx = 0; idx < BRICK_SEPARATOR_PANELS.length; idx++) {
       const pn = BRICK_SEPARATOR_PANELS[idx];
       const cx = pad + (idx % 2) * (cardW + gapPx);
       const cy = gridTop + Math.floor(idx / 2) * (cardH + gapPx);
       ctx.beginPath(); ctx.roundRect(cx, cy, cardW, cardH, Math.round(typo.pt(10)));
       ctx.fillStyle = theme.calloutBg; ctx.fill(); ctx.strokeStyle = theme.calloutBorder; ctx.lineWidth = 1.5; ctx.stroke();
-      const iconSz = Math.min(cardW * 0.55, cardH * 0.58);
-      drawBrickSeparatorPanelCanvas(ctx, pn.id, cx + cardW / 2, cy + cardH * 0.42, iconSz, { ink: sepInk });
+      const boxW = Math.max(40, cardW - cardPad * 2);
+      const boxH = Math.max(40, cardH - captionAreaH - cardPad * 2);
+      const rw = Math.min(1200, Math.max(640, Math.round(boxW * 1.6)));
+      const rh = Math.min(900, Math.max(460, Math.round(boxH * 1.6)));
+      const snap = renderSnapshot([], pn.parts, pn.az, pn.el, rw, rh, pn.zoom, {
+        highlightNew: false, fadePrev: false, showArrows: false,
+        stepLighting: state.stepLighting, highQualityStepRender: state.highQualityStepRender,
+        starkBlackOutlines: state.starkBlackOutlines, outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+        darkBackground: isDarkSep, accent: theme.accent,
+      });
+      if (snap?.canvas && snap?.mvp) {
+        const sctx = snap.canvas.getContext('2d');
+        if (sctx) {
+          drawBrickSeparatorActionArrows(sctx, pn, snap.mvp, snap.canvas.width, snap.canvas.height, { darkBackground: isDarkSep });
+        }
+      }
+      const img = await resolveRenderDrawable(snap);
+      drawContain(ctx, img, cx + cardPad, cy + cardPad, boxW, boxH);
       ctx.textAlign = 'center';
       ctx.fillStyle = theme.text;
       ctx.font = themeCanvasFont(theme, 800, Math.round(typo.pt(10.5)));

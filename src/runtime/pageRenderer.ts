@@ -17,7 +17,7 @@ import {
   detectPlayFeaturePanels,
   projectPlayFeatureArrow2D,
 } from '../engine/playFeatures';
-import { BRICK_SEPARATOR_PANELS, buildBrickSeparatorPanelSvg } from '../engine/brickSeparatorGuide';
+import { BRICK_SEPARATOR_PANELS, drawBrickSeparatorActionArrows } from '../engine/brickSeparatorGuide';
 import { buildMosaicChartSvg, detectMosaicGridStep } from '../engine/mosaicChart';
 import { hasStepPageBreak } from '../engine/pageBreaks';
 import { computePageDividerLines, computePageSlotRects, resolveEffectiveStepBorderStyle, resolvePageNumberSide } from '../engine/pageLayout';
@@ -51,6 +51,7 @@ export function createPageRenderer(deps: Record<string, any>) {
     computePageFrameDimensions,
     computeWorldBox,
     deviceGpuBudget,
+    ensureBrickSeparatorPartsLoaded,
     escHtml,
     flushStageTransform,
     formatPageNumber,
@@ -1130,8 +1131,25 @@ function renderAll(renderOpts: any = {}) {
       );
     }
   } else if (page.kind === 'brick_separator') {
+    if (typeof ensureBrickSeparatorPartsLoaded === 'function') {
+      void ensureBrickSeparatorPartsLoaded(true);
+    }
     const isDarkSep = isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff'));
-    const sepInk = isDarkSep ? '#e2e8f0' : '#0f172a';
+    const sepSnaps = BRICK_SEPARATOR_PANELS.map((pn) => {
+      const snap = renderSnapshot([], pn.parts, pn.az, pn.el, 720, 500, pn.zoom, {
+        highlightNew: false, fadePrev: false, showArrows: false,
+        stepLighting: state.stepLighting, highQualityStepRender: state.highQualityStepRender,
+        starkBlackOutlines: state.starkBlackOutlines, outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+        darkBackground: isDarkSep, accent: theme.accent,
+      });
+      if (snap?.canvas && snap?.mvp) {
+        const sctx = snap.canvas.getContext('2d');
+        if (sctx) {
+          drawBrickSeparatorActionArrows(sctx, pn, snap.mvp, snap.canvas.width, snap.canvas.height, { darkBackground: isDarkSep });
+        }
+      }
+      return snap;
+    });
     frame.innerHTML = `
       <div class="relative w-full h-full flex flex-col overflow-hidden" style="padding:${padPx}px;padding-bottom:${padPx + footerH}px;gap:${Math.round(typo.pt(10))}px">
         ${wordless ? '' : `
@@ -1140,17 +1158,27 @@ function renderAll(renderOpts: any = {}) {
           </div>`}
         <div class="flex-1 min-h-0 grid grid-cols-2 grid-rows-2" style="gap:${Math.round(typo.pt(10))}px">
           ${BRICK_SEPARATOR_PANELS.map((pn: any, idx: any) => `
-            <div class="rounded-xl flex flex-col items-center justify-center p-3 text-center" style="background:${theme.calloutBg};border:1.5px solid ${theme.calloutBorder};gap:${Math.round(typo.pt(6))}px">
-              <div class="flex items-center justify-center">${buildBrickSeparatorPanelSvg(pn.id, Math.max(84, Math.round(typo.pt(86))), { ink: sepInk })}</div>
-              ${wordless ? `<span class="font-extrabold tabular-nums" style="font-size:${Math.round(typo.pt(11))}px;color:${theme.text}">${idx + 1}</span>` : `
-                <div>
-                  <div class="font-extrabold" style="font-size:${Math.round(typo.pt(10.5))}px;color:${theme.text}">${idx + 1}. ${escHtml(pn.title)}</div>
-                  <div class="opacity-75" style="font-size:${Math.round(typo.pt(8.5))}px;color:${theme.muted}">${escHtml(pn.caption)}</div>
+            <div class="rounded-xl overflow-hidden flex flex-col items-center p-2.5 text-center" style="background:${theme.calloutBg};border:1.5px solid ${theme.calloutBorder};gap:${Math.round(typo.pt(4))}px">
+              <div class="flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden">
+                <div data-canvas-mount="sep_${pn.id}"></div>
+              </div>
+              ${wordless ? `<span class="shrink-0 font-extrabold tabular-nums" style="font-size:${Math.round(typo.pt(11))}px;color:${theme.text}">${idx + 1}</span>` : `
+                <div class="shrink-0">
+                  <div class="font-extrabold leading-tight" style="font-size:${Math.round(typo.pt(10.5))}px;color:${theme.text}">${idx + 1}. ${escHtml(pn.title)}</div>
+                  <div class="opacity-75 leading-tight" style="font-size:${Math.round(typo.pt(8.5))}px;color:${theme.muted}">${escHtml(pn.caption)}</div>
                 </div>`}
             </div>
           `).join('')}
         </div>
       </div>`;
+    BRICK_SEPARATOR_PANELS.forEach((pn: any, idx: number) => {
+      mountRenderedCanvas(
+        frame.querySelector(`[data-canvas-mount="sep_${pn.id}"]`),
+        sepSnaps[idx],
+        { className: 'max-w-full max-h-full w-auto h-auto object-contain pointer-events-none select-none', alt: pn.title },
+        mountedCanvases,
+      );
+    });
   } else if (page.kind === 'roadmap') {
     const rp = page.roadmapPage || { cols: 2, rows: 1, stages: [] };
     const isPortraitPage = dims.height > dims.width;

@@ -22,6 +22,7 @@ import {
 import { isStandaloneMinifigBuildStep, normalizeMinifigPlacementMode } from './engine/minifigPlacement';
 import { CM_PER_INCH, LDU_PER_STUD, SMART_AUTO_MIN_STUD_SIZE_CM, STEP_CAMERA_RADIUS_MARGIN, analyzePageSizeFit, buildSmartAutoPageContext, computeBoundingSphereFromBoxLists, computeStepPliOverlaySpec, createDefaultPageLayoutSpec, evaluateStepInSlot, findLayoutGroupForStep, getSpecStepsPerPageCap, DEFAULT_PAGE_NUMBER_POSITION, normalizeLayoutGroups, normalizePageLayoutSpec, normalizePageNumberPosition, packSmartAutoPage } from './engine/pageLayout';
 import { createDefaultExtraPagesConfig, normalizeExtraPagesConfig } from './engine/extraPages';
+import { BRICK_SEPARATOR_PART_IDS } from './engine/brickSeparatorGuide';
 import { computeOverviewStepSignatures, computeStepPreviewPartSignature, createOverviewThumbCache } from './engine/overviewPreviews';
 import { comparePartIdsNatural, computeBomTablePlan, createDefaultBomConfig, formatDisplayPartId, normalizeBomConfig, projectPartDimensionsLdu, resolveBomGridPlan } from './engine/partsList';
 import { CAMERA_ANGLE_PRESETS, PAPER_FORMAT_SPECS } from './engine/stepToolbar';
@@ -3018,6 +3019,7 @@ const pageRenderer = createPageRenderer({
   getActiveTheme,
   getActualSizeGuide,
   getAllParts,
+  ensureBrickSeparatorPartsLoaded: (...a: any[]) => (ensureBrickSeparatorPartsLoaded as any)(...a),
   getAllSteps,
   getBomPartThumb,
   getCoverHeroGpuMaxDim,
@@ -3445,6 +3447,46 @@ const {
   restoreLastSessionOnStart,
 } = libStorage;
 
+let brickSeparatorLoadPromise: Promise<boolean> | null = null;
+function areBrickSeparatorPartsReady(): boolean {
+  for (const id of BRICK_SEPARATOR_PART_IDS) {
+    if (!compileEmbeddedDat(id)) return false;
+  }
+  return true;
+}
+function ensureBrickSeparatorPartsLoaded(rerenderOnLoad = true): Promise<boolean> {
+  if (areBrickSeparatorPartsReady()) return Promise.resolve(true);
+  if (brickSeparatorLoadPromise) return brickSeparatorLoadPromise;
+  brickSeparatorLoadPromise = (async () => {
+    try {
+      await loadPartsFromLibraryForIds(BRICK_SEPARATOR_PART_IDS);
+      if (!areBrickSeparatorPartsReady()) {
+        await fetchPartsOnline({
+          mode: 'custom_ids',
+          partIds: [...BRICK_SEPARATOR_PART_IDS],
+          silent: true,
+          label: 'Brick Separator Guide parts',
+        });
+      }
+      const ready = areBrickSeparatorPartsReady();
+      if (ready && rerenderOnLoad) {
+        const curPages = state.pages || [];
+        const visibleHasSep = curPages[state.pageIdx]?.kind === 'brick_separator'
+          || (state.twoPageSpread && curPages.some((p: any, i: number) => p?.kind === 'brick_separator' && Math.abs(i - state.pageIdx) <= 1));
+        if (visibleHasSep) {
+          renderAll();
+        }
+      }
+      return ready;
+    } catch {
+      return areBrickSeparatorPartsReady();
+    } finally {
+      brickSeparatorLoadPromise = null;
+    }
+  })();
+  return brickSeparatorLoadPromise;
+}
+
 // =========================================================================
 // 12. PURE-JS MULTI-PAGE PDF 1.4 GENERATOR (Delegated to src/runtime/pdfExporter.ts)
 // =========================================================================
@@ -3457,6 +3499,7 @@ const {
   computeWorldBox,
   drawFireworksCanvas,
   drawRotationCueBadgeCanvasAt,
+  ensureBrickSeparatorPartsLoaded,
   formatPageNumber,
   getActivePagePhysicalInches,
   getActualSizeGuide,
@@ -3568,6 +3611,7 @@ const {
   embeddedDatCompiled,
   embeddedDatRaw,
   embeddedDatTitles,
+  ensureBrickSeparatorPartsLoaded,
   ensureOnlinePartsCatalog,
   ensureParsedModelHydrated,
   escHtml,

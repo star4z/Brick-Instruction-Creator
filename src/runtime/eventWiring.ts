@@ -30,6 +30,7 @@ import { normalizeMinifigPlacementMode } from '../engine/minifigPlacement';
 import { analyzePageBreakChangesOnRegeneration, clearAllStepPageBreaks, remapPageBreaksAfterRegeneration } from '../engine/pageBreaks';
 import { createDefaultPageLayoutSpec, describePageLayoutSpec, DEFAULT_PAGE_NUMBER_POSITION, normalizeLayoutGroups, normalizePageLayoutSpec, normalizePageNumberPosition, withDerivedStepsPerPage } from '../engine/pageLayout';
 import { canOpenExtraPageSettings, getExtraPageSettingsAction, normalizeExtraPagesConfig } from '../engine/extraPages';
+import { BRICK_SEPARATOR_PANELS } from '../engine/brickSeparatorGuide';
 import { MAX_BOM_GRID_TRACKS, MAX_BOM_TABLE_ROWS, MIN_BOM_GRID_TRACKS, MIN_BOM_TABLE_ROWS, getEnabledBomFields, normalizeBomConfig } from '../engine/partsList';
 import { applyCameraAngleToStepSelection, clearStepCameraOverride, findMatchingCameraPreset, resolveStepToolbarCapabilities, rotateCameraAzimuth } from '../engine/stepToolbar';
 import { computePdfPagePixelDimensions } from '../engine/stepRenderResolution';
@@ -109,6 +110,7 @@ export function createEventWiring(deps: Record<string, any>) {
     embeddedDatCompiled,
     embeddedDatRaw,
     embeddedDatTitles,
+    ensureBrickSeparatorPartsLoaded,
     ensureOnlinePartsCatalog,
     ensureParsedModelHydrated,
     escHtml,
@@ -3441,6 +3443,9 @@ for (const [chkId, key] of [
     if (key === 'showBuildRoadmap' && e.target.checked && !(state.manualBags?.bags?.length > 0)) {
       showToast('Mark bag starts in the Step Editor to populate the Build Roadmap.');
     }
+    if (key === 'showBrickSeparator' && e.target.checked && typeof ensureBrickSeparatorPartsLoaded === 'function') {
+      void ensureBrickSeparatorPartsLoaded(true);
+    }
   };
 }
 for (const [btnId, kind] of [
@@ -4045,8 +4050,32 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
             hero: true,
           },
         });
-      } else if (pg.kind === 'play_features' || pg.kind === 'roadmap' || pg.kind === 'brick_separator') {
-        const az = pg.kind === 'play_features' ? -38 : (pg.kind === 'roadmap' ? 38 : 35);
+      } else if (pg.kind === 'brick_separator') {
+        if (typeof ensureBrickSeparatorPartsLoaded === 'function') {
+          await ensureBrickSeparatorPartsLoaded(false);
+        }
+        const sepPanel = BRICK_SEPARATOR_PANELS[0];
+        const sepParts = sepPanel.parts as any[];
+        const sepPartIdx = sepParts.flatMap((p: any) => registerPartLeaves(p));
+        exportPages.push({
+          id: pg.id,
+          kind: 'divider',
+          num: pg.num,
+          label: pg.label || 'Brick Separator Guide',
+          title: wordless ? '' : (pg.label || 'Brick Separator Guide'),
+          subtitle: wordless ? '' : 'Lift plates · Pry tiles · Push axles · Separate below',
+          previewUrl: renderFallbackPreview([], sepParts, sepPanel.az, sepPanel.el, sepPanel.zoom, { highlightNew: false, fadePrev: false }),
+          scene: {
+            prevPartIdx: [],
+            newPartIdx: sepPartIdx,
+            az: sepPanel.az,
+            el: sepPanel.el,
+            zoom: sepPanel.zoom,
+            hero: true,
+          },
+        });
+      } else if (pg.kind === 'play_features' || pg.kind === 'roadmap') {
+        const az = pg.kind === 'play_features' ? -38 : 38;
         const el = pg.kind === 'roadmap' ? 28 : 24;
         const zoom = 1.0;
         const lastStage = pg.kind === 'roadmap' && pg.roadmapPage?.stages?.length
@@ -4081,7 +4110,7 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
           num: pg.num,
           label: pg.label || 'Overview',
           title: wordless ? '' : (pg.label || 'Overview'),
-          subtitle: wordless ? '' : (pg.kind === 'play_features' ? 'Interactive 3D Play & Display Showcase' : pg.kind === 'roadmap' ? `${totalBags} Bag${totalBags === 1 ? '' : 's'}` : 'Lift plates · Pry tiles · Push axles · Separate below'),
+          subtitle: wordless ? '' : (pg.kind === 'play_features' ? 'Interactive 3D Play & Display Showcase' : `${totalBags} Bag${totalBags === 1 ? '' : 's'}`),
           previewUrl: renderFallbackPreview(pgPrevParts, pgNewParts, az, el, zoom, rmRenderOpts),
           scene: {
             prevPartIdx: pgPrevIdx,

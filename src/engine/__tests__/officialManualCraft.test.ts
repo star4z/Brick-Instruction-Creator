@@ -756,13 +756,61 @@ describe('Official Manual Craft Pass 2 — Substep Strips, Vertical Stacks, Cele
     expect(fallbackPanels.every((p) => p.kind === 'view')).toBe(true);
   });
 
-  it('renders all 4 Brick Separator Guide panel SVGs', async () => {
-    const { BRICK_SEPARATOR_PANELS, buildBrickSeparatorPanelSvg } = await import('../brickSeparatorGuide');
+  it('defines 4 physically aligned 3D LDraw Brick Separator Guide panels with projected action arrows', async () => {
+    const {
+      BRICK_SEPARATOR_PANELS,
+      BRICK_SEPARATOR_PART_IDS,
+      drawBrickSeparatorActionArrows,
+      projectBrickSeparatorPoint,
+    } = await import('../brickSeparatorGuide');
     expect(BRICK_SEPARATOR_PANELS).toHaveLength(4);
+    const allowedIds = new Set<string>(BRICK_SEPARATOR_PART_IDS);
+    const identityMvp = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    expect(projectBrickSeparatorPoint([0, 0, 0], identityMvp, 400, 300)).toEqual([200, 150]);
+
     for (const pn of BRICK_SEPARATOR_PANELS) {
-      const svg = buildBrickSeparatorPanelSvg(pn.id);
-      expect(svg).toContain('<svg');
-      expect(svg).toContain('#f97316');
+      expect(pn.parts.length).toBeGreaterThanOrEqual(3);
+      expect(pn.el).toBeGreaterThan(0);
+      expect(pn.zoom).toBeGreaterThan(0.5);
+      expect(pn.arrows.length).toBeGreaterThanOrEqual(1);
+      // Every panel must include the official orange LDraw Brick Separator 96874
+      const tool = pn.parts.find((p) => p.p === '96874');
+      expect(tool).toBeTruthy();
+      expect(tool!.c).toBe(25);
+      for (const part of pn.parts) {
+        expect(allowedIds.has(part.p)).toBe(true);
+        expect(Number.isFinite(part.x)).toBe(true);
+        expect(Number.isFinite(part.y)).toBe(true);
+        expect(Number.isFinite(part.z)).toBe(true);
+        const m = part.m;
+        const det = m[0] * (m[4] * m[8] - m[5] * m[7])
+          - m[1] * (m[3] * m[8] - m[5] * m[6])
+          + m[2] * (m[3] * m[7] - m[4] * m[6]);
+        expect(Math.abs(det - 1)).toBeLessThan(1e-5);
+      }
+
+      // Smoke-test 3D-projected action arrow canvas drawing
+      let strokeCalls = 0;
+      let fillCalls = 0;
+      const mockCtx = {
+        save() {},
+        restore() {},
+        beginPath() {},
+        moveTo() {},
+        lineTo() {},
+        quadraticCurveTo() {},
+        closePath() {},
+        stroke() { strokeCalls += 1; },
+        fill() { fillCalls += 1; },
+        lineCap: 'butt',
+        lineJoin: 'miter',
+        lineWidth: 1,
+        strokeStyle: '',
+        fillStyle: '',
+      } as unknown as CanvasRenderingContext2D;
+      drawBrickSeparatorActionArrows(mockCtx, pn, identityMvp, 720, 500);
+      expect(strokeCalls).toBeGreaterThan(0);
+      expect(fillCalls).toBeGreaterThan(0);
     }
   });
 

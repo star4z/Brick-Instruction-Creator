@@ -1773,6 +1773,51 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
 
     runtime.assertClean(`${testInfo.project.name}: Document Link Confirm Dialog`);
   });
+
+  test('3D LDraw Brick Separator Guide Page (Desktop + Mobile)', async ({ page }, testInfo) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await page.goto('/');
+    await loadCleanManual(page);
+
+    // Enable Brick Separator Guide and disable wordless mode so panel titles & captions are visible
+    await page.evaluate(() => {
+      const chk = document.getElementById('toggleShowBrickSeparator') as HTMLInputElement | null;
+      if (chk && !chk.checked) {
+        chk.checked = true;
+        chk.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      const wl = document.getElementById('toggleWordlessMode') as HTMLInputElement | null;
+      if (wl && wl.checked) {
+        wl.checked = false;
+        wl.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+
+    // Navigate from cover (page 1) to the Brick Separator Guide page (page 2)
+    while (await page.locator('#prevPage').isEnabled()) {
+      await page.locator('#prevPage').click();
+    }
+    await page.locator('#nextPage').click();
+
+    const frame = page.locator('#pageFrame');
+    await expect(frame).toContainText('Brick Separator Guide');
+    await expect(frame).toContainText('1. Lift Plates');
+    await expect(frame).toContainText('2. Pry Tiles');
+    await expect(frame).toContainText('3. Push Axles');
+    await expect(frame).toContainText('4. Separate Below');
+
+    // All 4 panels must render as 3D canvases/images (not 2D SVG illustrations)
+    await expect(frame.locator('canvas, img')).toHaveCount(4);
+    await expect(frame.locator('svg')).toHaveCount(0);
+
+    await auditSurface(page, `${testInfo.project.name}: Brick Separator Guide (3D LDraw)`, {
+      activeContainerSelector: '#pageFrame',
+      checkWorkspaceChrome: true,
+      hasModel: true,
+    });
+
+    runtime.assertClean(`${testInfo.project.name}: Brick Separator Guide (3D LDraw)`);
+  });
 });
 
 
