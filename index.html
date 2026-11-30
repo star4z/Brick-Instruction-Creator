@@ -72,7 +72,7 @@
       <!-- Collapsible Side Menu Body & Footer -->
       <div id="menuDrawerPanel" class="popover-body studio-sheet rounded-xl flex-1 min-h-0 flex flex-col overflow-hidden">
         <!-- Drawer Scrollable Body -->
-        <div id="menuScrollBody" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 flex flex-col gap-5 text-xs">
+        <div id="menuScrollBody" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 flex flex-col gap-3.5 text-xs">
 
           <!-- Active Model Summary Band -->
           <div id="menuModelCard" class="hidden p-3.5 rounded-lg bg-[var(--surface-sunken)] space-y-2.5">
@@ -88,15 +88,14 @@
           </div>
 
           <!-- Model & Project Files -->
-          <div id="menuModelProjectSection" class="hidden flex flex-col gap-2.5">
-            <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Model &amp; Project</div>
+          <div id="menuModelProjectSection" class="hidden flex flex-col gap-2">
             <button id="menuImportBtn" type="button" class="hidden w-full py-2.5 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer">
               <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-              <span>Import Model or Project…</span>
+              <span>Import Model or Project</span>
             </button>
-            <button id="menuSaveProj" type="button" title="Export project (.biw)" class="hidden w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
-              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
-              <span>Export Project (.biw)</span>
+            <button id="menuPrintBtn" type="button" class="hidden w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+              <span>Export &amp; Print</span>
             </button>
             <button id="menuErrorsBtn" type="button" class="hidden w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
               <span class="flex items-center gap-2 min-w-0">
@@ -107,9 +106,8 @@
             </button>
           </div>
 
-          <!-- Page Setup & Export -->
-          <div id="menuPagePrintSection" class="hidden flex flex-col gap-2.5 pt-4 border-t border-[var(--border)]">
-            <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Page &amp; Export</div>
+          <!-- Page Setup, Style & Parts List -->
+          <div id="menuPagePrintSection" class="hidden flex flex-col gap-2 pt-3.5 border-t border-[var(--border)]">
             <button id="menuPageSetupBtn" type="button" class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
               <span class="flex items-center gap-2 min-w-0">
                 <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" x2="16" y1="8" y2="8"/><line x1="8" x2="16" y1="12" y2="12"/><line x1="8" x2="12" y1="16" y2="16"/></svg>
@@ -132,23 +130,10 @@
               </span>
               <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
-            <button id="menuPreviewHtmlBtn" type="button" class="hidden w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer">
-              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-              <span>Preview 3D Interactive Viewer</span>
-            </button>
-            <button id="menuExportHtmlBtn" type="button" class="hidden w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer">
-              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="M3 7.5V16.5L12 21l9-4.5V7.5"/><path d="M12 12v9"/></svg>
-              <span>Export 3D Interactive Viewer (HTML)</span>
-            </button>
-            <button id="menuPrintBtn" type="button" class="hidden w-full py-2.5 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer">
-              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
-              <span>Export &amp; Print</span>
-            </button>
           </div>
 
           <!-- Step Generation (above Bricks Library) -->
-          <div id="menuAutoGenSection" class="hidden flex flex-col gap-2.5 pt-4 border-t border-[var(--border)]">
-            <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Step Generation</div>
+          <div id="menuAutoGenSection" class="hidden flex flex-col gap-2 pt-3.5 border-t border-[var(--border)]">
             <button id="menuStepGenBtn" type="button" class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
               <span class="flex items-center gap-2 min-w-0">
                 <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" x2="21" y1="6" y2="6"/><line x1="10" x2="21" y1="12" y2="12"/><line x1="10" x2="21" y1="18" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>
@@ -159,8 +144,7 @@
           </div>
 
           <!-- Bricks Library -->
-          <div id="menuBricksLibSection" class="flex flex-col gap-2.5 transition-all">
-            <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Bricks Library</div>
+          <div id="menuBricksLibSection" class="flex flex-col gap-2 transition-all">
             <button id="menuBricksLibBtn" type="button" class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
               <span class="flex items-center gap-2 min-w-0">
                 <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg>
@@ -171,11 +155,7 @@
           </div>
 
           <!-- Keyboard Shortcuts -->
-          <div id="menuShortcutsSection" class="flex flex-col gap-2.5 pt-4 border-t border-[var(--border)]">
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Keyboard Shortcuts</div>
-              <span id="menuShortcutsCustomBadge" class="hidden px-2 py-0.5 rounded font-mono text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary-border)]">0 custom</span>
-            </div>
+          <div id="menuShortcutsSection" class="flex flex-col gap-2 pt-3.5 border-t border-[var(--border)]">
             <button id="menuShortcutsBtn" type="button" class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
               <span class="flex items-center gap-2 min-w-0">
                 <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -184,13 +164,15 @@
                 </svg>
                 <span>Keyboard Shortcuts</span>
               </span>
-              <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              <span class="flex items-center gap-1.5 shrink-0">
+                <span id="menuShortcutsCustomBadge" class="hidden px-2 py-0.5 rounded font-mono text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary-border)]"></span>
+                <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </span>
             </button>
           </div>
 
           <!-- Settings -->
-          <div id="menuSettingsSection" class="flex flex-col gap-2.5 pt-4 border-t border-[var(--border)]">
-            <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Settings</div>
+          <div id="menuSettingsSection" class="flex flex-col gap-2 pt-3.5 border-t border-[var(--border)]">
             <button id="menuSettingsBtn" type="button" class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
               <span class="flex items-center gap-2 min-w-0">
                 <svg class="w-4 h-4 text-[var(--primary)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1323,9 +1305,14 @@
       </svg>
       <div class="export-popover-body popover-body rounded-xl studio-sheet text-xs max-h-[calc(100vh-84px)] flex flex-col overflow-hidden">
         <div class="px-4 py-3 border-b border-[var(--border)] bg-[var(--chrome)] flex items-start justify-between gap-3 shrink-0">
-          <div class="min-w-0">
-            <h3 class="text-sm font-bold tracking-tight">Export &amp; Print</h3>
-            <p id="expFormatSummary" class="font-mono text-xs text-[var(--muted-foreground)] mt-0.5"></p>
+          <div class="flex items-start gap-2 min-w-0">
+            <button id="btnExportBack" type="button" aria-label="Back to export options" class="hidden w-7 h-7 -ml-1 -mt-0.5 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] transition-colors cursor-pointer shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <div class="min-w-0">
+              <h3 id="expModalTitle" class="text-sm font-bold tracking-tight">Export &amp; Print</h3>
+              <p id="expFormatSummary" class="font-mono text-xs text-[var(--muted-foreground)] mt-0.5"></p>
+            </div>
           </div>
           <button id="btnCloseExport" type="button" aria-label="Close export modal" class="w-8 h-8 -mr-1 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] transition-colors cursor-pointer shrink-0">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -1333,28 +1320,55 @@
         </div>
 
         <div class="p-4 space-y-4 overflow-y-auto overscroll-contain">
-          <div id="expActions" class="space-y-2.5">
+          <!-- Step 1: Export Category Chooser -->
+          <div id="expStepMain" class="space-y-2.5">
+            <button id="btnExpNavPrintPdf" type="button" class="w-full py-3 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-sm font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer">
+              <span>Print / PDF</span>
+              <svg class="w-4 h-4 shrink-0 opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+            <button id="btnExpNav3dViewer" type="button" class="w-full py-3 px-4 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)] text-sm font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer">
+              <span>Export 3D Viewer</span>
+              <svg class="w-4 h-4 shrink-0 text-[var(--muted-foreground)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+            <button id="btnExpNav3dModel" type="button" class="w-full py-3 px-4 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)] text-sm font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer">
+              <span>Export 3D Model</span>
+              <svg class="w-4 h-4 shrink-0 text-[var(--muted-foreground)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+            <button id="btnExpProjectBiw" type="button" title="Export project (.biw)" class="w-full py-3 px-4 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)] text-sm font-semibold flex items-center justify-center text-center transition-colors cursor-pointer">
+              Export as Project (.biw)
+            </button>
+          </div>
+
+          <!-- Step 2A: Print / PDF -->
+          <div id="expStepPrintPdf" class="hidden space-y-2.5">
             <button id="btnExpAllPdf" type="button" class="w-full py-3 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-sm font-semibold flex items-center justify-center text-center transition-colors cursor-pointer">
               Export to PDF
             </button>
-            <button id="btnExpInteractiveHtml" type="button" class="w-full py-3 px-4 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)] text-sm font-semibold flex items-center justify-center text-center transition-colors cursor-pointer">
+            <button id="btnSysPrint" type="button" class="w-full py-3 px-4 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)] text-sm font-semibold flex items-center justify-center text-center transition-colors cursor-pointer">
+              Print
+            </button>
+          </div>
+
+          <!-- Step 2B: Export 3D Viewer -->
+          <div id="expStep3dViewer" class="hidden space-y-2.5">
+            <button id="btnExpInteractiveHtml" type="button" class="w-full py-3 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-sm font-semibold flex items-center justify-center text-center transition-colors cursor-pointer">
               Export 3D Interactive Viewer (HTML)
             </button>
             <button id="btnPreviewInteractiveHtml" type="button" class="w-full py-3 px-4 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)] text-sm font-semibold flex items-center justify-center gap-2 text-center transition-colors cursor-pointer">
               <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
               <span>Preview 3D Interactive Viewer</span>
             </button>
-            <button id="btnSysPrint" type="button" class="w-full py-3 px-4 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)] text-sm font-semibold flex items-center justify-center text-center transition-colors cursor-pointer">
-              Print
+          </div>
+
+          <!-- Step 2C: Export 3D Model -->
+          <div id="expStep3dModel" class="hidden space-y-2.5">
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">Export the 3D brick model with its organized submodels and step structure for editing in LDraw or BrickLink Studio.</p>
+            <button id="btnExpLDrawMpd" type="button" class="w-full py-3 px-4 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)] text-sm font-semibold flex items-center justify-center text-center transition-colors cursor-pointer">
+              LDraw (.mpd)
             </button>
-            <div class="grid grid-cols-2 gap-2 pt-1">
-              <button id="btnExpLDrawMpd" type="button" class="py-2.5 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] text-[var(--foreground)] text-xs font-semibold flex items-center justify-center text-center transition-colors cursor-pointer">
-                LDraw (.mpd)
-              </button>
-              <button id="btnExpStudioIo" type="button" class="py-2.5 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] text-[var(--foreground)] text-xs font-semibold flex items-center justify-center text-center transition-colors cursor-pointer">
-                Studio (.io)
-              </button>
-            </div>
+            <button id="btnExpStudioIo" type="button" class="w-full py-3 px-4 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)] text-sm font-semibold flex items-center justify-center text-center transition-colors cursor-pointer">
+              BrickLink Studio (.io)
+            </button>
           </div>
 
           <div id="expProgressWrap" class="hidden space-y-2">
@@ -1741,7 +1755,6 @@
               </div>
               <input id="toggleWordlessMode" type="checkbox" checked class="mt-0.5 w-4 h-4 accent-[var(--primary)] shrink-0 cursor-pointer" />
             </label>
-            <div id="wordlessToggleNotice" role="note" class="hidden destructive-notice"></div>
           </div>
 
           <div class="space-y-2">

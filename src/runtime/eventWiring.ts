@@ -1841,11 +1841,11 @@ function syncShortcutTooltips() {
   setTitle('btnZoomFit', 'zoomReset', 'Reset Page View Zoom');
   setTitle('btnZoomIn', 'zoomIn', 'Zoom Page View In');
   setTitle('menuImportBtn', 'importFile', 'Import Model or Project');
-  setTitle('menuSaveProj', 'exportProject', 'Export project (.biw)');
+  setTitle('btnExpProjectBiw', 'exportProject', 'Export as Project (.biw)');
   setTitle('menuPageSetupBtn', 'openPageSetup', 'Page Setup');
   setTitle('menuStyleBtn', 'toggleStyle', 'Style & Themes');
   setTitle('menuBomSetupBtn', 'openBomSetup', 'Parts List Setup');
-  setTitle('menuPrintBtn', 'openExport', 'Print / Export PDF');
+  setTitle('menuPrintBtn', 'openExport', 'Export & Print');
   setTitle('menuBricksLibBtn', 'openBricksLibrary', 'Bricks Library');
   setTitle('menuShortcutsBtn', 'openShortcuts', 'Customize Shortcuts');
 
@@ -1882,7 +1882,7 @@ function syncKeyboardShortcutsMenuSummary() {
   const customCount = countCustomizedShortcuts(deps.getShortcutOverrides());
   const badgeEl: any = document.getElementById('menuShortcutsCustomBadge');
   if (badgeEl) {
-    badgeEl.textContent = `${customCount} custom`;
+    badgeEl.textContent = customCount > 0 ? `${customCount} custom` : '';
     badgeEl.classList.toggle('hidden', customCount === 0);
   }
   const modalBadgeEl: any = document.getElementById('shortcutsModalCustomBadge');
@@ -4330,6 +4330,36 @@ function closeExportModal({ syncHash = true }: { syncHash?: boolean } = {}) {
   if (syncHash && wasOpen) syncAppUrlHash();
 }
 
+type ExportModalStep = 'main' | 'print_pdf' | 'viewer_3d' | 'model_3d';
+
+function setExportModalStep(step: ExportModalStep) {
+  const panes: Record<ExportModalStep, string> = {
+    main: 'expStepMain',
+    print_pdf: 'expStepPrintPdf',
+    viewer_3d: 'expStep3dViewer',
+    model_3d: 'expStep3dModel',
+  };
+  const titles: Record<ExportModalStep, string> = {
+    main: 'Export & Print',
+    print_pdf: 'Print / PDF',
+    viewer_3d: 'Export 3D Viewer',
+    model_3d: 'Export 3D Model',
+  };
+  for (const [k, id] of Object.entries(panes)) {
+    document.getElementById(id)?.classList.toggle('hidden', k !== step);
+  }
+  const backBtn: any = document.getElementById('btnExportBack');
+  if (backBtn) backBtn.classList.toggle('hidden', step === 'main');
+  const titleEl: any = document.getElementById('expModalTitle');
+  if (titleEl) titleEl.textContent = titles[step];
+  const summaryEl: any = document.getElementById('expFormatSummary');
+  if (summaryEl) summaryEl.classList.toggle('hidden', step !== 'main' && step !== 'print_pdf');
+  if (!isPrintPrepActive && !isInteractiveHtmlBuildActive) {
+    document.getElementById('expProgressWrap')?.classList.add('hidden');
+    document.getElementById('expReadyWrap')?.classList.add('hidden');
+  }
+}
+
 // Open anchored Export & Print popover (never silently closes during export!)
 function openExportModal() {
   if (!state.model || state.pages.length === 0) { showToast('Import a model first.'); return; }
@@ -4348,6 +4378,7 @@ function openExportModal() {
   (document.getElementById('expFormatSummary') as any).textContent = `${fmtLabel} (${formatPhysicalDims(wIn, hIn)}) · ${state.pages.length} pages${bookletNote}`;
   const sysPrintBtn: any = document.getElementById('btnSysPrint');
   if (sysPrintBtn) sysPrintBtn.classList.toggle('hidden', typeof window.print !== 'function');
+  setExportModalStep('main');
   (document.getElementById('expProgressWrap') as any).classList.add('hidden');
   (document.getElementById('expReadyWrap') as any).classList.add('hidden');
   (document.getElementById('exportModal') as any).classList.remove('hidden');
@@ -4368,10 +4399,19 @@ function toggleExportModal() {
   openExportModal();
 }
 (document.getElementById('menuPrintBtn') as any).onclick = openExportModal;
-const menuPreviewHtmlBtn: any = document.getElementById('menuPreviewHtmlBtn');
-if (menuPreviewHtmlBtn) menuPreviewHtmlBtn.onclick = runInteractiveHtmlPreview;
-const menuExportHtmlBtn: any = document.getElementById('menuExportHtmlBtn');
-if (menuExportHtmlBtn) menuExportHtmlBtn.onclick = runInteractiveHtmlExport;
+const btnExportBack: any = document.getElementById('btnExportBack');
+if (btnExportBack) {
+  btnExportBack.onclick = () => {
+    if (isPrintPrepActive || isInteractiveHtmlBuildActive) return;
+    setExportModalStep('main');
+  };
+}
+const btnExpNavPrintPdf: any = document.getElementById('btnExpNavPrintPdf');
+if (btnExpNavPrintPdf) btnExpNavPrintPdf.onclick = () => setExportModalStep('print_pdf');
+const btnExpNav3dViewer: any = document.getElementById('btnExpNav3dViewer');
+if (btnExpNav3dViewer) btnExpNav3dViewer.onclick = () => setExportModalStep('viewer_3d');
+const btnExpNav3dModel: any = document.getElementById('btnExpNav3dModel');
+if (btnExpNav3dModel) btnExpNav3dModel.onclick = () => setExportModalStep('model_3d');
 const btnExpInteractiveHtml: any = document.getElementById('btnExpInteractiveHtml');
 if (btnExpInteractiveHtml) btnExpInteractiveHtml.onclick = runInteractiveHtmlExport;
 const btnPreviewInteractiveHtml: any = document.getElementById('btnPreviewInteractiveHtml');
@@ -4483,7 +4523,8 @@ async function exportProjectFile() {
   closeMenu();
   await shareOrDownloadCustomFile(payload, fileName, 'Shared project file.', `Exported ${fileName}`);
 }
-(document.getElementById('menuSaveProj') as any).onclick = exportProjectFile;
+const btnExpProjectBiw: any = document.getElementById('btnExpProjectBiw');
+if (btnExpProjectBiw) btnExpProjectBiw.onclick = exportProjectFile;
 
 async function handleIncomingProjectFile(f: any) {
   if (!f) return;

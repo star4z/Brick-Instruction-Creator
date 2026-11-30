@@ -784,26 +784,47 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     }
     await page.locator('#firstPage').click();
 
-    // 3. Export & Print Popover (verifies anchored arrow gap + booklet outside-edge summary note)
+    // 3. Export & Print Popover (verifies anchored arrow gap, booklet outside-edge summary note & 2-step drill-down)
     await closeMenuOnMobile(page);
     await page.locator('#btnHeaderExport').click();
     await expect(page.locator('#exportModal')).toBeVisible();
     await expect(page.locator('#exportModal .popover-tail')).toBeVisible();
-    const exportGap = await page.evaluate(() => {
-      const btn = document.getElementById('btnHeaderExport')?.getBoundingClientRect();
-      const tail = document.querySelector('#exportModal .popover-tail')?.getBoundingClientRect();
-      return btn && tail ? tail.top - btn.bottom : -1;
-    });
-    expect(exportGap).toBeGreaterThanOrEqual(6);
+    await expect.poll(async () => {
+      return page.evaluate(() => {
+        const btn = document.getElementById('btnHeaderExport')?.getBoundingClientRect();
+        const tail = document.querySelector('#exportModal .popover-tail')?.getBoundingClientRect();
+        return btn && tail ? tail.top - btn.bottom : -1;
+      });
+    }).toBeGreaterThanOrEqual(6);
     await expect(page.locator('#expFormatSummary')).toContainText('Booklet outside page numbers');
     await expect(page.locator('#expFormatSummary')).toHaveText(
       /^[^()]+\(\d+\.\d+ × \d+\.\d+ (?:in|cm)\) · \d+ pages · Booklet outside page numbers$/,
     );
+    await expect(page.locator('#btnExportBack')).toBeHidden();
+    await expect(page.locator('#btnExpNavPrintPdf')).toBeVisible();
+    await expect(page.locator('#btnExpNav3dViewer')).toBeVisible();
+    await expect(page.locator('#btnExpNav3dModel')).toBeVisible();
+    await expect(page.locator('#btnExpProjectBiw')).toBeVisible();
+    await auditSurface(page, `${testInfo.project.name}: Export & Print Modal`, {
+      activeContainerSelector: '#exportModal',
+    });
+
+    // Step 2: Print / PDF sub-view
+    await page.locator('#btnExpNavPrintPdf').click();
+    await expect(page.locator('#btnExportBack')).toBeVisible();
+    await expect(page.locator('#btnExpAllPdf')).toBeVisible();
+    await expect(page.locator('#btnSysPrint')).toBeVisible();
+    await page.locator('#btnExportBack').click();
+    await expect(page.locator('#btnExpNavPrintPdf')).toBeVisible();
+
+    // Step 2: Export 3D Model sub-view (LDraw + BrickLink Studio full-size buttons)
+    await page.locator('#btnExpNav3dModel').click();
+    await expect(page.locator('#btnExportBack')).toBeVisible();
     await expect(page.locator('#btnExpLDrawMpd')).toBeVisible();
     await expect(page.locator('#btnExpStudioIo')).toBeVisible();
     await expect(page.locator('#btnExpBrickLinkXml')).toHaveCount(0);
     await expect(page.locator('#btnExpRebrickableCsv')).toHaveCount(0);
-    await auditSurface(page, `${testInfo.project.name}: Export & Print Modal`, {
+    await auditSurface(page, `${testInfo.project.name}: Export 3D Model Sub-View`, {
       activeContainerSelector: '#exportModal',
     });
     await page.locator('#btnCloseExport').click();
@@ -1167,7 +1188,10 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
 
     // Preview Interactive 3D Viewer without downloading (must work in-app on iOS & desktop)
     await ensureMenuOpen(page);
-    await page.locator('#menuPreviewHtmlBtn').click();
+    await page.locator('#menuPrintBtn').click();
+    await expect(page.locator('#exportModal')).toBeVisible();
+    await page.locator('#btnExpNav3dViewer').click();
+    await page.locator('#btnPreviewInteractiveHtml').click();
     await expect(page.locator('#interactiveHtmlPreviewModal')).toBeVisible({ timeout: 25_000 });
     await expect(page.locator('#interactiveHtmlPreviewFrame')).toHaveAttribute('src', /^blob:/);
     const previewFrame = page.frameLocator('#interactiveHtmlPreviewFrame');
@@ -1186,9 +1210,11 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#interactiveHtmlPreviewFrame')).toHaveAttribute('src', 'about:blank');
 
     // Trigger Interactive 3D HTML export and verify it completes cleanly without hanging
-    await ensureMenuOpen(page);
+    await page.locator('#btnHeaderExport').click();
+    await expect(page.locator('#exportModal')).toBeVisible();
+    await page.locator('#btnExpNav3dViewer').click();
     const downloadPromise = page.waitForEvent('download', { timeout: 25_000 });
-    await page.locator('#menuExportHtmlBtn').click();
+    await page.locator('#btnExpInteractiveHtml').click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/\.html$/i);
 
@@ -1361,7 +1387,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#impActionNotice')).toBeVisible();
     await expect(page.locator('#impActionNotice')).toHaveAttribute('data-tone', 'neutral');
     await expect(page.locator('#impActionNotice svg')).toHaveCount(0);
-    await expect(page.locator('#impActionNotice')).toContainText(/Regenerating will clear .* \(Undo is available\)\./);
+    await expect(page.locator('#impActionNotice')).toHaveText('Regenerating clears step-specific overrides (Undo is available).');
     await page.locator('#impProposalList [data-opt-id="keep"]').click();
     await page.locator('#impBtnAuto').click();
 

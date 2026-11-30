@@ -673,14 +673,14 @@ export function getStepGenerationDestructiveNotice(input: {
   if (input.isKeepStepsAction) {
     return {
       tone: 'neutral',
-      message: `Keeping file steps will clear ${formatCompactList(affected, 4)} (Undo is available).`,
+      message: 'Keeping file steps clears step-specific overrides (Undo is available).',
       undoable: true,
     };
   }
 
   return {
     tone: 'neutral',
-    message: `Regenerating will clear ${formatCompactList(affected, 4)} (Undo is available).`,
+    message: 'Regenerating clears step-specific overrides (Undo is available).',
     undoable: true,
   };
 }

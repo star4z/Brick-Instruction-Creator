@@ -65,13 +65,13 @@ export function computeMenuVisibility(input: MenuVisibilityState): MenuVisibilit
   const showImportModel = hasModel;
   const showExportProject = hasModel;
   const showModelIssues = hasModel && input.diagnosticCount > 0;
-  const showModelProjectSection = showImportModel || showExportProject || showModelIssues;
+  const showPrintPdf = hasPages;
+  const showModelProjectSection = showImportModel || showPrintPdf || showModelIssues;
 
   const showPageSetup = hasModel;
   const showStyle = hasModel;
   const showBomSetup = hasModel && input.showPartsList !== false;
-  const showPrintPdf = hasPages;
-  const showPagePrintSection = showPageSetup || showStyle || showBomSetup || showPrintPdf;
+  const showPagePrintSection = showPageSetup || showStyle || showBomSetup;
 
   const showFetchLibrary = hasModel && (input.hasMissingPartsToFetch || input.isFetchingLibrary);
   const showClearLibrary = input.savedLibraryCount > 0;

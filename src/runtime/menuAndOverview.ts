@@ -12,7 +12,7 @@ import { canOpenExtraPageSettings } from '../engine/extraPages';
 import { buildPagePreviewCacheKey, buildStepPreviewCacheKey, computeOverviewStepSignatures, computeOverviewThumbDimensions, computeStepPreviewPartSignature, resolveOverviewPagePreviewKind } from '../engine/overviewPreviews';
 import { BOM_FIELD_META, computeBomTableColumns, getEnabledBomFields, normalizeBomConfig, packBomGridPages, reorderBomFields, summarizeBomConfig, toggleBomField } from '../engine/partsList';
 import { computePaperPreviewBox } from '../engine/stepToolbar';
-import { getLayoutGroupOverlapDestructiveNotice, getWordlessToggleDestructiveNotice } from '../engine/destructiveActions';
+import { getLayoutGroupOverlapDestructiveNotice } from '../engine/destructiveActions';
 import { BUILT_IN_THEMES, BUILT_IN_THEME_IDS, applyThemeBackgroundToElement, applyThemeFontsToElement, resolveThemeById, sanitizeLineWeight, sanitizePlacementArrowStyle, sanitizeProgressBarSpan, sanitizeStepBorderStyle, sanitizeStepLightingMode } from '../themes/customThemes';
 import { normalizeCompleteMeta, normalizeCoverMeta } from '../cover/coverLayout';
 import { countStepsInRangeSpans, formatAbsRange, formatStepRangeSpans, getAbsStepNum, isStepInRangeSpans, parseStepRangeInput, stepSetToRangeSpans } from '../engine/stepNumbering';
@@ -39,7 +39,6 @@ export function createMenuAndOverview(deps: Record<string, any>) {
     getAllParts,
     getAllSteps,
     getBomUsableAreaInches,
-    getCurrentManualEditsSummary,
     getEffectiveBomConfig,
     getEffectiveMinifigStyle,
     getEffectivePartOffsets,
@@ -757,15 +756,12 @@ function syncMenuControls() {
   setVisible('menuCloseModelBtn', vis.showCloseModel);
   setVisible('menuModelProjectSection', vis.showModelProjectSection);
   setVisible('menuImportBtn', vis.showImportModel);
-  setVisible('menuSaveProj', vis.showExportProject);
+  setVisible('menuPrintBtn', vis.showPrintPdf);
   setVisible('menuErrorsBtn', vis.showModelIssues);
   setVisible('menuPagePrintSection', vis.showPagePrintSection);
   setVisible('menuPageSetupBtn', vis.showPageSetup);
   setVisible('menuStyleBtn', vis.showStyle);
   setVisible('menuBomSetupBtn', vis.showBomSetup);
-  setVisible('menuPrintBtn', vis.showPrintPdf);
-  setVisible('menuPreviewHtmlBtn', vis.showPrintPdf);
-  setVisible('menuExportHtmlBtn', vis.showPrintPdf);
   setVisible('menuFetchLibWrap', vis.showFetchLibrary);
   setVisible('menuClearLibBtn', vis.showClearLibrary);
   setVisible('menuAutoGenSection', vis.showAutoGenerateSection);
@@ -777,7 +773,7 @@ function syncMenuControls() {
       vis.showModelProjectSection ||
       vis.showPagePrintSection ||
       vis.showAutoGenerateSection;
-    bricksLibSection.classList.toggle('pt-4', hasPrecedingSection);
+    bricksLibSection.classList.toggle('pt-3.5', hasPrecedingSection);
     bricksLibSection.classList.toggle('border-t', hasPrecedingSection);
     bricksLibSection.classList.toggle('border-[var(--border)]', hasPrecedingSection);
   }
@@ -879,23 +875,6 @@ function syncMenuControls() {
   setChk('togglePageTitle', state.showPageTitle);
   setChk('togglePageTitleSetup', state.showPageTitle);
   syncProgressBarUI(state);
-  const covShowText = normalizeCoverMeta(state.coverMeta, !state.wordlessMode).showText !== false;
-  const compShowText = state.completeMeta.showText !== false;
-  const menuEditsSummary = getCurrentManualEditsSummary();
-  applyDestructiveNoticeToEl(
-    'wordlessToggleNotice',
-    pageSetupWizVis.showWordlessDestructiveNotice
-      ? getWordlessToggleDestructiveNotice({
-          currentWordless: Boolean(state.wordlessMode),
-          coverShowText: covShowText,
-          completeShowText: compShowText,
-          bomShowTextFields: Boolean(state.bomShowTextFields),
-          pageNumberFormat: state.pageNumberFormat,
-          hasCustomCoverText: menuEditsSummary.hasCustomCoverText,
-          hasCustomCompleteText: menuEditsSummary.hasCustomCompleteText,
-        })
-      : null,
-  );
   setChk('toggleShowCover', state.showCover);
   setChk('toggleShowSpecSheet', state.showSpecSheet);
   setChk('toggleShowBrickSeparator', state.showBrickSeparator);

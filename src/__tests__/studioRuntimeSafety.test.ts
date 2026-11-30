@@ -344,7 +344,6 @@ describe('studioRuntime safety checks', () => {
     for (const id of [
       'impActionNotice',
       'grpOverlapNotice',
-      'wordlessToggleNotice',
       'applyAngleConflictNotice',
     ]) {
       expect(html).toContain(`id="${id}"`);
@@ -381,6 +380,7 @@ describe('studioRuntime safety checks', () => {
       'openModelReplaceNotice',
       'libClearModelImpactNotice',
       'libClearConfirmWrap',
+      'wordlessToggleNotice',
     ]) {
       expect(html).not.toContain(`id="${removedId}"`);
       expect(runtime).not.toContain(`'${removedId}'`);
@@ -388,7 +388,6 @@ describe('studioRuntime safety checks', () => {
 
     for (const fnName of [
       'getApplyCameraDestructiveNotice(',
-      'getWordlessToggleDestructiveNotice(',
       'getMergeStepDestructiveNotice(',
       'getPartsMoveStepDestructiveNotice(',
       'getStepGenerationDestructiveNotice(',
@@ -839,7 +838,9 @@ describe('studioRuntime safety checks', () => {
     const runtime = readStudioRuntimeSource();
 
     expect(html).toContain("frame-src 'self' blob:;");
-    expect(html).toContain('id="menuPreviewHtmlBtn"');
+    expect(html).not.toContain('id="menuPreviewHtmlBtn"');
+    expect(html).not.toContain('id="menuExportHtmlBtn"');
+    expect(html).toContain('id="btnExpNav3dViewer"');
     expect(html).toContain('id="btnPreviewInteractiveHtml"');
     expect(html).toContain('id="interactiveHtmlPreviewModal"');
     expect(html).toContain('id="interactiveHtmlPreviewFrame"');
