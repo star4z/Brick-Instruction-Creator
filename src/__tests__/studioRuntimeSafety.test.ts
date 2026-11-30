@@ -465,6 +465,50 @@ describe('studioRuntime safety checks', () => {
     }
   });
 
+  it('provides a complete cross-platform web app icon set and valid site.webmanifest', () => {
+    const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
+    const publicDir = path.resolve(process.cwd(), 'public');
+
+    // iOS Safari requires a PNG apple-touch-icon (SVG is ignored on iOS Home Screen)
+    expect(html).toContain('<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />');
+    expect(html).toContain('<link rel="icon" href="./favicon.ico" sizes="48x48" />');
+    expect(html).toContain('<link rel="icon" type="image/svg+xml" href="./logo.svg" />');
+    expect(html).toContain('<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />');
+    expect(html).toContain('<link rel="icon" type="image/png" sizes="16x16" href="./favicon-16x16.png" />');
+    expect(html).toContain('<link rel="manifest" href="./site.webmanifest" />');
+
+    // Verify ICO header (00 00 01 00) and PNG magic bytes (89 50 4E 47)
+    const icoBuf = fs.readFileSync(path.join(publicDir, 'favicon.ico'));
+    expect(icoBuf.readUInt16LE(0)).toBe(0);
+    expect(icoBuf.readUInt16LE(2)).toBe(1);
+    expect(icoBuf.readUInt16LE(4)).toBeGreaterThanOrEqual(2);
+
+    const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    for (const pngFile of ['favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png']) {
+      const buf = fs.readFileSync(path.join(publicDir, pngFile));
+      expect(buf.subarray(0, 8).equals(pngMagic)).toBe(true);
+    }
+
+    // Verify site.webmanifest JSON and every referenced icon file
+    const manifest = JSON.parse(fs.readFileSync(path.join(publicDir, 'site.webmanifest'), 'utf8')) as {
+      name: string;
+      short_name: string;
+      start_url: string;
+      display: string;
+      icons: Array<{ src: string; sizes: string; type: string; purpose?: string }>;
+    };
+    expect(manifest.name).toBe('Brick Instruction Works');
+    expect(manifest.start_url).toBe('./');
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.icons.length).toBeGreaterThanOrEqual(3);
+    expect(manifest.icons.some((icon) => icon.purpose === 'maskable')).toBe(true);
+    for (const icon of manifest.icons) {
+      const relPath = icon.src.replace(/^\.\//, '');
+      const buf = fs.readFileSync(path.join(publicDir, relPath));
+      expect(buf.subarray(0, 8).equals(pngMagic)).toBe(true);
+    }
+  });
+
   it('uses physical Smart Auto Grid packing (no 1–2 step cap) and surfaces page-size warnings as regular diagnostics', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
     const runtime = readStudioRuntimeSource();
