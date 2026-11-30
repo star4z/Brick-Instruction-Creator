@@ -943,6 +943,10 @@
             <div class="space-y-1.5 pt-1">
               <div class="font-medium">Step Dividers</div>
               <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="Step dividers">
+                <button type="button" data-step-border-style="none" class="step-border-style-btn flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
+                  <svg class="w-4 h-3.5 shrink-0" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2.5" aria-hidden="true"><rect x="2" y="2" width="20" height="16" rx="1.5"/></svg>
+                  <span>Off</span>
+                </button>
                 <button type="button" data-step-border-style="lines" class="step-border-style-btn flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
                   <svg class="w-4 h-3.5 shrink-0" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="2" x2="12" y2="18"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
                   <span>Lines</span>
@@ -950,10 +954,6 @@
                 <button type="button" data-step-border-style="boxes" class="step-border-style-btn flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
                   <svg class="w-4 h-3.5 shrink-0" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="2" width="8.5" height="16" rx="1.5"/><rect x="13.5" y="2" width="8.5" height="16" rx="1.5"/></svg>
                   <span>Boxes</span>
-                </button>
-                <button type="button" data-step-border-style="none" class="step-border-style-btn flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
-                  <svg class="w-4 h-3.5 shrink-0" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2.5" aria-hidden="true"><rect x="2" y="2" width="20" height="16" rx="1.5"/></svg>
-                  <span>None</span>
                 </button>
               </div>
             </div>
@@ -985,6 +985,10 @@
             <div class="space-y-1.5 pt-1">
               <div class="font-medium">Build Progress Bar</div>
               <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="Build progress bar">
+                <button type="button" data-progress-bar-span="none" class="progress-bar-span-btn flex flex-col items-center justify-center gap-1 py-1.5 px-1.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
+                  <svg class="w-4 h-3.5 shrink-0" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2.5" aria-hidden="true"><rect x="5" y="1.5" width="14" height="17" rx="1.8"/></svg>
+                  <span class="leading-tight">Off</span>
+                </button>
                 <button type="button" data-progress-bar-span="page" class="progress-bar-span-btn flex flex-col items-center justify-center gap-1 py-1.5 px-1.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
                   <svg class="w-4 h-3.5 shrink-0" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="1.5" width="14" height="17" rx="1.8"/><line x1="8" y1="15" x2="16" y2="15" stroke-width="2.2"/></svg>
                   <span class="leading-tight">Single Page</span>
@@ -992,10 +996,6 @@
                 <button type="button" data-progress-bar-span="spread" class="progress-bar-span-btn flex flex-col items-center justify-center gap-1 py-1.5 px-1.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
                   <svg class="w-4 h-3.5 shrink-0" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="20" height="15" rx="1.8"/><line x1="12" y1="2.5" x2="12" y2="17.5"/><line x1="5" y1="14" x2="19" y2="14" stroke-width="2.2"/></svg>
                   <span class="leading-tight">Two Page</span>
-                </button>
-                <button type="button" data-progress-bar-span="none" class="progress-bar-span-btn flex flex-col items-center justify-center gap-1 py-1.5 px-1.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer">
-                  <svg class="w-4 h-3.5 shrink-0" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2.5" aria-hidden="true"><rect x="5" y="1.5" width="14" height="17" rx="1.8"/></svg>
-                  <span class="leading-tight">None</span>
                 </button>
               </div>
             </div>
@@ -1832,6 +1832,14 @@
             <div class="space-y-2">
               <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Step Dividers</div>
               <div class="grid grid-cols-3 gap-2" role="group" aria-label="Step dividers">
+                <button data-step-border-style="none" type="button" class="step-border-style-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center gap-1.5 cursor-pointer">
+                  <svg class="w-8 h-6" viewBox="0 0 32 24" fill="none" aria-hidden="true">
+                    <rect x="1" y="1" width="30" height="22" rx="2" stroke="currentColor" stroke-width="1.4" opacity="0.45"/>
+                    <rect x="4.5" y="5" width="7" height="3" rx="0.8" fill="currentColor" opacity="0.35"/>
+                    <rect x="20.5" y="5" width="7" height="3" rx="0.8" fill="currentColor" opacity="0.35"/>
+                  </svg>
+                  <span>Off</span>
+                </button>
                 <button data-step-border-style="lines" type="button" class="step-border-style-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center gap-1.5 cursor-pointer">
                   <svg class="w-8 h-6" viewBox="0 0 32 24" fill="none" aria-hidden="true">
                     <rect x="1" y="1" width="30" height="22" rx="2" stroke="currentColor" stroke-width="1.4" opacity="0.45"/>
@@ -1849,14 +1857,6 @@
                   </svg>
                   <span>Boxes</span>
                 </button>
-                <button data-step-border-style="none" type="button" class="step-border-style-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center gap-1.5 cursor-pointer">
-                  <svg class="w-8 h-6" viewBox="0 0 32 24" fill="none" aria-hidden="true">
-                    <rect x="1" y="1" width="30" height="22" rx="2" stroke="currentColor" stroke-width="1.4" opacity="0.45"/>
-                    <rect x="4.5" y="5" width="7" height="3" rx="0.8" fill="currentColor" opacity="0.35"/>
-                    <rect x="20.5" y="5" width="7" height="3" rx="0.8" fill="currentColor" opacity="0.35"/>
-                  </svg>
-                  <span>None</span>
-                </button>
               </div>
             </div>
             <label id="togglePageTitleSetupLabel" class="flex items-center justify-between py-1 cursor-pointer">
@@ -1869,6 +1869,13 @@
             <div id="progressBarSpanSetupGroup" class="space-y-2 pt-1">
               <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Build Progress Bar</div>
               <div class="grid grid-cols-3 gap-2" role="group" aria-label="Build progress bar">
+                <button data-progress-bar-span="none" type="button" class="progress-bar-span-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center gap-1.5 cursor-pointer">
+                  <span class="inline-flex items-center gap-0.5" aria-hidden="true">
+                    <span class="w-7 h-5 rounded-l border border-dashed border-current/45"></span>
+                    <span class="w-7 h-5 rounded-r border border-dashed border-current/45"></span>
+                  </span>
+                  <span class="text-[11px] leading-tight">Off</span>
+                </button>
                 <button data-progress-bar-span="page" type="button" class="progress-bar-span-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center gap-1.5 cursor-pointer">
                   <span class="inline-flex items-center gap-0.5" aria-hidden="true">
                     <span class="w-7 h-5 rounded-l border border-current/35 flex items-end px-1 pb-1"><span class="w-full h-0.5 rounded-full bg-current/70"></span></span>
@@ -1882,13 +1889,6 @@
                     <span class="w-7 h-5 rounded-r border border-l-0 border-current/35 flex items-end pr-1 pb-1"><span class="w-full h-0.5 rounded-r-full bg-current/45"></span></span>
                   </span>
                   <span class="text-[11px] leading-tight">Two Page</span>
-                </button>
-                <button data-progress-bar-span="none" type="button" class="progress-bar-span-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center gap-1.5 cursor-pointer">
-                  <span class="inline-flex items-center gap-0.5" aria-hidden="true">
-                    <span class="w-7 h-5 rounded-l border border-dashed border-current/45"></span>
-                    <span class="w-7 h-5 rounded-r border border-dashed border-current/45"></span>
-                  </span>
-                  <span class="text-[11px] leading-tight">None</span>
                 </button>
               </div>
               <p id="progressBarSpanHint" class="text-[11px] text-[var(--muted-foreground)] leading-snug">Each step page displays its own complete progress bar.</p>

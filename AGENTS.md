@@ -8,6 +8,7 @@
 
 ## Product, UI & Copy Standards
 - **Keep chrome minimal**: The manual page is the hero. Avoid adding inline summaries/descriptions, status counts, decorative outlines, or extra control options to menus and compact controls unless requested.
+- **Single-choice option menus**: When a setting has a disabled state plus multiple modes, present it as a unified single-choice button group (no separate enable/disable checkbox), label the disabled option **`Off`** (not `None`), and place **`Off`** first on the left (e.g., `Off · Lines · Boxes`, `Off · Single Page · Two Page`, `Off · Light · Medium · Heavy`, `Off · Subtle · Muted · Faint`).
 - **Official manual craft**: Default manual visuals, layouts, and iconography to authentic official LEGO manual conventions (see `docs/OFFICIAL_MANUAL_CRAFT_DESIGN.md` and `docs/MULTI_MANUAL_CRAFT_AUDIT.md`) rather than generic CAD/editor conventions.
 - **Canonical references**: Follow `PRODUCT.md` (brand: **Brick Instruction Works**), `DESIGN.md` (visual tokens), `docs/TERMINOLOGY.md` (`parts` in editor UI via `formatPartCount()`, `pcs` only on printed pages, `brick` only for category/brand), and `docs/DESTRUCTIVE_ACTIONS_DESIGN.md` (3-tier confirmation UX).
 

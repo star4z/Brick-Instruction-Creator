@@ -371,6 +371,7 @@ Controls feel crisp, immediate, and mechanical—instant color feedback on hover
 - **Do** separate internal drawer, modal, and welcome-sheet sections using `1px solid var(--border)` hairlines and subtle `--surface-sunken` / `--chrome` bands.
 - **Do** reveal popovers, drawers, and modal sheets with `180ms var(--ease-press)` (`cubic-bezier(0.16, 1, 0.3, 1)`) and honor `prefers-reduced-motion: reduce`.
 - **Do** keep all Export & Print modal actions full-document and center-aligned (`Export to PDF`, `Export 3D Interactive Viewer (HTML)`, `Print`).
+- **Do** format disableable multi-mode settings as unified single-choice button groups (no separate enable/disable checkbox) with **`Off`** (not `None`) placed first on the left (e.g., `Off · Lines · Boxes`, `Off · Single Page · Two Page`).
 
 ### Don't:
 - **Don't** apply `backdrop-filter` glass blur, translucent pill fills, or colored accent drop-shadows anywhere in the studio interface.
