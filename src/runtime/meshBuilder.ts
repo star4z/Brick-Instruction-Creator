@@ -1194,6 +1194,64 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
       addAnnulus(0, -16.2, 0, 13.6, 11.2, 12.4, 'y', hSegs, m,ox,oy,oz,hingeRad,baseCol,edgeCol,aByte, Math.PI * 0.28, Math.PI * 1.72);
       // Curved front brow brim
       addAnnulus(0, -9.8, 0, 15.2, 12.2, 2.4, 'y', hSegs, m,ox,oy,oz,hingeRad,baseCol,edgeCol,aByte, -Math.PI * 0.34, Math.PI * 0.34);
+    } else if (def.shape === 'missing_error') {
+      // Unmistakable missing-part error placeholder: pale-rose/white cube with bold 3D red X's on all 6 faces
+      const boxCol = isSelected ? [219, 234, 254] : hexToRgb255('#fef2f2', fadeMix * 0.5);
+      const redCol = isSelected ? [37, 99, 235] : hexToRgb255('#dc2626', fadeMix * 0.35);
+      const redEdge = isSelected ? [29, 78, 216] : hexToRgb255('#991b1b', fadeMix * 0.35);
+      const cy = -h / 2;
+      addBox(0, cy, 0, w, h, d, m, ox, oy, oz, hingeRad, boxCol, redCol, aByte, 255);
+      const hw = w / 2, hh = h / 2, hd = d / 2;
+      const eps = 0.28;
+      const faces: Array<{
+        c: [number, number, number];
+        u: [number, number, number];
+        v: [number, number, number];
+        n: [number, number, number];
+        hu: number;
+        hv: number;
+      }> = [
+        { c: [0, cy, hd + eps], u: [1, 0, 0], v: [0, 1, 0], n: [0, 0, 1], hu: hw, hv: hh },
+        { c: [0, cy, -hd - eps], u: [-1, 0, 0], v: [0, 1, 0], n: [0, 0, -1], hu: hw, hv: hh },
+        { c: [0, cy + hh + eps, 0], u: [1, 0, 0], v: [0, 0, -1], n: [0, 1, 0], hu: hw, hv: hd },
+        { c: [0, cy - hh - eps, 0], u: [1, 0, 0], v: [0, 0, 1], n: [0, -1, 0], hu: hw, hv: hd },
+        { c: [hw + eps, cy, 0], u: [0, 0, -1], v: [0, 1, 0], n: [1, 0, 0], hu: hd, hv: hh },
+        { c: [-hw - eps, cy, 0], u: [0, 0, 1], v: [0, 1, 0], n: [-1, 0, 0], hu: hd, hv: hh },
+      ];
+      for (const f of faces) {
+        const wn = xformNorm(f.n, m, hingeRad);
+        const su = f.hu * 0.72;
+        const sv = f.hv * 0.72;
+        const t = Math.min(f.hu, f.hv) * 0.16;
+        const ptUV = (uu: number, vv: number) =>
+          xformPt(
+            [
+              f.c[0] + f.u[0] * uu + f.v[0] * vv,
+              f.c[1] + f.u[1] * uu + f.v[1] * vv,
+              f.c[2] + f.u[2] * uu + f.v[2] * vv,
+            ],
+            m, ox, oy, oz, hingeRad,
+          );
+        const emitBar = (du: number, dv: number) => {
+          const len = Math.hypot(du, dv) || 1;
+          const pu = (-dv / len) * t;
+          const pv = (du / len) * t;
+          const q0 = ptUV(-du - pu, -dv - pv);
+          const q1 = ptUV(du - pu, dv - pv);
+          const q2 = ptUV(du + pu, dv + pv);
+          const q3 = ptUV(-du + pu, -dv + pv);
+          pushTri(q0, q1, q2, wn, redCol, aByte);
+          pushTri(q0, q2, q3, wn, redCol, aByte);
+          if (emitProcEdges) {
+            pushEdge(q0, q1, redEdge, 255);
+            pushEdge(q1, q2, redEdge, 255);
+            pushEdge(q2, q3, redEdge, 255);
+            pushEdge(q3, q0, redEdge, 255);
+          }
+        };
+        emitBar(su, sv);
+        emitBar(su, -sv);
+      }
     } else {
       addBox(0,-h/2,0, w,h,d, m,ox,oy,oz,hingeRad,baseCol,edgeCol,aByte,edgeAlpha);
       addTopStuds(def, m,ox,oy,oz,hingeRad,baseCol,edgeCol,aByte);

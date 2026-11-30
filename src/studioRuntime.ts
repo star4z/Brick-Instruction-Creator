@@ -29,6 +29,7 @@ import { isStandaloneMinifigBuildStep, normalizeMinifigPlacementMode } from './e
 import { CM_PER_INCH, LDU_PER_STUD, SMART_AUTO_MIN_STUD_SIZE_CM, STEP_CAMERA_RADIUS_MARGIN, analyzePageSizeFit, buildSmartAutoPageContext, computeBoundingSphereFromBoxLists, computeStepPliOverlaySpec, createDefaultPageLayoutSpec, evaluateStepInSlot, findLayoutGroupForStep, getSpecStepsPerPageCap, DEFAULT_PAGE_NUMBER_POSITION, normalizeLayoutGroups, normalizePageLayoutSpec, normalizePageNumberPosition, packSmartAutoPage } from './engine/pageLayout';
 import { applyExtraPagesConfig, createDefaultExtraPagesConfig, hasAnyExtraPagesFlag, pickExtraPagesConfig } from './engine/extraPages';
 import { BRICK_SEPARATOR_PART_IDS } from './engine/brickSeparatorGuide';
+import { BUILTIN_BRICK_SEPARATOR_DAT } from './data/brickSeparatorLdrawData';
 import { computeOverviewStepSignatures, computeStepPreviewPartSignature, createOverviewThumbCache } from './engine/overviewPreviews';
 import { comparePartIdsNatural, computeBomTablePlan, createDefaultBomConfig, formatDisplayPartId, normalizeBomConfig, projectPartDimensionsLdu, resolveBomGridPlan } from './engine/partsList';
 import { CAMERA_ANGLE_PRESETS, PAPER_FORMAT_SPECS } from './engine/stepToolbar';
@@ -374,7 +375,7 @@ function resolvePart(pid: any) {
   }
   const base = k.replace(/[a-z].*$/, '');
   if (PARTS_CATALOG[base]) return { ...PARTS_CATALOG[base], name: friendly };
-  return { name: friendly, sx: 1, sz: 1, h: 24, studs: true };
+  return { name: friendly, sx: 1, sz: 1, h: 20, studs: false, shape: 'missing_error' };
 }
 
 // Detect 1:1 Actual-Size Guide length (in studs / L) and official badge shape (circle vs square) for axles, bars, liftarms, beams
@@ -452,8 +453,12 @@ const VIRTUAL_973C01_LINES = [
   '1 14 23.6904 26.774 -9.8982 0.985 0.1202 -0.1202 -0.17 0.6964 -0.6964 0 0.707 0.707 3820.dat',
 ];
 
+const builtinDatRaw = new Map<string, string[]>(
+  Object.entries(BUILTIN_BRICK_SEPARATOR_DAT).map(([k, txt]) => [k, txt.split('\n')]),
+);
+
 function hasRawDatKey(k: any) {
-  return embeddedDatRaw.has(k) || userLibRaw.has(k);
+  return embeddedDatRaw.has(k) || userLibRaw.has(k) || builtinDatRaw.has(k);
 }
 
 function lookupVirtualMinifigDat(targetKey: any, offset: any) {
@@ -504,7 +509,7 @@ function lookupExactRawDat(ref: any) {
   const blPrefixed = !k.includes('/') && !k.startsWith('bl_') ? `bl_${k}` : null;
   const blSuffixed = !k.includes('/') && !k.endsWith('-bl') ? `${k}-bl` : null;
   const noBlPrefix = k.startsWith('bl_') ? k.slice(3) : null;
-  for (const store of [embeddedDatRaw, userLibRaw]) {
+  for (const store of [embeddedDatRaw, userLibRaw, builtinDatRaw]) {
     if (store.has(k)) return { key: k, lines: store.get(k), offset: null };
     if (blPrefixed && store.has(blPrefixed)) return { key: blPrefixed, lines: store.get(blPrefixed), offset: null };
     if (blSuffixed && store.has(blSuffixed)) return { key: blSuffixed, lines: store.get(blSuffixed), offset: null };
