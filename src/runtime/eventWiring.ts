@@ -1881,8 +1881,8 @@ function syncShortcutTooltips() {
   setTitle('menuPageSetupBtn', 'openPageSetup', 'Page Setup');
   setTitle('menuStyleBtn', 'toggleStyle', 'Style & Themes');
   setTitle('menuPrintBtn', 'openExport', 'Export & Print');
-  setTitle('menuBricksLibBtn', 'openBricksLibrary', 'Bricks Library');
-  setTitle('menuShortcutsBtn', 'openShortcuts', 'Customize Shortcuts');
+  setTitle('btnSettingsBricksLib', 'openBricksLibrary', 'Bricks Library');
+  setTitle('btnSettingsShortcuts', 'openShortcuts', 'Keyboard Shortcuts');
 
   const curPage = state.pages[state.pageIdx];
   if (curPage) {
@@ -1915,7 +1915,7 @@ function persistAndRefreshShortcuts() {
 
 function syncKeyboardShortcutsMenuSummary() {
   const customCount = countCustomizedShortcuts(deps.getShortcutOverrides());
-  const badgeEl: any = document.getElementById('menuShortcutsCustomBadge');
+  const badgeEl: any = document.getElementById('settingsShortcutsCustomBadge');
   if (badgeEl) {
     badgeEl.textContent = customCount > 0 ? `${customCount} custom` : '';
     badgeEl.classList.toggle('hidden', customCount === 0);
@@ -2105,8 +2105,19 @@ function renderKeyboardShortcutsPanel() {
   });
 }
 
-function openShortcutsModal() {
+let shortcutsReturnToSettings = false;
+
+function syncShortcutsSettingsBackChrome() {
+  const backBtn: any = document.getElementById('btnBackShortcutsSettings');
+  if (backBtn) backBtn.classList.toggle('hidden', !shortcutsReturnToSettings);
+  const doneBtn: any = document.getElementById('shortcutsDoneBtn');
+  if (doneBtn) doneBtn.textContent = shortcutsReturnToSettings ? 'Back to Settings' : 'Done';
+}
+
+function openShortcutsModal(opts: any = null) {
   closeMenu();
+  shortcutsReturnToSettings = Boolean(opts && opts.returnToSettings);
+  syncShortcutsSettingsBackChrome();
   const modal: any = document.getElementById('shortcutsModal');
   if (modal) modal.classList.remove('hidden');
   syncKeyboardShortcutsMenuSummary();
@@ -2116,24 +2127,38 @@ function openShortcutsModal() {
   });
 }
 
-function closeShortcutsModal() {
+function closeShortcutsModal(opts: any = null) {
+  const shouldReturnToSettings = shortcutsReturnToSettings && !(opts && opts.skipReturnToSettings);
+  shortcutsReturnToSettings = false;
+  syncShortcutsSettingsBackChrome();
   stopShortcutRecording();
   const modal: any = document.getElementById('shortcutsModal');
   if (modal) modal.classList.add('hidden');
-  syncAppUrlHash();
+  if (shouldReturnToSettings) {
+    openSettingsModal();
+  } else {
+    syncAppUrlHash();
+  }
 }
 
-const menuShortcutsBtnEl: any = document.getElementById('menuShortcutsBtn');
-if (menuShortcutsBtnEl) {
-  menuShortcutsBtnEl.onclick = openShortcutsModal;
+const btnSettingsShortcutsEl: any = document.getElementById('btnSettingsShortcuts');
+if (btnSettingsShortcutsEl) {
+  btnSettingsShortcutsEl.onclick = () => {
+    closeSettingsModal();
+    openShortcutsModal({ returnToSettings: true });
+  };
+}
+const btnBackShortcutsSettingsEl: any = document.getElementById('btnBackShortcutsSettings');
+if (btnBackShortcutsSettingsEl) {
+  btnBackShortcutsSettingsEl.onclick = () => closeShortcutsModal();
 }
 const btnCloseShortcutsEl: any = document.getElementById('btnCloseShortcuts');
 if (btnCloseShortcutsEl) {
-  btnCloseShortcutsEl.onclick = closeShortcutsModal;
+  btnCloseShortcutsEl.onclick = () => closeShortcutsModal();
 }
 const shortcutsDoneBtnEl: any = document.getElementById('shortcutsDoneBtn');
 if (shortcutsDoneBtnEl) {
-  shortcutsDoneBtnEl.onclick = closeShortcutsModal;
+  shortcutsDoneBtnEl.onclick = () => closeShortcutsModal();
 }
 const shortcutsModalEl: any = document.getElementById('shortcutsModal');
 if (shortcutsModalEl) {
@@ -4571,7 +4596,7 @@ function openExportModal() {
   cleanupPrintAllPages();
   closeMenu();
   setStylePopoverOpen(false);
-  closeBricksLibraryModal();
+  closeBricksLibraryModal({ skipReturnToSettings: true });
   closeBomSetupModal();
   (document.getElementById('pageSetupModal') as any).classList.add('hidden');
   const fmt = PAPER_FORMATS[state.paperFormat] || PAPER_FORMATS.letter;
@@ -4968,9 +4993,17 @@ if (openModalLoadProjBtn) openModalLoadProjBtn.onclick = triggerProjectLoad;
 (document.getElementById('btnCloseErrors') as any).onclick = () => { (document.getElementById('errorsModal') as any).classList.add('hidden'); syncAppUrlHash(); };
 (document.getElementById('btnBannerSeeErrors') as any).onclick = openErrorsModal;
 (document.getElementById('btnBannerDismiss') as any).onclick = dismissErrorBanner;
-(document.getElementById('menuBricksLibBtn') as any).onclick = () => openBricksLibraryModal();
-(document.getElementById('btnCloseBricksLib') as any).onclick = closeBricksLibraryModal;
-(document.getElementById('bricksLibDoneBtn') as any).onclick = closeBricksLibraryModal;
+const btnSettingsBricksLibEl: any = document.getElementById('btnSettingsBricksLib');
+if (btnSettingsBricksLibEl) {
+  btnSettingsBricksLibEl.onclick = () => {
+    closeSettingsModal();
+    openBricksLibraryModal(null, { returnToSettings: true });
+  };
+}
+const btnBackBricksLibSettingsEl: any = document.getElementById('btnBackBricksLibSettings');
+if (btnBackBricksLibSettingsEl) btnBackBricksLibSettingsEl.onclick = () => closeBricksLibraryModal();
+(document.getElementById('btnCloseBricksLib') as any).onclick = () => closeBricksLibraryModal();
+(document.getElementById('bricksLibDoneBtn') as any).onclick = () => closeBricksLibraryModal();
 (document.getElementById('bricksLibraryModal') as any).onclick = (e: any) => {
   if (e.target.id === 'bricksLibraryModal') {
     closeBricksLibraryModal();
@@ -7361,7 +7394,8 @@ async function closeCurrentModel() {
   closeSettingsModal();
   closeBomSetupModal();
   closeApplyAngleModal();
-  closeBricksLibraryModal();
+  closeBricksLibraryModal({ skipReturnToSettings: true });
+  closeShortcutsModal({ skipReturnToSettings: true });
   stopOverviewThumbQueue();
   clearImportWizardState();
   setStylePopoverOpen(false);

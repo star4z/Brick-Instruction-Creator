@@ -23,13 +23,17 @@ The **App Settings** modal (`#settingsModal`), accessible from the Side Menu (`#
 - **Default Cover Subtitle**: Optional default subtitle string applied to `coverMeta.subtitle` on new manuals (automatically enables Front Cover title text when non-empty).
 
 ### 2.3 Editor & Workspace
+- **Appearance**: `System` *(default)*, `Light`, or `Dark`.
 - **Measurement Units**: `Inches (in)` *(default)* or `Centimeters (cm)` — sets the default unit for custom page dimensions and orders physical page size readouts with the preferred unit first.
 - **Desktop Side Menu on Startup**: `Expanded` *(default)*, `Collapsed`, or `Remember` (persists the last desktop expanded/collapsed state).
+- **Keyboard Shortcuts** (`#btnSettingsShortcuts`): Opens `#shortcutsModal` with Back-to-Settings navigation (`#btnBackShortcutsSettings` / `Back to Settings`) and displays `#settingsShortcutsCustomBadge` when custom bindings exist.
 
-### 2.4 Missing Parts on Import
-- **Ask First** *(default)*: Show the Missing Parts prompt before entering the Import Wizard.
-- **Fetch Automatically**: Automatically start fetching missing fetchable parts online during import, then advance to the wizard.
-- **Never Fetch**: Skip the Missing Parts prompt and disable background online part fetching on import.
+### 2.4 Bricks Library
+- **Bricks Library** (`#btnSettingsBricksLib`): Opens `#bricksLibraryModal` with Back-to-Settings navigation (`#btnBackBricksLibSettings` / `Back to Settings`) to browse, search, preview, fetch online, or import LDraw 3D part shapes.
+- **Missing Parts on Import**:
+  - **Ask First** *(default)*: Show the Missing Parts prompt before entering the Import Wizard.
+  - **Fetch Automatically**: Automatically start fetching missing fetchable parts online during import, then advance to the wizard.
+  - **Never Fetch**: Skip the Missing Parts prompt and disable background online part fetching on import.
 
 ### 2.5 Reset
 - **Reset Settings** (`#btnSettingsReset`): Opens `#confirmActionModal` and resets all app settings back to built-in defaults without affecting saved Bricks Library shapes, custom themes, or keyboard shortcuts.

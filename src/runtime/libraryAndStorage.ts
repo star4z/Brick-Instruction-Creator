@@ -2885,8 +2885,19 @@ function renderBricksLibraryModal(resetLimit: any = false) {
   }
 }
 
-function openBricksLibraryModal(preferredTab: any = null) {
+let bricksLibReturnToSettings = false;
+
+function syncBricksLibSettingsBackChrome() {
+  const backBtn: any = document.getElementById('btnBackBricksLibSettings');
+  if (backBtn) backBtn.classList.toggle('hidden', !bricksLibReturnToSettings);
+  const doneBtn: any = document.getElementById('bricksLibDoneBtn');
+  if (doneBtn) doneBtn.textContent = bricksLibReturnToSettings ? 'Back to Settings' : 'Done';
+}
+
+function openBricksLibraryModal(preferredTab: any = null, opts: any = null) {
   closeMenu();
+  bricksLibReturnToSettings = Boolean(opts && opts.returnToSettings);
+  syncBricksLibSettingsBackChrome();
   libThumbFetchNetworkBlocked = false;
   void ensureFullBricksLibraryLoaded();
   const { stats } = getLibrarySnapshot(true);
@@ -2902,13 +2913,20 @@ function openBricksLibraryModal(preferredTab: any = null) {
   syncAppUrlHash();
 }
 
-function closeBricksLibraryModal() {
+function closeBricksLibraryModal(opts: any = null) {
+  const shouldReturnToSettings = bricksLibReturnToSettings && !(opts && opts.skipReturnToSettings);
+  bricksLibReturnToSettings = false;
+  syncBricksLibSettingsBackChrome();
   setLibColorFilterOpen(false);
   setLibColorPickerOpen(false);
   stopLibThumbQueue();
   const modal: any = document.getElementById('bricksLibraryModal');
   if (modal) modal.classList.add('hidden');
-  syncAppUrlHash();
+  if (shouldReturnToSettings) {
+    openSettingsModal();
+  } else {
+    syncAppUrlHash();
+  }
 }
 
 // ---- MODEL ERRORS & DIAGNOSTICS ENGINE ----
@@ -3585,7 +3603,7 @@ function syncAppUrlHash({ push = false }: any = {}) {
 function closeAllRoutableModals(exceptModal: any = null) {
   if (exceptModal !== 'preview' && isModalVisibleById('interactiveHtmlPreviewModal')) closeInteractiveHtmlPreview();
   if (exceptModal !== 'settings' && isModalVisibleById('settingsModal')) closeSettingsModal();
-  if (exceptModal !== 'bricks-library' && isModalVisibleById('bricksLibraryModal')) closeBricksLibraryModal();
+  if (exceptModal !== 'bricks-library' && isModalVisibleById('bricksLibraryModal')) closeBricksLibraryModal({ skipReturnToSettings: true });
   if (exceptModal !== 'overview' && isModalVisibleById('overviewModal')) closeOverviewModal();
   if (exceptModal !== 'page-setup' && isModalVisibleById('pageSetupModal')) closePageSetupModal();
   if (exceptModal !== 'parts-list-setup' && isModalVisibleById('bomSetupModal')) closeBomSetupModal();
@@ -3600,7 +3618,7 @@ function closeAllRoutableModals(exceptModal: any = null) {
   if (exceptModal !== 'issues' && isModalVisibleById('errorsModal')) {
     document.getElementById('errorsModal')?.classList.add('hidden');
   }
-  if (exceptModal !== 'shortcuts' && isModalVisibleById('shortcutsModal')) closeShortcutsModal();
+  if (exceptModal !== 'shortcuts' && isModalVisibleById('shortcutsModal')) closeShortcutsModal({ skipReturnToSettings: true });
   if (exceptModal !== 'open' && isModalVisibleById('openModelModal')) closeOpenModelModal();
 }
 

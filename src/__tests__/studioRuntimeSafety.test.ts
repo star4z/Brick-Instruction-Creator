@@ -511,27 +511,34 @@ describe('studioRuntime safety checks', () => {
     }
   });
 
-  it('wires customizable keyboard shortcuts in the main menu and handles every registered action', async () => {
+  it('wires customizable keyboard shortcuts inside Settings and handles every registered action', async () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
     const runtime = readStudioRuntimeSource();
     const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
     const { SHORTCUT_ACTIONS } = await import('../engine/keyboardShortcuts');
 
-    // Keyboard Shortcuts launcher lives inside the main menu drawer (#menuScrollBody),
-    // while the customizer itself lives in its own dedicated screen modal (#shortcutsModal)
+    // Keyboard Shortcuts and Bricks Library launchers live inside Settings (#settingsModal),
+    // not as top-level items in the main menu drawer (#menuScrollBody)
     const menuBodyStart = html.indexOf('id="menuScrollBody"');
     const menuFooterStart = html.indexOf('id="menuProvideFeedbackLink"', menuBodyStart);
-    const shortcutsSectionIdx = html.indexOf('id="menuShortcutsSection"', menuBodyStart);
+    const menuBodyHtml = html.slice(menuBodyStart, menuFooterStart);
+    const settingsStart = html.indexOf('id="settingsModal"');
     const shortcutsModalIdx = html.indexOf('id="shortcutsModal"');
     expect(menuBodyStart).toBeGreaterThan(-1);
-    expect(shortcutsSectionIdx).toBeGreaterThan(menuBodyStart);
-    expect(shortcutsSectionIdx).toBeLessThan(menuFooterStart);
+    expect(menuBodyHtml).not.toContain('id="menuShortcutsSection"');
+    expect(menuBodyHtml).not.toContain('id="menuShortcutsBtn"');
+    expect(menuBodyHtml).not.toContain('id="menuBricksLibSection"');
+    expect(menuBodyHtml).not.toContain('id="menuBricksLibBtn"');
+    expect(settingsStart).toBeGreaterThan(menuFooterStart);
     expect(shortcutsModalIdx).toBeGreaterThan(menuFooterStart);
     expect(html).not.toContain('id="menuShortcutsPanel"');
 
     for (const id of [
-      'menuShortcutsBtn',
-      'menuShortcutsCustomBadge',
+      'btnSettingsShortcuts',
+      'settingsShortcutsCustomBadge',
+      'btnBackShortcutsSettings',
+      'btnSettingsBricksLib',
+      'btnBackBricksLibSettings',
       'shortcutsModal',
       'shortcutsModalCustomBadge',
       'btnCloseShortcuts',
@@ -1030,6 +1037,9 @@ describe('studioRuntime safety checks', () => {
       'btnSettingsUploadLogo',
       'btnSettingsClearLogo',
       'settingsDefCoverSubtitle',
+      'btnSettingsShortcuts',
+      'settingsShortcutsCustomBadge',
+      'btnSettingsBricksLib',
       'btnSettingsReset',
       'settingsDoneBtn',
     ]) {

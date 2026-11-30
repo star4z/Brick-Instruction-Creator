@@ -765,16 +765,16 @@ function syncMenuControls() {
   setVisible('menuClearLibBtn', vis.showClearLibrary);
   setVisible('menuAutoGenSection', vis.showAutoGenerateSection);
   setVisible('menuStepGenBtn', vis.showAutoGenerateSection);
-  const bricksLibSection: any = document.getElementById('menuBricksLibSection');
-  if (bricksLibSection) {
+  const settingsSection: any = document.getElementById('menuSettingsSection');
+  if (settingsSection) {
     const hasPrecedingSection =
       vis.showModelCard ||
       vis.showModelProjectSection ||
       vis.showPagePrintSection ||
       vis.showAutoGenerateSection;
-    bricksLibSection.classList.toggle('pt-3.5', hasPrecedingSection);
-    bricksLibSection.classList.toggle('border-t', hasPrecedingSection);
-    bricksLibSection.classList.toggle('border-[var(--border)]', hasPrecedingSection);
+    settingsSection.classList.toggle('pt-3.5', hasPrecedingSection);
+    settingsSection.classList.toggle('border-t', hasPrecedingSection);
+    settingsSection.classList.toggle('border-[var(--border)]', hasPrecedingSection);
   }
 
   const isPageSetupWizard = importWizardState.active && importWizardState.subpage === 'pageSetup';

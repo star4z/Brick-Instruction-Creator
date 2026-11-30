@@ -91,14 +91,26 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#menuModelProjectSection')).toBeHidden();
     await expect(page.locator('#menuImportBtn')).toBeHidden();
     await expect(page.locator('#menuScrollBody p')).toHaveCount(0);
-    await expect(page.locator('#menuBricksLibBtn')).toHaveText(/^\s*Bricks Library\s*$/);
-    await expect(page.locator('#menuShortcutsBtn')).toHaveText(/^\s*Keyboard Shortcuts\s*$/);
+    await expect(page.locator('#menuBricksLibBtn')).toHaveCount(0);
+    await expect(page.locator('#menuShortcutsBtn')).toHaveCount(0);
     await expect(page.locator('#menuSettingsBtn')).toHaveText(/^\s*Settings\s*$/);
 
-    // 1. Keyboard Shortcuts Modal
+    // 1. App Settings Modal -> Keyboard Shortcuts & Bricks Library navigation
     await ensureMenuOpen(page);
-    await page.locator('#menuShortcutsBtn').click();
+    await page.locator('#menuSettingsBtn').click();
+    await expect(page.locator('#settingsModal')).toBeVisible();
+    await expect(page.locator('#btnSettingsShortcuts')).toHaveText(/^\s*Keyboard Shortcuts\s*$/);
+    await expect(page.locator('#btnSettingsBricksLib')).toHaveText(/^\s*Bricks Library\s*$/);
+    await auditSurface(page, `${testInfo.project.name}: App Settings Modal`, {
+      activeContainerSelector: '#settingsModal',
+    });
+
+    // 2. Keyboard Shortcuts Modal (opened from Settings)
+    await page.locator('#btnSettingsShortcuts').click();
+    await expect(page.locator('#settingsModal')).toBeHidden();
     await expect(page.locator('#shortcutsModal')).toBeVisible();
+    await expect(page.locator('#btnBackShortcutsSettings')).toBeVisible();
+    await expect(page.locator('#shortcutsDoneBtn')).toHaveText('Back to Settings');
     await auditSurface(page, `${testInfo.project.name}: Keyboard Shortcuts Modal`, {
       activeContainerSelector: '#shortcutsModal',
     });
@@ -106,13 +118,16 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#shortcutsGroupsList')).toContainText(/Zoom/i);
     await page.locator('#shortcutsSearchClearBtn').click();
     await expect(page.locator('#shortcutsSearchInput')).toHaveValue('');
-    await page.locator('#btnCloseShortcuts').click();
+    await page.locator('#btnBackShortcutsSettings').click();
     await expect(page.locator('#shortcutsModal')).toBeHidden();
+    await expect(page.locator('#settingsModal')).toBeVisible();
 
-    // 3. Bricks Library Modal (Browse & Search + Color Popovers + Fetch & Import Tab)
-    await ensureMenuOpen(page);
-    await page.locator('#menuBricksLibBtn').click();
+    // 3. Bricks Library Modal (opened from Settings: Browse & Search + Color Popovers + Fetch & Import Tab)
+    await page.locator('#btnSettingsBricksLib').click();
+    await expect(page.locator('#settingsModal')).toBeHidden();
     await expect(page.locator('#bricksLibraryModal')).toBeVisible();
+    await expect(page.locator('#btnBackBricksLibSettings')).toBeVisible();
+    await expect(page.locator('#bricksLibDoneBtn')).toHaveText('Back to Settings');
     await auditSurface(page, `${testInfo.project.name}: Bricks Library (Browse)`, {
       activeContainerSelector: '#bricksLibraryModal',
     });
@@ -145,16 +160,11 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       activeContainerSelector: '#bricksLibraryModal',
     });
 
-    await page.locator('#btnCloseBricksLib').click();
+    await page.locator('#btnBackBricksLibSettings').click();
     await expect(page.locator('#bricksLibraryModal')).toBeHidden();
+    await expect(page.locator('#settingsModal')).toBeVisible();
 
     // 4. App Settings Modal (+ Custom Defaults including Page Number Position)
-    await ensureMenuOpen(page);
-    await page.locator('#menuSettingsBtn').click();
-    await expect(page.locator('#settingsModal')).toBeVisible();
-    await auditSurface(page, `${testInfo.project.name}: App Settings Modal`, {
-      activeContainerSelector: '#settingsModal',
-    });
     await page.locator('[data-settings-defaults-mode="custom"]').click();
     await expect(page.locator('#settingsCustomDefaultsWrap')).toBeVisible();
     await expect(page.locator('#settingsDefThemeStrip [role="option"]').first()).toBeVisible();
