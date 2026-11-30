@@ -27,7 +27,7 @@ import {
 } from './engine/minifigSteps';
 import { isStandaloneMinifigBuildStep, normalizeMinifigPlacementMode } from './engine/minifigPlacement';
 import { CM_PER_INCH, LDU_PER_STUD, SMART_AUTO_MIN_STUD_SIZE_CM, STEP_CAMERA_RADIUS_MARGIN, analyzePageSizeFit, buildSmartAutoPageContext, computeBoundingSphereFromBoxLists, computeStepPliOverlaySpec, createDefaultPageLayoutSpec, evaluateStepInSlot, findLayoutGroupForStep, getSpecStepsPerPageCap, DEFAULT_PAGE_NUMBER_POSITION, normalizeLayoutGroups, normalizePageLayoutSpec, normalizePageNumberPosition, packSmartAutoPage } from './engine/pageLayout';
-import { createDefaultExtraPagesConfig, normalizeExtraPagesConfig } from './engine/extraPages';
+import { applyExtraPagesConfig, createDefaultExtraPagesConfig, hasAnyExtraPagesFlag, pickExtraPagesConfig } from './engine/extraPages';
 import { BRICK_SEPARATOR_PART_IDS } from './engine/brickSeparatorGuide';
 import { computeOverviewStepSignatures, computeStepPreviewPartSignature, createOverviewThumbCache } from './engine/overviewPreviews';
 import { comparePartIdsNatural, computeBomTablePlan, createDefaultBomConfig, formatDisplayPartId, normalizeBomConfig, projectPartDimensionsLdu, resolveBomGridPlan } from './engine/partsList';
@@ -1862,11 +1862,7 @@ function captureHistorySnap() {
     bomShowTextFields: state.bomShowTextFields,
     pageNumberFormat: state.pageNumberFormat,
     pageNumberPosition: state.pageNumberPosition,
-    showCover: state.showCover,
-    showSpecSheet: state.showSpecSheet,
-    showBuildComplete: state.showBuildComplete,
-    showPartsList: state.showPartsList,
-    showBackCover: state.showBackCover,
+    ...pickExtraPagesConfig(state),
     layoutConfig: state.layoutConfig,
     layoutGroups: state.layoutGroups,
     minifigPlacement: state.minifigPlacement,
@@ -1893,20 +1889,8 @@ function applyHistorySnap(json: any) {
   if (typeof s.bomShowTextFields === 'boolean') state.bomShowTextFields = s.bomShowTextFields;
   if (s.pageNumberFormat) state.pageNumberFormat = s.pageNumberFormat;
   if (s.pageNumberPosition !== undefined) state.pageNumberPosition = normalizePageNumberPosition(s.pageNumberPosition);
-  if (
-    typeof s.showCover === 'boolean' ||
-    typeof s.showSpecSheet === 'boolean' ||
-    typeof s.showBuildComplete === 'boolean' ||
-    typeof s.showPartsList === 'boolean' ||
-    typeof s.showBackCover === 'boolean' ||
-    typeof s.showExtras === 'boolean'
-  ) {
-    const extraCfg = normalizeExtraPagesConfig(s);
-    state.showCover = extraCfg.showCover;
-    state.showSpecSheet = Boolean(extraCfg.showSpecSheet);
-    state.showBuildComplete = extraCfg.showBuildComplete;
-    state.showPartsList = extraCfg.showPartsList;
-    state.showBackCover = extraCfg.showBackCover;
+  if (hasAnyExtraPagesFlag(s)) {
+    applyExtraPagesConfig(state, s);
   }
   state.coverMeta = normalizeCoverMeta(s.coverMeta, !state.wordlessMode);
   if (s.completeMeta) state.completeMeta = normalizeCompleteMeta(s.completeMeta);

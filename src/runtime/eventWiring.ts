@@ -30,7 +30,7 @@ import { normalizeMinifigStepStyle } from '../engine/minifigSteps';
 import { normalizeMinifigPlacementMode } from '../engine/minifigPlacement';
 import { analyzePageBreakChangesOnRegeneration, clearAllStepPageBreaks, remapPageBreaksAfterRegeneration } from '../engine/pageBreaks';
 import { createDefaultPageLayoutSpec, describePageLayoutSpec, DEFAULT_PAGE_NUMBER_POSITION, normalizeLayoutGroups, normalizePageLayoutSpec, normalizePageNumberPosition, withDerivedStepsPerPage } from '../engine/pageLayout';
-import { canOpenExtraPageSettings, getExtraPageSettingsAction, normalizeExtraPagesConfig } from '../engine/extraPages';
+import { applyExtraPagesConfig, canOpenExtraPageSettings, getExtraPageSettingsAction, pickExtraPagesConfig } from '../engine/extraPages';
 import { BRICK_SEPARATOR_PANELS } from '../engine/brickSeparatorGuide';
 import { MAX_BOM_GRID_TRACKS, MAX_BOM_TABLE_ROWS, MIN_BOM_GRID_TRACKS, MIN_BOM_TABLE_ROWS, getEnabledBomFields, normalizeBomConfig } from '../engine/partsList';
 import { applyCameraAngleToStepSelection, clearStepCameraOverride, findMatchingCameraPreset, resolveStepToolbarCapabilities, rotateCameraAzimuth } from '../engine/stepToolbar';
@@ -4850,12 +4850,10 @@ async function handleIncomingProjectFile(f: any) {
     // Legacy .biw projects saved before Wordless mode keep their prior labeled appearance.
     state.wordlessMode = typeof data.wordlessMode === 'boolean' ? data.wordlessMode : false;
     state.bomShowTextFields = typeof data.bomShowTextFields === 'boolean' ? data.bomShowTextFields : !state.wordlessMode;
-    const extraCfg = normalizeExtraPagesConfig(data);
-    state.showCover = extraCfg.showCover;
-    state.showSpecSheet = Boolean(extraCfg.showSpecSheet);
-    state.showBuildComplete = extraCfg.showBuildComplete;
-    state.showPartsList = extraCfg.showPartsList;
-    state.showBackCover = extraCfg.showBackCover;
+    applyExtraPagesConfig(state, data);
+    if (state.showBrickSeparator && typeof ensureBrickSeparatorPartsLoaded === 'function') {
+      void ensureBrickSeparatorPartsLoaded(true);
+    }
     state.coverMeta = normalizeCoverMeta(data.coverMeta, !state.wordlessMode);
     state.completeMeta = normalizeCompleteMeta(data.completeMeta ? data.completeMeta : { showText: !state.wordlessMode });
     state.backMeta = normalizeBackMeta(data.backMeta);
@@ -6195,11 +6193,7 @@ function capturePreWizardStateSnapshot() {
     customUnit: state.customUnit,
     density: state.density,
     layoutConfig: JSON.parse(JSON.stringify(state.layoutConfig || {})),
-    showCover: state.showCover,
-    showSpecSheet: state.showSpecSheet,
-    showBuildComplete: state.showBuildComplete,
-    showPartsList: state.showPartsList,
-    showBackCover: state.showBackCover,
+    ...pickExtraPagesConfig(state),
     detectDuplicates: state.detectDuplicates,
     minifigStyle: normalizeMinifigStepStyle(state.minifigStyle),
     minifigPlacement: normalizeMinifigPlacementMode(state.minifigPlacement),
@@ -6224,11 +6218,7 @@ function restorePreWizardStateSnapshot(snap: any) {
   state.customUnit = snap.customUnit;
   state.density = snap.density;
   state.layoutConfig = snap.layoutConfig;
-  state.showCover = snap.showCover;
-  state.showSpecSheet = Boolean(snap.showSpecSheet);
-  state.showBuildComplete = snap.showBuildComplete;
-  state.showPartsList = snap.showPartsList;
-  state.showBackCover = snap.showBackCover;
+  applyExtraPagesConfig(state, snap);
   state.detectDuplicates = snap.detectDuplicates;
   if (snap.minifigStyle) state.minifigStyle = normalizeMinifigStepStyle(snap.minifigStyle);
   if (snap.minifigPlacement) state.minifigPlacement = normalizeMinifigPlacementMode(snap.minifigPlacement);

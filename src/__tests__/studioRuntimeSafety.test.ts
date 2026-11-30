@@ -765,6 +765,9 @@ describe('studioRuntime safety checks', () => {
     for (const requiredId of [
       'toggleShowCover',
       'toggleShowSpecSheet',
+      'toggleShowBrickSeparator',
+      'toggleShowBuildRoadmap',
+      'toggleShowPlayFeatures',
       'toggleShowComplete',
       'toggleShowPartsList',
       'toggleShowBackCover',
@@ -779,10 +782,60 @@ describe('studioRuntime safety checks', () => {
     }
 
     expect(runtime).toContain('if (state.showCover)');
+    expect(runtime).toContain('if (state.showSpecSheet)');
+    expect(runtime).toContain('if (state.showBrickSeparator)');
+    expect(runtime).toContain('if (state.showBuildRoadmap');
+    expect(runtime).toContain('if (state.showPlayFeatures)');
     expect(runtime).toContain('if (state.showBuildComplete)');
     expect(runtime).toContain('if (state.showPartsList)');
     expect(runtime).toContain('if (state.showBackCover)');
     expect(runtime).toContain('openExtraPageSettings');
+  });
+
+  it('persists and restores all Included Pages flags across .biw files, session prefs, undo history, and wizard snapshots', () => {
+    const libraryStorage = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/runtime/libraryAndStorage.ts'),
+      'utf8',
+    );
+    const eventWiring = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/runtime/eventWiring.ts'),
+      'utf8',
+    );
+    const studioRuntime = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/studioRuntime.ts'),
+      'utf8',
+    );
+
+    const buildBiwStart = libraryStorage.indexOf('function buildBiwProjectPayload(');
+    const buildBiwEnd = libraryStorage.indexOf('\nfunction ', buildBiwStart + 1);
+    expect(libraryStorage.slice(buildBiwStart, buildBiwEnd)).toContain('...pickExtraPagesConfig(state)');
+
+    const savePrefsStart = libraryStorage.indexOf('function scheduleSaveSessionPrefs(');
+    const savePrefsEnd = libraryStorage.indexOf('\nfunction ', savePrefsStart + 1);
+    expect(libraryStorage.slice(savePrefsStart, savePrefsEnd)).toContain('...pickExtraPagesConfig(state)');
+
+    const restoreStart = libraryStorage.indexOf('async function restoreLastSessionOnStart(');
+    expect(restoreStart).toBeGreaterThan(-1);
+    const restoreEnd = libraryStorage.indexOf('\nfunction ', restoreStart + 1);
+    const restoreBody = restoreEnd > restoreStart ? libraryStorage.slice(restoreStart, restoreEnd) : libraryStorage.slice(restoreStart);
+    expect(restoreBody).toContain('applyExtraPagesConfig(state,');
+
+    const importProjStart = eventWiring.indexOf('async function handleIncomingProjectFile(');
+    const importProjEnd = eventWiring.indexOf('\nconst triggerProjectLoad', importProjStart + 1);
+    expect(eventWiring.slice(importProjStart, importProjEnd)).toContain('applyExtraPagesConfig(state, data)');
+
+    const snapStart = eventWiring.indexOf('function capturePreWizardStateSnapshot(');
+    const snapEnd = eventWiring.indexOf('function clearImportWizardState(', snapStart + 1);
+    const snapBody = eventWiring.slice(snapStart, snapEnd);
+    expect(snapBody).toContain('...pickExtraPagesConfig(state)');
+    expect(snapBody).toContain('applyExtraPagesConfig(state, snap)');
+
+    const histStart = studioRuntime.indexOf('function captureHistorySnap(');
+    const histEnd = studioRuntime.indexOf('let toastTimer', histStart + 1);
+    const histBody = studioRuntime.slice(histStart, histEnd);
+    expect(histBody).toContain('...pickExtraPagesConfig(state)');
+    expect(histBody).toContain('hasAnyExtraPagesFlag(s)');
+    expect(histBody).toContain('applyExtraPagesConfig(state, s)');
   });
 
   it('keeps text selectable across the app and exported HTML viewer', () => {

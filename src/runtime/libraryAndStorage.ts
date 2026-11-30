@@ -47,7 +47,7 @@ import { normalizeMinifigPlacementMode } from '../engine/minifigPlacement';
 import { DEFAULT_ARROW_COLOR } from '../engine/placementArrows';
 import { normalizeMinifigStepStyle } from '../engine/minifigSteps';
 import { getPageSizeWarningStepLinks, normalizeLayoutGroups, normalizePageLayoutSpec, normalizePageNumberPosition } from '../engine/pageLayout';
-import { canOpenExtraPageSettings, normalizeExtraPagesConfig } from '../engine/extraPages';
+import { applyExtraPagesConfig, canOpenExtraPageSettings, hasAnyExtraPagesFlag, pickExtraPagesConfig } from '../engine/extraPages';
 import { getLibraryRemovePartConfirmDialog } from '../engine/destructiveActions';
 import { clampRenderDimensions } from '../engine/stepRenderResolution';
 import { BUILT_IN_THEME_IDS, collectReferencedCustomFonts, getCustomUploadedFonts, hydrateCustomUploadedFonts, normalizeCustomTheme, resolveThemeById, saveCustomThemesToStorage, sanitizeLineWeight, sanitizeStepLightingMode } from '../themes/customThemes';
@@ -3379,8 +3379,7 @@ function scheduleSaveSessionPrefs() {
       showPageTitle: state.showPageTitle, wordlessMode: state.wordlessMode, bomShowTextFields: state.bomShowTextFields,
       pageNumberFormat: state.pageNumberFormat,
       pageNumberPosition: normalizePageNumberPosition(state.pageNumberPosition),
-      showCover: state.showCover, showSpecSheet: state.showSpecSheet, showBuildComplete: state.showBuildComplete,
-      showPartsList: state.showPartsList, showBackCover: state.showBackCover,
+      ...pickExtraPagesConfig(state),
       bomConfig: state.bomConfig,
       overrides: state.overrides, stepInserts: state.stepInserts, pageInserts: state.pageInserts, dividerAfter: state.dividerAfter,
       coverMeta: state.coverMeta, completeMeta: state.completeMeta, backMeta: state.backMeta, designerNoteMeta: state.designerNoteMeta, pageIdx: state.pageIdx,
@@ -3472,11 +3471,7 @@ function buildBiwProjectPayload({ includeSessionMeta = false }: any = {}) {
     showAttachmentStarburst: state.showAttachmentStarburst,
     pageNumberFormat: state.pageNumberFormat,
     pageNumberPosition: normalizePageNumberPosition(state.pageNumberPosition),
-    showCover: state.showCover,
-    showSpecSheet: state.showSpecSheet,
-    showBuildComplete: state.showBuildComplete,
-    showPartsList: state.showPartsList,
-    showBackCover: state.showBackCover,
+    ...pickExtraPagesConfig(state),
     detectDuplicates: state.detectDuplicates,
     minifigStyle: state.minifigStyle,
     minifigPlacement: state.minifigPlacement,
@@ -3885,11 +3880,7 @@ async function restoreLastSessionOnStart() {
     if (prefs.pageNumberFormat) state.pageNumberFormat = prefs.pageNumberFormat;
     else state.pageNumberFormat = getWordlessSurfaceDefaults(state.wordlessMode).pageNumberFormat;
     state.pageNumberPosition = normalizePageNumberPosition(prefs.pageNumberPosition);
-    const extraCfg = normalizeExtraPagesConfig(prefs);
-    state.showCover = extraCfg.showCover;
-    state.showBuildComplete = extraCfg.showBuildComplete;
-    state.showPartsList = extraCfg.showPartsList;
-    state.showBackCover = extraCfg.showBackCover;
+    applyExtraPagesConfig(state, hasAnyExtraPagesFlag(prefs) ? prefs : (canUseSavedBiw ? savedBiw : prefs));
 
     let effectiveRec = hasRestorableRaw
       ? rec
@@ -4032,6 +4023,12 @@ async function restoreLastSessionOnStart() {
     if (covChk) covChk.checked = state.showCover;
     const specChk: any = document.getElementById('toggleShowSpecSheet');
     if (specChk) specChk.checked = Boolean(state.showSpecSheet);
+    const sepChk: any = document.getElementById('toggleShowBrickSeparator');
+    if (sepChk) sepChk.checked = Boolean(state.showBrickSeparator);
+    const roadChk: any = document.getElementById('toggleShowBuildRoadmap');
+    if (roadChk) roadChk.checked = Boolean(state.showBuildRoadmap);
+    const playChk: any = document.getElementById('toggleShowPlayFeatures');
+    if (playChk) playChk.checked = Boolean(state.showPlayFeatures);
     const compChk: any = document.getElementById('toggleShowComplete');
     if (compChk) compChk.checked = state.showBuildComplete;
     const bomChk: any = document.getElementById('toggleShowPartsList');

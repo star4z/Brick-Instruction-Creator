@@ -37,6 +37,25 @@ export interface ExtraPageSettingsAction {
   openBomModal: boolean;
 }
 
+export const EXTRA_PAGE_FLAG_KEYS = [
+  'showCover',
+  'showSpecSheet',
+  'showBrickSeparator',
+  'showBuildRoadmap',
+  'showPlayFeatures',
+  'showBuildComplete',
+  'showPartsList',
+  'showBackCover',
+] as const;
+
+export function hasAnyExtraPagesFlag(
+  raw: LegacyExtraPagesInput | null | undefined,
+): boolean {
+  if (!raw || typeof raw !== 'object') return false;
+  if (typeof raw.showExtras === 'boolean') return true;
+  return EXTRA_PAGE_FLAG_KEYS.some((key) => typeof raw[key] === 'boolean');
+}
+
 export function createDefaultExtraPagesConfig(): ExtraPagesConfig {
   return {
     showCover: true,
@@ -69,6 +88,30 @@ export function normalizeExtraPagesConfig(
     showPartsList: typeof raw?.showPartsList === 'boolean' ? raw.showPartsList : fallback,
     showBackCover: typeof raw?.showBackCover === 'boolean' ? raw.showBackCover : fallback,
   };
+}
+
+/**
+ * Extracts all normalized extra-page boolean flags for serialization
+ * (`.biw` project export, session prefs autosave, undo/redo snapshots).
+ */
+export function pickExtraPagesConfig(
+  source: LegacyExtraPagesInput | null | undefined,
+): ExtraPagesConfig {
+  return normalizeExtraPagesConfig(source);
+}
+
+/**
+ * Applies all normalized extra-page boolean flags onto a target state object.
+ */
+export function applyExtraPagesConfig(
+  target: Partial<ExtraPagesConfig>,
+  source: LegacyExtraPagesInput | null | undefined,
+): ExtraPagesConfig {
+  const normalized = normalizeExtraPagesConfig(source);
+  for (const key of EXTRA_PAGE_FLAG_KEYS) {
+    target[key] = Boolean(normalized[key]);
+  }
+  return normalized;
 }
 
 export function isExtraPageEnabled(
