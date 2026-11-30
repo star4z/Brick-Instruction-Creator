@@ -1549,6 +1549,36 @@ describe('studioRuntime safety checks', () => {
     expect(meshSource).toContain('if (skipCondLines) return;');
     expect(mathSource).toContain('Math.max(16, this.d.length * 2)');
   });
+
+  it('guards installed iOS PWA against top edge fade blur and bottom safe-area corner clipping', () => {
+    const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+
+    // Early standalone detection and fixed top color-extension strip in index.html
+    expect(html).toContain('id="iosPwaStatusStrip"');
+    expect(html).toContain("document.documentElement.dataset.standalone = 'true'");
+    expect(html).toContain('<meta name="theme-color" content="#e4e7ec" media="(prefers-color-scheme: light)" />');
+    expect(html).toContain('<meta name="theme-color" content="#151318" media="(prefers-color-scheme: dark)" />');
+
+    // Safe-area custom properties and iOS standalone top strip CSS
+    expect(css).toContain('--safe-top: env(safe-area-inset-top, 0px);');
+    expect(css).toContain('--safe-bottom: env(safe-area-inset-bottom, 0px);');
+    expect(css).toContain('--safe-left: env(safe-area-inset-left, 0px);');
+    expect(css).toContain('--safe-right: env(safe-area-inset-right, 0px);');
+    expect(css).toContain('.ios-pwa-status-strip');
+    expect(css).toContain('height: 11px;');
+    expect(css).toContain('background-clip: text;');
+
+    // Floating bars, stage, side menu, and bottom-sheet dialogs respect safe-area insets
+    expect(css).toContain('#bottomDock {\n  bottom: max(0.75rem, var(--safe-bottom));');
+    expect(css).toContain('#contextOverlay {\n  bottom: calc(54px + max(0.75rem, var(--safe-bottom)));');
+    expect(css).toContain('#settingsModal > .studio-sheet > :last-child');
+    expect(css).toContain('#pageSetupModal > .studio-sheet > :last-child');
+    expect(css).toContain('#bomSetupModal > .studio-sheet > :last-child');
+    expect(css).toContain('#importWizardModal > .studio-sheet > :last-child');
+    expect(css).toContain('#btnOverviewJumpBottom');
+  });
 });
+
 
 

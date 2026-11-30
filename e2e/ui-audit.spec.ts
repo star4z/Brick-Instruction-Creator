@@ -1973,6 +1973,53 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     });
     await expect(installBtn).toBeHidden();
 
+    // iOS standalone PWA top status strip exists in DOM
+    await expect(page.locator('#iosPwaStatusStrip')).toHaveCount(1);
+
+    // Simulate iPhone safe-area insets on mobile and verify bottom dock, top chrome,
+    // and bottom-sheet dialog footers stay clear of curved display corners & home indicator.
+    if (testInfo.project.name === 'mobile') {
+      await closeMenuOnMobile(page);
+      await loadCleanManual(page);
+      await page.evaluate(() => {
+        document.documentElement.style.setProperty('--safe-top', '47px');
+        document.documentElement.style.setProperty('--safe-bottom', '34px');
+      });
+
+      const chromeMetrics = await page.evaluate(() => {
+        const vh = window.innerHeight;
+        const header = document.getElementById('menuHeaderBar')?.getBoundingClientRect();
+        const topRight = document.getElementById('topRightPills')?.getBoundingClientRect();
+        const dock = document.getElementById('bottomDock')?.getBoundingClientRect();
+        return {
+          headerTop: header ? header.top : -1,
+          topRightTop: topRight ? topRight.top : -1,
+          dockBottomGap: dock ? vh - dock.bottom : -1,
+        };
+      });
+      expect(chromeMetrics.headerTop).toBeGreaterThanOrEqual(58);
+      expect(chromeMetrics.topRightTop).toBeGreaterThanOrEqual(58);
+      expect(chromeMetrics.dockBottomGap).toBeGreaterThanOrEqual(33);
+
+      // Open Settings bottom-sheet dialog and verify its footer Done button clears the 34px bottom safe area
+      await ensureMenuOpen(page);
+      await page.locator('#menuSettingsBtn').click();
+      await expect(page.locator('#settingsModal')).toBeVisible();
+      const dialogBottomGap = await page.evaluate(() => {
+        const vh = window.innerHeight;
+        const btn = document.getElementById('settingsDoneBtn')?.getBoundingClientRect();
+        return btn ? vh - btn.bottom : -1;
+      });
+      expect(dialogBottomGap).toBeGreaterThanOrEqual(44);
+      await page.locator('#btnCloseSettings').click();
+      await expect(page.locator('#settingsModal')).toBeHidden();
+
+      await page.evaluate(() => {
+        document.documentElement.style.removeProperty('--safe-top');
+        document.documentElement.style.removeProperty('--safe-bottom');
+      });
+    }
+
     runtime.assertClean(`${testInfo.project.name}: Installable PWA`);
   });
 });

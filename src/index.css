@@ -109,6 +109,12 @@
   --shadow-page: 0 14px 34px rgba(35, 18, 26, 0.16), 0 2px 6px rgba(35, 18, 26, 0.08);
   --ease-press: cubic-bezier(0.16, 1, 0.3, 1);
   --reg-mark: rgba(35, 18, 26, 0.34);
+
+  /* Viewport Safe-Area Insets (iPhone Dynamic Island, home indicator, curved corners) */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
 }
 
 :root[data-appearance="light"] {
@@ -288,8 +294,8 @@ body {
 /* Skip link: visually hidden until keyboard-focused */
 .skip-link {
   position: fixed;
-  top: 12px;
-  left: 12px;
+  top: calc(12px + var(--safe-top));
+  left: calc(12px + var(--safe-left));
   z-index: 100;
   padding: 0.5rem 0.875rem;
   border-radius: 9999px;
@@ -553,7 +559,9 @@ body {
 
 /* Top-Left Floating Header: Standalone Menu Button + Borderless Site Title */
 #menuHeaderBar {
-  max-width: calc(100vw - 24px);
+  top: calc(0.75rem + var(--safe-top));
+  left: calc(0.75rem + var(--safe-left));
+  max-width: calc(100vw - 24px - var(--safe-left) - var(--safe-right));
 }
 
 #menuHeaderBar[data-overlay="true"] {
@@ -561,12 +569,12 @@ body {
 }
 
 #menuHeaderBar[data-has-model="true"] {
-  max-width: calc(100vw - 200px);
+  max-width: calc(100vw - 200px - var(--safe-left) - var(--safe-right));
 }
 
 @media (min-width: 640px) {
   #menuHeaderBar[data-has-model="true"] {
-    max-width: calc(100vw - 296px);
+    max-width: calc(100vw - 296px - var(--safe-left) - var(--safe-right));
   }
 }
 
@@ -581,12 +589,12 @@ body {
 /* Anchored Main Menu Popover Dialog (Docked by default on desktop, overlay on mobile/tablet) */
 .side-menu-shell {
   position: fixed;
-  top: 66px;
-  left: 12px;
-  bottom: 12px;
+  top: calc(66px + var(--safe-top));
+  left: calc(12px + var(--safe-left));
+  bottom: max(12px, var(--safe-bottom));
   z-index: 40;
-  width: min(calc(100vw - 24px), 328px);
-  max-width: min(calc(100vw - 24px), 328px);
+  width: min(calc(100vw - 24px - var(--safe-left) - var(--safe-right)), 328px);
+  max-width: min(calc(100vw - 24px - var(--safe-left) - var(--safe-right)), 328px);
   display: flex;
   flex-direction: column;
   overflow: visible;
@@ -602,7 +610,206 @@ body {
 }
 
 .workspace-area[data-menu-docked="true"] {
-  margin-left: 340px;
+  margin-left: calc(340px + var(--safe-left));
+}
+
+/* ==========================================================================
+   iOS Installed PWA & Viewport Safe-Area Clearance
+   ========================================================================== */
+
+/* iOS 26/27 standalone PWA: expose an invisible fixed top color-extension
+   candidate (>10px tall, full width, matching --background) so WebKit hides
+   its top progressive blur (scroll pocket) and tints the status bar cleanly. */
+.ios-pwa-status-strip {
+  display: none;
+}
+
+@supports (-webkit-touch-callout: none) {
+  :root[data-standalone="true"] .ios-pwa-status-strip {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 11px;
+    z-index: 2147483647;
+    pointer-events: none;
+    background-color: var(--background);
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+
+  @media (display-mode: standalone) {
+    .ios-pwa-status-strip {
+      display: block;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 11px;
+      z-index: 2147483647;
+      pointer-events: none;
+      background-color: var(--background);
+      -webkit-background-clip: text;
+      background-clip: text;
+    }
+  }
+}
+
+/* Floating top-right actions, selection bar, and anchored popovers */
+#topRightPills {
+  top: calc(0.75rem + var(--safe-top));
+  right: calc(0.75rem + var(--safe-right));
+}
+
+#selectionBar {
+  top: calc(60px + var(--safe-top));
+  left: calc(0.75rem + var(--safe-left));
+  right: calc(0.75rem + var(--safe-right));
+}
+
+#contextOverflowMenu {
+  max-height: calc(100dvh - 160px - var(--safe-top) - var(--safe-bottom));
+}
+
+#stylePopover:not(.style-popover-modal-mode):not(.style-popover-wizard-mode),
+#exportModal {
+  top: calc(66px + var(--safe-top));
+  right: calc(0.75rem + var(--safe-right));
+}
+
+#stylePopover:not(.style-popover-modal-mode):not(.style-popover-wizard-mode) .style-popover-body {
+  max-height: calc(100dvh - 148px - var(--safe-top) - var(--safe-bottom));
+}
+
+@media (min-width: 640px) {
+  #stylePopover:not(.style-popover-modal-mode):not(.style-popover-wizard-mode) .style-popover-body {
+    max-height: calc(100dvh - 88px - var(--safe-top) - var(--safe-bottom));
+  }
+}
+
+#exportModal .export-popover-body {
+  max-height: calc(100dvh - 84px - var(--safe-top) - var(--safe-bottom));
+}
+
+/* Floating bottom navigation dock, contextual bar, and error banner */
+#bottomDock {
+  bottom: max(0.75rem, var(--safe-bottom));
+  max-width: calc(100% - 24px - var(--safe-left) - var(--safe-right));
+}
+
+#contextOverlay {
+  bottom: calc(54px + max(0.75rem, var(--safe-bottom)));
+}
+
+#errorBanner {
+  bottom: calc(102px + max(0.75rem, var(--safe-bottom)));
+}
+
+/* Main stage & welcome/loading proofing surfaces */
+#stageViewport {
+  padding-top: calc(4rem + var(--safe-top));
+  padding-bottom: calc(4.25rem + max(0.75rem, var(--safe-bottom)));
+  padding-left: calc(0.75rem + var(--safe-left));
+  padding-right: calc(0.75rem + var(--safe-right));
+}
+
+#emptyState,
+#startupLoadingScreen {
+  padding-top: calc(4rem + var(--safe-top));
+  padding-bottom: calc(1.5rem + var(--safe-bottom));
+  padding-left: calc(1rem + var(--safe-left));
+  padding-right: calc(1rem + var(--safe-right));
+}
+
+@media (min-width: 640px) {
+  #emptyState,
+  #startupLoadingScreen {
+    padding-top: max(2rem, calc(1rem + var(--safe-top)));
+    padding-bottom: max(2rem, var(--safe-bottom));
+    padding-left: max(2rem, var(--safe-left));
+    padding-right: max(2rem, var(--safe-right));
+  }
+}
+
+/* Interactive 3D preview full-screen modal header horizontal safe areas */
+#interactiveHtmlPreviewModal > div:first-child {
+  padding-left: max(0.75rem, var(--safe-left));
+  padding-right: max(0.75rem, var(--safe-right));
+}
+
+/* Mobile bottom-sheet dialogs: keep footers, buttons, and scrollable lists
+   clear of iPhone curved display corners and the home indicator. */
+@media (max-width: 639px) {
+  #missingPartsModal > .studio-sheet > :last-child,
+  #importWizardModal > .studio-sheet > :last-child,
+  #importModal > .studio-sheet > :last-child,
+  #pageSetupModal > .studio-sheet > :last-child,
+  #bomSetupModal > .studio-sheet > :last-child,
+  #applyAngleModal > .studio-sheet > :last-child,
+  #bricksLibraryModal > .studio-sheet > :last-child,
+  #shortcutsModal > .studio-sheet > :last-child,
+  #settingsModal > .studio-sheet > :last-child,
+  #stylePopover.style-popover-modal-mode #styleWizardFooter:not(.hidden),
+  #stylePopover.style-popover-wizard-mode #styleWizardFooter:not(.hidden) {
+    padding-bottom: calc(0.875rem + var(--safe-bottom));
+    padding-left: calc(1.25rem + var(--safe-left));
+    padding-right: calc(1.25rem + var(--safe-right));
+  }
+
+  #openModelDropZone > :last-child {
+    padding-bottom: calc(1.25rem + var(--safe-bottom));
+    padding-left: calc(1.5rem + var(--safe-left));
+    padding-right: calc(1.5rem + var(--safe-right));
+  }
+
+  #overviewList,
+  #errListBody,
+  #stylePopover.style-popover-modal-mode:has(#styleWizardFooter.hidden) #styleSelectorScroll,
+  #stylePopover.style-popover-wizard-mode:has(#styleWizardFooter.hidden) #styleSelectorScroll,
+  #stylePopover.style-popover-modal-mode:has(#styleWizardFooter.hidden) #styleEditorView > .overflow-y-auto,
+  #stylePopover.style-popover-wizard-mode:has(#styleWizardFooter.hidden) #styleEditorView > .overflow-y-auto {
+    padding-bottom: calc(1rem + var(--safe-bottom));
+  }
+
+  #btnOverviewJumpBottom {
+    bottom: calc(0.625rem + var(--safe-bottom));
+  }
+}
+
+/* Centered dialogs & landscape modals: respect all four safe-area edges */
+#importFetchOverlay,
+#operationLoadingOverlay,
+#navHelpModal,
+#stepNoteDialogModal,
+#pageEditDialogModal,
+#confirmActionModal {
+  padding-top: max(1rem, var(--safe-top));
+  padding-bottom: max(1rem, var(--safe-bottom));
+  padding-left: max(1rem, var(--safe-left));
+  padding-right: max(1rem, var(--safe-right));
+}
+
+@media (min-width: 640px) {
+  #overviewModal,
+  #missingPartsModal,
+  #importWizardModal,
+  #importModal,
+  #pageSetupModal,
+  #bomSetupModal,
+  #applyAngleModal,
+  #openModelModal,
+  #errorsModal,
+  #bricksLibraryModal,
+  #shortcutsModal,
+  #settingsModal,
+  #stylePopover.style-popover-modal-mode,
+  #stylePopover.style-popover-wizard-mode {
+    padding-top: max(1rem, var(--safe-top));
+    padding-bottom: max(1rem, var(--safe-bottom));
+    padding-left: max(1rem, var(--safe-left));
+    padding-right: max(1rem, var(--safe-right));
+  }
 }
 
 /* Authored 180ms exponential ease-out motion grammar */
