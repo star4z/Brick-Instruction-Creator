@@ -38,6 +38,25 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     if (isDesktop) {
       await expect(page.locator('#menuDrawer')).toHaveAttribute('data-expanded', 'true');
       await expect(page.locator('#menuDrawer')).toHaveAttribute('data-mode', 'docked');
+      await expect(page.locator('#menuDrawer .popover-tail')).toBeVisible();
+      const menuMeta = await page.evaluate(() => {
+        const btn = document.getElementById('btnOpenMenu')?.getBoundingClientRect();
+        const tail = document.querySelector('#menuDrawer .popover-tail')?.getBoundingClientRect();
+        const brand = document.getElementById('desktopModelChip');
+        const brandStyle = brand ? window.getComputedStyle(brand) : null;
+        return {
+          gap: btn && tail ? tail.top - btn.bottom : -1,
+          brandTag: brand?.tagName ?? '',
+          brandBg: brandStyle?.backgroundColor ?? '',
+          brandBorder: brandStyle?.borderTopWidth ?? '',
+          inDrawer: Boolean(brand && document.getElementById('menuDrawer')?.contains(brand)),
+        };
+      });
+      expect(menuMeta.gap).toBeGreaterThanOrEqual(6);
+      expect(menuMeta.brandTag).toBe('DIV');
+      expect(menuMeta.brandBg).toBe('rgba(0, 0, 0, 0)');
+      expect(menuMeta.brandBorder).toBe('0px');
+      expect(menuMeta.inDrawer).toBe(false);
     } else {
       await expect(page.locator('#menuDrawer')).toHaveAttribute('data-expanded', 'false');
     }
@@ -61,6 +80,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     } else {
       await ensureMenuOpen(page);
       await expect(page.locator('#menuBackdrop')).toBeVisible();
+      await expect(page.locator('#menuDrawer .popover-tail')).toBeVisible();
       await auditSurface(page, `${testInfo.project.name}: Mobile Menu Drawer`, {
         activeContainerSelector: '#menuDrawer',
       });
@@ -502,6 +522,13 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     // 1. Style & Themes Popover: Theme Selector page -> Theme Editor page + Font Picker
     await page.locator('#btnStylePop').click();
     await expect(page.locator('#stylePopover')).toBeVisible();
+    await expect(page.locator('#stylePopover .popover-tail')).toBeVisible();
+    const styleGap = await page.evaluate(() => {
+      const btn = document.getElementById('btnStylePop')?.getBoundingClientRect();
+      const tail = document.querySelector('#stylePopover .popover-tail')?.getBoundingClientRect();
+      return btn && tail ? tail.top - btn.bottom : -1;
+    });
+    expect(styleGap).toBeGreaterThanOrEqual(6);
     await expect(page.locator('#stylePopoverHeader')).toBeVisible();
     await expect(page.locator('#stylePopoverHeader')).toContainText('Styles');
     await expect(page.locator('#styleSelectorView')).toBeVisible();
@@ -742,10 +769,17 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     }
     await page.locator('#firstPage').click();
 
-    // 3. Export & Print Modal (verifies booklet outside-edge summary note too)
+    // 3. Export & Print Popover (verifies anchored arrow gap + booklet outside-edge summary note)
     await closeMenuOnMobile(page);
     await page.locator('#btnHeaderExport').click();
     await expect(page.locator('#exportModal')).toBeVisible();
+    await expect(page.locator('#exportModal .popover-tail')).toBeVisible();
+    const exportGap = await page.evaluate(() => {
+      const btn = document.getElementById('btnHeaderExport')?.getBoundingClientRect();
+      const tail = document.querySelector('#exportModal .popover-tail')?.getBoundingClientRect();
+      return btn && tail ? tail.top - btn.bottom : -1;
+    });
+    expect(exportGap).toBeGreaterThanOrEqual(6);
     await expect(page.locator('#expFormatSummary')).toContainText('Booklet outside page numbers');
     await expect(page.locator('#expFormatSummary')).toHaveText(
       /^[^()]+\(\d+\.\d+ × \d+\.\d+ (?:in|cm)\) · \d+ pages · Booklet outside page numbers$/,
@@ -1100,8 +1134,10 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#toast')).toHaveAttribute('role', 'status');
     await expect(page.locator('#toast')).toHaveAttribute('aria-live', 'polite');
 
+    for (const popoverId of ['#stylePopover', '#exportModal']) {
+      await expect(page.locator(popoverId)).toHaveAttribute('role', 'dialog');
+    }
     for (const modalId of [
-      '#exportModal',
       '#interactiveHtmlPreviewModal',
       '#pageSetupModal',
       '#settingsModal',

@@ -14,7 +14,7 @@ import { textureStore } from '../engine/textureStore';
 import { analyzeMissingParts } from '../engine/missingParts';
 import { collectLeafPartIdsFromChapters } from '../engine/sessionCache';
 import { formatMenuIconErrorBadge, getMenuIconErrorBadgeCount } from '../engine/diagnosticsBadge';
-import { closeSideMenuOverlayState, openSideMenuState, toggleSideMenuState } from '../engine/sideMenuState';
+import { closeSideMenuOverlayState, toggleSideMenuState } from '../engine/sideMenuState';
 import {
   computePageLabelSwipeVisualOffset,
   computePageNavigationState,
@@ -271,6 +271,7 @@ function getMenuToggleTooltipLabel(layout: any) {
 
 function syncSideMenuLayout({ animate = false }: any = {}) {
   const layout = getSideMenuLayout();
+  const headerBarEl: any = document.getElementById('menuHeaderBar');
   const drawerEl: any = document.getElementById('menuDrawer');
   const panelEl: any = document.getElementById('menuDrawerPanel');
   const backdropEl: any = document.getElementById('menuBackdrop');
@@ -281,12 +282,17 @@ function syncSideMenuLayout({ animate = false }: any = {}) {
   const desktopNameEl: any = document.getElementById('desktopModelName');
   const menuDotEl: any = document.getElementById('menuBtnErrorBadge');
 
+  if (headerBarEl) {
+    headerBarEl.dataset.hasModel = state.model ? 'true' : 'false';
+    headerBarEl.dataset.overlay = layout.isOverlay ? 'true' : 'false';
+  }
   if (drawerEl) {
     drawerEl.dataset.expanded = layout.isExpanded ? 'true' : 'false';
     drawerEl.dataset.mode = layout.mode;
     drawerEl.dataset.compact = layout.isCompactPill ? 'true' : 'false';
     drawerEl.dataset.hasModel = state.model ? 'true' : 'false';
     drawerEl.dataset.animated = animate ? 'true' : 'false';
+    drawerEl.classList.toggle('hidden', !layout.isExpanded);
   }
   if (panelEl) {
     panelEl.classList.toggle('hidden', !layout.isExpanded);
@@ -302,12 +308,11 @@ function syncSideMenuLayout({ animate = false }: any = {}) {
     toggleBtnEl.setAttribute('aria-expanded', layout.isExpanded ? 'true' : 'false');
     toggleBtnEl.setAttribute('aria-label', base);
     toggleBtnEl.title = title;
+    toggleBtnEl.classList.toggle('style-chip-open', layout.isExpanded);
   }
   if (brandChipEl) {
     brandChipEl.classList.toggle('hidden', !layout.showBrandTitleInHeader);
     brandChipEl.classList.toggle('inline-flex', layout.showBrandTitleInHeader);
-    brandChipEl.tabIndex = layout.isExpanded ? -1 : 0;
-    brandChipEl.title = layout.isExpanded ? '' : 'Open menu';
   }
   if (desktopSepEl) {
     desktopSepEl.classList.toggle('hidden', !layout.showModelNameInHeader);
@@ -322,6 +327,9 @@ function syncSideMenuLayout({ animate = false }: any = {}) {
     menuDotEl.textContent = formatMenuIconErrorBadge(badgeCount);
     menuDotEl.classList.toggle('hidden', !(badgeCount > 0 && layout.showMenuButtonErrorBadge));
   }
+  if (layout.isExpanded) {
+    updateMenuPopoverTail();
+  }
   return layout;
 }
 
@@ -334,6 +342,7 @@ function applySideMenuTransition(nextState: any, { animate = true }: any = {}) {
   }
   if (nextLayout.isOverlay) {
     setStylePopoverOpen(false);
+    closeExportModal({ syncHash: false });
   }
   if (nextLayout.isExpanded) {
     syncMenuControls();
@@ -344,17 +353,11 @@ function applySideMenuTransition(nextState: any, { animate = true }: any = {}) {
       renderAll();
     }
     updateStylePopoverTail();
+    updateExportPopoverTail();
   }
   return nextLayout;
 }
 
-function openMenu() {
-  applySideMenuTransition(openSideMenuState(deps.getSideMenuState(), window.innerWidth), { animate: true });
-  if (deps.getAppSettings().lastDesktopSideMenuExpanded !== deps.getSideMenuState().desktopExpanded) {
-    deps.setAppSettings({ ...deps.getAppSettings(), lastDesktopSideMenuExpanded: deps.getSideMenuState().desktopExpanded });
-    saveAppSettings(deps.getAppSettings());
-  }
-}
 function closeMenu() {
   applySideMenuTransition(closeSideMenuOverlayState(deps.getSideMenuState(), window.innerWidth), { animate: false });
 }
@@ -367,23 +370,45 @@ function toggleMenu() {
 }
 
 (document.getElementById('btnOpenMenu') as any).onclick = toggleMenu;
-(document.getElementById('desktopModelChip') as any).onclick = () => {
-  if (!getSideMenuLayout().isExpanded) openMenu();
-};
 const menuBackdropEl: any = document.getElementById('menuBackdrop');
 if (menuBackdropEl) menuBackdropEl.onclick = closeMenu;
 
 const stylePopEl: any = document.getElementById('stylePopover');
 const btnStylePopEl: any = document.getElementById('btnStylePop');
 const menuStyleBtnEl: any = document.getElementById('menuStyleBtn');
+const exportPopEl: any = document.getElementById('exportModal');
+const btnHeaderExportEl: any = document.getElementById('btnHeaderExport');
+const menuPrintBtnEl: any = document.getElementById('menuPrintBtn');
+
+function updateAnchoredPopoverTail(popEl: HTMLElement | null, btnEl: HTMLElement | null, align: 'left' | 'right') {
+  if (!popEl || !btnEl || popEl.classList.contains('hidden')) return;
+  const btnRect = btnEl.getBoundingClientRect();
+  const popRect = popEl.getBoundingClientRect();
+  if (btnRect.width <= 0 || popRect.width <= 0) return;
+  const btnCenterX = btnRect.left + btnRect.width / 2;
+  if (align === 'left') {
+    const tailLeft = Math.max(19, Math.min(popRect.width - 19, btnCenterX - popRect.left));
+    popEl.style.setProperty('--popover-tail-left', `${tailLeft.toFixed(1)}px`);
+  } else {
+    const tailRight = Math.max(19, Math.min(popRect.width - 19, popRect.right - btnCenterX));
+    popEl.style.setProperty('--popover-tail-right', `${tailRight.toFixed(1)}px`);
+  }
+}
 
 function updateStylePopoverTail() {
-  if (!stylePopEl || !btnStylePopEl || stylePopEl.classList.contains('hidden')) return;
-  const btnRect = btnStylePopEl.getBoundingClientRect();
-  const popRect = stylePopEl.getBoundingClientRect();
-  const btnCenterX = btnRect.left + btnRect.width / 2;
-  const tailRight = Math.max(24, Math.min(popRect.width - 24, popRect.right - btnCenterX));
-  stylePopEl.style.setProperty('--style-tail-right', `${tailRight.toFixed(1)}px`);
+  updateAnchoredPopoverTail(stylePopEl, btnStylePopEl, 'right');
+}
+
+function updateExportPopoverTail() {
+  updateAnchoredPopoverTail(exportPopEl, btnHeaderExportEl, 'right');
+}
+
+function updateMenuPopoverTail() {
+  updateAnchoredPopoverTail(
+    document.getElementById('menuDrawer'),
+    document.getElementById('btnOpenMenu'),
+    'left',
+  );
 }
 
 function isStyleWizardActive(): boolean {
@@ -496,6 +521,7 @@ function setStylePopoverOpen(
   }
   const isWizardStyle = isStyleWizardActive();
   const pres = getStylePanelPresentation(deps.getThemeEditorSession(), isWizardStyle);
+  closeExportModal({ syncHash: false });
   stylePopEl.classList.remove('hidden');
   btnStylePopEl.classList.toggle('style-chip-open', !pres.isModal);
   btnStylePopEl.setAttribute('aria-expanded', !pres.isModal ? 'true' : 'false');
@@ -625,6 +651,15 @@ document.addEventListener('pointerdown', (e: any) => {
   if (t instanceof Node && (stylePopEl.contains(t) || (btnStylePopEl && btnStylePopEl.contains(t)) || (menuStyleBtnEl && menuStyleBtnEl.contains(t)))) return;
   pageRenderer.setSuppressedBlankResetEvent(e);
   setStylePopoverOpen(false);
+}, true);
+
+document.addEventListener('pointerdown', (e: any) => {
+  if (!exportPopEl || exportPopEl.classList.contains('hidden')) return;
+  if (isPrintPrepActive) return;
+  const t = e.target;
+  if (t instanceof Node && (exportPopEl.contains(t) || (btnHeaderExportEl && btnHeaderExportEl.contains(t)) || (menuPrintBtnEl && menuPrintBtnEl.contains(t)))) return;
+  pageRenderer.setSuppressedBlankResetEvent(e);
+  closeExportModal();
 }, true);
 
 /* ------------------------------------------------------------------
@@ -2197,7 +2232,7 @@ function handleGlobalEscapeKey() {
     return true;
   }
   if (isOpen('exportModal')) {
-    if (!isPrintPrepActive) document.getElementById('exportModal')?.classList.add('hidden');
+    if (!isPrintPrepActive) closeExportModal();
     return true;
   }
   if (isOpen('errorsModal')) {
@@ -4286,11 +4321,23 @@ async function runSystemPrintAllPages() {
   }
 }
 
-// Open real Export & Print Modal (never silently closes!)
+function closeExportModal({ syncHash = true }: { syncHash?: boolean } = {}) {
+  const el: any = exportPopEl || document.getElementById('exportModal');
+  const wasOpen = Boolean(el && !el.classList.contains('hidden'));
+  if (el) el.classList.add('hidden');
+  if (btnHeaderExportEl) {
+    btnHeaderExportEl.classList.remove('export-chip-open');
+    btnHeaderExportEl.setAttribute('aria-expanded', 'false');
+  }
+  if (syncHash && wasOpen) syncAppUrlHash();
+}
+
+// Open anchored Export & Print popover (never silently closes during export!)
 function openExportModal() {
   if (!state.model || state.pages.length === 0) { showToast('Import a model first.'); return; }
   cleanupPrintAllPages();
   closeMenu();
+  setStylePopoverOpen(false);
   closeBricksLibraryModal();
   closeBomSetupModal();
   (document.getElementById('pageSetupModal') as any).classList.add('hidden');
@@ -4306,7 +4353,21 @@ function openExportModal() {
   (document.getElementById('expProgressWrap') as any).classList.add('hidden');
   (document.getElementById('expReadyWrap') as any).classList.add('hidden');
   (document.getElementById('exportModal') as any).classList.remove('hidden');
+  if (btnHeaderExportEl) {
+    btnHeaderExportEl.classList.add('export-chip-open');
+    btnHeaderExportEl.setAttribute('aria-expanded', 'true');
+  }
+  updateExportPopoverTail();
   syncAppUrlHash();
+}
+
+function toggleExportModal() {
+  const el: any = exportPopEl || document.getElementById('exportModal');
+  if (el && !el.classList.contains('hidden')) {
+    if (!isPrintPrepActive) closeExportModal();
+    return;
+  }
+  openExportModal();
 }
 (document.getElementById('menuPrintBtn') as any).onclick = openExportModal;
 const menuPreviewHtmlBtn: any = document.getElementById('menuPreviewHtmlBtn');
@@ -4342,7 +4403,7 @@ if (btnBackPageSetupWizardEl) btnBackPageSetupWizardEl.onclick = closePageSetupM
 (document.getElementById('bomSetupDoneBtn') as any).onclick = closeBomSetupModal;
 (document.getElementById('bomSetupModal') as any).onclick = (e: any) => { if (e.target.id === 'bomSetupModal') closeBomSetupModal(); };
 (document.getElementById('errorsModal') as any).onclick = (e: any) => { if (e.target.id === 'errorsModal') { (document.getElementById('errorsModal') as any).classList.add('hidden'); syncAppUrlHash(); } };
-(document.getElementById('btnCloseExport') as any).onclick = () => { (document.getElementById('exportModal') as any).classList.add('hidden'); syncAppUrlHash(); };
+(document.getElementById('btnCloseExport') as any).onclick = () => closeExportModal();
 (document.getElementById('btnExpAllPdf') as any).onclick = () => runPdfExport(state.pages);
 const btnExpLDrawMpd: any = document.getElementById('btnExpLDrawMpd');
 if (btnExpLDrawMpd) {
@@ -7047,6 +7108,7 @@ async function closeCurrentModel() {
   stopOverviewThumbQueue();
   clearImportWizardState();
   setStylePopoverOpen(false);
+  closeExportModal({ syncHash: false });
   cleanupPrintAllPages();
   closeInteractiveHtmlPreview();
 
@@ -7131,8 +7193,7 @@ async function closeCurrentModel() {
 // Top-rail Export, Close Model, and Dropzone handlers
 const menuCloseModelBtnEl: any = document.getElementById('menuCloseModelBtn');
 if (menuCloseModelBtnEl) menuCloseModelBtnEl.onclick = closeCurrentModel;
-const btnHeaderExportEl: any = document.getElementById('btnHeaderExport');
-if (btnHeaderExportEl) btnHeaderExportEl.onclick = openExportModal;
+if (btnHeaderExportEl) btnHeaderExportEl.onclick = toggleExportModal;
 
 const emptyStateEl: any = document.getElementById('emptyState');
 const emptyDropZoneEl: any = document.getElementById('emptyDropZone');
@@ -7182,6 +7243,8 @@ window.addEventListener('resize', () => {
     renderBomSetupPreview(normalizeBomConfig(state.bomConfig));
   }
   updateStylePopoverTail();
+  updateExportPopoverTail();
+  updateMenuPopoverTail();
 });
 
 window.addEventListener('pagehide', () => {

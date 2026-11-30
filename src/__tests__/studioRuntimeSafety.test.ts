@@ -631,21 +631,26 @@ describe('studioRuntime safety checks', () => {
     // "Instruction Studio" subtitle must not appear in the UI
     expect(html.toLowerCase()).not.toContain('instruction studio');
 
-    // Unified side menu contains the menu toggle button, site title, and collapsible panel in one shell
+    // Top-left floating header holds the standalone menu toggle button and borderless site title
+    const headerStart = html.indexOf('id="menuHeaderBar"');
     const drawerStart = html.indexOf('id="menuDrawer"');
     const drawerEnd = html.indexOf('</aside>', drawerStart);
-    expect(drawerStart).toBeGreaterThan(-1);
+    expect(headerStart).toBeGreaterThan(-1);
+    expect(drawerStart).toBeGreaterThan(headerStart);
     expect(drawerEnd).toBeGreaterThan(drawerStart);
+    const headerHtml = html.slice(headerStart, drawerStart);
     const drawerHtml = html.slice(drawerStart, drawerEnd);
 
-    expect(drawerHtml).toContain('id="menuHeaderBar"');
-    expect(drawerHtml).toContain('id="btnOpenMenu"');
-    expect(drawerHtml).toContain('id="desktopModelChip"');
-    expect(drawerHtml).toContain('Brick Instruction Works');
+    expect(headerHtml).toContain('id="btnOpenMenu"');
+    expect(headerHtml).toContain('<div id="desktopModelChip"');
+    expect(headerHtml).toContain('Brick Instruction Works');
+
+    // Main menu is an anchored popover dialog without repeating the site title
+    expect(drawerHtml).toContain('popover-tail');
     expect(drawerHtml).toContain('id="menuDrawerPanel"');
     expect(drawerHtml).toContain('id="menuStyleBtn"');
     expect(drawerHtml).not.toContain('id="menuStyleSummary"');
-    // No separate close-button/dark-rail replacement header
+    expect(drawerHtml).not.toContain('Brick Instruction Works');
     expect(drawerHtml).not.toContain('id="btnCloseMenu"');
     expect(html).not.toContain('id="menuDismissArea"');
 
@@ -660,7 +665,6 @@ describe('studioRuntime safety checks', () => {
     expect(runtime).toContain('createInitialSideMenuState(');
     expect(runtime).toContain('computeSideMenuLayout(');
     expect(runtime).toContain('toggleSideMenuState(');
-    expect(runtime).toContain('openSideMenuState(');
     expect(runtime).toContain('closeSideMenuOverlayState(');
     expect(runtime).toContain('computeWorkspaceViewportSize(');
     expect(runtime).toContain('function syncSideMenuLayout(');

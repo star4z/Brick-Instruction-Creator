@@ -396,24 +396,53 @@ body {
   color: var(--primary-foreground) !important;
 }
 
-.style-popover-tail {
-  position: absolute;
-  top: -7px;
-  right: calc(var(--style-tail-right, 39px) - 7px);
-  width: 13px;
-  height: 13px;
-  background-color: var(--card);
-  border-top: 1px solid var(--border);
-  border-left: 1px solid var(--border);
-  border-top-left-radius: 2px;
-  transform: rotate(45deg);
-  z-index: 2;
-  pointer-events: none;
+.export-chip-open {
+  background-color: var(--primary-hover) !important;
 }
 
+/* Shared smooth rounded SVG beak for anchored popover dialogs (Menu, Style, Export) */
+.popover-tail {
+  position: absolute;
+  top: -9px;
+  width: 18px;
+  height: 11px;
+  display: block;
+  z-index: 2;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.popover-tail-right {
+  right: calc(var(--popover-tail-right, 20px) - 9px);
+}
+
+.popover-tail-left {
+  left: calc(var(--popover-tail-left, 20px) - 9px);
+}
+
+.popover-tail-fill {
+  fill: var(--popover-tail-fill, var(--chrome));
+}
+
+.popover-tail-stroke {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.popover-body,
 .style-popover-body {
   position: relative;
   z-index: 1;
+}
+
+#stylePopover,
+#exportModal {
+  --popover-tail-fill: var(--chrome);
+}
+
+#menuDrawer {
+  --popover-tail-fill: var(--card);
 }
 
 .style-section > summary {
@@ -481,88 +510,54 @@ body {
   }
 }
 
-/* Unified Top-Left Menu, Site Title & Collapsible Side Menu */
-.side-menu-shell {
-  position: fixed;
-  top: 12px;
-  left: 12px;
-  z-index: 40;
-  background-color: var(--card);
-  color: var(--foreground);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-surface);
-  display: flex;
-  flex-direction: column;
-  border-radius: 20px;
-  height: 40px;
-  width: auto;
+/* Top-Left Floating Header: Standalone Menu Button + Borderless Site Title */
+#menuHeaderBar {
   max-width: calc(100vw - 24px);
-  overflow: visible;
-  transition: border-radius 180ms var(--ease-press), box-shadow 180ms var(--ease-press);
 }
 
-.side-menu-shell[data-expanded="false"][data-has-model="true"][data-compact="false"] {
+#menuHeaderBar[data-overlay="true"] {
+  z-index: 48;
+}
+
+#menuHeaderBar[data-has-model="true"] {
   max-width: calc(100vw - 200px);
 }
 
 @media (min-width: 640px) {
-  .side-menu-shell[data-expanded="false"][data-has-model="true"][data-compact="false"] {
+  #menuHeaderBar[data-has-model="true"] {
     max-width: calc(100vw - 296px);
   }
 }
 
-.side-menu-shell[data-expanded="true"] {
+.header-brand-lockup {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: var(--foreground);
+  text-shadow: 0 1px 2px color-mix(in srgb, var(--background) 85%, transparent);
+}
+
+/* Anchored Main Menu Popover Dialog (Docked by default on desktop, overlay on mobile/tablet) */
+.side-menu-shell {
+  position: fixed;
+  top: 68px;
+  left: 12px;
   bottom: 12px;
-  height: auto;
+  z-index: 40;
   width: min(calc(100vw - 24px), 328px);
   max-width: min(calc(100vw - 24px), 328px);
-  border-radius: 12px;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+}
+
+.side-menu-shell.hidden,
+.side-menu-shell[data-expanded="false"] {
+  display: none;
 }
 
 .side-menu-shell[data-mode="overlay"] {
   z-index: 47;
-  box-shadow: var(--shadow-sheet);
-}
-
-.side-menu-header {
-  height: 38px;
-  padding: 3px;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
-  min-width: 0;
-}
-
-@media (min-width: 640px) {
-  .side-menu-header {
-    gap: 4px;
-  }
-}
-
-.side-menu-shell[data-compact="true"] .side-menu-header {
-  gap: 0;
-}
-
-.side-menu-shell[data-expanded="true"] #desktopModelChip {
-  cursor: default;
-  pointer-events: none;
-  border-radius: 8px;
-  gap: 8px;
-  padding-left: 4px;
-  padding-right: 12px;
-}
-
-.side-menu-shell[data-expanded="true"] #headerBrandLogo {
-  width: 20px;
-  height: 20px;
-}
-
-.side-menu-shell[data-expanded="true"] #headerBrandTitle {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  white-space: nowrap;
 }
 
 .workspace-area[data-menu-docked="true"] {
@@ -612,13 +607,15 @@ body {
   }
 }
 
-#stylePopover:not(.hidden) {
+#stylePopover:not(.hidden),
+#exportModal:not(.hidden) {
   animation: pressReveal 180ms var(--ease-press);
   transform-origin: top right;
 }
 
-#menuDrawer[data-expanded="true"][data-animated="true"] #menuDrawerPanel {
+#menuDrawer[data-expanded="true"][data-animated="true"] {
   animation: pressReveal 180ms var(--ease-press);
+  transform-origin: top left;
 }
 
 #menuBackdrop:not(.hidden) {
@@ -632,7 +629,6 @@ body {
 #importWizardModal:not(.hidden) .studio-sheet,
 #importModal:not(.hidden) .studio-sheet,
 #settingsModal:not(.hidden) .studio-sheet,
-#exportModal:not(.hidden) .studio-sheet,
 #pageSetupModal:not(.hidden) .studio-sheet,
 #bomSetupModal:not(.hidden) .studio-sheet,
 #applyAngleModal:not(.hidden) .studio-sheet,

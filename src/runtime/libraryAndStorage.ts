@@ -3535,6 +3535,11 @@ function closeAllRoutableModals(exceptModal: any = null) {
   if (exceptModal !== 'parts-list-setup' && isModalVisibleById('bomSetupModal')) closeBomSetupModal();
   if (exceptModal !== 'export' && isModalVisibleById('exportModal')) {
     document.getElementById('exportModal')?.classList.add('hidden');
+    const expBtn = document.getElementById('btnHeaderExport');
+    if (expBtn) {
+      expBtn.classList.remove('export-chip-open');
+      expBtn.setAttribute('aria-expanded', 'false');
+    }
   }
   if (exceptModal !== 'issues' && isModalVisibleById('errorsModal')) {
     document.getElementById('errorsModal')?.classList.add('hidden');

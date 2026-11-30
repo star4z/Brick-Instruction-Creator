@@ -73,11 +73,11 @@ export function computeSideMenuLayout(input: SideMenuLayoutInput): SideMenuLayou
   const isOverlay = !isDesktop && isExpanded;
   const mode: SideMenuMode = isDocked ? 'docked' : isOverlay ? 'overlay' : 'collapsed';
 
-  // The menu button + logo + site title stay combined when expanded, on md+
-  // viewports, and in the mobile editor (when a model is loaded). On narrow
-  // mobile (<768px) welcome state with no model loaded, compact to the circular
-  // menu button so it does not duplicate the welcome sheet headline right below it.
-  const showBrandTitleInHeader = isExpanded || isTabletOrLarger || hasModel;
+  // The borderless site title sits next to the standalone circular menu button
+  // on md+ viewports and in the mobile editor (when a model is loaded). On narrow
+  // mobile (<768px) welcome state with no model loaded, omit it so it does not
+  // duplicate the welcome sheet headline right below it.
+  const showBrandTitleInHeader = isTabletOrLarger || hasModel;
 
   // When collapsed on md+ with a loaded model, surface the active model title
   // inline next to the site title. On mobile (<768px) and when expanded

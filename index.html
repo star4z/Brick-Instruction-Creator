@@ -35,36 +35,42 @@
     <div id="menuBackdrop" class="no-print hidden fixed inset-0 z-[46] bg-black/45"></div>
 
     <!-- ================================================================ -->
-    <!-- UNIFIED MENU, SITE TITLE & SIDE MENU                             -->
-    <!-- Combines top-left menu toggle + site title seamlessly with panel -->
+    <!-- TOP-LEFT FLOATING HEADER: Menu Button + Borderless Site Title    -->
     <!-- ================================================================ -->
-    <aside id="menuDrawer" aria-label="Studio menu" data-expanded="false" data-mode="collapsed" data-compact="false" data-has-model="false" class="no-print side-menu-shell">
-      <!-- Unified Header Row: Same menu toggle + logo + site title in collapsed & expanded states -->
-      <div id="menuHeaderBar" class="side-menu-header">
-        <button id="btnOpenMenu" type="button" title="Open menu" aria-label="Open menu" aria-expanded="false" aria-controls="menuDrawerPanel" class="relative h-8 w-8 rounded-full flex items-center justify-center text-[var(--foreground)] hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer">
-          <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <line x1="4" x2="20" y1="7" y2="7"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="17" y2="17"/>
-          </svg>
-          <span id="menuBtnErrorBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[20px] h-[20px] px-1 rounded-full bg-[var(--danger)] text-white font-mono text-xs font-semibold flex items-center justify-center">0</span>
-        </button>
+    <div id="menuHeaderBar" data-has-model="false" data-overlay="false" class="no-print fixed top-3 left-3 z-40 flex items-center gap-2.5 pointer-events-none">
+      <button id="btnOpenMenu" type="button" title="Open menu" aria-label="Open menu" aria-expanded="false" aria-haspopup="true" aria-controls="menuDrawerPanel" class="studio-pill relative z-[48] h-10 w-10 rounded-full flex items-center justify-center text-[var(--foreground)] hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer pointer-events-auto">
+        <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <line x1="4" x2="20" y1="7" y2="7"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="17" y2="17"/>
+        </svg>
+        <span id="menuBtnErrorBadge" class="hidden absolute -top-1 -right-1 min-w-[20px] h-[20px] px-1 rounded-full bg-[var(--danger)] text-white font-mono text-xs font-semibold flex items-center justify-center">0</span>
+      </button>
 
-        <!-- Site Title (+ inline Model Name when collapsed on tablet/desktop) -->
-        <button id="desktopModelChip" type="button" title="Open menu" class="hidden h-8 pl-0.5 pr-2.5 sm:pl-1 sm:pr-3 rounded-full items-center gap-1.5 sm:gap-2 text-xs font-semibold min-w-0 flex-1 hover:bg-[var(--surface-hover)] transition-colors cursor-pointer text-left">
-          <svg id="headerBrandLogo" class="w-4 h-4 sm:w-5 sm:h-5 shrink-0" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-            <g transform="rotate(12 32 32)">
-              <path d="M24.8 7.8 C14.9 14.8 10.1 24.6 11.6 35.3 L14.9 32.7 Q13.9 38.0 13.3 42.8 Q14.6 45.2 15.8 47.2 L18.2 42.8 Q19.8 48.9 21.1 54.7 Q14.1 52.2 6.7 49.4 L13.1 48.9 C9.6 39.9 8.4 32.5 9.8 26.2 Q9.4 20.7 8.7 14.7 L11.7 19.3 Q17.3 12.2 24.8 7.8 Z" fill="#38bdf8"/>
-              <path d="M31.7 7.1 Q34.8 10.1 37.5 15.7 L40.5 12.6 Q39.4 17.0 38.6 21.0 C40.9 31.5 39.2 44.1 37.2 52.6 L43.4 51.6 Q37.7 54.5 32.1 57.0 Q31.0 52.0 30.1 46.7 L33.7 51.3 Q34.4 49.7 35.3 47.6 Q34.4 43.5 33.2 39.1 L36.2 41.6 Q36.7 38.7 37.0 35.4 Q35.0 30.9 32.5 26.0 L36.9 28.4 C36.7 20.4 35.1 12.5 31.7 7.1 Z" fill="#7c152e"/>
-              <path d="M38.5 8.3 C50.8 15.1 56.3 21.9 55.5 33.5 L60.9 30.3 Q57.1 36.0 53.8 41.3 Q53.3 43.4 52.6 45.4 L58.5 45.0 Q51.8 48.7 45.4 51.9 Q46.2 46.3 47.4 40.3 L49.8 43.9 C53.1 37.2 53.7 31.1 52.3 25.6 Q50.1 22.7 47.5 19.6 L50.0 19.8 Q45.5 13.1 38.5 8.3 Z" fill="#ed7d1f"/>
-            </g>
-          </svg>
-          <span id="headerBrandTitle" class="text-[11px] leading-[1.1] sm:text-sm sm:leading-normal font-bold tracking-tight min-w-0 md:shrink-0 md:whitespace-nowrap text-[var(--foreground)]">Brick Instruction Works</span>
-          <span id="desktopModelSep" class="hidden w-px h-4 bg-[var(--border-strong)] shrink-0" aria-hidden="true"></span>
-          <span id="desktopModelName" class="hidden text-xs font-semibold text-[var(--muted-foreground)] truncate min-w-0"></span>
-        </button>
+      <!-- Site Title (+ inline Model Name when collapsed on tablet/desktop) — no button or bubble -->
+      <div id="desktopModelChip" class="hidden header-brand-lockup relative z-40 items-center gap-1.5 sm:gap-2 min-w-0 select-none">
+        <svg id="headerBrandLogo" class="w-4 h-4 sm:w-5 sm:h-5 shrink-0" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <g transform="rotate(12 32 32)">
+            <path d="M24.8 7.8 C14.9 14.8 10.1 24.6 11.6 35.3 L14.9 32.7 Q13.9 38.0 13.3 42.8 Q14.6 45.2 15.8 47.2 L18.2 42.8 Q19.8 48.9 21.1 54.7 Q14.1 52.2 6.7 49.4 L13.1 48.9 C9.6 39.9 8.4 32.5 9.8 26.2 Q9.4 20.7 8.7 14.7 L11.7 19.3 Q17.3 12.2 24.8 7.8 Z" fill="#38bdf8"/>
+            <path d="M31.7 7.1 Q34.8 10.1 37.5 15.7 L40.5 12.6 Q39.4 17.0 38.6 21.0 C40.9 31.5 39.2 44.1 37.2 52.6 L43.4 51.6 Q37.7 54.5 32.1 57.0 Q31.0 52.0 30.1 46.7 L33.7 51.3 Q34.4 49.7 35.3 47.6 Q34.4 43.5 33.2 39.1 L36.2 41.6 Q36.7 38.7 37.0 35.4 Q35.0 30.9 32.5 26.0 L36.9 28.4 C36.7 20.4 35.1 12.5 31.7 7.1 Z" fill="#7c152e"/>
+            <path d="M38.5 8.3 C50.8 15.1 56.3 21.9 55.5 33.5 L60.9 30.3 Q57.1 36.0 53.8 41.3 Q53.3 43.4 52.6 45.4 L58.5 45.0 Q51.8 48.7 45.4 51.9 Q46.2 46.3 47.4 40.3 L49.8 43.9 C53.1 37.2 53.7 31.1 52.3 25.6 Q50.1 22.7 47.5 19.6 L50.0 19.8 Q45.5 13.1 38.5 8.3 Z" fill="#ed7d1f"/>
+          </g>
+        </svg>
+        <span id="headerBrandTitle" class="text-[11px] leading-[1.15] sm:text-sm sm:leading-normal font-bold tracking-tight min-w-0 md:shrink-0 md:whitespace-nowrap text-[var(--foreground)]">Brick Instruction Works</span>
+        <span id="desktopModelSep" class="hidden w-px h-4 bg-[var(--border-strong)] shrink-0" aria-hidden="true"></span>
+        <span id="desktopModelName" class="hidden text-xs font-semibold text-[var(--muted-foreground)] truncate min-w-0"></span>
       </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- ANCHORED MAIN MENU POPOVER DIALOG (Docked by default on desktop) -->
+    <!-- ================================================================ -->
+    <aside id="menuDrawer" aria-label="Studio menu" data-expanded="false" data-mode="collapsed" data-compact="false" data-has-model="false" class="no-print side-menu-shell hidden">
+      <svg class="popover-tail popover-tail-left menu-popover-tail" viewBox="0 0 18 11" aria-hidden="true">
+        <path class="popover-tail-fill" d="M 1 11 L 1 9.5 C 4.2 9.5 5.8 6.8 7.5 2.6 C 8.2 1.1 9.8 1.1 10.5 2.6 C 12.2 6.8 13.8 9.5 17 9.5 L 17 11 Z"/>
+        <path class="popover-tail-stroke" d="M 1 9.5 C 4.2 9.5 5.8 6.8 7.5 2.6 C 8.2 1.1 9.8 1.1 10.5 2.6 C 12.2 6.8 13.8 9.5 17 9.5"/>
+      </svg>
 
       <!-- Collapsible Side Menu Body & Footer -->
-      <div id="menuDrawerPanel" class="hidden flex-1 min-h-0 flex flex-col border-t border-[var(--border)]">
+      <div id="menuDrawerPanel" class="popover-body studio-sheet rounded-xl flex-1 min-h-0 flex flex-col overflow-hidden">
         <!-- Drawer Scrollable Body -->
         <div id="menuScrollBody" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 flex flex-col gap-5 text-xs">
 
@@ -237,7 +243,7 @@
         <svg class="w-4 h-4 shrink-0 text-[var(--accent-warm)] transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".6" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".6" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
         <span class="hidden sm:inline">Style</span>
       </button>
-      <button id="btnHeaderExport" type="button" title="Print or export" aria-label="Export and print" class="h-10 w-10 sm:w-auto sm:px-3.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] shadow-[var(--shadow-surface)] flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer">
+      <button id="btnHeaderExport" type="button" title="Print or export" aria-label="Export and print" aria-haspopup="true" aria-expanded="false" class="h-10 w-10 sm:w-auto sm:px-3.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] shadow-[var(--shadow-surface)] flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer">
         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
         <span class="hidden sm:inline">Export</span>
       </button>
@@ -458,9 +464,12 @@
     <!-- ================================================================ -->
     <!-- FLOATING STYLE POPOVER (Top-Right, anchored to Style button)     -->
     <!-- ================================================================ -->
-    <div id="stylePopover" role="dialog" aria-label="Style options" class="no-print hidden fixed top-[60px] right-3 z-45 w-[min(94vw,372px)]">
-      <div class="style-popover-tail" aria-hidden="true"></div>
-      <div class="style-popover-body rounded-xl studio-sheet text-xs max-h-[78vh] flex flex-col overflow-hidden">
+    <div id="stylePopover" role="dialog" aria-label="Style options" class="no-print hidden fixed top-[68px] right-3 z-45 w-[min(94vw,372px)]">
+      <svg class="popover-tail style-popover-tail popover-tail-right" viewBox="0 0 18 11" aria-hidden="true">
+        <path class="popover-tail-fill" d="M 1 11 L 1 9.5 C 4.2 9.5 5.8 6.8 7.5 2.6 C 8.2 1.1 9.8 1.1 10.5 2.6 C 12.2 6.8 13.8 9.5 17 9.5 L 17 11 Z"/>
+        <path class="popover-tail-stroke" d="M 1 9.5 C 4.2 9.5 5.8 6.8 7.5 2.6 C 8.2 1.1 9.8 1.1 10.5 2.6 C 12.2 6.8 13.8 9.5 17 9.5"/>
+      </svg>
+      <div class="style-popover-body popover-body rounded-xl studio-sheet text-xs max-h-[calc(100vh-84px)] flex flex-col overflow-hidden">
         <!-- Unified header for Theme Selector & Theme Editor (popover + modal modes) -->
         <div id="stylePopoverHeader" class="px-4 py-2.5 border-b border-[var(--border)] bg-[var(--chrome)] flex items-center justify-between gap-2 shrink-0">
           <div class="flex items-center gap-2 min-w-0">
@@ -1359,21 +1368,25 @@
     </div>
 
     <!-- ================================================================ -->
-    <!-- PRINT & EXPORT PDF MODAL (Works in iOS WebView & Desktop)        -->
+    <!-- FLOATING EXPORT POPOVER (Top-Right, anchored to Export button)   -->
     <!-- ================================================================ -->
-    <div id="exportModal" role="dialog" aria-modal="true" aria-label="Print and export PDF" class="no-print hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-      <div class="w-full max-w-md rounded-xl studio-sheet overflow-hidden text-xs">
-        <div class="px-5 py-4 border-b border-[var(--border)] bg-[var(--chrome)] flex items-start justify-between gap-3">
-          <div>
-            <h3 class="text-base font-bold tracking-tight">Export &amp; Print</h3>
+    <div id="exportModal" role="dialog" aria-label="Print and export PDF" class="no-print hidden fixed top-[68px] right-3 z-45 w-[min(94vw,372px)]">
+      <svg class="popover-tail export-popover-tail popover-tail-right" viewBox="0 0 18 11" aria-hidden="true">
+        <path class="popover-tail-fill" d="M 1 11 L 1 9.5 C 4.2 9.5 5.8 6.8 7.5 2.6 C 8.2 1.1 9.8 1.1 10.5 2.6 C 12.2 6.8 13.8 9.5 17 9.5 L 17 11 Z"/>
+        <path class="popover-tail-stroke" d="M 1 9.5 C 4.2 9.5 5.8 6.8 7.5 2.6 C 8.2 1.1 9.8 1.1 10.5 2.6 C 12.2 6.8 13.8 9.5 17 9.5"/>
+      </svg>
+      <div class="export-popover-body popover-body rounded-xl studio-sheet text-xs max-h-[calc(100vh-84px)] flex flex-col overflow-hidden">
+        <div class="px-4 py-3 border-b border-[var(--border)] bg-[var(--chrome)] flex items-start justify-between gap-3 shrink-0">
+          <div class="min-w-0">
+            <h3 class="text-sm font-bold tracking-tight">Export &amp; Print</h3>
             <p id="expFormatSummary" class="font-mono text-xs text-[var(--muted-foreground)] mt-0.5"></p>
           </div>
-          <button id="btnCloseExport" type="button" aria-label="Close export modal" class="w-9 h-9 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] transition-colors cursor-pointer">
+          <button id="btnCloseExport" type="button" aria-label="Close export modal" class="w-8 h-8 -mr-1 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] transition-colors cursor-pointer shrink-0">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
 
-        <div class="p-5 space-y-4">
+        <div class="p-4 space-y-4 overflow-y-auto overscroll-contain">
           <div id="expActions" class="space-y-2.5">
             <button id="btnExpAllPdf" type="button" class="w-full py-3 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-sm font-semibold flex items-center justify-center text-center transition-colors cursor-pointer">
               Export to PDF
