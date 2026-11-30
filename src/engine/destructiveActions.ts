@@ -21,7 +21,7 @@ import {
   resolvePageNumberFormatForMode,
 } from './wordlessMode';
 
-export type DestructiveTone = 'warning' | 'danger';
+export type DestructiveTone = 'neutral' | 'warning' | 'danger';
 
 export interface DestructiveNotice {
   tone: DestructiveTone;
@@ -672,15 +672,15 @@ export function getStepGenerationDestructiveNotice(input: {
 
   if (input.isKeepStepsAction) {
     return {
-      tone: 'warning',
-      message: `Keeping file steps replaces generated steps and may clear or shift ${formatCompactList(affected, 4)}. Undo is available.`,
+      tone: 'neutral',
+      message: `Keeping file steps will clear ${formatCompactList(affected, 4)} (Undo is available).`,
       undoable: true,
     };
   }
 
   return {
-    tone: 'warning',
-    message: `Regenerating rebuilds all steps and may clear or shift ${formatCompactList(affected, 4)}. Undo is available.`,
+    tone: 'neutral',
+    message: `Regenerating will clear ${formatCompactList(affected, 4)} (Undo is available).`,
     undoable: true,
   };
 }

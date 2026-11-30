@@ -1295,6 +1295,11 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await ensureMenuOpen(page);
     await page.locator('#menuStepGenBtn').click();
     await expect(page.locator('#importModal')).toBeVisible();
+    await expect(page.locator('#impBtnAuto')).toHaveText('Regenerate');
+    await expect(page.locator('#impActionNotice')).toBeVisible();
+    await expect(page.locator('#impActionNotice')).toHaveAttribute('data-tone', 'neutral');
+    await expect(page.locator('#impActionNotice svg')).toHaveCount(0);
+    await expect(page.locator('#impActionNotice')).toContainText(/Regenerating will clear .* \(Undo is available\)\./);
     await page.locator('#impProposalList [data-opt-id="keep"]').click();
     await page.locator('#impBtnAuto').click();
 

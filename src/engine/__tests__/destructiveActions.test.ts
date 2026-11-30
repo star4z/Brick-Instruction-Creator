@@ -348,18 +348,22 @@ describe('destructiveActions engine', () => {
         editsSummary,
         wordlessResetNotice: wordlessNotice,
       });
-      expect(regenPost?.tone).toBe('warning');
+      expect(regenPost?.tone).toBe('neutral');
       expect(regenPost?.undoable).toBe(true);
+      expect(regenPost?.message).toContain('Regenerating will clear ');
       expect(regenPost?.message).toContain('1 camera override');
       expect(regenPost?.message).toContain('1 page break');
       expect(regenPost?.message).toContain('custom extra-page text overrides');
+      expect(regenPost?.message).toContain('(Undo is available)');
 
       const keepPost = getStepGenerationDestructiveNotice({
         isPostImport: true,
         editsSummary,
         isKeepStepsAction: true,
       });
-      expect(keepPost?.message).toContain('Keeping file steps');
+      expect(keepPost?.tone).toBe('neutral');
+      expect(keepPost?.message).toContain('Keeping file steps will clear ');
+      expect(keepPost?.message).toContain('(Undo is available)');
     });
 
     it('Step Range Group overlap warns only when ranges collide', () => {

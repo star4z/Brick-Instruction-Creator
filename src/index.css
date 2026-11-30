@@ -964,6 +964,15 @@ body {
   padding: 0.45rem 0.65rem;
 }
 
+.destructive-notice[data-tone="neutral"] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+
 .destructive-notice[data-tone="warning"] {
   background-color: var(--warning-soft);
   border-color: color-mix(in srgb, var(--warning) 35%, transparent);

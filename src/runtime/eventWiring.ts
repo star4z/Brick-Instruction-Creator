@@ -5620,12 +5620,12 @@ function renderImportAssistantUI() {
 
   const active = impState.activeProposal;
   if (!active) {
-    autoBtn.textContent = impState.isPostImport ? 'Regenerate & Apply Steps' : 'Generate Manual';
+    autoBtn.textContent = impState.isPostImport ? 'Regenerate' : 'Generate Manual';
     return;
   }
 
   autoBtn.textContent = impState.isPostImport
-    ? `Apply & Regenerate (${active.title})`
+    ? 'Regenerate'
     : `Generate Manual (${active.title})`;
 }
 

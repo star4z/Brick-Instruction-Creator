@@ -64,8 +64,10 @@ const DESTRUCTIVE_ALERT_SVG = '<svg class="destructive-notice-icon" viewBox="0 0
 
 function renderDestructiveNoticeHtml(notice: any, { compact = false, extraClass = '' }: any = {}) {
   if (!notice || !notice.message) return '';
+  const tone = notice.tone === 'danger' ? 'danger' : notice.tone === 'neutral' ? 'neutral' : 'warning';
   const cls = `destructive-notice${compact ? ' destructive-notice-compact' : ''}${extraClass ? ` ${extraClass}` : ''}`;
-  return `<div role="note" data-tone="${notice.tone === 'danger' ? 'danger' : 'warning'}" class="${cls}">${DESTRUCTIVE_ALERT_SVG}<span class="min-w-0 flex-1">${escHtml(notice.message)}</span></div>`;
+  const iconHtml = tone === 'neutral' ? '' : DESTRUCTIVE_ALERT_SVG;
+  return `<div role="note" data-tone="${tone}" class="${cls}">${iconHtml}<span class="min-w-0 flex-1">${escHtml(notice.message)}</span></div>`;
 }
 
 function applyDestructiveNoticeToEl(elOrId: any, notice: any) {
@@ -77,8 +79,10 @@ function applyDestructiveNoticeToEl(elOrId: any, notice: any) {
     el.innerHTML = '';
     return;
   }
-  el.setAttribute('data-tone', notice.tone === 'danger' ? 'danger' : 'warning');
-  el.innerHTML = `${DESTRUCTIVE_ALERT_SVG}<span class="min-w-0 flex-1">${escHtml(notice.message)}</span>`;
+  const tone = notice.tone === 'danger' ? 'danger' : notice.tone === 'neutral' ? 'neutral' : 'warning';
+  const iconHtml = tone === 'neutral' ? '' : DESTRUCTIVE_ALERT_SVG;
+  el.setAttribute('data-tone', tone);
+  el.innerHTML = `${iconHtml}<span class="min-w-0 flex-1">${escHtml(notice.message)}</span>`;
   el.classList.remove('hidden');
 }
 
