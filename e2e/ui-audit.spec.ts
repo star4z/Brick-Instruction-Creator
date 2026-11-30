@@ -232,10 +232,17 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       activeContainerSelector: '#settingsModal',
     });
 
+    await page.locator('#settingsLanguage').selectOption('ja');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+    await expect(page.locator('[data-settings-unit="in"]')).not.toHaveText('Inches (in)');
+
     await page.locator('#settingsLanguage').selectOption('en');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     await expect(page.locator('#settingsModalTitle')).toHaveText('Settings');
+    await expect(page.locator('[data-settings-unit="in"]')).toHaveText('Inches (in)');
+    await expect(page.locator('[data-settings-unit="cm"]')).toHaveText('Centimeters (cm)');
+    await expect(page.locator('#settingsDefCoverSubtitle')).toHaveAttribute('placeholder', 'e.g. Designed by Your Studio');
     await expect(page.locator('#menuUserGuideLink')).toHaveAttribute('href', /\.\/guide\/$/);
 
     await page.locator('#btnCloseSettings').click();

@@ -134,6 +134,11 @@ const DYNAMIC_PATTERNS: ReadonlyArray<{
   { re: /^Model Issues \((\d+)\)$/, key: 'Model Issues ({n})', extract: (m) => ({ n: m[1] }) },
   { re: /^Pages & Steps \((\d+)\)$/, key: 'Pages & Steps ({n})', extract: (m) => ({ n: m[1] }) },
   { re: /^Generate Manual \((.+)\)$/, key: 'Generate Manual ({title})', extract: (m) => ({ title: m[1] }) },
+  { re: /^Loading 3D part shapes \((\d+) \/ (\d+)\)…$/, key: 'Loading 3D part shapes ({loaded} / {total})…', extract: (m) => ({ loaded: m[1], total: m[2] }) },
+  { re: /^Loading (.+)$/, key: 'Loading {name}', extract: (m) => ({ name: m[1] }) },
+  { re: /^Opening (.+)$/, key: 'Opening {name}', extract: (m) => ({ name: m[1] }) },
+  { re: /^Building (.+)$/, key: 'Building {name}', extract: (m) => ({ name: m[1] }) },
+  { re: /^Updating (.+)$/, key: 'Updating {name}', extract: (m) => ({ name: m[1] }) },
 ];
 
 function translateExactOrPattern(trimmed: string): string {
@@ -249,6 +254,11 @@ export function applyDomTranslations(root?: Node | null): void {
       node = walker.nextNode();
     }
   } finally {
+    // Discard mutations emitted by our own translation pass so async MutationObserver
+    // callbacks never overwrite saved English originals with translated text.
+    if (!prevApplying) {
+      domObserver?.takeRecords();
+    }
     isApplyingDom = prevApplying;
   }
 }
