@@ -107,6 +107,48 @@ export function t(text: string, params?: TranslationParams): string {
   return interpolate(translated, params);
 }
 
+const DYNAMIC_PATTERNS: ReadonlyArray<{
+  re: RegExp;
+  key: string;
+  extract: (m: RegExpMatchArray) => TranslationParams;
+}> = [
+  { re: /^Step (\d+) of (\d+)$/, key: 'Step {n} of {total}', extract: (m) => ({ n: m[1], total: m[2] }) },
+  { re: /^Page (\d+) of (\d+)$/, key: 'Page {n} of {total}', extract: (m) => ({ n: m[1], total: m[2] }) },
+  { re: /^Showing (\d+) of (\d+)$/, key: 'Showing {shown} of {total}', extract: (m) => ({ shown: m[1], total: m[2] }) },
+  { re: /^Step (\d+)$/, key: 'Step {n}', extract: (m) => ({ n: m[1] }) },
+  { re: /^Steps (.+)$/, key: 'Steps {range}', extract: (m) => ({ range: m[1] }) },
+  { re: /^Page (\d+)$/, key: 'Page {n}', extract: (m) => ({ n: m[1] }) },
+  { re: /^Bag (\d+)$/, key: 'Bag {n}', extract: (m) => ({ n: m[1] }) },
+  { re: /^Section (\d+)$/, key: 'Section {n}', extract: (m) => ({ n: m[1] }) },
+  { re: /^Subassembly (\d+)$/, key: 'Subassembly {n}', extract: (m) => ({ n: m[1] }) },
+  { re: /^(\d+) part$/, key: '{n} part', extract: (m) => ({ n: m[1] }) },
+  { re: /^(\d+) parts$/, key: '{n} parts', extract: (m) => ({ n: m[1] }) },
+  { re: /^(\d+) step$/, key: '{n} step', extract: (m) => ({ n: m[1] }) },
+  { re: /^(\d+) steps$/, key: '{n} steps', extract: (m) => ({ n: m[1] }) },
+  { re: /^(\d+) page$/, key: '{n} page', extract: (m) => ({ n: m[1] }) },
+  { re: /^(\d+) pages$/, key: '{n} pages', extract: (m) => ({ n: m[1] }) },
+  { re: /^(\d+) pcs$/, key: '{n} pcs', extract: (m) => ({ n: m[1] }) },
+  { re: /^(\d+) custom$/, key: '{n} custom', extract: (m) => ({ n: m[1] }) },
+  { re: /^(\d+) missing$/, key: '{n} missing', extract: (m) => ({ n: m[1] }) },
+  { re: /^(\d+) selected$/, key: '{n} selected', extract: (m) => ({ n: m[1] }) },
+  { re: /^Model Issues \((\d+)\)$/, key: 'Model Issues ({n})', extract: (m) => ({ n: m[1] }) },
+  { re: /^Pages & Steps \((\d+)\)$/, key: 'Pages & Steps ({n})', extract: (m) => ({ n: m[1] }) },
+  { re: /^Generate Manual \((.+)\)$/, key: 'Generate Manual ({title})', extract: (m) => ({ title: m[1] }) },
+];
+
+function translateExactOrPattern(trimmed: string): string {
+  const exact = t(trimmed);
+  if (exact !== trimmed) return exact;
+  for (const pat of DYNAMIC_PATTERNS) {
+    const m = trimmed.match(pat.re);
+    if (m) {
+      const resolved = t(pat.key, pat.extract(m));
+      if (resolved !== pat.key) return resolved;
+    }
+  }
+  return trimmed;
+}
+
 /**
  * Normalizes whitespace in a DOM text node for dictionary lookup while preserving
  * leading/trailing spacing.
@@ -114,7 +156,7 @@ export function t(text: string, params?: TranslationParams): string {
 function translateRawText(raw: string): string {
   const trimmed = raw.replace(/\s+/g, ' ').trim();
   if (!trimmed || !/[A-Za-z]/.test(trimmed)) return raw;
-  const translated = t(trimmed);
+  const translated = translateExactOrPattern(trimmed);
   if (translated === trimmed) return raw;
   const lead = raw.match(/^\s*/)?.[0] ?? '';
   const trail = raw.match(/\s*$/)?.[0] ?? '';
@@ -132,6 +174,45 @@ function shouldSkipElement(el: Element | null): boolean {
   return false;
 }
 
+function processElementAttrs(el: Element): void {
+  if (shouldSkipElement(el)) return;
+  let saved = originalAttrValues.get(el);
+  for (const attr of TRANSLATABLE_ATTRS) {
+    const currentVal = el.getAttribute(attr);
+    if (currentVal === null) continue;
+    if (!saved) {
+      saved = new Map<string, string>();
+      originalAttrValues.set(el, saved);
+    }
+    if (!saved.has(attr)) {
+      saved.set(attr, currentVal);
+    }
+    const orig = saved.get(attr)!;
+    const next = currentLanguage === 'en' ? orig : translateExactOrPattern(orig);
+    if (next !== currentVal) {
+      el.setAttribute(attr, next);
+    }
+  }
+}
+
+function processTextNode(textNode: Text): void {
+  const parent = textNode.parentElement;
+  if (shouldSkipElement(parent)) return;
+  const current = textNode.nodeValue ?? '';
+  if (!originalTextNodes.has(textNode)) {
+    if (current.trim().length > 0 && /[A-Za-z]/.test(current)) {
+      originalTextNodes.set(textNode, current);
+    }
+  }
+  const orig = originalTextNodes.get(textNode);
+  if (orig !== undefined) {
+    const next = currentLanguage === 'en' ? orig : translateRawText(orig);
+    if (next !== current) {
+      textNode.nodeValue = next;
+    }
+  }
+}
+
 /**
  * Applies active-language translations to all static & dynamic text nodes and
  * translatable attributes (`placeholder`, `title`, `aria-label`) under `root`.
@@ -145,28 +226,10 @@ export function applyDomTranslations(root?: Node | null): void {
   const prevApplying = isApplyingDom;
   isApplyingDom = true;
   try {
-    // 1. Translate attributes on element nodes
-    const processElementAttrs = (el: Element) => {
-      if (shouldSkipElement(el)) return;
-      let saved = originalAttrValues.get(el);
-      for (const attr of TRANSLATABLE_ATTRS) {
-        const currentVal = el.getAttribute(attr);
-        if (currentVal === null) continue;
-        if (!saved) {
-          saved = new Map<string, string>();
-          originalAttrValues.set(el, saved);
-        }
-        if (!saved.has(attr)) {
-          saved.set(attr, currentVal);
-        }
-        const orig = saved.get(attr)!;
-        const next = currentLanguage === 'en' ? orig : t(orig);
-        if (next !== currentVal) {
-          el.setAttribute(attr, next);
-        }
-      }
-    };
-
+    if (target.nodeType === Node.TEXT_NODE) {
+      processTextNode(target as Text);
+      return;
+    }
     if (target.nodeType === Node.ELEMENT_NODE) {
       processElementAttrs(target as Element);
     }
@@ -181,23 +244,7 @@ export function applyDomTranslations(root?: Node | null): void {
       if (node.nodeType === Node.ELEMENT_NODE) {
         processElementAttrs(node as Element);
       } else if (node.nodeType === Node.TEXT_NODE) {
-        const textNode = node as Text;
-        const parent = textNode.parentElement;
-        if (!shouldSkipElement(parent)) {
-          const current = textNode.nodeValue ?? '';
-          if (!originalTextNodes.has(textNode)) {
-            if (current.trim().length > 0 && /[A-Za-z]/.test(current)) {
-              originalTextNodes.set(textNode, current);
-            }
-          }
-          const orig = originalTextNodes.get(textNode);
-          if (orig !== undefined) {
-            const next = currentLanguage === 'en' ? orig : translateRawText(orig);
-            if (next !== current) {
-              textNode.nodeValue = next;
-            }
-          }
-        }
+        processTextNode(node as Text);
       }
       node = walker.nextNode();
     }
@@ -208,8 +255,8 @@ export function applyDomTranslations(root?: Node | null): void {
 
 /**
  * Starts a lightweight MutationObserver so dynamically rendered UI fragments
- * (context cards, overview cards, modals, toasts) stay automatically translated
- * when a non-English language is active.
+ * (context cards, overview cards, modals, toasts, dynamic titles/tooltips)
+ * stay automatically translated when a non-English language is active.
  */
 export function startDomTranslationObserver(): void {
   if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
@@ -223,6 +270,25 @@ export function startDomTranslationObserver(): void {
           if (added.nodeType === Node.ELEMENT_NODE || added.nodeType === Node.TEXT_NODE) {
             pendingObserverRoots.add(added);
           }
+        }
+      } else if (m.type === 'characterData' && m.target.nodeType === Node.TEXT_NODE) {
+        const textNode = m.target as Text;
+        const val = textNode.nodeValue ?? '';
+        if (val.trim().length > 0 && /[A-Za-z]/.test(val)) {
+          originalTextNodes.set(textNode, val);
+          pendingObserverRoots.add(textNode);
+        }
+      } else if (m.type === 'attributes' && m.target.nodeType === Node.ELEMENT_NODE && m.attributeName) {
+        const el = m.target as Element;
+        const val = el.getAttribute(m.attributeName);
+        if (val !== null) {
+          let saved = originalAttrValues.get(el);
+          if (!saved) {
+            saved = new Map<string, string>();
+            originalAttrValues.set(el, saved);
+          }
+          saved.set(m.attributeName, val);
+          pendingObserverRoots.add(el);
         }
       }
     }
@@ -245,6 +311,9 @@ export function startDomTranslationObserver(): void {
   domObserver.observe(document.body, {
     childList: true,
     subtree: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: [...TRANSLATABLE_ATTRS],
   });
 }
 
