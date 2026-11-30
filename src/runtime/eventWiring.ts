@@ -4189,7 +4189,8 @@ function openExportModal() {
   const bookletNote = state.pageNumberFormat !== 'none' && normalizePageNumberPosition(state.pageNumberPosition) === 'outside'
     ? ' · Booklet outside page numbers'
     : '';
-  (document.getElementById('expFormatSummary') as any).textContent = `${fmt.name} (${formatPhysicalDims(wIn, hIn)}) · ${state.pages.length} pages${bookletNote}`;
+  const fmtLabel = fmt.shortName || fmt.name;
+  (document.getElementById('expFormatSummary') as any).textContent = `${fmtLabel} (${formatPhysicalDims(wIn, hIn)}) · ${state.pages.length} pages${bookletNote}`;
   const sysPrintBtn: any = document.getElementById('btnSysPrint');
   if (sysPrintBtn) sysPrintBtn.classList.toggle('hidden', typeof window.print !== 'function');
   (document.getElementById('expProgressWrap') as any).classList.add('hidden');

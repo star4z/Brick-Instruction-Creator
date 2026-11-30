@@ -285,12 +285,12 @@ export function formatPhysicalDimensionsForUnit(
   hIn: number,
   unit: MeasurementUnit = 'in',
 ): string {
-  const wCm = wIn * 2.54;
-  const hCm = hIn * 2.54;
   if (unit === 'cm') {
-    return `${wCm.toFixed(1)} × ${hCm.toFixed(1)} cm · ${wIn.toFixed(1)} × ${hIn.toFixed(1)} in`;
+    const wCm = wIn * 2.54;
+    const hCm = hIn * 2.54;
+    return `${wCm.toFixed(1)} × ${hCm.toFixed(1)} cm`;
   }
-  return `${wIn.toFixed(1)} × ${hIn.toFixed(1)} in · ${wCm.toFixed(1)} × ${hCm.toFixed(1)} cm`;
+  return `${wIn.toFixed(1)} × ${hIn.toFixed(1)} in`;
 }
 
 export function summarizeAppSettings(settings: AppSettings): string {

@@ -214,7 +214,7 @@ describe('App Settings Engine', () => {
       ),
     ).toBe(false);
 
-    expect(formatPhysicalDimensionsForUnit(11, 8.5, 'in')).toBe('11.0 × 8.5 in · 27.9 × 21.6 cm');
-    expect(formatPhysicalDimensionsForUnit(11, 8.5, 'cm')).toBe('27.9 × 21.6 cm · 11.0 × 8.5 in');
+    expect(formatPhysicalDimensionsForUnit(11, 8.5, 'in')).toBe('11.0 × 8.5 in');
+    expect(formatPhysicalDimensionsForUnit(11, 8.5, 'cm')).toBe('27.9 × 21.6 cm');
   });
 });

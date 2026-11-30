@@ -701,6 +701,9 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await page.locator('#btnHeaderExport').click();
     await expect(page.locator('#exportModal')).toBeVisible();
     await expect(page.locator('#expFormatSummary')).toContainText('Booklet outside page numbers');
+    await expect(page.locator('#expFormatSummary')).toHaveText(
+      /^[^()]+\(\d+\.\d+ × \d+\.\d+ (?:in|cm)\) · \d+ pages · Booklet outside page numbers$/,
+    );
     await expect(page.locator('#btnExpLDrawMpd')).toBeVisible();
     await expect(page.locator('#btnExpStudioIo')).toBeVisible();
     await expect(page.locator('#btnExpBrickLinkXml')).toHaveCount(0);
