@@ -3455,6 +3455,11 @@ const {
 } = libStorage;
 
 let brickSeparatorLoadPromise: Promise<boolean> | null = null;
+function clearBrickSeparatorCompileCache(): void {
+  for (const id of BRICK_SEPARATOR_PART_IDS) {
+    embeddedDatCompiled.delete(normId(id));
+  }
+}
 function areBrickSeparatorPartsReady(): boolean {
   for (const id of BRICK_SEPARATOR_PART_IDS) {
     if (!compileEmbeddedDat(id)) return false;
@@ -3467,13 +3472,21 @@ function ensureBrickSeparatorPartsLoaded(rerenderOnLoad = true): Promise<boolean
   brickSeparatorLoadPromise = (async () => {
     try {
       await loadPartsFromLibraryForIds(BRICK_SEPARATOR_PART_IDS);
+      clearBrickSeparatorCompileCache();
       if (!areBrickSeparatorPartsReady()) {
-        await fetchPartsOnline({
-          mode: 'custom_ids',
-          partIds: [...BRICK_SEPARATOR_PART_IDS],
-          silent: true,
-          label: 'Brick Separator Guide parts',
-        });
+        for (let attempt = 0; attempt < 10; attempt++) {
+          const res: any = await fetchPartsOnline({
+            mode: 'custom_ids',
+            partIds: [...BRICK_SEPARATOR_PART_IDS],
+            silent: true,
+            skipModelRebuild: true,
+            clearNotFound: true,
+            label: 'Brick Separator Guide parts',
+          });
+          clearBrickSeparatorCompileCache();
+          if (!res?.busy || areBrickSeparatorPartsReady()) break;
+          await new Promise((r) => setTimeout(r, 400));
+        }
       }
       const ready = areBrickSeparatorPartsReady();
       if (ready && rerenderOnLoad) {
@@ -3486,6 +3499,7 @@ function ensureBrickSeparatorPartsLoaded(rerenderOnLoad = true): Promise<boolean
       }
       return ready;
     } catch {
+      clearBrickSeparatorCompileCache();
       return areBrickSeparatorPartsReady();
     } finally {
       brickSeparatorLoadPromise = null;

@@ -278,6 +278,10 @@ function registerUserLibDat(rawName: any, text: any) {
   if (!lines.length) return;
   userLibRaw.set(k, lines);
   notFoundDatCache.delete(k);
+  embeddedDatCompiled.delete(k);
+  for (const [ck, cv] of embeddedDatCompiled.entries()) {
+    if (!cv) embeddedDatCompiled.delete(ck);
+  }
   textureStore.scanDatLinesForTextures(lines, 'library');
   const movedTarget = extractMovedToTarget(lines);
   if (movedTarget && movedTarget !== k) movedToAliases.set(k, movedTarget);
@@ -1147,8 +1151,8 @@ async function fetchPartsOnline(opts: any = {}) {
       cancelBtn.textContent = 'Cancel';
     }
   }
-  if (!silent || parsedOverride) {
-    // Manual or pre-import trigger clears session 404 cache so switching mirrors or reconnecting retries cleanly
+  if (!silent || parsedOverride || opts.clearNotFound) {
+    // Manual, pre-import, or explicit retry clears session 404 cache so switching mirrors or reconnecting retries cleanly
     notFoundDatCache.clear();
   }
   if (onProgress) onProgress({ phase: 'scan', fetched: 0, fetchedTex: 0, processed: 0, total: 0, pct: 0 });
@@ -1218,7 +1222,7 @@ async function fetchPartsOnline(opts: any = {}) {
     if (totalDatFetched > 0 || fetchedTex > 0) {
       invalidateLibraryRenderCaches();
       updateLibraryStatusUI();
-      if (!parsedOverride && state.model && (!startingModelRef || state.model === startingModelRef)) {
+      if (!opts.skipModelRebuild && !parsedOverride && state.model && (!startingModelRef || state.model === startingModelRef)) {
         if (totalDatFetched > 0 && state.model._parsed) {
           const nextPlan = refreshSubdivisionPlanForParsed(state.model._parsed, state.model._subdivisionPlan || null);
           state.model = buildManualFromParsed(state.model._parsed, state.model._mode || 'auto', nextPlan);
