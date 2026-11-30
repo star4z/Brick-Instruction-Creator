@@ -773,8 +773,8 @@ describe('Official Manual Craft Pass 2 — Substep Strips, Vertical Stacks, Cele
       expect(pn.el).toBeGreaterThan(0);
       expect(pn.zoom).toBeGreaterThan(0.5);
       expect(pn.arrows.length).toBeGreaterThanOrEqual(1);
-      // Every panel must include the official orange LDraw Brick Separator 96874
-      const tool = pn.parts.find((p) => p.p === '96874');
+      // Every panel must include the built-in logo-free orange Brick Separator
+      const tool = pn.parts.find((p) => p.p === '96874_nologo');
       expect(tool).toBeTruthy();
       expect(tool!.c).toBe(25);
       for (const part of pn.parts) {

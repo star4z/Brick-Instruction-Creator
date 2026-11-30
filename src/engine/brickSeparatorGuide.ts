@@ -64,7 +64,7 @@ export interface BrickSeparatorPanel {
  * - `4519`:  Technic Axle 3
  */
 export const BRICK_SEPARATOR_PART_IDS = [
-  '96874',
+  '96874_nologo',
   '3020',
   '3022',
   '3068b',
@@ -149,8 +149,8 @@ export const BRICK_SEPARATOR_PANELS: ReadonlyArray<BrickSeparatorPanel> = [
       makeLDrawPart('sep_p1_base', '3020', COL_BASE_LBG, [0, 8, 10], rotY(90)),
       // 2x2 target plate on top (z in [-30, 10], top at y = 0, bottom at y = 8)
       makeLDrawPart('sep_p1_plate', '3022', COL_TARGET_BLUE, [0, 0, -10]),
-      // 96874 snapped onto target plate studs at z = 0; rear fulcrum at y = +24 local -> y = +8 world (flush on base plate!)
-      makeLDrawPart('sep_p1_tool', '96874', COL_SEPARATOR_ORANGE, [0, -16, 0]),
+      // Logo-free 96874 snapped onto target plate studs at z = 0; rear fulcrum at y = +24 local -> y = +8 world (flush on base plate!)
+      makeLDrawPart('sep_p1_tool', '96874_nologo', COL_SEPARATOR_ORANGE, [0, -16, 0]),
     ],
     arrows: [
       makeLDrawArrow('curved', [0, -96, 134], [0, -48, 176], [0, -88, 174]),
@@ -168,8 +168,8 @@ export const BRICK_SEPARATOR_PANELS: ReadonlyArray<BrickSeparatorPanel> = [
       makeLDrawPart('sep_p2_base', '3020', COL_BASE_LBG, [0, 8, -10], rotY(90)),
       // 2x2 smooth tile flush with +Z edge (z in [-10, 30], bottom seam at y = 8)
       makeLDrawPart('sep_p2_tile', '3068b', COL_TARGET_BLUE, [0, 0, 10]),
-      // 96874 pitched so beveled chisel tip wedges into seam (0, 7.5, 31)
-      makeLDrawPart('sep_p2_tool', '96874', COL_SEPARATOR_ORANGE, TILE_SEP_POS, TILE_SEP_MAT),
+      // Logo-free 96874 pitched so beveled chisel tip wedges into seam (0, 7.5, 31)
+      makeLDrawPart('sep_p2_tool', '96874_nologo', COL_SEPARATOR_ORANGE, TILE_SEP_POS, TILE_SEP_MAT),
     ],
     arrows: [
       makeLDrawArrow('straight', [0, -48, 152], [0, -30, 76]),
@@ -179,17 +179,18 @@ export const BRICK_SEPARATOR_PANELS: ReadonlyArray<BrickSeparatorPanel> = [
     id: 'axles',
     title: 'Push Axles',
     caption: 'Press cross-pin through hole',
-    az: 56,
+    az: 46,
     el: 24,
     zoom: 0.84,
     parts: [
-      // 1x7 Technic liftarm lying flat horizontally (32524.dat native orientation: holes vertical along Y, y in [-10, 10], center hole at (0, 0, 0))
-      makeLDrawPart('sep_p3_beam', '32524', COL_BASE_LBG, [0, 0, 0]),
+      // 1x7 Technic liftarm rotated 90 deg around Y (perpendicular to separator handle so the sloping handle clears the beam completely!)
+      // Holes remain vertical along Y (y in [-10, 10], center hole at (0, 0, 0), beam spans x in [-69, 69], z in [-9, 9])
+      makeLDrawPart('sep_p3_beam', '32524', COL_BASE_LBG, [0, 0, 0], rotY(90)),
       // 3L Technic axle vertical inside center hole, being pushed out the bottom
       makeLDrawPart('sep_p3_axle', '4519', COL_TARGET_BLUE, [0, 26, 0], rotZ(90)),
-      // 96874 inverted 180 deg around Z so top cross-axle pusher (local z=30, y=-8..-27)
-      // sits at (0, -28..-9, 0) entering straight down into the center hole (y = -10)
-      makeLDrawPart('sep_p3_tool', '96874', COL_SEPARATOR_ORANGE, [0, -36, -30], rotZ(180)),
+      // Logo-free 96874 inverted 180 deg around Z so top cross-axle pusher (local z=30, y=-8..-27)
+      // sits at (0, -28..-9, 0) entering straight down into the center hole (y = -10) with 18 LDU clearance above the beam
+      makeLDrawPart('sep_p3_tool', '96874_nologo', COL_SEPARATOR_ORANGE, [0, -36, -30], rotZ(180)),
     ],
     arrows: [
       makeLDrawArrow('straight', [0, -84, 0], [0, -46, 0]),
@@ -207,8 +208,8 @@ export const BRICK_SEPARATOR_PANELS: ReadonlyArray<BrickSeparatorPanel> = [
       makeLDrawPart('sep_p4_upper', '3020', COL_BASE_LBG, [0, 0, -10], rotY(90)),
       // Lower 2x2 target plate attached underneath (z in [-10, 30], top at y = 8, bottom at y = 16)
       makeLDrawPart('sep_p4_lower', '3022', COL_TARGET_BLUE, [0, 8, 10]),
-      // 96874 top studs snapped into lower plate underside at (x = +-10, y = 16, z = 20), handle extending clear toward +Z
-      makeLDrawPart('sep_p4_tool', '96874', COL_SEPARATOR_ORANGE, [0, 16, 20]),
+      // Logo-free 96874 top studs snapped into lower plate underside at (x = +-10, y = 16, z = 20), handle extending clear toward +Z
+      makeLDrawPart('sep_p4_tool', '96874_nologo', COL_SEPARATOR_ORANGE, [0, 16, 20]),
     ],
     arrows: [
       makeLDrawArrow('curved', [0, -68, 152], [0, -18, 194], [0, -60, 192]),
