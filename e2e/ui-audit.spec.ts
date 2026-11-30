@@ -581,11 +581,14 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#toggleAttachmentStarburst')).toBeVisible();
     await expect(page.locator('#toggleAttachmentStarburst')).not.toBeChecked();
 
-    // Verify Step Dividers default to LEGO-style Lines and Build Progress Bar + Span controls inside Style Popover (auto-forking built-in theme)
-    await expect(page.locator('#toggleProgressBar')).toBeVisible();
+    // Verify Step Dividers default to LEGO-style Lines and Build Progress Bar single-choice controls inside Style Popover (auto-forking built-in theme)
+    await expect(page.locator('#toggleProgressBar')).toHaveCount(0);
     await expect(page.locator('#stylePopover .progress-bar-span-btn[data-progress-bar-span="page"]')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#stylePopover .progress-bar-span-btn[data-progress-bar-span="spread"]').click();
     await expect(page.locator('#stylePopover .progress-bar-span-btn[data-progress-bar-span="spread"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#stylePopover .progress-bar-span-btn[data-progress-bar-span="none"]').click();
+    await expect(page.locator('#stylePopover .progress-bar-span-btn[data-progress-bar-span="none"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#stylePopover .progress-bar-span-btn[data-progress-bar-span="page"]')).toHaveAttribute('aria-pressed', 'false');
     await page.locator('#stylePopover .progress-bar-span-btn[data-progress-bar-span="page"]').click();
     await expect(page.locator('#stylePopover .progress-bar-span-btn[data-progress-bar-span="page"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#stylePopover .step-border-style-btn[data-step-border-style="lines"]')).toHaveAttribute('aria-pressed', 'true');
@@ -904,7 +907,10 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await ensureMenuOpen(page);
     await page.locator('#menuPageSetupBtn').click();
     await expect(page.locator('#pageSetupModal')).toBeVisible();
-    await expect(page.locator('#toggleProgressBarSetup')).toBeChecked();
+    await expect(page.locator('#toggleProgressBarSetup')).toHaveCount(0);
+    await expect(page.locator('.progress-bar-span-setup-btn[data-progress-bar-span="page"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('.progress-bar-span-setup-btn[data-progress-bar-span="none"]').click();
+    await expect(page.locator('.progress-bar-span-setup-btn[data-progress-bar-span="none"]')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('.progress-bar-span-setup-btn[data-progress-bar-span="spread"]').click();
     await expect(page.locator('.progress-bar-span-setup-btn[data-progress-bar-span="spread"]')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#btnClosePageSetup').click();

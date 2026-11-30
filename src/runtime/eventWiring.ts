@@ -3247,20 +3247,14 @@ document.querySelectorAll('.step-num-weight-btn').forEach((b: any) => {
 });
 (document.getElementById('togglePageTitle') as any).onchange = (e: any) => patchEditedTheme({ showPageTitle: e.target.checked });
 (document.getElementById('togglePageTitleSetup') as any).onchange = (e: any) => patchActiveTheme({ showPageTitle: e.target.checked });
-const toggleProgressBarEl: any = document.getElementById('toggleProgressBar');
-if (toggleProgressBarEl) toggleProgressBarEl.onchange = (e: any) => {
-  overviewThumbCache.bumpEpoch();
-  patchEditedTheme({ showProgressBar: e.target.checked });
-};
-const toggleProgressBarSetupEl: any = document.getElementById('toggleProgressBarSetup');
-if (toggleProgressBarSetupEl) toggleProgressBarSetupEl.onchange = (e: any) => {
-  overviewThumbCache.bumpEpoch();
-  patchActiveTheme({ showProgressBar: e.target.checked });
-};
 const applyProgressBarSpan = (span: any, useEdited: any = false) => {
-  const next = sanitizeProgressBarSpan(span, 'page');
   overviewThumbCache.bumpEpoch();
-  (useEdited ? patchEditedTheme : patchActiveTheme)({ progressBarSpan: next });
+  if (span === 'none') {
+    (useEdited ? patchEditedTheme : patchActiveTheme)({ showProgressBar: false });
+    return;
+  }
+  const next = sanitizeProgressBarSpan(span, 'page');
+  (useEdited ? patchEditedTheme : patchActiveTheme)({ showProgressBar: true, progressBarSpan: next });
 };
 document.querySelectorAll('.progress-bar-span-btn').forEach((b: any) => {
   b.onclick = () => applyProgressBarSpan(b.getAttribute('data-progress-bar-span'), true);

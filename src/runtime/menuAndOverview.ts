@@ -1004,32 +1004,22 @@ function syncStepBorderStyleUI(mode = state.stepBorderStyle) {
 
 function syncProgressBarUI(opts = state) {
   const showBar = opts?.showProgressBar !== false;
-  const activeSpan = sanitizeProgressBarSpan(opts?.progressBarSpan, 'page');
-  for (const id of ['toggleProgressBar', 'toggleProgressBarSetup']) {
-    const el: any = document.getElementById(id);
-    if (el) el.checked = showBar;
-  }
-  const styleGroup: any = document.getElementById('progressBarSpanGroup');
-  if (styleGroup) styleGroup.classList.toggle('hidden', !showBar);
-  const setupGroup: any = document.getElementById('progressBarSpanSetupGroup');
-  if (setupGroup) setupGroup.classList.toggle('opacity-50', !showBar);
+  const activeMode = showBar ? sanitizeProgressBarSpan(opts?.progressBarSpan, 'page') : 'none';
   document.querySelectorAll('.progress-bar-span-btn').forEach((b: any) => {
-    const act = b.getAttribute('data-progress-bar-span') === activeSpan;
-    b.className = `progress-bar-span-btn inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}`;
+    const act = b.getAttribute('data-progress-bar-span') === activeMode;
+    b.className = `progress-bar-span-btn flex flex-col items-center justify-center gap-1 py-1.5 px-1.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}`;
     b.setAttribute('aria-pressed', act ? 'true' : 'false');
-    b.disabled = !showBar;
   });
   document.querySelectorAll('.progress-bar-span-setup-btn').forEach((b: any) => {
-    const act = b.getAttribute('data-progress-bar-span') === activeSpan;
-    b.className = `progress-bar-span-setup-btn py-2.5 px-2.5 rounded-lg border font-semibold flex flex-col items-center gap-1.5 transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'}`;
+    const act = b.getAttribute('data-progress-bar-span') === activeMode;
+    b.className = `progress-bar-span-setup-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center gap-1.5 transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)]'}`;
     b.setAttribute('aria-pressed', act ? 'true' : 'false');
-    b.disabled = !showBar;
   });
   const hintEl: any = document.getElementById('progressBarSpanHint');
   if (hintEl) {
     hintEl.textContent = !showBar
-      ? 'Build progress bar is currently turned off.'
-      : activeSpan === 'spread'
+      ? 'No build progress bar is shown on step pages.'
+      : activeMode === 'spread'
         ? 'Booklet print: progress bar spans continuously across facing even (left) and odd (right) pages.'
         : 'Each step page displays its own complete progress bar.';
   }
