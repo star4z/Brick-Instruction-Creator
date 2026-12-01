@@ -11,6 +11,7 @@ import {
 import {
   detectDefaultLanguage,
   detectDefaultMeasurementUnit,
+  detectDefaultPaperFormat,
   isSupportedLanguage,
   type AppLanguageCode,
   type LocaleDetectionEnv,
@@ -97,10 +98,12 @@ function sanitizeGridDim(val: unknown): number | 'auto' {
   return Math.min(6, Math.max(1, n));
 }
 
-export function createDefaultCustomImportDefaults(): CustomImportDefaults {
+export function createDefaultCustomImportDefaults(
+  env?: LocaleDetectionEnv,
+): CustomImportDefaults {
   return {
     themeId: 'blue',
-    paperFormat: 'letter',
+    paperFormat: detectDefaultPaperFormat(env),
     orientation: 'landscape',
     density: 'balanced',
     cols: 'auto',
@@ -117,7 +120,7 @@ export function createDefaultCustomImportDefaults(): CustomImportDefaults {
 export function createDefaultAppSettings(env?: LocaleDetectionEnv): AppSettings {
   return {
     defaultsMode: 'builtin',
-    customDefaults: createDefaultCustomImportDefaults(),
+    customDefaults: createDefaultCustomImportDefaults(env),
     importWizardMode: 'always',
     defaultCreatorLogoSrc: null,
     defaultCoverSubtitle: '',
@@ -134,8 +137,9 @@ export function createDefaultAppSettings(env?: LocaleDetectionEnv): AppSettings 
 
 export function normalizeCustomImportDefaults(
   raw: Partial<CustomImportDefaults> | null | undefined,
+  env?: LocaleDetectionEnv,
 ): CustomImportDefaults {
-  const def = createDefaultCustomImportDefaults();
+  const def = createDefaultCustomImportDefaults(env);
   if (!raw || typeof raw !== 'object') return def;
 
   const themeId =
@@ -230,7 +234,7 @@ export function normalizeAppSettings(
 
   return {
     defaultsMode,
-    customDefaults: normalizeCustomImportDefaults(raw.customDefaults),
+    customDefaults: normalizeCustomImportDefaults(raw.customDefaults, env),
     importWizardMode,
     defaultCreatorLogoSrc,
     defaultCoverSubtitle,
@@ -284,8 +288,9 @@ export function resolveImportStartDefaults(input: {
   settings: AppSettings;
   lastUsed?: Partial<CustomImportDefaults> | null;
   availableThemeIds?: ReadonlySet<string> | ReadonlyArray<string>;
+  env?: LocaleDetectionEnv;
 }): CustomImportDefaults {
-  const { settings, lastUsed, availableThemeIds } = input;
+  const { settings, lastUsed, availableThemeIds, env } = input;
   const themeSet = availableThemeIds
     ? availableThemeIds instanceof Set
       ? availableThemeIds
@@ -294,11 +299,11 @@ export function resolveImportStartDefaults(input: {
 
   let resolved: CustomImportDefaults;
   if (settings.defaultsMode === 'custom') {
-    resolved = normalizeCustomImportDefaults(settings.customDefaults);
+    resolved = normalizeCustomImportDefaults(settings.customDefaults, env);
   } else if (settings.defaultsMode === 'last_used' && lastUsed) {
-    resolved = normalizeCustomImportDefaults(lastUsed);
+    resolved = normalizeCustomImportDefaults(lastUsed, env);
   } else {
-    resolved = createDefaultCustomImportDefaults();
+    resolved = createDefaultCustomImportDefaults(env);
   }
 
   if (themeSet && !themeSet.has(resolved.themeId)) {

@@ -28,7 +28,7 @@ Open **Settings** from the Side Menu (available both on the Welcome screen and w
 
 ### New Manual Defaults
 
-- **Built-in** *(default)* — Start every new import with `Classic Blue` (Flat lighting, Outline All Parts, No Fade), `Screen Fit`, `Landscape`, `Auto` grid, `Wordless`, and standard booklet pages enabled.
+- **Built-in** *(default)* — Start every new import with `Classic Blue` (Flat lighting, Outline All Parts, No Fade), a region-appropriate paper size (`US Letter` in Letter-standard regions such as the United States, Canada, and Mexico, or `A4` elsewhere), `Landscape`, `Auto` grid, `Wordless`, and standard booklet pages enabled.
 - **Custom Defaults** — Choose your own default theme (including custom themes, with a direct link to the Theme Editor), paper format, orientation, grid, margins, page number position (`Bottom Right` or `Outside Edge (Booklet)`), Wordless mode, and included pages. When a model is open, select **Copy from Current Project** to capture its settings in one click.
 - **Remember Last Used** — Carry over your most recent project's layout and theme choices into the next import.
 

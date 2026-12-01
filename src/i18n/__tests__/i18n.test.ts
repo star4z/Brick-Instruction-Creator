@@ -6,6 +6,7 @@ import {
   SUPPORTED_LANGUAGE_CODES,
   detectDefaultLanguage,
   detectDefaultMeasurementUnit,
+  detectDefaultPaperFormat,
   detectUserRegion,
   extractRegionFromTag,
   getGuideUrlForLanguage,
@@ -128,6 +129,48 @@ describe('Region & Locale Auto-Detection', () => {
 
     // Bare empty env fallback -> 'in'
     expect(detectDefaultMeasurementUnit({})).toBe('in');
+  });
+
+  it('chooses US Letter vs A4 paper format defaults by user region', () => {
+    // Letter-standard regions -> 'letter' (including metric countries like CA, MX, PH, CO, CL)
+    expect(detectDefaultPaperFormat({ intlLocale: 'en-US' })).toBe('letter');
+    expect(detectDefaultPaperFormat({ intlLocale: 'es-US' })).toBe('letter');
+    expect(detectDefaultPaperFormat({ intlLocale: 'en-CA' })).toBe('letter');
+    expect(detectDefaultPaperFormat({ intlLocale: 'fr-CA' })).toBe('letter');
+    expect(detectDefaultPaperFormat({ intlLocale: 'es-MX' })).toBe('letter');
+    expect(detectDefaultPaperFormat({ intlLocale: 'en-PH' })).toBe('letter');
+    expect(detectDefaultPaperFormat({ intlLocale: 'es-CO' })).toBe('letter');
+    expect(detectDefaultPaperFormat({ intlLocale: 'es-CL' })).toBe('letter');
+    expect(detectDefaultPaperFormat({ intlLocale: 'es-PR' })).toBe('letter');
+    expect(detectDefaultPaperFormat({ language: 'en', timeZone: 'America/New_York' })).toBe('letter');
+    expect(detectDefaultPaperFormat({ language: 'en', timeZone: 'America/Toronto' })).toBe('letter');
+    expect(detectDefaultPaperFormat({ language: 'es', timeZone: 'America/Mexico_City' })).toBe('letter');
+    expect(detectDefaultPaperFormat({ language: 'en', timeZone: 'Asia/Manila' })).toBe('letter');
+
+    // Canada timezone still uses metric measurement units while defaulting to US Letter
+    expect(detectDefaultMeasurementUnit({ language: 'en', timeZone: 'America/Toronto' })).toBe('cm');
+
+    // ISO A4 regions -> 'a4'
+    expect(detectDefaultPaperFormat({ intlLocale: 'en-GB' })).toBe('a4');
+    expect(detectDefaultPaperFormat({ intlLocale: 'en-AU' })).toBe('a4');
+    expect(detectDefaultPaperFormat({ intlLocale: 'en-NZ' })).toBe('a4');
+    expect(detectDefaultPaperFormat({ intlLocale: 'de-DE' })).toBe('a4');
+    expect(detectDefaultPaperFormat({ intlLocale: 'fr-FR' })).toBe('a4');
+    expect(detectDefaultPaperFormat({ intlLocale: 'ja-JP' })).toBe('a4');
+    expect(detectDefaultPaperFormat({ intlLocale: 'zh-CN' })).toBe('a4');
+    expect(detectDefaultPaperFormat({ intlLocale: 'zh-TW' })).toBe('a4');
+    expect(detectDefaultPaperFormat({ intlLocale: 'ko-KR' })).toBe('a4');
+    expect(detectDefaultPaperFormat({ intlLocale: 'pt-BR' })).toBe('a4');
+    expect(detectDefaultPaperFormat({ intlLocale: 'es-ES' })).toBe('a4');
+    expect(detectDefaultPaperFormat({ intlLocale: 'ar-QA' })).toBe('a4');
+    expect(detectDefaultPaperFormat({ intlLocale: 'en-LR' })).toBe('a4');
+    expect(detectDefaultPaperFormat({ intlLocale: 'my-MM' })).toBe('a4');
+    expect(detectDefaultPaperFormat({ language: 'en', timeZone: 'Europe/London' })).toBe('a4');
+    expect(detectDefaultPaperFormat({ language: 'en', timeZone: 'Europe/Berlin' })).toBe('a4');
+    expect(detectDefaultPaperFormat({ language: 'de' })).toBe('a4');
+
+    // Bare empty env fallback -> 'letter'
+    expect(detectDefaultPaperFormat({})).toBe('letter');
   });
 });
 

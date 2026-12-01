@@ -24,8 +24,8 @@ Open **Page Setup** from the Side Menu (or press `P` on desktop):
 
 ## Page Format & Orientation
 
-- **Screen Fit** *(default)* — Adapts dynamically to your viewport aspect ratio for comfortable on-screen building.
-- **Physical Print Formats** — Choose `Letter`, `A4`, `Legal`, `Tabloid`, `A5`, square booklet sizes, or **Custom** dimensions (in `in` or `cm` depending on your [App Settings](../reference/app-settings.md)), paired with **Landscape** or **Portrait** orientation.
+- **Physical Print Formats** *(default: `US Letter` in Letter-standard regions such as the US, Canada, and Mexico; `A4` elsewhere)* — Choose `US Letter`, `A4`, `Legal`, `Tabloid`, `A5`, `B5`, `Half Letter`, `Pocket`, `A3`, square booklet sizes, or **Custom** dimensions (in `in` or `cm` depending on your [App Settings](../reference/app-settings.md)), paired with **Landscape** or **Portrait** orientation.
+- **Screen Fit** — Adapts dynamically to your viewport aspect ratio for comfortable on-screen building.
 - A live paper proportion preview updates immediately beside the format selector.
 
 > **Note:** When using a physical print format, Page Setup alerts you if any step's physical stud scale drops below comfortable reading size (`< 0.5 cm` per stud).

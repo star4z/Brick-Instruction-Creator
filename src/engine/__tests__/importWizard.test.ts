@@ -41,8 +41,8 @@ function baseInput(overrides: Partial<ImportWizardSummaryInput> = {}): ImportWiz
 }
 
 describe('Import Wizard Engine', () => {
-  it('uses clean built-in defaults on every fresh import (Classic Blue, US Letter, Landscape, Balanced, Wordless)', () => {
-    expect(getFreshImportWizardDefaults()).toEqual({
+  it('uses clean built-in defaults on every fresh import with region-aware paper format', () => {
+    expect(getFreshImportWizardDefaults({ intlLocale: 'en-US' })).toEqual({
       themeId: 'blue',
       paperFormat: 'letter',
       orientation: 'landscape',
@@ -54,6 +54,9 @@ describe('Import Wizard Engine', () => {
       showPartsList: true,
       showBackCover: true,
     });
+    expect(getFreshImportWizardDefaults({ intlLocale: 'en-CA' }).paperFormat).toBe('letter');
+    expect(getFreshImportWizardDefaults({ intlLocale: 'en-GB' }).paperFormat).toBe('a4');
+    expect(getFreshImportWizardDefaults({ intlLocale: 'de-DE' }).paperFormat).toBe('a4');
   });
 
   it('builds all five read-only default summary items linked to their editable pages', () => {

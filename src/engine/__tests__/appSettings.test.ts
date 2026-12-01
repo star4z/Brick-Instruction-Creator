@@ -221,30 +221,53 @@ describe('App Settings Engine', () => {
     expect(formatPhysicalDimensionsForUnit(11, 8.5, 'cm')).toBe('27.9 × 21.6 cm');
   });
 
-  it('automatically sets language and measurement unit defaults from the user region and persists overrides', () => {
+  it('automatically sets language, measurement unit, and paper format defaults from the user region and persists overrides', () => {
     const usDef = createDefaultAppSettings({ languages: ['en-US'], intlLocale: 'en-US' });
     expect(usDef.language).toBe('en');
     expect(usDef.measurementUnit).toBe('in');
+    expect(usDef.customDefaults.paperFormat).toBe('letter');
+
+    const caDef = createDefaultAppSettings({ languages: ['en-CA'], intlLocale: 'en-CA' });
+    expect(caDef.language).toBe('en');
+    expect(caDef.measurementUnit).toBe('cm');
+    expect(caDef.customDefaults.paperFormat).toBe('letter');
 
     const ukDef = createDefaultAppSettings({ languages: ['en-GB'], intlLocale: 'en-GB' });
     expect(ukDef.language).toBe('en');
     expect(ukDef.measurementUnit).toBe('cm');
+    expect(ukDef.customDefaults.paperFormat).toBe('a4');
 
     const deDef = createDefaultAppSettings({ languages: ['de-DE'], intlLocale: 'de-DE' });
     expect(deDef.language).toBe('de');
     expect(deDef.measurementUnit).toBe('cm');
+    expect(deDef.customDefaults.paperFormat).toBe('a4');
 
     const jpDef = createDefaultAppSettings({ languages: ['ja-JP'], intlLocale: 'ja-JP' });
     expect(jpDef.language).toBe('ja');
     expect(jpDef.measurementUnit).toBe('cm');
+    expect(jpDef.customDefaults.paperFormat).toBe('a4');
 
     const twDef = createDefaultAppSettings({ languages: ['zh-TW'], intlLocale: 'zh-TW' });
     expect(twDef.language).toBe('zh-TW');
     expect(twDef.measurementUnit).toBe('cm');
+    expect(twDef.customDefaults.paperFormat).toBe('a4');
 
     const qaDef = createDefaultAppSettings({ languages: ['ar-QA'], intlLocale: 'ar-QA' });
     expect(qaDef.language).toBe('ar');
     expect(qaDef.measurementUnit).toBe('cm');
+    expect(qaDef.customDefaults.paperFormat).toBe('a4');
+
+    // Built-in mode resolves region-appropriate paper format on fresh import
+    const resolvedDe = resolveImportStartDefaults({
+      settings: deDef,
+      env: { languages: ['de-DE'], intlLocale: 'de-DE' },
+    });
+    expect(resolvedDe.paperFormat).toBe('a4');
+    const resolvedUs = resolveImportStartDefaults({
+      settings: usDef,
+      env: { languages: ['en-US'], intlLocale: 'en-US' },
+    });
+    expect(resolvedUs.paperFormat).toBe('letter');
 
     const store = createMemoryStorage();
     const saved = normalizeAppSettings({ language: 'fr', measurementUnit: 'cm' }, { intlLocale: 'en-US' });
@@ -253,10 +276,14 @@ describe('App Settings Engine', () => {
     saveAppSettings(saved, store);
     expect(loadAppSettings(store, { intlLocale: 'en-US' }).language).toBe('fr');
 
-    // Invalid language falls back to region-detected default
-    const fallback = normalizeAppSettings({ language: 'xx' as never }, { languages: ['da-DK'], intlLocale: 'da-DK' });
+    // Invalid language and paper format fall back to region-detected defaults
+    const fallback = normalizeAppSettings(
+      { language: 'xx' as never, customDefaults: { ...createDefaultCustomImportDefaults(), paperFormat: 'bogus' } },
+      { languages: ['da-DK'], intlLocale: 'da-DK' },
+    );
     expect(fallback.language).toBe('da');
     expect(fallback.measurementUnit).toBe('cm');
+    expect(fallback.customDefaults.paperFormat).toBe('a4');
   });
 
   it('configures, swaps without conflict, matches, and formats desktop mouse+key gesture modifiers', () => {

@@ -8,6 +8,8 @@
  * steps are rendered.
  */
 
+import { detectDefaultPaperFormat, type LocaleDetectionEnv } from '../i18n/index';
+
 export type ImportWizardSubpage = 'slicing' | 'style' | 'pageSetup';
 
 export type ImportWizardSectionTarget =
@@ -100,10 +102,12 @@ export interface FreshImportWizardDefaults {
   showBackCover: boolean;
 }
 
-export function getFreshImportWizardDefaults(): FreshImportWizardDefaults {
+export function getFreshImportWizardDefaults(
+  env?: LocaleDetectionEnv,
+): FreshImportWizardDefaults {
   return {
     themeId: 'blue',
-    paperFormat: 'letter',
+    paperFormat: detectDefaultPaperFormat(env),
     orientation: 'landscape',
     density: 'balanced',
     wordlessMode: true,

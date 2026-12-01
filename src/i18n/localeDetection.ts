@@ -1,5 +1,5 @@
 /**
- * Pure region- and locale-based automatic defaults for Language and Measurement Units.
+ * Pure region- and locale-based automatic defaults for Language, Measurement Units, and Paper Format.
  * Zero network calls: inspects browser/runtime navigator languages, Intl locale, and time zone.
  */
 
@@ -10,6 +10,7 @@ import {
 } from './languages';
 
 export type MeasurementUnitDefault = 'in' | 'cm';
+export type PaperFormatDefault = 'letter' | 'a4';
 
 export interface LocaleDetectionEnv {
   languages?: readonly string[];
@@ -28,6 +29,30 @@ const IMPERIAL_REGIONS = new Set<string>([
   'GU', // Guam
   'AS', // American Samoa
   'MP', // Northern Mariana Islands
+]);
+
+/** ISO 3166-1 alpha-2 regions where US Letter (8.5 × 11 in) is the standard paper format (per CLDR). */
+const US_LETTER_REGIONS = new Set<string>([
+  'US', // United States
+  'CA', // Canada
+  'MX', // Mexico
+  'PR', // Puerto Rico
+  'VI', // US Virgin Islands
+  'GU', // Guam
+  'AS', // American Samoa
+  'MP', // Northern Mariana Islands
+  'BZ', // Belize
+  'CL', // Chile
+  'CO', // Colombia
+  'CR', // Costa Rica
+  'DO', // Dominican Republic
+  'GT', // Guatemala
+  'HN', // Honduras
+  'NI', // Nicaragua
+  'PA', // Panama
+  'PH', // Philippines
+  'SV', // El Salvador
+  'VE', // Venezuela
 ]);
 
 /** IANA time zones corresponding to US / Liberia / Myanmar imperial regions. */
@@ -64,6 +89,69 @@ const IMPERIAL_TIMEZONES = new Set<string>([
   'Asia/Yangon',
   'Asia/Rangoon',
 ]);
+
+const CANADA_TIMEZONES = new Set<string>([
+  'America/Toronto',
+  'America/Vancouver',
+  'America/Edmonton',
+  'America/Winnipeg',
+  'America/Halifax',
+  'America/St_Johns',
+  'America/Regina',
+  'America/Moncton',
+  'America/Glace_Bay',
+  'America/Goose_Bay',
+  'America/Whitehorse',
+  'America/Yellowknife',
+  'America/Iqaluit',
+  'America/Dawson',
+  'America/Dawson_Creek',
+  'America/Fort_Nelson',
+  'America/Inuvik',
+  'America/Rankin_Inlet',
+  'America/Resolute',
+  'America/Swift_Current',
+  'America/Thunder_Bay',
+  'America/Nipigon',
+  'America/Rainy_River',
+  'America/Atikokan',
+  'America/Blanc-Sablon',
+  'America/Cambridge_Bay',
+  'America/Creston',
+  'America/Pangnirtung',
+]);
+
+const MEXICO_TIMEZONES = new Set<string>([
+  'America/Mexico_City',
+  'America/Monterrey',
+  'America/Tijuana',
+  'America/Cancun',
+  'America/Merida',
+  'America/Chihuahua',
+  'America/Ciudad_Juarez',
+  'America/Hermosillo',
+  'America/Mazatlan',
+  'America/Matamoros',
+  'America/Ojinaga',
+  'America/Bahia_Banderas',
+]);
+
+const OTHER_LETTER_TIMEZONE_TO_REGION: Readonly<Record<string, string>> = {
+  'America/Belize': 'BZ',
+  'America/Santiago': 'CL',
+  'America/Punta_Arenas': 'CL',
+  'Pacific/Easter': 'CL',
+  'America/Bogota': 'CO',
+  'America/Costa_Rica': 'CR',
+  'America/Santo_Domingo': 'DO',
+  'America/Guatemala': 'GT',
+  'America/Tegucigalpa': 'HN',
+  'America/Managua': 'NI',
+  'America/Panama': 'PA',
+  'Asia/Manila': 'PH',
+  'America/El_Salvador': 'SV',
+  'America/Caracas': 'VE',
+};
 
 function readRuntimeEnv(env?: LocaleDetectionEnv): LocaleDetectionEnv {
   if (env) return env;
@@ -180,7 +268,7 @@ export function extractRegionFromTag(rawTag: string): string | null {
 }
 
 /**
- * Infers an imperial region code from an IANA time zone when no locale region subtag is present.
+ * Infers a region code from an IANA time zone when no locale region subtag is present.
  */
 export function inferRegionFromTimeZone(timeZone: string | undefined): string | null {
   if (!timeZone || typeof timeZone !== 'string') return null;
@@ -192,7 +280,11 @@ export function inferRegionFromTimeZone(timeZone: string | undefined): string | 
   for (const prefix of IMPERIAL_TIMEZONE_PREFIXES) {
     if (tz.startsWith(prefix)) return 'US';
   }
-  // Known non-imperial IANA timezone (e.g. Europe/Berlin, Asia/Tokyo, America/Toronto)
+  if (tz.startsWith('Canada/') || CANADA_TIMEZONES.has(tz)) return 'CA';
+  if (tz.startsWith('Mexico/') || MEXICO_TIMEZONES.has(tz)) return 'MX';
+  const otherLetterRegion = OTHER_LETTER_TIMEZONE_TO_REGION[tz];
+  if (otherLetterRegion) return otherLetterRegion;
+  // Known non-imperial / ISO A4 IANA timezone (e.g. Europe/Berlin, Asia/Tokyo)
   if (tz.includes('/')) return 'METRIC';
   return null;
 }
@@ -259,4 +351,31 @@ export function detectDefaultMeasurementUnit(
   if (lang !== 'en') return 'cm';
 
   return 'in';
+}
+
+/**
+ * Detects the default page paper format ('letter' or 'a4') based on the user's region.
+ * - US, Canada, Mexico, Philippines, and other CLDR Letter-standard regions -> 'letter'
+ * - All other countries/regions and non-English locales -> 'a4'
+ * - Fallback when no region/timezone signal exists -> 'letter'
+ */
+export function detectDefaultPaperFormat(
+  env?: LocaleDetectionEnv,
+): PaperFormatDefault {
+  const resolved = readRuntimeEnv(env);
+
+  const region = detectUserRegion(resolved);
+  if (region) {
+    return US_LETTER_REGIONS.has(region) ? 'letter' : 'a4';
+  }
+
+  const tzHint = inferRegionFromTimeZone(resolved.timeZone);
+  if (tzHint === 'METRIC') return 'a4';
+  if (tzHint) return US_LETTER_REGIONS.has(tzHint) ? 'letter' : 'a4';
+
+  // If no explicit region or timezone is available, infer from non-English language tags
+  const lang = detectDefaultLanguage(resolved);
+  if (lang !== 'en') return 'a4';
+
+  return 'letter';
 }

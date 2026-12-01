@@ -24,7 +24,7 @@ import { analyzeMissingParts } from '../engine/missingParts';
 import { collectLeafPartIdsFromChapters } from '../engine/sessionCache';
 import { formatMenuIconErrorBadge, getMenuIconErrorBadgeCount } from '../engine/diagnosticsBadge';
 import { closeSideMenuOverlayState, toggleSideMenuState } from '../engine/sideMenuState';
-import { isSupportedLanguage, t } from '../i18n/index';
+import { detectDefaultPaperFormat, isSupportedLanguage, t } from '../i18n/index';
 import {
   computePageLabelSwipeVisualOffset,
   computePageNavigationState,
@@ -7203,9 +7203,10 @@ function renderSettingsModalUI() {
     });
   }
 
+  const defaultPaperFormat = detectDefaultPaperFormat();
   const fmtSel: any = document.getElementById('settingsDefPaperFormat');
-  if (fmtSel) fmtSel.value = cd.paperFormat || 'letter';
-  const fmtInfo = PAPER_FORMATS[cd.paperFormat] || PAPER_FORMATS.letter;
+  if (fmtSel) fmtSel.value = cd.paperFormat || defaultPaperFormat;
+  const fmtInfo = PAPER_FORMATS[cd.paperFormat] || PAPER_FORMATS[defaultPaperFormat];
   document.getElementById('settingsDefOrientWrap')?.classList.toggle('hidden', !fmtInfo.supportsOrientation);
 
   document.querySelectorAll('.settings-orient-btn').forEach((b: any) => {
