@@ -122,11 +122,11 @@ function selectTheme(id: any) {
   const prevLighting = sanitizeStepLightingMode(state.stepLighting, state.highQualityStepRender ? 'studio' : 'none');
   const prevOutW = state.outlineLineWeight;
   const prevHlW = state.highlightLineWeight;
-  const prevArrowSig = `${state.autoPlacementArrows !== false}|${state.arrowColor}|${state.arrowStyle}|${Boolean(state.arrowOutlines)}|${Boolean(state.arrowLighting)}|${shouldSkipColorCamoOffsets(state)}`;
+  const prevArrowSig = `${state.autoPlacementArrows !== false}|${state.arrowColor}|${state.arrowFallbackColor}|${state.arrowStyle}|${Boolean(state.arrowOutlines)}|${Boolean(state.arrowLighting)}|${shouldSkipColorCamoOffsets(state)}`;
   state.themeId = resolveThemeById(id, customThemes).id;
   applyActiveThemeStyleToState();
   const nextLighting = sanitizeStepLightingMode(state.stepLighting, state.highQualityStepRender ? 'studio' : 'none');
-  const nextArrowSig = `${state.autoPlacementArrows !== false}|${state.arrowColor}|${state.arrowStyle}|${Boolean(state.arrowOutlines)}|${Boolean(state.arrowLighting)}|${shouldSkipColorCamoOffsets(state)}`;
+  const nextArrowSig = `${state.autoPlacementArrows !== false}|${state.arrowColor}|${state.arrowFallbackColor}|${state.arrowStyle}|${Boolean(state.arrowOutlines)}|${Boolean(state.arrowLighting)}|${shouldSkipColorCamoOffsets(state)}`;
   if (prevStark !== Boolean(state.starkBlackOutlines) || prevOutW !== state.outlineLineWeight || prevLighting !== nextLighting) {
     pliThumbCache.clear();
     submodelThumbCache.clear();
@@ -869,8 +869,8 @@ function renderSnapshot(prev: any, next: any, az: any, el: any, w: any, h: any, 
   const lightingMode = resolvedOpts?.stepLighting ?? (resolvedOpts?.highQualityStepRender ? 'studio' : 'standard');
   const useStudio = lightingMode === 'studio' && Boolean(getStudioPhotoEngine()?.isAvailable());
   const meshOpts = useStudio
-    ? { ...resolvedOpts, heroQuality: true, includeHeroEdges: true }
-    : resolvedOpts;
+    ? { ...resolvedOpts, cameraAz: az, cameraEl: el, heroQuality: true, includeHeroEdges: true }
+    : { ...resolvedOpts, cameraAz: az, cameraEl: el };
   const mesh = buildMeshBuffers(prev, next, meshOpts);
   if (useStudio) {
     const hq = renderStepWithStudioPhoto(mesh, az, el, w, h, zoom, resolvedOpts);
@@ -1418,6 +1418,7 @@ function renderMinifigSequentialStage(step: any, stage: any, plan: any, cam: any
     fadePrev: false,
     showArrows: false,
     arrowColor: state.arrowColor,
+    arrowFallbackColor: state.arrowFallbackColor,
     accent: theme?.accent || '#1a73e8',
     partOffsets: stage.partOffsets || {},
     starkBlackOutlines: sb,
@@ -1680,6 +1681,7 @@ const state: any = {
   autoPlacementArrows: true,
   skipColorCamoOffsetsWhenFaded: true,
   arrowColor: DEFAULT_ARROW_COLOR,
+  arrowFallbackColor: '#16a34a',
   arrowStyle: 'flat',
   arrowOutlines: false,
   arrowLighting: false,

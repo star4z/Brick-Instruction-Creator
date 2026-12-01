@@ -3373,7 +3373,7 @@ function scheduleSaveSessionPrefs() {
       customWidth: state.customWidth, customHeight: state.customHeight, customUnit: state.customUnit,
       density: state.density, layout: state.layout,
       layoutConfig: state.layoutConfig, layoutGroups: state.layoutGroups,
-      detectDuplicates: state.detectDuplicates, autoPlacementArrows: state.autoPlacementArrows, arrowColor: state.arrowColor,
+      detectDuplicates: state.detectDuplicates, autoPlacementArrows: state.autoPlacementArrows, arrowColor: state.arrowColor, arrowFallbackColor: state.arrowFallbackColor,
       arrowStyle: state.arrowStyle, arrowOutlines: state.arrowOutlines, arrowLighting: state.arrowLighting,
       highlightNew: state.highlightNew, highlightColor: state.highlightColor,
       highlightLineWeight: state.highlightLineWeight,
@@ -3456,6 +3456,7 @@ function buildBiwProjectPayload({ includeSessionMeta = false }: any = {}) {
     showProgressBar: state.showProgressBar,
     autoPlacementArrows: state.autoPlacementArrows,
     arrowColor: state.arrowColor,
+    arrowFallbackColor: state.arrowFallbackColor,
     arrowStyle: state.arrowStyle,
     arrowOutlines: state.arrowOutlines,
     arrowLighting: state.arrowLighting,
@@ -4041,6 +4042,8 @@ async function restoreLastSessionOnStart() {
     if (backChk) backChk.checked = state.showBackCover;
     const arrCol: any = document.getElementById('arrowColor');
     if (arrCol) arrCol.value = state.arrowColor || DEFAULT_ARROW_COLOR;
+    const arrFbCol: any = document.getElementById('arrowFallbackColor');
+    if (arrFbCol) arrFbCol.value = state.arrowFallbackColor || '#16a34a';
     syncArrowStyleUI(state);
     const hlCol: any = document.getElementById('highlightColor');
     if (hlCol) hlCol.value = state.highlightColor;

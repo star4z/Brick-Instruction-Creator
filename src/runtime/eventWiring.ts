@@ -1265,6 +1265,8 @@ function syncStylePanel() {
   }
   const arrColEl: any = document.getElementById('arrowColor');
   if (arrColEl && arrColEl.value !== opts.arrowColor) arrColEl.value = opts.arrowColor;
+  const arrFbColEl: any = document.getElementById('arrowFallbackColor');
+  if (arrFbColEl && arrFbColEl.value !== opts.arrowFallbackColor) arrFbColEl.value = opts.arrowFallbackColor;
   const hlEl: any = document.getElementById('highlightColor');
   if (hlEl && hlEl.value !== opts.highlightColor) hlEl.value = opts.highlightColor;
 }
@@ -3491,6 +3493,12 @@ if (arrowColorEl) arrowColorEl.oninput = (e: any) => {
   overviewThumbCache.bumpEpoch();
   patchEditedTheme({ arrowColor: e.target.value });
 };
+const arrowFallbackColorEl: any = document.getElementById('arrowFallbackColor');
+if (arrowFallbackColorEl) arrowFallbackColorEl.oninput = (e: any) => {
+  clearMinifigDiagramCaches();
+  overviewThumbCache.bumpEpoch();
+  patchEditedTheme({ arrowFallbackColor: e.target.value });
+};
 document.querySelectorAll('.arrow-style-chip').forEach((b: any) => {
   b.onclick = () => {
     clearMinifigDiagramCaches();
@@ -4881,6 +4889,7 @@ async function handleIncomingProjectFile(f: any) {
     if (typeof data.showProgressBar === 'boolean') state.showProgressBar = data.showProgressBar;
     if (typeof data.autoPlacementArrows === 'boolean') state.autoPlacementArrows = data.autoPlacementArrows;
     if (typeof data.arrowColor === 'string') state.arrowColor = data.arrowColor;
+    if (typeof data.arrowFallbackColor === 'string') state.arrowFallbackColor = data.arrowFallbackColor;
     if (typeof data.arrowStyle === 'string') state.arrowStyle = data.arrowStyle;
     if (typeof data.arrowOutlines === 'boolean') state.arrowOutlines = data.arrowOutlines;
     if (typeof data.arrowLighting === 'boolean') state.arrowLighting = data.arrowLighting;
@@ -6308,7 +6317,7 @@ function renderImportWizardUI() {
   if (!listEl || !importWizardState.parsed) return;
 
   const theme = getActiveTheme();
-  const activeFmt = PAPER_FORMATS[state.paperFormat] || PAPER_FORMATS.screen;
+  const activeFmt = PAPER_FORMATS[state.paperFormat] || PAPER_FORMATS.letter;
   const layoutSummary = describePageLayoutSpec(normalizePageLayoutSpec(state.layoutConfig));
 
   const items = buildImportWizardSummaryItems({
@@ -7169,8 +7178,8 @@ function renderSettingsModalUI() {
   }
 
   const fmtSel: any = document.getElementById('settingsDefPaperFormat');
-  if (fmtSel) fmtSel.value = cd.paperFormat || 'screen';
-  const fmtInfo = PAPER_FORMATS[cd.paperFormat] || PAPER_FORMATS.screen;
+  if (fmtSel) fmtSel.value = cd.paperFormat || 'letter';
+  const fmtInfo = PAPER_FORMATS[cd.paperFormat] || PAPER_FORMATS.letter;
   document.getElementById('settingsDefOrientWrap')?.classList.toggle('hidden', !fmtInfo.supportsOrientation);
 
   document.querySelectorAll('.settings-orient-btn').forEach((b: any) => {

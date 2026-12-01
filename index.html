@@ -754,7 +754,10 @@
                   <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
                   <span class="truncate">Placement Arrows</span>
                 </span>
-                <input id="arrowColor" type="color" value="#dc2626" aria-label="Placement arrow color" class="w-6 h-6 rounded border border-[var(--border)] bg-transparent cursor-pointer shrink-0 transition-opacity" />
+                <div class="inline-flex items-center gap-1.5 shrink-0">
+                  <input id="arrowColor" type="color" value="#dc2626" title="Primary arrow color" aria-label="Placement arrow color" class="w-6 h-6 rounded border border-[var(--border)] bg-transparent cursor-pointer shrink-0 transition-opacity" />
+                  <input id="arrowFallbackColor" type="color" value="#16a34a" title="Fallback contrast arrow color" aria-label="Fallback arrow color" class="w-6 h-6 rounded border border-[var(--border)] bg-transparent cursor-pointer shrink-0 transition-opacity" />
+                </div>
               </div>
               <div class="grid grid-cols-3 gap-1.5">
                 <button data-arrow-style="off" type="button" class="arrow-style-chip flex flex-col items-center justify-end gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition cursor-pointer" title="Off — hide automatic placement arrows">
@@ -1457,7 +1460,7 @@
               <div class="flex-1 min-w-0 space-y-1.5">
                 <select id="paperFormatSelect" class="w-full px-3 py-2.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-semibold outline-none focus:border-[var(--primary)] cursor-pointer">
                   <option value="screen">Screen Fit</option>
-                  <option value="letter">US Letter (8.5 × 11 in)</option>
+                  <option value="letter" selected>US Letter (8.5 × 11 in)</option>
                   <option value="a4">A4 (210 × 297 mm)</option>
                   <option value="a5">A5 Booklet (148 × 210 mm)</option>
                   <option value="b5">B5 Booklet (176 × 250 mm)</option>
@@ -1469,7 +1472,7 @@
                   <option value="square">Booklet Square (8.5 × 8.5 in)</option>
                   <option value="custom">Custom Size…</option>
                 </select>
-                <div id="paperFormatDimsLabel" class="font-mono text-[11px] text-[var(--muted-foreground)]">Adapts to current screen</div>
+                <div id="paperFormatDimsLabel" class="font-mono text-[11px] text-[var(--muted-foreground)]">11.0 × 8.5 in</div>
               </div>
               <div class="shrink-0 flex flex-col items-center justify-center gap-1 min-w-[92px]">
                 <div id="paperFormatPreview" class="w-[88px] h-[72px] flex items-center justify-center" aria-hidden="true"></div>
@@ -3026,7 +3029,7 @@
                 <span class="block text-xs text-[var(--muted-foreground)]">Default Page Format</span>
                 <select id="settingsDefPaperFormat" class="w-full px-3 py-2.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-semibold outline-none focus:border-[var(--primary)] cursor-pointer">
                   <option value="screen">Screen Fit</option>
-                  <option value="letter">US Letter (8.5 × 11 in)</option>
+                  <option value="letter" selected>US Letter (8.5 × 11 in)</option>
                   <option value="a4">A4 (210 × 297 mm)</option>
                   <option value="a5">A5 Booklet (148 × 210 mm)</option>
                   <option value="b5">B5 Booklet (176 × 250 mm)</option>

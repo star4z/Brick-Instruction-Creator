@@ -1276,6 +1276,25 @@ describe('Step Camera Stability & Steady Framing', () => {
     ]);
     expect(touchingOrder).toEqual([0, 1]);
   });
+
+  it('treats thin solid doors and panels as real occluders so hidden steps behind them rotate into view', () => {
+    // Thin 4-LDU-thick door leaf in front (+Z) of a small 1x2 brick
+    const thinDoor = makeBox(-40, 0, 38, 40, 96, 42);
+    const hiddenBrick = makeBox(-10, 12, 10, 10, 36, 30);
+    const frontVis = evaluateStepOcclusionVisibility([hiddenBrick], [thinDoor], 38, 30).visibility;
+    const backVis = evaluateStepOcclusionVisibility([hiddenBrick], [thinDoor], 218, 30).visibility;
+    expect(frontVis).toBeLessThan(0.25);
+    expect(backVis).toBeGreaterThan(0.85);
+  });
+
+  it('does not let Step 1 overhang tie-break force a gratuitous rotation on Step 2', () => {
+    // Baseplate + overhanging top brick on Step 1, followed by clear Step 2
+    const s1 = [makeBox(-80, 0, -40, 80, 8, 40), makeBox(-90, 8, -40, -50, 32, -20)];
+    const s2 = [makeBox(-40, 8, 20, 40, 32, 40)];
+    const res = optimizeStudioStepCameraSequence(buildSequenceInputs([s1, s2]));
+    expect(res[1].corner).toBe(res[0].corner);
+    expect(res[1].cue).toBe('none');
+  });
 });
 
 

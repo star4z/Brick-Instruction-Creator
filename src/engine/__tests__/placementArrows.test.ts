@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CONTRAST_ARROW_GREEN,
   DEFAULT_ARROW_COLOR,
   buildPlacementArrowGeometry,
+  collectArrowNeighborRgbs,
   computeAnimatedStepOffsets,
   computeAutoPlacementOffsetsForSequence,
   computePlacementArrowSegments,
@@ -9,6 +11,7 @@ import {
   detectCoaxialPinHoleArrows,
   detectInterlockingSocketArrows,
   perceptualRgbDistance,
+  resolveContrastArrowColor,
   type PlacementAABB,
   type PlacementPartInput,
   type PlacementStepInput,
@@ -2995,5 +2998,20 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
     expect(offRef!.y).toBeGreaterThan(10);
     expect(offRef!.x).toBe(0);
     expect(offRef!.z).toBe(0);
+  });
+
+  it('switches a red arrow to contrast green when a red wall sits behind the arrow shaft along the camera view ray', () => {
+    // Grey bowl at (0, 12, 0) dropping from +Y with a red wall behind it at z = -30
+    const bowlBox = makePart('bowl', 0, 12, 0, 20, 16, 20, DARK_GRAY).box;
+    const redWall = makePart('red_wall', 0, 36, -30, 120, 72, 20, RED);
+    const neighborRgbs = collectArrowNeighborRgbs(
+      bowlBox,
+      [{ box: redWall.box, rgb: RED }],
+      { offset: [0, 48, 0], cameraAzDeg: 38, cameraElDeg: 30 },
+    );
+    expect(neighborRgbs).toContainEqual(RED);
+    expect(resolveContrastArrowColor(DEFAULT_ARROW_COLOR, DARK_GRAY, neighborRgbs)).toBe(CONTRAST_ARROW_GREEN);
+    // Custom configurable fallback color is honored when contrast is needed
+    expect(resolveContrastArrowColor(DEFAULT_ARROW_COLOR, DARK_GRAY, neighborRgbs, '#0ea5e9')).toBe('#0ea5e9');
   });
 });

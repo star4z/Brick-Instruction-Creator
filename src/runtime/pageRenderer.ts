@@ -321,6 +321,7 @@ function getCachedLiveStepSnapshot(_ch: any, step: any, prev: any, cam: any, ov:
     darkBackground: Boolean(opts?.darkBackground),
     showArrows: Boolean(opts?.showArrows),
     arrowColor: opts?.arrowColor,
+    arrowFallbackColor: opts?.arrowFallbackColor,
     arrowStyle: opts?.arrowStyle,
     arrowOutlines: Boolean(opts?.arrowOutlines),
     arrowLighting: Boolean(opts?.arrowLighting),
@@ -595,7 +596,7 @@ function collectPrewarmTasksForPage(targetPage: any, dims: any, typo: any, dpr: 
           starkBlackOutlines: state.starkBlackOutlines,
           outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
           darkBackground: darkThemeBg,
-          showArrows: true, arrowColor: state.arrowColor, arrowStyle: state.arrowStyle, arrowOutlines: state.arrowOutlines, arrowLighting: state.arrowLighting, accent: theme.accent, ov,
+          showArrows: true, arrowColor: state.arrowColor, arrowFallbackColor: state.arrowFallbackColor, arrowStyle: state.arrowStyle, arrowOutlines: state.arrowOutlines, arrowLighting: state.arrowLighting, accent: theme.accent, ov,
           partOffsets: effectivePartOffsets,
           readableTarget: stepMeta?.readableTarget || null,
           pliObstacle: useOverlayPli ? stepMeta.pliObstacle : null,
@@ -627,7 +628,7 @@ function collectPrewarmTasksForPage(targetPage: any, dims: any, typo: any, dpr: 
       const showSubArrows = Boolean(state.showArrows && subAutoOffs);
       const subAz = typeof step.subassembly.az === 'number' ? step.subassembly.az : 38;
       const subEl = typeof step.subassembly.el === 'number' ? step.subassembly.el : 30;
-      const subCacheId = `${step.id}${showSubArrows ? `_a_${state.arrowColor || ''}` : ''}${step.subassembly.side === 'bottom' ? '_b' : ''}`;
+      const subCacheId = `${step.id}${showSubArrows ? `_a_${state.arrowColor || ''}_${state.arrowFallbackColor || ''}` : ''}${step.subassembly.side === 'bottom' ? '_b' : ''}`;
       tasks.push(() => {
         getCachedStaticPageSnap('sub_callout', subCacheId, step.subassembly.buildParts, subAz, subEl, subCalloutDims.width, subCalloutDims.height, {
           highlightNew: false,
@@ -635,6 +636,7 @@ function collectPrewarmTasksForPage(targetPage: any, dims: any, typo: any, dpr: 
           showArrows: showSubArrows,
           ...(subAutoOffs ? { partOffsets: subAutoOffs } : {}),
           arrowColor: state.arrowColor,
+          arrowFallbackColor: state.arrowFallbackColor,
           accent: theme.accent,
           stepLighting: state.stepLighting,
           highQualityStepRender: state.highQualityStepRender,
@@ -1787,7 +1789,7 @@ function renderAll(renderOpts: any = {}) {
         starkBlackOutlines: state.starkBlackOutlines,
         outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
         darkBackground: darkThemeBg,
-        showArrows: true, arrowColor: state.arrowColor, arrowStyle: state.arrowStyle, arrowOutlines: state.arrowOutlines, arrowLighting: state.arrowLighting, accent: theme.accent, ov,
+        showArrows: true, arrowColor: state.arrowColor, arrowFallbackColor: state.arrowFallbackColor, arrowStyle: state.arrowStyle, arrowOutlines: state.arrowOutlines, arrowLighting: state.arrowLighting, accent: theme.accent, ov,
         partOffsets: effectivePartOffsets,
         readableTarget: stepMeta?.readableTarget || null,
         pliObstacle: useOverlayPli ? stepMeta.pliObstacle : null,
@@ -1834,7 +1836,7 @@ function renderAll(renderOpts: any = {}) {
         const rw = stepRenderDims.width;
         const rh = stepRenderDims.height;
         snap = showLive3D
-          ? buildLiveStepMeshOnly(prev, getRenderNewPartsForStep(step), rw, rh, opts)
+          ? buildLiveStepMeshOnly(prev, getRenderNewPartsForStep(step), rw, rh, { ...opts, cameraAz: cam.az, cameraEl: cam.el })
           : getCachedLiveStepSnapshot(ch, step, prev, cam, ov, rw, rh, modelScale, opts);
       }
 
@@ -1914,7 +1916,7 @@ function renderAll(renderOpts: any = {}) {
       const showSubArrows = Boolean(state.showArrows && subAutoOffs);
       const subAz = typeof step.subassembly?.az === 'number' ? step.subassembly.az : 38;
       const subEl = typeof step.subassembly?.el === 'number' ? step.subassembly.el : 30;
-      const subCacheId = `${step.id}${showSubArrows ? `_a_${state.arrowColor || ''}` : ''}${step.subassembly?.side === 'bottom' ? '_b' : ''}`;
+      const subCacheId = `${step.id}${showSubArrows ? `_a_${state.arrowColor || ''}_${state.arrowFallbackColor || ''}` : ''}${step.subassembly?.side === 'bottom' ? '_b' : ''}`;
       const subSnap = (step.subassembly && !ov.calloutAsPages && !isOfficialMf)
         ? getCachedStaticPageSnap('sub_callout', subCacheId, step.subassembly.buildParts, subAz, subEl, subCalloutDims.width, subCalloutDims.height, {
             highlightNew: false,
@@ -1922,6 +1924,7 @@ function renderAll(renderOpts: any = {}) {
             showArrows: showSubArrows,
             ...(subAutoOffs ? { partOffsets: subAutoOffs } : {}),
             arrowColor: state.arrowColor,
+            arrowFallbackColor: state.arrowFallbackColor,
             accent: theme.accent,
             stepLighting: state.stepLighting,
             highQualityStepRender: state.highQualityStepRender,

@@ -64,6 +64,8 @@ import {
 } from '../engine/undersideAssembly';
 import {
   analyzeTiltedHingedAssemblies,
+  isHingeBasePart,
+  isHingeLeafPart,
 } from '../engine/hingedAssembly';
 import {
   detectArticulatedClipSubassembly,
@@ -785,11 +787,30 @@ function autoNameDuplicateSubmodel(indices: any, parts: any, fallbackNum: any) {
   const names = indices.map((i: any) => (resolvePart(parts[i].p).name || '').toLowerCase());
   if (names.some((n: any) => /wheel|bogie/.test(n))) return 'Wheel Assembly';
   if (names.some((n: any) => /window|glass|windscreen/.test(n))) return 'Window Module';
-  if (names.some((n: any) => /door/.test(n))) return 'Door Assembly';
+  if (names.some((n: any) => /\bdoor\b(?!\s*rail)/.test(n))) return 'Door Assembly';
   if (names.some((n: any) => /seat|chair/.test(n))) return 'Seat Assembly';
   if (names.some((n: any) => /bracket|hinge|clip/.test(n))) return 'Side Assembly';
   if (names.some((n: any) => /slope|wedge|arch/.test(n))) return 'Body Module';
   return `Submodel ${fallbackNum}`;
+}
+
+function isPartObliqueTilted(part: any): boolean {
+  const m = part?.m || R_ID;
+  const ay = Math.abs(m[4]);
+  return ay > 0.05 && ay < 0.98;
+}
+
+function isPlainStandardUprightBrickOrPlate(part: any, role: string): boolean {
+  if (role !== 'structural') return false;
+  const m = part?.m || R_ID;
+  if (Math.abs(m[4]) < 0.98) return false;
+  const def = resolvePart(part.p);
+  const name = (def?.name || '').toLowerCase();
+  if (!/\b(brick|plate)\b/.test(name)) return false;
+  if (/\b(studs?\s+on|snot|modified|technic|hole|pin|axle|hinge|clip|bracket|bar|handle|rail|turntable|jumper|round|arch|slope|wedge|panel|wheel|door|window|windscreen|seat|chair|hook|holder|cylinder|cone|dish)\b/.test(name)) {
+    return false;
+  }
+  return true;
 }
 
 // Detect duplicate submodels AUTOMATICALLY:
@@ -799,6 +820,11 @@ function detectDuplicateSubassemblies(parts: any, boxes: any, adj: any, roles: a
   if (!deps.state.detectDuplicates || parts.length < 6) return [];
   const maxSubSize = Math.min(36, Math.max(8, Math.floor(parts.length * (parts.length <= 48 ? 0.35 : 0.28))));
   const candidates: any[] = [];
+  const isHingeOrClipIdx = parts.map((p: any) => {
+    const inp = { partId: normId(p.p), partName: resolvePart(p.p).name || '' };
+    return isHingeLeafPart(inp) || isHingeBasePart(inp);
+  });
+  const obliqueFlags = parts.map((p: any) => isPartObliqueTilted(p));
 
   // Stage 1: Explicit submodel instances from .io / .mpd files
   const byInst = new Map<any, any>();
@@ -868,6 +894,8 @@ function detectDuplicateSubassemblies(parts: any, boxes: any, adj: any, roles: a
         const u = q.shift();
         for (const nb of adj[u]) {
           if (setA.has(nb) || setB.has(nb) || parts[nb].children || roles[nb] === 'figure') continue;
+          // Never cross an oblique-tilt grazing contact unless an actual hinge/clip connects them
+          if (obliqueFlags[u] !== obliqueFlags[nb] && !isHingeOrClipIdx[u] && !isHingeOrClipIdx[nb]) continue;
           const pNb = parts[nb];
           const ru = m3v(T, pNb.x, pNb.y, pNb.z);
           const ex = ru[0] + tx, ey = ru[1] + ty, ez = ru[2] + tz;
@@ -888,6 +916,14 @@ function detectDuplicateSubassemblies(parts: any, boxes: any, adj: any, roles: a
         const geoSig = arrA.join(',');
         if (triedGeoSigs.has(geoSig)) continue;
         triedGeoSigs.add(geoSig);
+
+        // Reject Stage 2 candidates composed purely of plain upright standard bricks/plates
+        // (straightforward vertical brick walls should be built directly on the model, not as submodels).
+        if (arrA.every((pi: any) => isPlainStandardUprightBrickOrPlate(parts[pi], roles[pi]))) continue;
+
+        // Reject Stage 2 candidates containing oblique-tilted panels without a hinge/clip part anchoring them
+        // (prevents extracting floating tilted roof/canopy plates before their hinges are placed).
+        if (arrA.some((pi: any) => obliqueFlags[pi]) && !arrA.some((pi: any) => isHingeOrClipIdx[pi])) continue;
 
         const instances = [arrA];
         const used = new Set<any>(arrA);
@@ -919,9 +955,11 @@ function detectDuplicateSubassemblies(parts: any, boxes: any, adj: any, roles: a
           }
         }
         if (instances.length >= 2) {
-          // Reject hollow/carved-out Stage 2 geometric submodels that sandwich external parts
-          // vertically between lower and upper bricks of the submodel (physically impossible to assemble!).
-          let sandwichesExternal = false;
+          // Reject Stage 2 geometric submodels that either:
+          // (a) sandwich an external part vertically between lower and upper bricks of the submodel, OR
+          // (b) have any member brick vertically sandwiched between external parts below AND above
+          //     (load-bearing wall bricks that would leave an impossible-to-fill gap in the wall!).
+          let hasVerticalSandwichConflict = false;
           for (const inst of instances) {
             const instSet = new Set<any>(inst);
             for (let u = 0; u < parts.length; u++) {
@@ -937,11 +975,27 @@ function detectDuplicateSubassemblies(parts: any, boxes: any, adj: any, roles: a
                 if (!hasBelow && bu.min[1] >= bi.max[1] - 4.5 && bu.center[1] > bi.center[1] + 2.0 && (bu.min[1] - bi.max[1]) <= 36) hasBelow = true;
                 if (hasAbove && hasBelow) break;
               }
-              if (hasAbove && hasBelow) { sandwichesExternal = true; break; }
+              if (hasAbove && hasBelow) { hasVerticalSandwichConflict = true; break; }
             }
-            if (sandwichesExternal) break;
+            if (hasVerticalSandwichConflict) break;
+            for (const pi of inst) {
+              const bi = boxes[pi];
+              let extAbove = false, extBelow = false;
+              for (let u = 0; u < parts.length; u++) {
+                if (instSet.has(u) || roles[u] === 'wheel' || roles[u] === 'figure') continue;
+                const bu = boxes[u];
+                const ovX = Math.min(bu.max[0], bi.max[0]) - Math.max(bu.min[0], bi.min[0]);
+                const ovZ = Math.min(bu.max[2], bi.max[2]) - Math.max(bu.min[2], bi.min[2]);
+                if (ovX < 3.0 || ovZ < 3.0) continue;
+                if (!extAbove && bu.min[1] >= bi.max[1] - 4.5 && bu.center[1] > bi.center[1] + 2.0 && (bu.min[1] - bi.max[1]) <= 12) extAbove = true;
+                if (!extBelow && bi.min[1] >= bu.max[1] - 4.5 && bi.center[1] > bu.center[1] + 2.0 && (bi.min[1] - bu.max[1]) <= 12) extBelow = true;
+                if (extAbove && extBelow) break;
+              }
+              if (extAbove && extBelow) { hasVerticalSandwichConflict = true; break; }
+            }
+            if (hasVerticalSandwichConflict) break;
           }
-          if (!sandwichesExternal) {
+          if (!hasVerticalSandwichConflict) {
             candidates.push({
               name: null,
               explicit: false,
@@ -1053,10 +1107,17 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
   const { belowMap } = buildVerticalPrereqMap(boxes, adj, roles, claddingFlags, undefined, subBoxes, smoothTopFlags);
 
   // Enforce physical hinge base -> hinge top prerequisites (e.g. 3937 base before 3938/6134 top)
+  const hingeBaseToTops = new Map<number, number[]>();
   for (const [topIdx, baseIdx] of hingePlan.allBasePrereqPairs) {
     if (!adj[topIdx].includes(baseIdx)) adj[topIdx].push(baseIdx);
     if (!adj[baseIdx].includes(topIdx)) adj[baseIdx].push(topIdx);
     if (!belowMap[topIdx].includes(baseIdx)) belowMap[topIdx].push(baseIdx);
+    const list = hingeBaseToTops.get(baseIdx);
+    if (list) {
+      if (!list.includes(topIdx)) list.push(topIdx);
+    } else {
+      hingeBaseToTops.set(baseIdx, [topIdx]);
+    }
   }
 
   const fastenerGuards = createHorizontalFastenerGuards(boxes, adj, roles, belowMap);
@@ -1654,22 +1715,13 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
       claimedByDups += gTotal;
       const nestedSubId = `${groupId}_${g.id}`;
       const nestedCanonical = normalizeCanonicalSubParts(g.canonicalParts, nestedSubId);
-      const nestedSteps = buildLocalSubmodelSteps(nestedCanonical, nestedSubId, g.repeatCount);
-      const isInlineNested = shouldInlineSimpleSubmodel(nestedSteps, nestedCanonical);
-      if (!isInlineNested) {
-        outPrebuiltSubChapters.push({
-          id: nestedSubId,
-          name: g.name,
-          repeatCount: g.repeatCount,
-          pieceCount: nestedCanonical.length,
-          canonicalParts: nestedCanonical,
-          steps: nestedSteps,
-        });
-      }
+      const previewSteps = buildLocalSubmodelSteps(nestedCanonical, nestedSubId, 1);
+      const isInlineNested = shouldInlineSimpleSubmodel(previewSteps, nestedCanonical);
       localDupSubId.set(g.id, {
         subId: nestedSubId,
         canonicalParts: nestedCanonical,
-        ...(isInlineNested ? { isInline: true, inlineCam: nestedSteps[0] } : {}),
+        batchSeq: 0,
+        ...(isInlineNested ? { isInline: true, inlineCam: previewSteps[0] } : {}),
       });
       g.instances.forEach((inst: any, instIdx: any) => {
         for (const pi of inst) localPartToDup.set(pi, { group: g, instIdx });
@@ -1842,6 +1894,21 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
         builtBounds = expandBoundsWithBox(builtBounds, b);
         builtBoxes.push(b);
       }
+      const batchCount = readyInsts.length;
+      let batchSubChapterId = meta.subId;
+      if (!meta.isInline && Array.isArray(outPrebuiltSubChapters)) {
+        meta.batchSeq = (meta.batchSeq || 0) + 1;
+        batchSubChapterId = meta.batchSeq === 1 ? meta.subId : `${meta.subId}_b${meta.batchSeq}`;
+        const batchSteps = buildLocalSubmodelSteps(meta.canonicalParts, batchSubChapterId, batchCount);
+        outPrebuiltSubChapters.push({
+          id: batchSubChapterId,
+          name: g.name,
+          repeatCount: batchCount,
+          pieceCount: meta.canonicalParts.length,
+          canonicalParts: meta.canonicalParts,
+          steps: batchSteps,
+        });
+      }
       sNum++;
       steps.push({
         id: `${groupId}_s${sNum}`,
@@ -1856,7 +1923,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
           ? {
               subassembly: {
                 name: g.name,
-                repeatCount: readyInsts.length,
+                repeatCount: batchCount,
                 direction: 'horizontal',
                 asPages: false,
                 buildParts: meta.canonicalParts,
@@ -1867,11 +1934,11 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
             }
           : {
               attachedSubmodel: {
-                id: `${meta.subId}_c0`,
-                subChapterId: meta.subId,
+                id: `${batchSubChapterId}_c0`,
+                subChapterId: batchSubChapterId,
                 name: g.name,
-                repeatCount: readyInsts.length,
-                totalRepeatCount: g.repeatCount,
+                repeatCount: batchCount,
+                totalRepeatCount: batchCount,
                 attachVerb: 'Attach',
                 canonicalParts: meta.canonicalParts,
               },
@@ -2061,6 +2128,42 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
       overhangSupportPartners,
       cameraOccludedSet,
     });
+    // Co-place matching hinge upper halves (e.g. 3938/6134 top plate) together with their
+    // hinge base (e.g. 3937) when ready, and batch any remaining identical ready hinge tops
+    // in the same layer band together instead of placing them one at a time across separate steps.
+    const stepIdxSet = new Set<number>(stepIdx);
+    for (const placedIdx of [...stepIdx]) {
+      const tops = hingeBaseToTops.get(placedIdx);
+      if (!tops) continue;
+      for (const topIdx of tops) {
+        if (!remaining.has(topIdx) || stepIdxSet.has(topIdx)) continue;
+        if (localPartToDup.has(topIdx) || localPartToInlineSub.has(topIdx)) continue;
+        if (verticalSandwichGuards.isBlocked(topIdx, placedBeforeStep, stepIdxSet, remaining)) continue;
+        const hasOtherUnplacedPrereq = (belowMap[topIdx] || []).some((u: any) =>
+          !placedBeforeStep.has(u) && !stepIdxSet.has(u) && remaining.has(u)
+        );
+        if (hasOtherUnplacedPrereq) continue;
+        stepIdx.push(topIdx);
+        stepIdxSet.add(topIdx);
+      }
+    }
+    if (isHingeLeafPart(hingeInputs[anchor])) {
+      const anchorSku = subDescriptors[anchor].sku;
+      for (const cand of remaining) {
+        if (stepIdxSet.has(cand)) continue;
+        if (localPartToDup.has(cand) || localPartToInlineSub.has(cand)) continue;
+        if (subDescriptors[cand].sku !== anchorSku) continue;
+        if (!isHingeLeafPart(hingeInputs[cand])) continue;
+        if (Math.abs(layerY[cand] - anchorY) > 16) continue;
+        if (verticalSandwichGuards.isBlocked(cand, placedBeforeStep, stepIdxSet, remaining)) continue;
+        const hasUnplacedPrereq = (belowMap[cand] || []).some((u: any) =>
+          !placedBeforeStep.has(u) && !stepIdxSet.has(u) && remaining.has(u)
+        );
+        if (hasUnplacedPrereq) continue;
+        stepIdx.push(cand);
+        stepIdxSet.add(cand);
+      }
+    }
     for (const i of stepIdx) { remaining.delete(i); placed.add(i); }
     const stepBoxes = stepIdx.map((i: any) => boxes[i]);
     const camChoice = chooseStickyStepCamera(stepBoxes, builtBoxes, builtBounds, activeCam);

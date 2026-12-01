@@ -198,6 +198,7 @@ export interface LiveStepRenderCacheKeyInput {
   darkBackground: boolean;
   showArrows: boolean;
   arrowColor?: string;
+  arrowFallbackColor?: string;
   arrowStyle?: string;
   arrowOutlines?: boolean;
   arrowLighting?: boolean;
@@ -243,7 +244,7 @@ export function buildLiveStepRenderCacheKey(input: LiveStepRenderCacheKeyInput):
     input.starkBlackOutlines ? `sb:${input.outlineLineWeight || 'medium'}` : 'n',
     input.darkBackground ? 'd' : 'l',
     input.showArrows
-      ? `a:${input.arrowColor || ''}:${input.arrowStyle || ''}:${input.arrowOutlines ? '1' : '0'}:${input.arrowLighting ? '1' : '0'}`
+      ? `a:${input.arrowColor || ''}:${input.arrowFallbackColor || ''}:${input.arrowStyle || ''}:${input.arrowOutlines ? '1' : '0'}:${input.arrowLighting ? '1' : '0'}`
       : 'a0',
     input.accent || '',
     input.focusMode || '',

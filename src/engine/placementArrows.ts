@@ -4170,6 +4170,9 @@ export function collectArrowNeighborRgbs(
   neighbors: ReadonlyArray<ArrowColorNeighbor>,
   opts?: {
     arrowTo?: readonly [number, number, number] | null;
+    offset?: readonly [number, number, number] | null;
+    cameraAzDeg?: number | null;
+    cameraElDeg?: number | null;
     extraSegments?: ReadonlyArray<PlacementArrowSegment> | null;
     suppressPrimary?: boolean;
     margin?: number;
@@ -4180,6 +4183,54 @@ export function collectArrowNeighborRgbs(
   const suppressPrimary = Boolean(opts?.suppressPrimary);
   const arrowTo = opts?.arrowTo || null;
   const extraSegments = opts?.extraSegments || null;
+  const offset = opts?.offset || null;
+  const hasOffset = Boolean(offset && Math.hypot(offset[0], offset[1], offset[2]) > 4);
+  const shaftFrom: Vec3 | null = !suppressPrimary && hasOffset && offset
+    ? [
+        arrowBox.center[0] + offset[0] * 0.85,
+        arrowBox.center[1] + offset[1] * 0.85,
+        arrowBox.center[2] + offset[2] * 0.85,
+      ]
+    : null;
+  const shaftTo: Vec3 | null = shaftFrom
+    ? (arrowTo ? [arrowTo[0], arrowTo[1], arrowTo[2]] : [arrowBox.center[0], arrowBox.center[1], arrowBox.center[2]])
+    : null;
+
+  let backDir: Vec3 | null = null;
+  let rayOrigins: Vec3[] | null = null;
+  if (
+    typeof opts?.cameraAzDeg === 'number' &&
+    Number.isFinite(opts.cameraAzDeg) &&
+    typeof opts?.cameraElDeg === 'number' &&
+    Number.isFinite(opts.cameraElDeg)
+  ) {
+    const { viewDir } = cameraBasis(opts.cameraAzDeg, opts.cameraElDeg);
+    backDir = [-viewDir[0], -viewDir[1], -viewDir[2]];
+    const origins: Vec3[] = [];
+    if (shaftFrom && shaftTo) {
+      for (const t of [0.2, 0.45, 0.7, 0.9]) {
+        origins.push([
+          shaftFrom[0] + (shaftTo[0] - shaftFrom[0]) * t,
+          shaftFrom[1] + (shaftTo[1] - shaftFrom[1]) * t,
+          shaftFrom[2] + (shaftTo[2] - shaftFrom[2]) * t,
+        ]);
+      }
+    }
+    if (extraSegments && extraSegments.length > 0) {
+      for (const seg of extraSegments) {
+        if (seg.isGuideLine) continue;
+        for (const t of [0.3, 0.65]) {
+          origins.push([
+            seg.from[0] + (seg.to[0] - seg.from[0]) * t,
+            seg.from[1] + (seg.to[1] - seg.from[1]) * t,
+            seg.from[2] + (seg.to[2] - seg.from[2]) * t,
+          ]);
+        }
+      }
+    }
+    if (origins.length > 0) rayOrigins = origins;
+  }
+
   const out: Array<readonly [number, number, number]> = [];
   const seen = new Set<string>();
 
@@ -4191,12 +4242,23 @@ export function collectArrowNeighborRgbs(
         hit = true;
       } else if (arrowTo && pointWithinBoxMargin(arrowTo, n.box, margin)) {
         hit = true;
+      } else if (shaftFrom && shaftTo && segmentWithinBoxMargin(shaftFrom, shaftTo, n.box, margin)) {
+        hit = true;
       }
     }
     if (!hit && extraSegments && extraSegments.length > 0) {
       for (let j = 0; j < extraSegments.length; j++) {
         const seg = extraSegments[j];
         if (segmentWithinBoxMargin(seg.from, seg.to, n.box, margin)) {
+          hit = true;
+          break;
+        }
+      }
+    }
+    if (!hit && backDir && rayOrigins) {
+      for (let r = 0; r < rayOrigins.length; r++) {
+        const hitT = rayIntersectsBox(rayOrigins[r], backDir, n.box, 0);
+        if (hitT !== null && hitT <= 140) {
           hit = true;
           break;
         }
@@ -4215,14 +4277,15 @@ export function collectArrowNeighborRgbs(
 /**
  * Perceptual contrast-adaptive placement arrow color (matching official LEGO manuals):
  * when the base arrow color (default crimson red `#dc2626`) has low perceptual contrast
- * against the moved brick or its touching destination neighbor(s) (e.g. red/orange brick),
- * automatically switches to high-contrast green (`#16a34a`), or blue (`#2563eb`) if the
- * user's base arrow color is already green.
+ * against the moved brick, its touching destination neighbor(s), or parts directly behind
+ * the arrow shaft from the camera's viewpoint, automatically switches to the configured
+ * fallback contrast color (default green `#16a34a`), or blue (`#2563eb`) if that also clashes.
  */
 export function resolveContrastArrowColor(
   baseArrowHex: string,
   targetRgb: readonly [number, number, number],
   neighborRgbs: ReadonlyArray<readonly [number, number, number]> = [],
+  fallbackArrowHex?: string,
 ): string {
   const baseHex = baseArrowHex || DEFAULT_ARROW_COLOR;
   const baseRgb = parseHexToRgb255(baseHex);
@@ -4235,21 +4298,35 @@ export function resolveContrastArrowColor(
   }
   if (minDist >= ARROW_CONTRAST_DIST_THRESHOLD) return baseHex;
 
-  // Choose whichever high-contrast fallback (green vs blue) has greater minimum distance
-  const greenRgb = parseHexToRgb255(CONTRAST_ARROW_GREEN);
-  const blueRgb = parseHexToRgb255(CONTRAST_ARROW_BLUE);
-  let minGreen = Infinity;
-  let minBlue = Infinity;
+  const prefHex = fallbackArrowHex || CONTRAST_ARROW_GREEN;
+  const prefRgb = parseHexToRgb255(prefHex);
+  let minPref = Infinity;
   for (const s of samples) {
-    minGreen = Math.min(minGreen, perceptualRgbDistance(greenRgb, s));
-    minBlue = Math.min(minBlue, perceptualRgbDistance(blueRgb, s));
+    minPref = Math.min(minPref, perceptualRgbDistance(prefRgb, s));
   }
-  // Prefer official LEGO green whenever it clears green-brick clash (52 cleanly separates
-  // actual LEGO greens < 35 from neutral Dark Bluish Gray ~58) and base isn't already green
-  if (minGreen >= 52 && perceptualRgbDistance(baseRgb, greenRgb) > 45) {
-    return CONTRAST_ARROW_GREEN;
+  // Prefer the configured fallback color whenever it clears clash (52 cleanly separates
+  // actual LEGO greens < 35 from neutral Dark Bluish Gray ~58) and differs from base
+  if (minPref >= 52 && perceptualRgbDistance(baseRgb, prefRgb) > 45) {
+    return prefHex;
   }
-  return minBlue >= minGreen ? CONTRAST_ARROW_BLUE : CONTRAST_ARROW_GREEN;
+
+  // Otherwise choose whichever high-contrast candidate has the greatest minimum distance
+  const candidates = [prefHex, CONTRAST_ARROW_GREEN, CONTRAST_ARROW_BLUE];
+  let bestHex = CONTRAST_ARROW_BLUE;
+  let bestScore = -1;
+  for (const hex of candidates) {
+    const rgb = parseHexToRgb255(hex);
+    if (perceptualRgbDistance(baseRgb, rgb) <= 45) continue;
+    let minCand = Infinity;
+    for (const s of samples) {
+      minCand = Math.min(minCand, perceptualRgbDistance(rgb, s));
+    }
+    if (minCand > bestScore) {
+      bestScore = minCand;
+      bestHex = hex;
+    }
+  }
+  return bestScore >= 0 ? bestHex : prefHex;
 }
 
 /**

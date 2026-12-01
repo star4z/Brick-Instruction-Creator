@@ -141,7 +141,7 @@ function renderPaperFormatPreviewUI() {
     maxWidthPx: 82,
     maxHeightPx: 66,
   });
-  const activeFmt = PAPER_FORMATS[state.paperFormat] || PAPER_FORMATS.screen;
+  const activeFmt = PAPER_FORMATS[state.paperFormat] || PAPER_FORMATS.letter;
   if (dimsEl) {
     dimsEl.textContent = state.paperFormat === 'screen'
       ? 'Adapts automatically to your current screen'
@@ -791,7 +791,7 @@ function syncMenuControls() {
   }
   syncStylePanelChrome();
 
-  const activeFmt = PAPER_FORMATS[state.paperFormat] || PAPER_FORMATS.screen;
+  const activeFmt = PAPER_FORMATS[state.paperFormat] || PAPER_FORMATS.letter;
   (document.getElementById('customSizeWrap') as any).classList.toggle('hidden', state.paperFormat !== 'custom');
   (document.getElementById('orientationWrap') as any).classList.toggle('hidden', !activeFmt.supportsOrientation);
   const wInEl: any = document.getElementById('customWidthIn'), hInEl: any = document.getElementById('customHeightIn');
@@ -932,6 +932,8 @@ function syncArrowStyleUI(opts = state) {
   });
   const arrCol: any = document.getElementById('arrowColor');
   if (arrCol) arrCol.classList.toggle('opacity-40', !arrowsOn);
+  const arrFbCol: any = document.getElementById('arrowFallbackColor');
+  if (arrFbCol) arrFbCol.classList.toggle('opacity-40', !arrowsOn);
   const showLit = activeStyle === '3d';
   const subOpts: any = document.getElementById('arrowSubOptions');
   if (subOpts) {
@@ -1133,6 +1135,7 @@ function renderOverviewThumbTask(task: any) {
         unlit: state.stepLighting === 'none',
         showArrows: false,
         arrowColor: state.arrowColor,
+        arrowFallbackColor: state.arrowFallbackColor,
         arrowStyle: state.arrowStyle,
         arrowOutlines: state.arrowOutlines,
         arrowLighting: state.arrowLighting,

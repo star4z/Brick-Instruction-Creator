@@ -473,7 +473,7 @@ export function evaluateStepVisibilityWithProj(
 
       for (let j = 0; j < brickOpaque.length; j++) {
         const occ = brickOpaque[j];
-        if (rayHitsBoxInFront(pt, viewDir, occ.min, occ.max, 2.0, 2.0)) {
+        if (rayHitsBoxInFront(pt, viewDir, occ.min, occ.max, 2.0, 0.5)) {
           occAmt = 1.0;
           break;
         }
@@ -482,7 +482,7 @@ export function evaluateStepVisibilityWithProj(
       if (occAmt < 1.0 && brickTrans.length > 0) {
         for (let j = 0; j < brickTrans.length; j++) {
           const occ = brickTrans[j];
-          if (rayHitsBoxInFront(pt, viewDir, occ.min, occ.max, 2.0, 2.0)) {
+          if (rayHitsBoxInFront(pt, viewDir, occ.min, occ.max, 2.0, 0.5)) {
             occAmt = 0.4;
             break;
           }
@@ -546,7 +546,7 @@ export function stepVisibilityPenalty(
   if (v >= severeEdge) {
     return ((deadband - v) / Math.max(0.01, deadband - severeEdge)) * 0.65;
   }
-  return 0.65 + ((severeEdge - v) / Math.max(0.01, severeEdge)) * 2.4;
+  return 0.65 + ((severeEdge - v) / Math.max(0.01, severeEdge)) * 3.6;
 }
 
 /**
@@ -650,7 +650,7 @@ export function computeStep1ConnectionFacingCost(
   // Positive alignment => upper piece is closer to camera than lower piece (overhang blocks seam -> bad)
   // Negative alignment => lower piece is closer to camera than upper piece (seam faces camera -> good)
   const alignment = ux * vx + uz * vz;
-  return 0.85 * alignment;
+  return 0.42 * alignment;
 }
 
 /**

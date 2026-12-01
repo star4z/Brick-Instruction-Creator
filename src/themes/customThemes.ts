@@ -180,6 +180,7 @@ export function sanitizeStepNumWeight(raw: unknown, fallback: StepNumWeight = 80
 export interface ThemeStyleOptions {
   autoPlacementArrows: boolean;
   arrowColor: string;
+  arrowFallbackColor: string;
   arrowStyle: PlacementArrowStyle;
   arrowOutlines: boolean;
   arrowLighting: boolean;
@@ -210,6 +211,7 @@ export interface ThemeStyleOptions {
 export const THEME_STYLE_OPTION_KEYS: Array<keyof ThemeStyleOptions> = [
   'autoPlacementArrows',
   'arrowColor',
+  'arrowFallbackColor',
   'arrowStyle',
   'arrowOutlines',
   'arrowLighting',
@@ -240,6 +242,7 @@ export const THEME_STYLE_OPTION_KEYS: Array<keyof ThemeStyleOptions> = [
 export const DEFAULT_THEME_STYLE_OPTIONS: ThemeStyleOptions = {
   autoPlacementArrows: true,
   arrowColor: '#dc2626',
+  arrowFallbackColor: '#16a34a',
   arrowStyle: 'flat',
   arrowOutlines: false,
   arrowLighting: false,
@@ -322,6 +325,7 @@ export function normalizeThemeStyleOptions(
   return {
     autoPlacementArrows: bool('autoPlacementArrows'),
     arrowColor: sanitizeHexColor(r.arrowColor, sanitizeHexColor(fb.arrowColor, '#dc2626')),
+    arrowFallbackColor: sanitizeHexColor(r.arrowFallbackColor, sanitizeHexColor(fb.arrowFallbackColor, '#16a34a')),
     arrowStyle: sanitizePlacementArrowStyle(r.arrowStyle, sanitizePlacementArrowStyle(fb.arrowStyle, 'flat')),
     arrowOutlines: bool('arrowOutlines'),
     arrowLighting: bool('arrowLighting'),
@@ -392,6 +396,7 @@ export interface ManualTheme {
   // Rendering style, step display & Parts List style options (see ThemeStyleOptions)
   autoPlacementArrows?: boolean;
   arrowColor?: string;
+  arrowFallbackColor?: string;
   arrowStyle?: PlacementArrowStyle;
   arrowOutlines?: boolean;
   arrowLighting?: boolean;

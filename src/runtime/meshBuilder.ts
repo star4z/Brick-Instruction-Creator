@@ -8,7 +8,6 @@ import { computeStepCameraFraming } from '../engine/stepCamera';
 import {
   DEFAULT_ARROW_COLOR,
   collectArrowNeighborRgbs,
-  computePrecisionAlignmentLines,
   resolveContrastArrowColor,
   type ArrowColorNeighbor,
   type PlacementArrowSpec,
@@ -1338,6 +1337,9 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
     const arrowBox = pOv?.arrowBox || box;
     const neighborRgbs = collectArrowNeighborRgbs(arrowBox, arrowColorNeighbors, {
       arrowTo: pOv?.arrowTo || null,
+      offset: [offX, offY, offZ],
+      cameraAzDeg: typeof opts.cameraAz === 'number' ? opts.cameraAz : null,
+      cameraElDeg: typeof opts.cameraEl === 'number' ? opts.cameraEl : null,
       extraSegments: pOv?.extraArrows || null,
       suppressPrimary: Boolean(pOv?.suppressPrimaryArrow),
     });
@@ -1347,26 +1349,18 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
       baseArrowHex,
       primaryPartRgb,
       extraPartRgbs.length > 0 ? [...extraPartRgbs, ...neighborRgbs] : neighborRgbs,
+      opts.arrowFallbackColor,
     );
     const arrowRgb = hexToRgb255(adaptiveHex, 0);
-    const precisionSegs = (!pOv?.arrowTo && !pOv?.throughGuideTo && !pOv?.extraArrows?.length && !pOv?.suppressPrimaryArrow)
-      ? computePrecisionAlignmentLines(arrowBox, [offX, offY, offZ])
-      : null;
-    if (precisionSegs) {
-      for (const seg of precisionSegs) {
-        pushEdge(seg.from, seg.to, arrowRgb, 255);
-      }
-    } else {
-      placementArrowSpecs.push({
-        box: arrowBox,
-        offset: [offX, offY, offZ],
-        arrowTo: pOv?.arrowTo || null,
-        throughGuideTo: pOv?.throughGuideTo || null,
-        extraSegments: pOv?.extraArrows || null,
-        suppressPrimary: Boolean(pOv?.suppressPrimaryArrow),
-        rgb: [arrowRgb[0], arrowRgb[1], arrowRgb[2]],
-      });
-    }
+    placementArrowSpecs.push({
+      box: arrowBox,
+      offset: [offX, offY, offZ],
+      arrowTo: pOv?.arrowTo || null,
+      throughGuideTo: pOv?.throughGuideTo || null,
+      extraSegments: pOv?.extraArrows || null,
+      suppressPrimary: Boolean(pOv?.suppressPrimaryArrow),
+      rgb: [arrowRgb[0], arrowRgb[1], arrowRgb[2]],
+    });
   }
 
   // Starting-pose translucent ghost limbs & 3D curved rotation indicators (for minifigure Prepare steps!)
