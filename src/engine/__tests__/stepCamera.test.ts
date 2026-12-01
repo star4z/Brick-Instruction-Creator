@@ -29,6 +29,7 @@ import {
   findPreviousStudioModelStep,
   isStrictUndersidePlacement,
   optimizeStudioStepCameraSequence,
+  partitionMixedVisibilityStepParts,
   resolveEffectiveStudioStepCue,
   resolveStudioStepCamera,
   stepCameraTransitionCost,
@@ -1294,6 +1295,27 @@ describe('Step Camera Stability & Steady Framing', () => {
     const res = optimizeStudioStepCameraSequence(buildSequenceInputs([s1, s2]));
     expect(res[1].corner).toBe(res[0].corner);
     expect(res[1].cue).toBe('none');
+  });
+
+  it('splits a severely door-occluded plate out of a multi-part front-side step', () => {
+    const occluders = [
+      makeBox(-80, 0, -60, 80, 8, 60),    // baseplate
+      makeBox(-60, 8, 36, 20, 120, 44),   // tall front door
+      makeBox(-80, 8, -60, -60, 48, 60),  // left wall
+    ];
+    const hiddenPlateBehindDoor = makeBox(-40, 16, 12, 0, 24, 32);
+    const visibleFrontBrickA = makeBox(30, 16, 40, 70, 40, 60);
+    const visibleFrontBrickB = makeBox(20, 40, 40, 80, 64, 60);
+    const split = partitionMixedVisibilityStepParts(
+      [hiddenPlateBehindDoor, visibleFrontBrickA, visibleFrontBrickB],
+      occluders,
+      occluders.length,
+      { side: 'top', az: 38, el: 30 },
+    );
+    expect(split).toEqual({
+      visibleIndices: [1, 2],
+      hiddenIndices: [0],
+    });
   });
 });
 

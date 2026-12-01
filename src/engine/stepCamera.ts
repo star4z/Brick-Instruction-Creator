@@ -2280,3 +2280,89 @@ export function resolveEffectiveStudioStepCue<TStep extends StudioStepCameraSour
   );
   return computeStudioRotationCue(prevCam, currCam);
 }
+
+/**
+ * Checks a multi-part step from its chosen camera `(cam.az, cam.el)` and detects
+ * when one or more parts are severely occluded behind prior structure (`vis < 0.35`)
+ * while other parts in the same step are clearly visible (`vis >= 0.72`), AND an
+ * alternate top canonical angle clearly reveals the occluded part(s) (`altVis >= 0.72`).
+ *
+ * Returns `{ visibleIndices, hiddenIndices }` only when splitting is physically safe
+ * (no visible part rests directly on top of a hidden part), or `null` otherwise.
+ */
+export function partitionMixedVisibilityStepParts(
+  partBoxes: readonly WorldBox[],
+  occludersBefore: ReadonlyArray<WorldBox | OccluderBox>,
+  occluderCountBefore: number,
+  cam: Pick<StudioCameraPose, 'az' | 'el' | 'side'>,
+  baseAzimuthDeg = 38,
+): { visibleIndices: number[]; hiddenIndices: number[] } | null {
+  if (partBoxes.length < 2 || occluderCountBefore < 3 || cam.side === 'bottom') {
+    return null;
+  }
+  const occSlice =
+    occluderCountBefore < occludersBefore.length
+      ? occludersBefore.slice(0, occluderCountBefore)
+      : occludersBefore;
+  const activeProj = buildViewOccluderProjections(occSlice, cam.az, cam.el);
+  const visibleIndices: number[] = [];
+  const candidateHidden: number[] = [];
+
+  for (let i = 0; i < partBoxes.length; i++) {
+    const vis = evaluateStepVisibilityWithProj(
+      [partBoxes[i]],
+      activeProj,
+      occSlice.length,
+      cam.az,
+      cam.el,
+    ).visibility;
+    if (vis < 0.35) {
+      candidateHidden.push(i);
+    } else if (vis >= 0.72) {
+      visibleIndices.push(i);
+    } else {
+      visibleIndices.push(i);
+    }
+  }
+
+  if (candidateHidden.length === 0 || visibleIndices.length === 0) return null;
+
+  const altViews = buildCanonicalViewsForBaseAzimuth(baseAzimuthDeg).slice(0, 4);
+  const hiddenIndices: number[] = [];
+  for (const hi of candidateHidden) {
+    let bestAlt = 0;
+    for (const av of altViews) {
+      const v = evaluateStepOcclusionVisibility(
+        [partBoxes[hi]],
+        occSlice,
+        av.az,
+        av.el,
+      ).visibility;
+      if (v > bestAlt) bestAlt = v;
+    }
+    if (bestAlt >= 0.72) {
+      hiddenIndices.push(hi);
+    } else {
+      visibleIndices.push(hi);
+    }
+  }
+
+  if (hiddenIndices.length === 0 || visibleIndices.length === 0) return null;
+
+  // Physical safety guard: never defer a hidden part after a visible part that rests on top of it
+  for (const vi of visibleIndices) {
+    const vb = partBoxes[vi];
+    for (const hi of hiddenIndices) {
+      const hb = partBoxes[hi];
+      const ovX = Math.min(vb.max[0], hb.max[0]) - Math.max(vb.min[0], hb.min[0]);
+      const ovZ = Math.min(vb.max[2], hb.max[2]) - Math.max(vb.min[2], hb.min[2]);
+      if (ovX > 2 && ovZ > 2 && vb.min[1] >= hb.max[1] - 4.5 && vb.center[1] > hb.center[1] + 1) {
+        return null;
+      }
+    }
+  }
+
+  visibleIndices.sort((a, b) => a - b);
+  hiddenIndices.sort((a, b) => a - b);
+  return { visibleIndices, hiddenIndices };
+}

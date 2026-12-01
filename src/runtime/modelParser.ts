@@ -40,7 +40,7 @@ import {
   selectDynamicStepIndices,
   shouldInlineSimpleSubmodel,
 } from '../engine/dynamicStepSizer';
-import { computeCameraProximityStepOrder, computeLayoutAlignedCanonicalAzimuth, optimizeStudioStepCameraSequence } from '../engine/stepCamera';
+import { computeCameraProximityStepOrder, computeLayoutAlignedCanonicalAzimuth, optimizeStudioStepCameraSequence, partitionMixedVisibilityStepParts } from '../engine/stepCamera';
 import { computeAutoPlacementOffsetsForSequence, computeSubassemblyAttachmentOffsets } from '../engine/placementArrows';
 import {
   buildPhysicalVerticalPrereqMap,
@@ -2492,7 +2492,7 @@ function optimizeManualStepCameras(chapters: any, targetAspect = getActivePageLa
       ? targetAspect
       : null;
 
-  const optimizeStepList = (steps: any) => {
+  const optimizeStepList = (steps: any, outSplits: Map<any, { visibleParts: any[]; hiddenParts: any[] }> | null = null) => {
     // Compute the optimal layout-aligned canonical 3/4 base azimuth once for the whole sequence
     // so both normal build steps and minifigure placements share one steady, page-aligned frame.
     let seqBaseAzimuth = 38;
@@ -2533,6 +2533,34 @@ function optimizeManualStepCameras(chapters: any, targetAspect = getActivePageLa
         s.el = ch.el;
         s.cue = lastModelCam ? computeStudioRotationCue(lastModelCam, ch) : 'none';
         lastModelCam = { side: ch.side, corner: ch.corner, az: ch.az, el: ch.el };
+        if (
+          outSplits &&
+          Array.isArray(s.parts) &&
+          s.parts.length >= 2 &&
+          !s.attachedSubmodel &&
+          !s.attachedMinifig &&
+          !s.subassembly &&
+          !s.isStandaloneFigure &&
+          !s.isMinifigPoseStep &&
+          !s.isHingePoseStep &&
+          !(s.defaultPartOffsets && Object.keys(s.defaultPartOffsets).length > 0) &&
+          !s.parts.some((p: any) => p.children && p.children.length > 0)
+        ) {
+          const partBoxes = s.parts.map((p: any) => computeLeafWorldBox(p));
+          const partSplit = partitionMixedVisibilityStepParts(
+            partBoxes,
+            pendingInputs[k].occludersBefore,
+            pendingInputs[k].occluderCountBefore ?? pendingInputs[k].occludersBefore.length,
+            ch,
+            seqBaseAzimuth,
+          );
+          if (partSplit) {
+            outSplits.set(s, {
+              visibleParts: partSplit.visibleIndices.map((idx) => s.parts[idx]),
+              hiddenParts: partSplit.hiddenIndices.map((idx) => s.parts[idx]),
+            });
+          }
+        }
       }
       if (pendingSteps.length >= 2) {
         const proximityOrder = computeCameraProximityStepOrder(
@@ -2734,9 +2762,61 @@ function optimizeManualStepCameras(chapters: any, targetAspect = getActivePageLa
     for (const s of ch.steps || []) list.push(s);
   }
 
-  // 2. Optimize each continuous sequence as one unified step sequence
+  // 2. Optimize each continuous sequence as one unified step sequence, splitting any
+  //    multi-part step where severely occluded parts were mixed with visible front parts.
+  const allSplits = new Map<any, { visibleParts: any[]; hiddenParts: any[] }>();
   for (const list of sectionSteps.values()) {
-    optimizeStepList(list);
+    optimizeStepList(list, allSplits);
+  }
+  if (allSplits.size > 0) {
+    const affectedSecKeys = new Set<string>();
+    for (const ch of chapters) {
+      if (ch.kind === 'minifigure' || !Array.isArray(ch.steps)) continue;
+      let changed = false;
+      const nextSteps: any[] = [];
+      for (const s of ch.steps) {
+        const sp = allSplits.get(s);
+        if (sp) {
+          s.parts = sp.visibleParts;
+          nextSteps.push(s);
+          nextSteps.push({
+            ...s,
+            id: `${s.id}_vis`,
+            parts: sp.hiddenParts,
+            isSubmodelFinal: false,
+            submodelRepeat: undefined,
+          });
+          changed = true;
+        } else {
+          nextSteps.push(s);
+        }
+      }
+      if (changed) {
+        ch.steps = nextSteps;
+        const secKey = ch.kind === 'submodel'
+          ? `submodel:${ch.sectionId || ch.id}`
+          : `main:${ch.sectionId || ch.id}`;
+        affectedSecKeys.add(secKey);
+      }
+    }
+    // Renumber affected sections and re-run Viterbi so newly split steps get unobstructed views
+    for (const secKey of affectedSecKeys) {
+      const rebuilt: any[] = [];
+      let num = 0;
+      for (const ch of chapters) {
+        if (ch.kind === 'minifigure') continue;
+        const k = ch.kind === 'submodel'
+          ? `submodel:${ch.sectionId || ch.id}`
+          : `main:${ch.sectionId || ch.id}`;
+        if (k !== secKey) continue;
+        for (const s of ch.steps || []) {
+          num++;
+          s.num = num;
+          rebuilt.push(s);
+        }
+      }
+      optimizeStepList(rebuilt, null);
+    }
   }
 
   // 3. Assign LEGO-style automatic placement offsets & arrows (first steps + hard-to-notice pieces)
