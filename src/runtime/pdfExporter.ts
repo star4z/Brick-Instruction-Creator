@@ -762,18 +762,38 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
       ctx.font = themeCanvasFont(theme, 800, Math.round(typo.pt(15)));
       ctx.fillText('Brick Separator Guide', pad, pad);
     }
-    const gapPx = Math.round(typo.pt(10));
+    const sepBorderStyle = sanitizeStepBorderStyle(state.stepBorderStyle, 'lines');
+    const gapPx = sepBorderStyle === 'boxes' ? Math.round(typo.pt(10)) : Math.round(typo.pt(12));
     const gridTop = pad + headerH;
-    const cardW = (pxW - pad * 2 - gapPx) / 2;
-    const cardH = (pxH - gridTop - pad - footerH - gapPx) / 2;
+    const gridW = pxW - pad * 2;
+    const gridH = pxH - gridTop - pad - footerH;
+    const cardW = (gridW - gapPx) / 2;
+    const cardH = (gridH - gapPx) / 2;
     const captionAreaH = wordless ? Math.round(typo.pt(22)) : Math.round(typo.pt(34));
     const cardPad = Math.round(typo.pt(8));
+    if (sepBorderStyle === 'lines') {
+      ctx.save();
+      ctx.strokeStyle = getStepDividerLineColor(theme);
+      ctx.lineWidth = Math.max(1.25, typo.pt(1.1));
+      ctx.lineCap = 'butt';
+      const midX = pad + gridW / 2;
+      const midY = gridTop + gridH / 2;
+      ctx.beginPath();
+      ctx.moveTo(midX, gridTop);
+      ctx.lineTo(midX, gridTop + gridH);
+      ctx.moveTo(pad, midY);
+      ctx.lineTo(pad + gridW, midY);
+      ctx.stroke();
+      ctx.restore();
+    }
     for (let idx = 0; idx < BRICK_SEPARATOR_PANELS.length; idx++) {
       const pn = BRICK_SEPARATOR_PANELS[idx];
       const cx = pad + (idx % 2) * (cardW + gapPx);
       const cy = gridTop + Math.floor(idx / 2) * (cardH + gapPx);
-      ctx.beginPath(); ctx.roundRect(cx, cy, cardW, cardH, Math.round(typo.pt(10)));
-      ctx.fillStyle = theme.calloutBg; ctx.fill(); ctx.strokeStyle = theme.calloutBorder; ctx.lineWidth = 1.5; ctx.stroke();
+      if (sepBorderStyle === 'boxes') {
+        ctx.beginPath(); ctx.roundRect(cx, cy, cardW, cardH, Math.round(typo.pt(8)));
+        ctx.strokeStyle = theme.pliBorder; ctx.lineWidth = 1.5; ctx.stroke();
+      }
       const boxW = Math.max(40, cardW - cardPad * 2);
       const boxH = Math.max(40, cardH - captionAreaH - cardPad * 2);
       const rw = Math.min(1200, Math.max(640, Math.round(boxW * 1.6)));

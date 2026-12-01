@@ -1154,15 +1154,29 @@ function renderAll(renderOpts: any = {}) {
       }
       return snap;
     });
+    const sepBorderStyle = sanitizeStepBorderStyle(state.stepBorderStyle, 'lines');
+    const sepDividerColor = getStepDividerLineColor(theme);
+    const sepDividerPx = Math.max(1, Number(typo.pt(1.1).toFixed(2)));
+    const sepGapPx = sepBorderStyle === 'boxes' ? Math.round(typo.pt(10)) : Math.round(typo.pt(12));
+    const sepCardStyle = sepBorderStyle === 'boxes'
+      ? `border:1px solid ${theme.pliBorder};gap:${Math.round(typo.pt(4))}px`
+      : `gap:${Math.round(typo.pt(4))}px`;
+    const sepCrosshairHtml = sepBorderStyle === 'lines'
+      ? `<div data-step-dividers="true" aria-hidden="true" class="pointer-events-none absolute inset-0">` +
+        `<div class="absolute inset-y-0 left-1/2 -translate-x-1/2" style="width:${sepDividerPx}px;background:${sepDividerColor}"></div>` +
+        `<div class="absolute inset-x-0 top-1/2 -translate-y-1/2" style="height:${sepDividerPx}px;background:${sepDividerColor}"></div>` +
+        `</div>`
+      : '';
     frame.innerHTML = `
       <div class="relative w-full h-full flex flex-col overflow-hidden" style="padding:${padPx}px;padding-bottom:${padPx + footerH}px;gap:${Math.round(typo.pt(10))}px">
         ${wordless ? '' : `
           <div class="shrink-0">
             <div class="font-extrabold tracking-tight" style="font-size:${Math.round(typo.pt(15))}px;color:${theme.text}">Brick Separator Guide</div>
           </div>`}
-        <div class="flex-1 min-h-0 grid grid-cols-2 grid-rows-2" style="gap:${Math.round(typo.pt(10))}px">
+        <div class="relative flex-1 min-h-0 grid grid-cols-2 grid-rows-2" style="gap:${sepGapPx}px">
+          ${sepCrosshairHtml}
           ${BRICK_SEPARATOR_PANELS.map((pn: any, idx: any) => `
-            <div class="rounded-xl overflow-hidden flex flex-col items-center p-2.5 text-center" style="background:${theme.calloutBg};border:1.5px solid ${theme.calloutBorder};gap:${Math.round(typo.pt(4))}px">
+            <div class="${sepBorderStyle === 'boxes' ? 'rounded-lg' : ''} overflow-hidden flex flex-col items-center p-2.5 text-center" style="${sepCardStyle}">
               <div class="flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden">
                 <div data-canvas-mount="sep_${pn.id}"></div>
               </div>
