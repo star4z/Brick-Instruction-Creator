@@ -1380,19 +1380,77 @@ describe('planPostViterbiSmallStepMerges', () => {
       ],
       [],
     );
-    expect(plan).toEqual([[0], [2], [3, 1]]);
+    expect(plan).toEqual([[0], [2], [1, 3]]);
   });
 
-  it('refuses to merge two steps when one sits directly on top of the other', () => {
+  it('refuses flush same-color vertical stacks where the lower piece blends into the upper piece', () => {
     const plan = planPostViterbiSmallStepMerges(
       [
         { stepBoxes: [baseplate], partCount: 1, camera: frontCam, mergeable: false },
-        { stepBoxes: [makeBox(0, 8, 40, 40, 16, 60)], partCount: 1, camera: frontCam, mergeable: true },
-        { stepBoxes: [makeBox(0, 16, 40, 40, 40, 60)], partCount: 1, camera: frontCam, mergeable: true },
+        { stepBoxes: [makeBox(0, 8, 40, 40, 16, 60)], stepColors: [4], partCount: 1, camera: frontCam, mergeable: true },
+        { stepBoxes: [makeBox(0, 16, 40, 40, 40, 60)], stepColors: [4], partCount: 1, camera: frontCam, mergeable: true },
       ],
       [],
     );
     expect(plan).toBeNull();
+  });
+
+  it('allows LEGO 2-layer stack when a smaller cap sits on a larger base (even same color)', () => {
+    const plan = planPostViterbiSmallStepMerges(
+      [
+        { stepBoxes: [baseplate], partCount: 1, camera: frontCam, mergeable: false },
+        // 2x2 red brick
+        { stepBoxes: [makeBox(0, 8, 20, 40, 32, 60)], stepColors: [4], partCount: 1, camera: frontCam, mergeable: true },
+        // 1x1 red stud/tile centered on top (25% of base footprint -> 75% of base exposed)
+        { stepBoxes: [makeBox(10, 32, 30, 30, 40, 50)], stepColors: [4], partCount: 1, camera: frontCam, mergeable: true },
+      ],
+      [],
+    );
+    expect(plan).toEqual([[0], [1, 2]]);
+  });
+
+  it('allows LEGO 2-layer stack when a contrasting-color cap sits on a clearly visible base', () => {
+    const plan = planPostViterbiSmallStepMerges(
+      [
+        { stepBoxes: [baseplate], partCount: 1, camera: frontCam, mergeable: false },
+        // 1x2 red brick
+        { stepBoxes: [makeBox(0, 8, 40, 40, 32, 60)], stepColors: [4], partCount: 1, camera: frontCam, mergeable: true },
+        // 1x2 black tile on top (contrasting color, same footprint)
+        { stepBoxes: [makeBox(0, 32, 40, 40, 40, 60)], stepColors: [0], partCount: 1, camera: frontCam, mergeable: true },
+      ],
+      [],
+    );
+    expect(plan).toEqual([[0], [1, 2]]);
+  });
+
+  it('refuses wider umbrella caps that cover a narrower lower base in the same step', () => {
+    const plan = planPostViterbiSmallStepMerges(
+      [
+        { stepBoxes: [baseplate], partCount: 1, camera: frontCam, mergeable: false },
+        // 1x1 red brick
+        { stepBoxes: [makeBox(10, 8, 30, 30, 32, 50)], stepColors: [4], partCount: 1, camera: frontCam, mergeable: true },
+        // 2x4 black plate umbrella-covering the 1x1 brick
+        { stepBoxes: [makeBox(-10, 32, 20, 70, 40, 60)], stepColors: [0], partCount: 1, camera: frontCam, mergeable: true },
+      ],
+      [],
+    );
+    expect(plan).toBeNull();
+  });
+
+  it('caps in-step direct vertical stacking at 2 layers (never builds a 3-layer tower in one step)', () => {
+    const plan = planPostViterbiSmallStepMerges(
+      [
+        { stepBoxes: [baseplate], partCount: 1, camera: frontCam, mergeable: false },
+        // Layer 1: 2x2 red brick
+        { stepBoxes: [makeBox(0, 8, 20, 40, 32, 60)], stepColors: [4], partCount: 1, camera: frontCam, mergeable: true },
+        // Layer 2: 2x2 black plate (contrasting)
+        { stepBoxes: [makeBox(0, 32, 20, 40, 40, 60)], stepColors: [0], partCount: 1, camera: frontCam, mergeable: true },
+        // Layer 3: 1x1 white tile on top of Layer 2 -> must stay in its own step
+        { stepBoxes: [makeBox(10, 40, 30, 30, 48, 50)], stepColors: [15], partCount: 1, camera: frontCam, mergeable: true },
+      ],
+      [],
+    );
+    expect(plan).toEqual([[0], [1, 2], [3]]);
   });
 
   it('never skips across a hinge-pose barrier', () => {

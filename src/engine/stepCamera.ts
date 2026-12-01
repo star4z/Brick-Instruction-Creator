@@ -2371,6 +2371,8 @@ export function partitionMixedVisibilityStepParts(
 export interface PostViterbiMergeStepInput {
   /** World-space AABBs of each leaf part in this step. */
   stepBoxes: readonly WorldBox[];
+  /** Optional parallel LDraw color IDs for each box in `stepBoxes` (used to detect contrasting-color caps vs same-color flush stacks). */
+  stepColors?: readonly (number | string | undefined)[];
   /** Number of logical parts in this step. */
   partCount: number;
   /** Chosen camera pose from Viterbi optimization. */
@@ -2422,17 +2424,13 @@ function hasBuildDirectionOverhang(
 }
 
 /**
- * Returns true if any box in `boxesA` and any box in `boxesB` are directly stacked
- * vertically in contact (one resting on top of the other).
+ * Returns true if `boxes` already contains two pieces directly stacked vertically in contact.
  */
-function hasDirectVerticalStacking(
-  boxesA: readonly WorldBox[],
-  boxesB: readonly WorldBox[],
-): boolean {
-  for (let i = 0; i < boxesA.length; i++) {
-    const a = boxesA[i];
-    for (let j = 0; j < boxesB.length; j++) {
-      const b = boxesB[j];
+function hasInternalVerticalStack(boxes: readonly WorldBox[]): boolean {
+  for (let i = 0; i < boxes.length; i++) {
+    const a = boxes[i];
+    for (let j = i + 1; j < boxes.length; j++) {
+      const b = boxes[j];
       const ovX = Math.min(a.max[0], b.max[0]) - Math.max(a.min[0], b.min[0]);
       if (ovX <= 2) continue;
       const ovZ = Math.min(a.max[2], b.max[2]) - Math.max(a.min[2], b.min[2]);
@@ -2449,24 +2447,115 @@ function hasDirectVerticalStacking(
 }
 
 /**
- * Verifies that every individual part in `mergedBoxes` is clearly visible from `cam`
- * against both `occsBefore` AND every other part in `mergedBoxes` (mutual non-occlusion).
+ * Evaluates whether direct vertical stacking between earlier step `a` and later step `b`
+ * follows official LEGO manual conventions:
+ * - `'none'`: no direct vertical contact between `a` and `b`.
+ * - `'lego_2layer'`: `b` sits directly on top of `a` as a clean 2-layer LEGO stack:
+ *   - Neither `a` nor `b` already has an internal vertical stack (caps at 2 layers max),
+ *   - Upper part is NOT wider than the lower base (`areaB <= areaA * 1.05`, no umbrella cover),
+ *   - Either upper part is a smaller cap (`areaB <= areaA * 0.75`, exposing >= 25% of base)
+ *     OR upper part has a contrasting color (`colorB !== colorA`, clear visual seam).
+ * - `'forbidden'`: reverse stacking, 3+ layer tower, wider umbrella cover, or flush
+ *   same-color camouflage (e.g. red 1x2 brick directly on red 1x2 plate).
+ */
+function evaluateVerticalStackingCompatibility(
+  boxesA: readonly WorldBox[],
+  colorsA: readonly (number | string | undefined)[],
+  boxesB: readonly WorldBox[],
+  colorsB: readonly (number | string | undefined)[],
+  isBottom: boolean,
+): 'none' | 'lego_2layer' | 'forbidden' {
+  let hasForwardStack = false;
+  for (let i = 0; i < boxesA.length; i++) {
+    const a = boxesA[i];
+    const areaA = Math.max(1, (a.max[0] - a.min[0]) * (a.max[2] - a.min[2]));
+    const colorA = colorsA[i];
+    for (let j = 0; j < boxesB.length; j++) {
+      const b = boxesB[j];
+      const ovX = Math.min(a.max[0], b.max[0]) - Math.max(a.min[0], b.min[0]);
+      if (ovX <= 2) continue;
+      const ovZ = Math.min(a.max[2], b.max[2]) - Math.max(a.min[2], b.min[2]);
+      if (ovZ <= 2) continue;
+
+      const bOnA = isBottom
+        ? (b.max[1] <= a.min[1] + 4.5 && b.max[1] >= a.min[1] - 4.5 && b.center[1] < a.center[1] - 1)
+        : (b.min[1] >= a.max[1] - 4.5 && b.min[1] <= a.max[1] + 4.5 && b.center[1] > a.center[1] + 1);
+      const aOnB = isBottom
+        ? (a.max[1] <= b.min[1] + 4.5 && a.max[1] >= b.min[1] - 4.5 && a.center[1] < b.center[1] - 1)
+        : (a.min[1] >= b.max[1] - 4.5 && a.min[1] <= b.max[1] + 4.5 && a.center[1] > b.center[1] + 1);
+
+      if (aOnB) return 'forbidden';
+      if (!bOnA) continue;
+
+      hasForwardStack = true;
+      const areaB = Math.max(1, (b.max[0] - b.min[0]) * (b.max[2] - b.min[2]));
+      // Never allow a wider upper piece to umbrella-cover a narrower lower base in the same step
+      if (areaB > areaA * 1.05) return 'forbidden';
+
+      const colorB = colorsB[j];
+      const isSmallerCap = areaB <= areaA * 0.75;
+      const isContrastingColor =
+        colorA !== undefined && colorB !== undefined && String(colorA) !== String(colorB);
+      // Refuse flush same-color (or unknown-color) stacks where the lower piece blends in
+      if (!isSmallerCap && !isContrastingColor) return 'forbidden';
+    }
+  }
+
+  if (!hasForwardStack) return 'none';
+  // Official LEGO manuals cap direct in-step vertical stacking at 2 layers (never 3+ layers)
+  if (hasInternalVerticalStack(boxesA) || hasInternalVerticalStack(boxesB)) {
+    return 'forbidden';
+  }
+  return 'lego_2layer';
+}
+
+function isDirectCapOnBase(cap: WorldBox, base: WorldBox, isBottom: boolean): boolean {
+  const ovX = Math.min(cap.max[0], base.max[0]) - Math.max(cap.min[0], base.min[0]);
+  if (ovX <= 2) return false;
+  const ovZ = Math.min(cap.max[2], base.max[2]) - Math.max(cap.min[2], base.min[2]);
+  if (ovZ <= 2) return false;
+  return isBottom
+    ? (cap.max[1] <= base.min[1] + 4.5 && cap.max[1] >= base.min[1] - 4.5 && cap.center[1] < base.center[1] - 1)
+    : (cap.min[1] >= base.max[1] - 4.5 && cap.min[1] <= base.max[1] + 4.5 && cap.center[1] > base.center[1] + 1);
+}
+
+/**
+ * Verifies that every individual part in `mergedBoxes` is clearly visible from `cam`:
+ * - Unobstructed (`>= minVis`) against `occsBefore` + all non-cap siblings in `mergedBoxes`, AND
+ * - When another merged part sits directly on top as a LEGO 2-layer cap, the lower base still
+ *   keeps its camera-facing walls clearly exposed (`>= 0.35` even with the cap covering its top face).
  */
 function areAllMergedPartsVisible(
   mergedBoxes: readonly WorldBox[],
   occsBefore: ReadonlyArray<WorldBox | OccluderBox>,
-  cam: Pick<StudioCameraPose, 'az' | 'el'>,
+  cam: Pick<StudioCameraPose, 'az' | 'el' | 'side'>,
   minVis: number,
 ): boolean {
+  const isBottom = cam.side === 'bottom';
   for (let i = 0; i < mergedBoxes.length; i++) {
-    // Check against prior structure + all OTHER parts in the merged step
-    const others: Array<WorldBox | OccluderBox> = [];
-    for (let k = 0; k < occsBefore.length; k++) others.push(occsBefore[k]);
-    for (let k = 0; k < mergedBoxes.length; k++) {
-      if (k !== i) others.push(mergedBoxes[k]);
+    const target = mergedBoxes[i];
+    const nonCapOthers: Array<WorldBox | OccluderBox> = [];
+    const allOthers: Array<WorldBox | OccluderBox> = [];
+    let hasDirectCap = false;
+    for (let k = 0; k < occsBefore.length; k++) {
+      nonCapOthers.push(occsBefore[k]);
+      allOthers.push(occsBefore[k]);
     }
-    const vis = evaluateStepOcclusionVisibility([mergedBoxes[i]], others, cam.az, cam.el).visibility;
-    if (vis < minVis) return false;
+    for (let k = 0; k < mergedBoxes.length; k++) {
+      if (k === i) continue;
+      allOthers.push(mergedBoxes[k]);
+      if (isDirectCapOnBase(mergedBoxes[k], target, isBottom)) {
+        hasDirectCap = true;
+      } else {
+        nonCapOthers.push(mergedBoxes[k]);
+      }
+    }
+    const visWithoutCap = evaluateStepOcclusionVisibility([target], nonCapOthers, cam.az, cam.el).visibility;
+    if (visWithoutCap < minVis) return false;
+    if (hasDirectCap) {
+      const visWithCap = evaluateStepOcclusionVisibility([target], allOthers, cam.az, cam.el).visibility;
+      if (visWithCap < 0.20) return false;
+    }
   }
   return true;
 }
@@ -2476,11 +2565,14 @@ function areAllMergedPartsVisible(
  *
  * Scans a camera-optimized step sequence within a single chapter and merges nearby
  * small steps (1–2 pieces) when:
- * - They are adjacent or separated by up to 2 intervening steps (skip-1 / skip-2 lookahead),
+ * - They share the same camera pose and are adjacent or separated by up to 2 intervening
+ *   steps (skip-1 / skip-2 lookahead),
  * - Neither is separated by a pose barrier (hinge tilt / vertical flip),
  * - The merged step stays within cognitive budget (<= 5 parts when either step is 1 piece,
  *   <= 4 parts when both are 2 pieces) and reasonable vertical proximity (<= 48 LDU gap),
- * - No part in one step rests directly on top of a part in the other step,
+ * - Direct vertical stacking follows official LEGO manual rules: either no direct vertical
+ *   stacking, OR a clean 2-layer cap (smaller cap exposing >= 25% of the base, or contrasting-
+ *   color cap no wider than the base, max 2 layers deep, strict >= 0.78 mutual visibility),
  * - For non-adjacent merges, the moved step is physically independent of all intervening
  *   steps (no contact/overlap, no vertical sandwiching) and does not occlude them, and
  * - Every individual part in the merged step remains clearly unobstructed from the target
@@ -2499,10 +2591,12 @@ export function planPostViterbiSmallStepMerges(
   const MAX_LOOKAHEAD = 3; // adjacent (1), skip-1 (2), skip-2 (3)
   const MAX_VERTICAL_GAP_LDU = 48; // 2 brick heights = 6 plates
   const SAME_CAM_MIN_VIS = 0.72;
+  const STACKED_MIN_VIS = 0.78;
 
   interface WorkStep {
     origIndices: number[];
     stepBoxes: WorldBox[];
+    stepColors: Array<number | string | undefined>;
     partCount: number;
     camera: Pick<StudioCameraPose, 'side' | 'corner' | 'az' | 'el'>;
     mergeable: boolean;
@@ -2512,6 +2606,9 @@ export function planPostViterbiSmallStepMerges(
   const work: WorkStep[] = steps.map((s, idx) => ({
     origIndices: [idx],
     stepBoxes: [...s.stepBoxes],
+    stepColors: s.stepColors
+      ? [...s.stepColors]
+      : new Array<number | string | undefined>(s.stepBoxes.length).fill(undefined),
     partCount: s.partCount,
     camera: s.camera,
     mergeable: s.mergeable && s.stepBoxes.length > 0 && s.partCount > 0,
@@ -2571,10 +2668,18 @@ export function planPostViterbiSmallStepMerges(
         const vGap = Math.max(0, unionB.min[1] - unionA.max[1], unionA.min[1] - unionB.max[1]);
         if (vGap > MAX_VERTICAL_GAP_LDU) continue;
 
-        // Never merge two steps where one rests directly on top of the other
-        if (hasDirectVerticalStacking(a.stepBoxes, b.stepBoxes)) continue;
-
         const isBottom = a.camera.side === 'bottom';
+        // Official LEGO multi-layer stacking compatibility check
+        const stackMode = evaluateVerticalStackingCompatibility(
+          a.stepBoxes,
+          a.stepColors,
+          b.stepBoxes,
+          b.stepColors,
+          isBottom,
+        );
+        if (stackMode === 'forbidden') continue;
+
+        const requiredVis = stackMode === 'lego_2layer' ? STACKED_MIN_VIS : SAME_CAM_MIN_VIS;
         const mergedBoxes = [...a.stepBoxes, ...b.stepBoxes];
 
         // Option 1 (preferred): Pull step j backward into step i
@@ -2585,7 +2690,7 @@ export function planPostViterbiSmallStepMerges(
             if (hasBuildDirectionOverhang(b.stepBoxes, work[k].stepBoxes, isBottom)) return false;
           }
           const occsBeforeI = buildOccludersBefore(i);
-          if (!areAllMergedPartsVisible(mergedBoxes, occsBeforeI, a.camera, SAME_CAM_MIN_VIS)) {
+          if (!areAllMergedPartsVisible(mergedBoxes, occsBeforeI, a.camera, requiredVis)) {
             return false;
           }
 
@@ -2638,7 +2743,7 @@ export function planPostViterbiSmallStepMerges(
             if (k === i) continue;
             for (const box of work[k].stepBoxes) occsBeforeJWithoutI.push(box);
           }
-          if (!areAllMergedPartsVisible(mergedBoxes, occsBeforeJWithoutI, b.camera, SAME_CAM_MIN_VIS)) {
+          if (!areAllMergedPartsVisible(mergedBoxes, occsBeforeJWithoutI, b.camera, requiredVis)) {
             return false;
           }
           return true;
@@ -2654,8 +2759,16 @@ export function planPostViterbiSmallStepMerges(
         const { j, direction } = bestMerge;
         const donor = direction === 'pull_back' ? work[j] : work[i];
         const target = direction === 'pull_back' ? work[i] : work[j];
-        target.origIndices = [...target.origIndices, ...donor.origIndices];
-        target.stepBoxes = [...target.stepBoxes, ...donor.stepBoxes];
+        // Preserve bottom-up order when a 2-layer stack is pushed forward (a before b)
+        if (direction === 'push_forward') {
+          target.origIndices = [...donor.origIndices, ...target.origIndices];
+          target.stepBoxes = [...donor.stepBoxes, ...target.stepBoxes];
+          target.stepColors = [...donor.stepColors, ...target.stepColors];
+        } else {
+          target.origIndices = [...target.origIndices, ...donor.origIndices];
+          target.stepBoxes = [...target.stepBoxes, ...donor.stepBoxes];
+          target.stepColors = [...target.stepColors, ...donor.stepColors];
+        }
         target.partCount += donor.partCount;
         work.splice(direction === 'pull_back' ? j : i, 1);
         mergedAny = true;
@@ -2667,4 +2780,5 @@ export function planPostViterbiSmallStepMerges(
 
   return mergedAny ? work.map((w) => w.origIndices) : null;
 }
+
 

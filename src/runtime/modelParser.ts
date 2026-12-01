@@ -2841,9 +2841,6 @@ function optimizeManualStepCameras(chapters: any, targetAspect = getActivePageLa
           const activeParts = (s.isHingePoseStep && s.hingePose?.posedParts)
             ? s.hingePose.posedParts
             : (s.parts || []);
-          const stepOccs: any[] = [];
-          appendOccluderBoxes(activeParts, stepOccs);
-          const stepBoxes = stepOccs.map((o: any) => o.box);
           const isPlainStep = Boolean(
             !s.attachedSubmodel &&
             !s.attachedMinifig &&
@@ -2859,10 +2856,21 @@ function optimizeManualStepCameras(chapters: any, targetAspect = getActivePageLa
             s.parts.length > 0 &&
             !s.parts.some((p: any) => p.children && p.children.length > 0),
           );
+          let stepBoxes: any[];
+          let stepColors: Array<number | string | undefined> | undefined;
+          if (isPlainStep) {
+            stepBoxes = s.parts.map((p: any) => computeLeafWorldBox(p));
+            stepColors = s.parts.map((p: any) => p.c);
+          } else {
+            const stepOccs: any[] = [];
+            appendOccluderBoxes(activeParts, stepOccs);
+            stepBoxes = stepOccs.map((o: any) => o.box);
+          }
           // Protect Step 1 foundation when nothing has been built yet in this section
           const isInitialFoundation = idx === 0 && baseOccs.length === 0;
           return {
             stepBoxes,
+            ...(stepColors ? { stepColors } : {}),
             partCount: Array.isArray(s.parts) ? s.parts.length : 0,
             camera: {
               side: (s.side || 'top') as 'top' | 'bottom',
