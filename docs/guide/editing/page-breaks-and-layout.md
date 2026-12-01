@@ -42,7 +42,7 @@ When editing Step 2 or later in a submodel, you can merge the current step back 
 
 ## Step Notes & Image Callouts
 
-Choose **Add Note / Image…** from **`⋯`** to attach optional builder notes, custom callout labels, or imported images bound directly to that step. Tap any placed note (`Note selected`) to drag it anywhere inside the step slot, or open **`⋯`** → **Edit Note…** to update its text, image, corner, or scale.
+Choose **Add Note / Image** from **`⋯`** to attach optional builder notes, custom callout labels, or imported images bound directly to that step. Tap any placed note (`Note selected`) to drag it anywhere inside the step slot, or open **`⋯`** → **Edit Note…** to update its text, image, corner, or scale.
 
 ---
 

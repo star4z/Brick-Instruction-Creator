@@ -291,7 +291,8 @@ function syncStepNoteDialogUI() {
 
   document.querySelectorAll('.note-dialog-corner').forEach((b: any) => {
     const active = b.getAttribute('data-note-corner') === (noteDialogDraft.corner || 'bottom-right');
-    b.className = `note-dialog-corner px-2 py-1 rounded font-mono text-[11px] font-bold transition-colors cursor-pointer ${active ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--surface-hover)] text-[var(--muted-foreground)]'}`;
+    b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    b.className = `note-dialog-corner w-7 h-7 rounded flex items-center justify-center transition-colors cursor-pointer ${active ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--surface-hover)] text-[var(--muted-foreground)]'}`;
   });
 }
 
@@ -803,6 +804,98 @@ function renderContextOverflowMenu(page: any) {
     return;
   }
 
+  const hasStepSelection = state.selectionKind === 'step'
+    || state.selectionKind === 'parts'
+    || state.selectionKind === 'partsBox'
+    || state.selectionKind === 'note';
+
+  const breakCount = countStepPageBreaks(state.model?.chapters, state.overrides);
+  const bagBreakCount = countStepBagBreaks(state.model?.chapters, state.overrides);
+  const hasDividerAfter = Boolean(page?.id && state.dividerAfter[page.id]);
+  const canInsertDiv = canInsertDividerAfterPage(page, state.dividerAfter);
+
+  const wirePageLevelMenuActions = (anchorStepId: string | null) => {
+    const clearPbBtn: any = menuEl.querySelector('#menuClearBreaksBtn');
+    if (clearPbBtn) {
+      clearPbBtn.onclick = () => {
+        pushUndo();
+        const cleared = clearAllStepPageBreaks(state.overrides);
+        state.overrides = cleared.overrides;
+        rebuildPages();
+        if (anchorStepId) {
+          const anchorIdx = findPageIndexForStep(state.pages, anchorStepId);
+          if (anchorIdx >= 0) state.pageIdx = anchorIdx;
+          if (hasStepSelection) state.selectedStepId = anchorStepId;
+        }
+        setContextMenuOpen(false);
+        renderAll({ skipRebuildPages: true });
+        showToast('Cleared all page breaks.');
+      };
+    }
+    const clearBagBtn: any = menuEl.querySelector('#menuClearBagBreaksBtn');
+    if (clearBagBtn) {
+      clearBagBtn.onclick = () => {
+        pushUndo();
+        const cleared = clearAllStepBagBreaks(state.overrides);
+        state.overrides = cleared.overrides;
+        rebuildPages();
+        if (anchorStepId) {
+          const anchorIdx = findPageIndexForStep(state.pages, anchorStepId);
+          if (anchorIdx >= 0) state.pageIdx = anchorIdx;
+          if (hasStepSelection) state.selectedStepId = anchorStepId;
+        }
+        setContextMenuOpen(false);
+        renderAll({ skipRebuildPages: true });
+        const ovModal: any = document.getElementById('overviewModal');
+        if (ovModal && !ovModal.classList.contains('hidden')) {
+          renderOverviewModal();
+        }
+        showToast('Cleared all bag starts.');
+      };
+    }
+    const insDivBtn: any = menuEl.querySelector('#menuInsertDividerBtn');
+    if (insDivBtn) insDivBtn.onclick = () => { setContextMenuOpen(false); insertDividerAfterCurrentPage(page); };
+    const gotoDivBtn: any = menuEl.querySelector('#menuGotoDividerBtn');
+    if (gotoDivBtn) {
+      gotoDivBtn.onclick = () => {
+        setContextMenuOpen(false);
+        const divIdx = state.pages.findIndex((p: any) => p.id === 'div_' + page.id);
+        if (divIdx >= 0) {
+          deps.setLastPageNavDirection(divIdx < state.pageIdx ? -1 : 1);
+          state.pageIdx = divIdx;
+          state.selectionKind = 'none';
+          state.mode = 'pan';
+          state.selectedPartIds.clear();
+          resetZoom();
+          renderAll({ pageNavigationOnly: true });
+        }
+      };
+    }
+  };
+
+  if (!hasStepSelection) {
+    menuEl.innerHTML = `
+      <div class="space-y-1">
+        ${canInsertDiv ? `
+          <button type="button" id="menuInsertDividerBtn" role="menuitem" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">
+            Insert Blank / Divider Page After Current
+          </button>` : hasDividerAfter ? `
+          <button type="button" id="menuGotoDividerBtn" role="menuitem" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">
+            Edit Divider Page…
+          </button>` : ''}
+        ${breakCount > 0 ? `
+          <button type="button" id="menuClearBreaksBtn" role="menuitem" class="w-full px-2.5 py-1.5 rounded-lg hover:bg-[var(--surface-hover)] text-[var(--primary-ink)] font-semibold text-left transition-colors cursor-pointer">
+            Clear All Page Breaks (${breakCount})
+          </button>` : ''}
+        ${bagBreakCount > 0 ? `
+          <button type="button" id="menuClearBagBreaksBtn" role="menuitem" class="w-full px-2.5 py-1.5 rounded-lg hover:bg-[var(--surface-hover)] text-[var(--primary-ink)] font-semibold text-left transition-colors cursor-pointer">
+            Clear All Bag Starts (${bagBreakCount})
+          </button>` : ''}
+      </div>`;
+    wirePageLevelMenuActions(page.slots?.[0]?.step?.id || null);
+    return;
+  }
+
   const active = getActiveStepObj();
   if (!active) return;
   const { ch, step } = active;
@@ -852,11 +945,8 @@ function renderContextOverflowMenu(page: any) {
   const activeSlot = activeSlotIdx >= 0 ? slots[activeSlotIdx] : null;
   const isSeqCont = isStepBreakContinuationSlice(activeSlot);
   const hasBreak = !isSeqCont && hasStepPageBreak(state.overrides, step.id, activeSlot);
-  const breakCount = countStepPageBreaks(state.model?.chapters, state.overrides);
   const hasBagBreak = !isSeqCont && hasStepBagBreak(state.overrides, step.id, activeSlot);
-  const bagBreakCount = countStepBagBreaks(state.model?.chapters, state.overrides);
   const stepBagNum = state.manualBags?.bagStartByStepId?.get(step.id) ?? null;
-  const hasDividerAfter = Boolean(page?.id && state.dividerAfter[page.id]);
   const fMode = ov.focusMode || 'auto';
   const prevStep = stepIdxInCh > 0 ? ch.steps[stepIdxInCh - 1] : null;
 
@@ -911,17 +1001,8 @@ function renderContextOverflowMenu(page: any) {
         </button>` : ''}
 
       <button type="button" id="menuAddNoteBtn" role="menuitem" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
-        <span>Notes — Add Note / Image…</span>
-        ${stepInserts.length > 0 ? `<span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-sunken)] text-[var(--muted-foreground)]">${stepInserts.length}</span>` : ''}
+        <span>Add Note / Image</span>
       </button>
-      ${stepInserts.length > 0 && !selectedNote ? `
-        <div class="px-1.5 space-y-0.5">
-          ${stepInserts.map((ins: any) => `
-            <button type="button" data-menu-edit-note="${ins.id}" role="menuitem" class="menu-edit-note-item w-full px-2 py-1.5 rounded-md hover:bg-[var(--surface-hover)] text-left flex items-center justify-between gap-2 text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
-              <span class="truncate">${ins.kind === 'image' ? 'Image Note' : escHtml(ins.text)}</span>
-              <span class="shrink-0 font-semibold text-[var(--primary-ink)]">Edit</span>
-            </button>`).join('')}
-        </div>` : ''}
 
       <div class="my-1 border-t border-[var(--border)]"></div>
 
@@ -1127,66 +1208,10 @@ function renderContextOverflowMenu(page: any) {
 
   const pbBtn: any = menuEl.querySelector('#menuPageBreakBtn');
   if (pbBtn) pbBtn.onclick = () => { toggleStepPageBreak(step, { ch, followToggledStep: true }); setContextMenuOpen(false); };
-  const clearPbBtn: any = menuEl.querySelector('#menuClearBreaksBtn');
-  if (clearPbBtn) {
-    clearPbBtn.onclick = () => {
-      const anchorStepId = step.id;
-      pushUndo();
-      const cleared = clearAllStepPageBreaks(state.overrides);
-      state.overrides = cleared.overrides;
-      rebuildPages();
-      const anchorIdx = findPageIndexForStep(state.pages, anchorStepId);
-      if (anchorIdx >= 0) state.pageIdx = anchorIdx;
-      state.selectedStepId = anchorStepId;
-      setContextMenuOpen(false);
-      renderAll({ skipRebuildPages: true });
-      showToast('Cleared all page breaks.');
-    };
-  }
   const bagBtn: any = menuEl.querySelector('#menuBagBreakBtn');
   if (bagBtn) bagBtn.onclick = () => { toggleStepBagBreak(step, { ch, followToggledStep: true }); setContextMenuOpen(false); };
-  const clearBagBtn: any = menuEl.querySelector('#menuClearBagBreaksBtn');
-  if (clearBagBtn) {
-    clearBagBtn.onclick = () => {
-      const anchorStepId = step.id;
-      pushUndo();
-      const cleared = clearAllStepBagBreaks(state.overrides);
-      state.overrides = cleared.overrides;
-      rebuildPages();
-      const anchorIdx = findPageIndexForStep(state.pages, anchorStepId);
-      if (anchorIdx >= 0) state.pageIdx = anchorIdx;
-      state.selectedStepId = anchorStepId;
-      setContextMenuOpen(false);
-      renderAll({ skipRebuildPages: true });
-      const ovModal: any = document.getElementById('overviewModal');
-      if (ovModal && !ovModal.classList.contains('hidden')) {
-        renderOverviewModal();
-      }
-      showToast('Cleared all bag starts.');
-    };
-  }
-  const insDivBtn: any = menuEl.querySelector('#menuInsertDividerBtn');
-  if (insDivBtn) insDivBtn.onclick = () => { setContextMenuOpen(false); insertDividerAfterCurrentPage(page); };
-  const gotoDivBtn: any = menuEl.querySelector('#menuGotoDividerBtn');
-  if (gotoDivBtn) {
-    gotoDivBtn.onclick = () => {
-      setContextMenuOpen(false);
-      const divIdx = state.pages.findIndex((p: any) => p.id === 'div_' + page.id);
-      if (divIdx >= 0) {
-        deps.setLastPageNavDirection(divIdx < state.pageIdx ? -1 : 1);
-        state.pageIdx = divIdx;
-        state.selectionKind = 'none';
-        state.mode = 'pan';
-        state.selectedPartIds.clear();
-        resetZoom();
-        renderAll({ pageNavigationOnly: true });
-      }
-    };
-  }
+  wirePageLevelMenuActions(step.id);
   menuEl.querySelector('#menuAddNoteBtn')?.addEventListener('click', () => openStepNoteDialog(step, null));
-  menuEl.querySelectorAll('.menu-edit-note-item').forEach((b: any) => {
-    b.onclick = () => openStepNoteDialog(step, b.getAttribute('data-menu-edit-note'));
-  });
 
   menuEl.querySelectorAll('.menu-focus-btn').forEach((b: any) => {
     b.onclick = () => {

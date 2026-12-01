@@ -465,6 +465,18 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       await expect(page.locator('#selectionControls')).toBeHidden();
     }
 
+    // With no step selected on a step page, ⋯ menu shows only page-level options (no first-step controls)
+    await page.locator('#btnContextMenu').click();
+    await expect(page.locator('#contextOverflowMenu')).toBeVisible();
+    await expect(page.locator('#contextOverflowMenu #menuInsertDividerBtn')).toBeVisible();
+    await expect(page.locator('#contextOverflowMenu #menuPageBreakBtn')).toHaveCount(0);
+    await expect(page.locator('#contextOverflowMenu #menuBagBreakBtn')).toHaveCount(0);
+    await expect(page.locator('#contextOverflowMenu #menuPliDown')).toHaveCount(0);
+    await expect(page.locator('#contextOverflowMenu #menuAddNoteBtn')).toHaveCount(0);
+    await expect(page.locator('#contextOverflowMenu .menu-focus-btn')).toHaveCount(0);
+    await expect(page.locator('#contextOverflowMenu #menuMergePrevBtn')).toHaveCount(0);
+    await page.locator('#btnContextMenu').click();
+
     // Tap inside the step visual area (away from Parts Box & new parts) -> "Step N selected" + Snap + Reset
     const firstStepVisual = page.locator('#pageFrame .step-slot [data-step-visual]').first();
     await firstStepVisual.click({ position: { x: 8, y: 8 } });
@@ -477,7 +489,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       hasModel: true,
     });
 
-    // Open ⋯ overflow menu -> verify Page Break, Insert Divider, Notes, Apply Camera (no camera angle buttons or per-step Parts Box Size)
+    // Open ⋯ overflow menu -> verify Page Break, Insert Divider, Add Note / Image, Apply Camera (no camera angle buttons or per-step Parts Box Size)
     await page.locator('#btnContextMenu').click();
     await expect(page.locator('#contextOverflowMenu')).toBeVisible();
     await expect(page.locator('#contextOverflowMenu #menuCamTop')).toHaveCount(0);
@@ -485,13 +497,20 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#contextOverflowMenu .menu-rotate-btn')).toHaveCount(0);
     await expect(page.locator('#contextOverflowMenu #menuPliDown')).toHaveCount(0);
     await expect(page.locator('#contextOverflowMenu #menuPliUp')).toHaveCount(0);
+    await expect(page.locator('#menuAddNoteBtn')).toHaveText('Add Note / Image');
     await auditSurface(page, `${testInfo.project.name}: Step Overflow Menu`, {
       activeContainerSelector: '#contextOverflowMenu',
     });
 
-    // Add a Note via ⋯ menu -> #stepNoteDialogModal -> tap Note -> Edit Note…
+    // Add a Note via ⋯ menu -> #stepNoteDialogModal (icon-only corner buttons) -> tap Note -> Edit Note…
     await page.locator('#menuAddNoteBtn').click();
     await expect(page.locator('#stepNoteDialogModal')).toBeVisible();
+    const cornerButtons = page.locator('#stepNoteDialogModal .note-dialog-corner');
+    await expect(cornerButtons).toHaveCount(4);
+    for (let ci = 0; ci < 4; ci++) {
+      await expect(cornerButtons.nth(ci)).toHaveText('');
+      await expect(cornerButtons.nth(ci).locator('svg')).toHaveCount(1);
+    }
     await page.locator('#stepNoteDialogText').fill('Test builder note');
     await auditSurface(page, `${testInfo.project.name}: Add Step Note Dialog`, {
       activeContainerSelector: '#stepNoteDialogModal',
@@ -501,12 +520,14 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#selectionStatusLabel')).toHaveText('Note selected');
     await page.locator('#btnContextMenu').click();
     await expect(page.locator('#menuEditSelectedNote')).toBeVisible();
+    await expect(page.locator('#contextOverflowMenu .menu-edit-note-item')).toHaveCount(0);
     await page.locator('#menuEditSelectedNote').click();
     await expect(page.locator('#stepNoteDialogModal')).toBeVisible();
     await page.locator('#stepNoteDialogDelete').click();
     await expect(page.locator('#stepNoteDialogModal')).toBeHidden();
 
-    // Open Apply Camera to Steps modal from ⋯ menu
+    // Re-select step and open Apply Camera to Steps modal from ⋯ menu
+    await firstStepVisual.click({ position: { x: 8, y: 8 } });
     await page.locator('#btnContextMenu').click();
     const applyCameraBtn = page.locator('#menuApplyAngleBtn');
     if (await applyCameraBtn.isVisible()) {
@@ -1620,16 +1641,25 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#stageViewport')).toBeVisible();
     await closeMenuOnMobile(page);
 
+    const selectStepById = async (stepId: string | null) => {
+      const vis = page.locator(`#pageFrame .step-slot[data-step="${stepId}"] [data-step-visual]`).first();
+      const box = await vis.boundingBox();
+      await vis.click({ position: { x: 10, y: Math.max(10, Math.round((box?.height ?? 60) - 10)) } });
+      await expect(page.locator('#selectionStatusLabel')).toContainText(/Step \d+ selected/);
+    };
+
     // Jump to Step 3 via Pages & Steps Overview (and verify overview no longer has page break buttons)
     await page.locator('#btnPageOverview').click();
     await expect(page.locator('#overviewModal')).toBeVisible();
     await expect(page.locator('#overviewList .ov-step-pin')).toHaveCount(0);
     const step3Row = page.locator('#overviewList .divide-y > div').nth(2);
     await expect(step3Row).toBeVisible();
+    const step3Id = await step3Row.getAttribute('data-step-id');
     await step3Row.click();
     await expect(page.locator('#overviewModal')).toBeHidden();
 
     // Pin a page break before Step 3 via the ⋯ overflow menu
+    await selectStepById(step3Id);
     await page.locator('#btnContextMenu').click();
     const stepPageBreakBtn = page.locator('#menuPageBreakBtn');
     await expect(stepPageBreakBtn).toBeVisible();
@@ -1682,8 +1712,11 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     // Verify the page break was preserved (remapped to Step 2 in Keep File Steps)
     await page.locator('#btnPageOverview').click();
     await expect(page.locator('#overviewModal')).toBeVisible();
-    await page.locator('#overviewList .divide-y > div').nth(1).click();
+    const remappedRow = page.locator('#overviewList .divide-y > div').nth(1);
+    const remappedStepId = await remappedRow.getAttribute('data-step-id');
+    await remappedRow.click();
     await expect(page.locator('#overviewModal')).toBeHidden();
+    await selectStepById(remappedStepId);
     await page.locator('#btnContextMenu').click();
     await expect(page.locator('#menuPageBreakBtn')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#btnContextMenu').click();
@@ -1701,8 +1734,11 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
 
     await page.locator('#btnPageOverview').click();
     await expect(page.locator('#overviewModal')).toBeVisible();
-    await page.locator('#overviewList .divide-y > div').nth(2).click();
+    const restoredRow = page.locator('#overviewList .divide-y > div').nth(2);
+    const restoredStepId = await restoredRow.getAttribute('data-step-id');
+    await restoredRow.click();
     await expect(page.locator('#overviewModal')).toBeHidden();
+    await selectStepById(restoredStepId);
     await page.locator('#btnContextMenu').click();
     await expect(page.locator('#menuPageBreakBtn')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('#menuClearBreaksBtn')).toHaveCount(0);
@@ -1724,10 +1760,15 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#btnOverviewRangeMode')).toHaveText('Select');
     const stepRows = page.locator('#overviewList [data-abs-step]');
     const rowCount = await stepRows.count();
-    await stepRows.nth(Math.min(2, Math.max(0, rowCount - 1))).click();
+    const targetRow = stepRows.nth(Math.min(2, Math.max(0, rowCount - 1)));
+    const targetStepId = await targetRow.getAttribute('data-step-id');
+    await targetRow.click();
     await expect(page.locator('#overviewModal')).toBeHidden();
 
     // Open Step context menu and toggle a Bag start
+    const targetStepVisual = page.locator(`#pageFrame .step-slot[data-step="${targetStepId}"] [data-step-visual]`).first();
+    const targetBox = await targetStepVisual.boundingBox();
+    await targetStepVisual.click({ position: { x: 10, y: Math.max(10, Math.round((targetBox?.height ?? 60) - 10)) } });
     await page.locator('#btnContextMenu').click();
     const menuBagBreakBtn = page.locator('#menuBagBreakBtn');
     await expect(menuBagBreakBtn).toBeVisible();

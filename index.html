@@ -3383,10 +3383,30 @@
             <div class="flex items-center gap-1.5">
               <span class="text-[11px] font-semibold text-[var(--muted-foreground)]">Corner</span>
               <div class="inline-flex rounded-md bg-[var(--surface-sunken)] p-0.5 gap-0.5">
-                <button type="button" data-note-corner="top-left" class="note-dialog-corner px-2 py-1 rounded font-mono text-[11px] font-bold cursor-pointer">TL</button>
-                <button type="button" data-note-corner="top-right" class="note-dialog-corner px-2 py-1 rounded font-mono text-[11px] font-bold cursor-pointer">TR</button>
-                <button type="button" data-note-corner="bottom-left" class="note-dialog-corner px-2 py-1 rounded font-mono text-[11px] font-bold cursor-pointer">BL</button>
-                <button type="button" data-note-corner="bottom-right" class="note-dialog-corner px-2 py-1 rounded font-mono text-[11px] font-bold cursor-pointer">BR</button>
+                <button type="button" data-note-corner="top-left" aria-label="Top Left" title="Top Left" aria-pressed="false" class="note-dialog-corner w-7 h-7 rounded flex items-center justify-center cursor-pointer">
+                  <svg class="w-4 h-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.35" stroke-opacity="0.45"/>
+                    <rect x="4" y="4" width="4" height="4" rx="0.8" fill="currentColor"/>
+                  </svg>
+                </button>
+                <button type="button" data-note-corner="top-right" aria-label="Top Right" title="Top Right" aria-pressed="false" class="note-dialog-corner w-7 h-7 rounded flex items-center justify-center cursor-pointer">
+                  <svg class="w-4 h-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.35" stroke-opacity="0.45"/>
+                    <rect x="8" y="4" width="4" height="4" rx="0.8" fill="currentColor"/>
+                  </svg>
+                </button>
+                <button type="button" data-note-corner="bottom-left" aria-label="Bottom Left" title="Bottom Left" aria-pressed="false" class="note-dialog-corner w-7 h-7 rounded flex items-center justify-center cursor-pointer">
+                  <svg class="w-4 h-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.35" stroke-opacity="0.45"/>
+                    <rect x="4" y="8" width="4" height="4" rx="0.8" fill="currentColor"/>
+                  </svg>
+                </button>
+                <button type="button" data-note-corner="bottom-right" aria-label="Bottom Right" title="Bottom Right" aria-pressed="true" class="note-dialog-corner w-7 h-7 rounded flex items-center justify-center cursor-pointer">
+                  <svg class="w-4 h-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.35" stroke-opacity="0.45"/>
+                    <rect x="8" y="8" width="4" height="4" rx="0.8" fill="currentColor"/>
+                  </svg>
+                </button>
               </div>
             </div>
             <div class="flex items-center gap-1.5">

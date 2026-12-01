@@ -2197,6 +2197,7 @@ function renderOverviewModal(opts: any = {}) {
 
       const stepRow: any = document.createElement('div');
       stepRow.dataset.absStep = String(absNum);
+      stepRow.dataset.stepId = String(step.id);
       if (isStepActive) stepRow.dataset.active = 'true';
       stepRow.className = `flex items-center justify-between gap-2 px-3 py-2 cursor-pointer transition ${overviewRangeState.active ? 'select-none ' : ''}${inSelRange ? 'bg-[var(--primary-soft)] ring-1 ring-inset ring-[var(--primary-border)]' : (isStepActive ? 'bg-[var(--primary-soft)]' : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.04]')}`;
 
