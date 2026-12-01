@@ -128,6 +128,10 @@ npm run dev
   - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Core system architecture & invariants
   - [docs/SUBDIVISION_DESIGN.md](docs/SUBDIVISION_DESIGN.md) — Large & elongated model subdivision on import
 
+## License
+
+This software is licensed under the custom [LICENSE](LICENSE): free for personal use (modifications permitted) and free for commercial use in unmodified form, with no redistribution of the software. Building instructions generated with the software may be freely shared, distributed, and sold. For licensing inquiries, contact `benphillipsdev@gmail.com`.
+
 ---
 
-*Brick Instruction Works is an independent open-source project and is not affiliated with, sponsored, authorized, or endorsed by the LEGO Group of companies. LEGO® is a trademark of the LEGO Group.*
+*Brick Instruction Works is an independent project and is not affiliated with, sponsored, authorized, or endorsed by the LEGO Group of companies. LEGO® is a trademark of the LEGO Group.*

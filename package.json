@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "license": "SEE LICENSE IN LICENSE",
   "description": "Opinionated, fully customizable LEGO instruction manual creator for BrickLink Studio (.io) and LDraw (.ldr/.mpd) models",
   "scripts": {
     "dev": "vite",
