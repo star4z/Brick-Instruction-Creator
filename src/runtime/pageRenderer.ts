@@ -28,7 +28,7 @@ import { migratePageInsertsToSteps, resolveModeForPage } from '../engine/stepToo
 import { formatShortcutTooltip, getEffectiveShortcut } from '../engine/keyboardShortcuts';
 import { clampRenderDimensions, computeCoverHeroRenderSize, computeMinifigDiagramRenderSize, computeStepSlotRenderSize } from '../engine/stepRenderResolution';
 import { buildLiveStepRenderCacheKey, buildStaticPageSnapCacheKey, computePrewarmPageIndices } from '../engine/pageRenderCache';
-import { applyThemeBackgroundToElement, applyThemeFontsToElement, resolveThemeById, getStepDividerLineColor, isDarkHexColor, sanitizeStepBorderStyle, themeCanvasFont, toHexColor } from '../themes/customThemes';
+import { applyThemeBackgroundToElement, applyThemeFontsToElement, resolveThemeById, getStepDividerLineColor, isDarkHexColor, sanitizePliScale, sanitizeStepBorderStyle, themeCanvasFont, toHexColor } from '../themes/customThemes';
 import { PROJECT_FILE_EXT, isProjectFileName } from '../storage/fileFormats';
 import { BACK_COVER_CREDIT, COVER_MADE_WITH_LABEL, COVER_QR_HINT_TEXT, PROGRAM_NAME, PROGRAM_URL, computeCoverLayout, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
 import { buildQrSvg } from '../cover/qrCode';
@@ -564,9 +564,10 @@ function collectPrewarmTasksForPage(targetPage: any, dims: any, typo: any, dpr: 
         ? Math.max(4, Math.round(st.slotPad * 0.72))
         : st.slotPad;
       const poseLegendPx = (mfPrep && mfPrep.indicators && mfPrep.indicators.length > 0) ? Math.round(typo.pt(22)) : 0;
+      const manualPliScale = sanitizePliScale(state.pliScale);
       const estHeaderPx = (useOverlayPli || step.isHingePoseStep)
         ? 0
-        : Math.round(((slotRect.isCompact || estSlotH < typo.pt(250) || estSlotW < typo.pt(230)) ? st.pliThumbTight : st.pliThumb) + typo.pt(18));
+        : Math.round((((slotRect.isCompact || estSlotH < typo.pt(250) || estSlotW < typo.pt(230)) ? st.pliThumbTight : st.pliThumb) + typo.pt(18)) * manualPliScale);
       const estVisualW = Math.max(60, estSlotW - slotPadPx * 2);
       const estVisualH = Math.max(60, estSlotH - slotPadPx * 2 - estHeaderPx - poseLegendPx);
       const stepRenderDims = computeStepSlotRenderSize({
@@ -1805,9 +1806,10 @@ function renderAll(renderOpts: any = {}) {
             ? Math.max(4, Math.round(st.slotPad * 0.72))
             : st.slotPad);
       const poseLegendPx = (mfPrep && mfPrep.indicators && mfPrep.indicators.length > 0) ? Math.round(typo.pt(22)) : 0;
+      const manualPliScale = sanitizePliScale(state.pliScale);
       const estHeaderPx = (isOfficialMfStyle || useOverlayPli || step.isHingePoseStep)
         ? 0
-        : Math.round(((slotRect.isCompact || estSlotH < typo.pt(250) || estSlotW < typo.pt(230)) ? st.pliThumbTight : st.pliThumb) + typo.pt(18));
+        : Math.round((((slotRect.isCompact || estSlotH < typo.pt(250) || estSlotW < typo.pt(230)) ? st.pliThumbTight : st.pliThumb) + typo.pt(18)) * manualPliScale);
       const estVisualW = Math.max(60, estSlotW - slotPadPx * 2);
       const estVisualH = Math.max(60, estSlotH - slotPadPx * 2 - estHeaderPx - poseLegendPx);
       let snap: any = null;
@@ -2018,7 +2020,8 @@ function renderAll(renderOpts: any = {}) {
             const isSelStep = state.selectedStepId === step.id;
             const showLive3D = isLiveStepCamera && isSelStep;
             const isOfficialMfStyle = isMfExploded || isMfSeq;
-            const pliScale = ov.pliScale || (isTightSlot ? 0.9 : 1.0);
+            const manualPliScale = sanitizePliScale(state.pliScale);
+            const pliScale = isTightSlot ? Number((manualPliScale * 0.9).toFixed(3)) : manualPliScale;
             const pliPos = ov.pliPos || { x: 0, y: 0 };
             const calloutPos = ov.calloutPos || { x: 0, y: 0 };
             const calloutSel = isArrangeMode && state.selectedArrangeEl?.stepId === step.id && state.selectedArrangeEl?.kind === 'callout';
@@ -2030,7 +2033,7 @@ function renderAll(renderOpts: any = {}) {
               : (isStepHighlighted ? `1.5px dashed ${theme.accent}` : '1px solid transparent');
             const slotBgStyle = showSlotFrame ? 'rgba(255,255,255,0.05)' : 'transparent';
 
-            const calloutPliScale = ov.pliScale || 1.0;
+            const calloutPliScale = manualPliScale;
             const calloutPliStyle = `gap:${Math.round(typo.pt(isTightSlot ? 4.5 : 6))}px;padding:${Math.round(typo.pt(3.5))}px ${Math.round(typo.pt(isTightSlot ? 5.5 : 7))}px;border-radius:${Math.round(typo.pt(8))}px;background:${theme.calloutBg};border:${pliSel ? `2px solid ${theme.accent}` : `1.5px solid ${theme.calloutBorder}`};transform:translate(${pliPos.x}px,${pliPos.y}px) scale(${calloutPliScale});transform-origin:top left;`;
             const renderCalloutPli = (imgSrc: any, imgW: any, imgH: any, topText: any, topWeightCls: any, nameText: any, wordlessBadgeHtml = '') => wordless
               ? `<div data-drag="pli" data-step="${step.id}" title="${escHtml(`${topText} — ${nameText}`)}" class="draggable-el flex items-center shadow-xs w-fit max-w-full min-w-0 overflow-hidden ${isArrangeMode ? 'cursor-move' : ''}" style="${calloutPliStyle}">

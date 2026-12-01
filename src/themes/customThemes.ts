@@ -172,6 +172,19 @@ export function sanitizeStepNumWeight(raw: unknown, fallback: StepNumWeight = 80
   return fallback;
 }
 
+export const MIN_PLI_SCALE = 0.6;
+export const MAX_PLI_SCALE = 1.6;
+export const PLI_SCALE_STEP = 0.1;
+export const DEFAULT_PLI_SCALE = 1.0;
+
+export function sanitizePliScale(raw: unknown, fallback = DEFAULT_PLI_SCALE): number {
+  const n = typeof raw === 'number' ? raw : Number(raw);
+  if (Number.isFinite(n) && n > 0) {
+    return Number(Math.max(MIN_PLI_SCALE, Math.min(MAX_PLI_SCALE, n)).toFixed(2));
+  }
+  return Number(Math.max(MIN_PLI_SCALE, Math.min(MAX_PLI_SCALE, fallback)).toFixed(2));
+}
+
 /**
  * Step rendering and display options that belong to a theme (formerly loose
  * Style popover toggles). Field names intentionally match the studio runtime
@@ -197,6 +210,7 @@ export interface ThemeStyleOptions {
   showRotCues: boolean;
   showSizeGuides: boolean;
   proportionalPli: boolean;
+  pliScale: number;
   showAttachmentStarburst: boolean;
   showMinifig1to1: boolean;
   stepBorderStyle: StepBorderStyle;
@@ -228,6 +242,7 @@ export const THEME_STYLE_OPTION_KEYS: Array<keyof ThemeStyleOptions> = [
   'showRotCues',
   'showSizeGuides',
   'proportionalPli',
+  'pliScale',
   'showAttachmentStarburst',
   'showMinifig1to1',
   'stepBorderStyle',
@@ -259,6 +274,7 @@ export const DEFAULT_THEME_STYLE_OPTIONS: ThemeStyleOptions = {
   showRotCues: true,
   showSizeGuides: true,
   proportionalPli: true,
+  pliScale: DEFAULT_PLI_SCALE,
   showAttachmentStarburst: false,
   showMinifig1to1: false,
   stepBorderStyle: 'lines',
@@ -342,6 +358,7 @@ export function normalizeThemeStyleOptions(
     showRotCues: bool('showRotCues'),
     showSizeGuides: bool('showSizeGuides'),
     proportionalPli: bool('proportionalPli'),
+    pliScale: sanitizePliScale(r.pliScale, sanitizePliScale(fb.pliScale, DEFAULT_PLI_SCALE)),
     showAttachmentStarburst: bool('showAttachmentStarburst'),
     showMinifig1to1: bool('showMinifig1to1'),
     stepBorderStyle,
@@ -363,6 +380,7 @@ export function getThemeStyleOptions(theme: Partial<ManualTheme> | null | undefi
 export function themeStyleOptionsEqual(a: ThemeStyleOptions, b: ThemeStyleOptions): boolean {
   return THEME_STYLE_OPTION_KEYS.every((k) => {
     if (k === 'fadeOpacity') return Math.abs(a.fadeOpacity - b.fadeOpacity) < 0.001;
+    if (k === 'pliScale') return Math.abs(a.pliScale - b.pliScale) < 0.001;
     if (k === 'bomConfig') return bomConfigsEqual(a.bomConfig, b.bomConfig);
     return a[k] === b[k];
   });
@@ -413,6 +431,7 @@ export interface ManualTheme {
   showRotCues?: boolean;
   showSizeGuides?: boolean;
   proportionalPli?: boolean;
+  pliScale?: number;
   showAttachmentStarburst?: boolean;
   showMinifig1to1?: boolean;
   stepBorderStyle?: StepBorderStyle;

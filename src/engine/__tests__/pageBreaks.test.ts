@@ -54,18 +54,18 @@ describe('Per-Step Page Breaks', () => {
   it('toggles page breaks immutably on individual steps without affecting sibling overrides', () => {
     const initial: Record<string, RuntimeOverrideLike> = {
       s1: { az: 45, el: 30 },
-      s2: { pliScale: 1.2 },
+      s2: { modelScale: 1.2 },
     };
 
     const enabled = toggleStepPageBreakOverride(initial, 's2');
     expect(enabled.pinned).toBe(true);
-    expect(enabled.overrides.s2).toEqual({ pliScale: 1.2, pin: true });
+    expect(enabled.overrides.s2).toEqual({ modelScale: 1.2, pin: true });
     expect(enabled.overrides.s1).toEqual({ az: 45, el: 30 });
-    expect(initial.s2).toEqual({ pliScale: 1.2 });
+    expect(initial.s2).toEqual({ modelScale: 1.2 });
 
     const disabled = toggleStepPageBreakOverride(enabled.overrides, 's2');
     expect(disabled.pinned).toBe(false);
-    expect(disabled.overrides.s2).toEqual({ pliScale: 1.2 });
+    expect(disabled.overrides.s2).toEqual({ modelScale: 1.2 });
     expect('pin' in disabled.overrides.s2).toBe(false);
   });
 
@@ -119,14 +119,14 @@ describe('Per-Step Page Breaks', () => {
     const overrides: Record<string, RuntimeOverrideLike> = {
       s1: { pin: true, az: 35 },
       s2: { pin: true },
-      s3: { pliScale: 1.1 },
+      s3: { modelScale: 1.1 },
     };
 
     const cleared = clearAllStepPageBreaks(overrides);
     expect(cleared.clearedCount).toBe(2);
     expect(cleared.overrides.s1).toEqual({ az: 35 });
     expect(cleared.overrides.s2).toEqual({});
-    expect(cleared.overrides.s3).toEqual({ pliScale: 1.1 });
+    expect(cleared.overrides.s3).toEqual({ modelScale: 1.1 });
     expect(overrides.s1.pin).toBe(true);
   });
 

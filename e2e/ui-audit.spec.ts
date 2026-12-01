@@ -477,12 +477,14 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       hasModel: true,
     });
 
-    // Open ⋯ overflow menu -> verify Parts Box Size, Page Break, Insert Divider, Notes, Apply Camera (no camera angle buttons)
+    // Open ⋯ overflow menu -> verify Page Break, Insert Divider, Notes, Apply Camera (no camera angle buttons or per-step Parts Box Size)
     await page.locator('#btnContextMenu').click();
     await expect(page.locator('#contextOverflowMenu')).toBeVisible();
     await expect(page.locator('#contextOverflowMenu #menuCamTop')).toHaveCount(0);
     await expect(page.locator('#contextOverflowMenu #menuCamBot')).toHaveCount(0);
     await expect(page.locator('#contextOverflowMenu .menu-rotate-btn')).toHaveCount(0);
+    await expect(page.locator('#contextOverflowMenu #menuPliDown')).toHaveCount(0);
+    await expect(page.locator('#contextOverflowMenu #menuPliUp')).toHaveCount(0);
     await auditSurface(page, `${testInfo.project.name}: Step Overflow Menu`, {
       activeContainerSelector: '#contextOverflowMenu',
     });
@@ -788,6 +790,13 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#toggleProportionalPli')).not.toBeChecked();
     await page.locator('#toggleProportionalPli').click();
     await expect(page.locator('#toggleProportionalPli')).toBeChecked();
+
+    // Verify manual-wide Parts Box Size stepper defaults to 100% and adjusts across all steps
+    await expect(page.locator('#pliScaleValue')).toHaveText('100%');
+    await page.locator('#pliScaleUp').click();
+    await expect(page.locator('#pliScaleValue')).toHaveText('110%');
+    await page.locator('#pliScaleDown').click();
+    await expect(page.locator('#pliScaleValue')).toHaveText('100%');
 
     // Verify Attachment Starburst toggle is off by default and interactive
     await expect(page.locator('#toggleAttachmentStarburst')).toBeVisible();

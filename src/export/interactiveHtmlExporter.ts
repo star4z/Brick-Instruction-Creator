@@ -260,6 +260,8 @@ export interface InteractiveHtmlPayload {
   unlit?: boolean;
   /** When true (default), renders inline PLI thumbnails proportionally to real physical part dimensions. */
   proportionalPli?: boolean;
+  /** Manual-wide Parts Box scale multiplier (default 1.0, range 0.6..1.6). */
+  pliScale?: number;
   /** When true, omits the static no-JS Quick Look HTML cards (used for live in-app preview). */
   skipStaticFallback?: boolean;
   prototypes: InteractivePartPrototype[];
@@ -376,11 +378,15 @@ function buildStaticFallbackHtml(payload: InteractiveHtmlPayload, safeEditorUrl:
   for (const pg of payload.pages) {
     if (pg.kind === 'steps' && pg.steps && pg.steps.length > 0) {
       for (const st of pg.steps) {
+        const sfPliScale = typeof payload.pliScale === 'number' && Number.isFinite(payload.pliScale) && payload.pliScale > 0
+          ? Math.max(0.6, Math.min(1.6, payload.pliScale))
+          : 1.0;
+        const sfBaseThumbPx = Math.max(16, Math.round(32 * sfPliScale));
         const sfPropActive = payload.proportionalPli !== false && st.pli && st.pli.some((p) => !p.isSubmodel && p.projW && p.projH);
         const sfLayout = sfPropActive && st.pli
           ? computeProportionalPliLayout(
               st.pli.map((p) => ({ projW: p.projW || 48, projH: p.projH || 48 })),
-              { baseThumbPx: 32, proportional: true },
+              { baseThumbPx: sfBaseThumbPx, proportional: true },
             )
           : null;
         const pliHtml =
@@ -389,7 +395,9 @@ function buildStaticFallbackHtml(payload: InteractiveHtmlPayload, safeEditorUrl:
                 .map(
                   (p, idx) => {
                     const dim = !p.isSubmodel && sfLayout ? sfLayout.items[idx] : null;
-                    const imgStyle = dim ? ` style="width:${dim.width}px;height:${dim.height}px"` : '';
+                    const imgStyle = dim
+                      ? ` style="width:${dim.width}px;height:${dim.height}px"`
+                      : (sfPliScale !== 1.0 ? ` style="width:${sfBaseThumbPx}px;height:${sfBaseThumbPx}px"` : '');
                     return `<div class="sf-pli-item">${
                       sanitizeExportImageUrl(p.thumb) ? `<img loading="lazy" src="${sanitizeExportImageUrl(p.thumb)}"${imgStyle} alt="${escapeHtmlText(p.name)}" />` : ''
                     }<div><strong>${p.qty}×</strong>${wordless ? '' : `<span>${escapeHtmlText(p.partId.toUpperCase())}</span>`}</div></div>`;
@@ -2246,8 +2254,11 @@ ${staticFallbackHtml}
         : '';
       const pliHtml = showPli && step.pli && step.pli.length > 0
         ? (() => {
+            const pliScale = typeof DATA.pliScale === 'number' && Number.isFinite(DATA.pliScale) && DATA.pliScale > 0
+              ? Math.max(0.6, Math.min(1.6, DATA.pliScale))
+              : 1.0;
             const useProp = DATA.proportionalPli !== false && step.pli.some(p => !p.isSubmodel && p.projW && p.projH);
-            const basePx = 30;
+            const basePx = Math.max(16, Math.round(30 * pliScale));
             const maxWCap = Math.round(basePx * 2.85);
             const maxHCap = Math.round(basePx * 1.95);
             const minLong = Math.max(12, Math.round(basePx * 0.42));
@@ -2273,6 +2284,8 @@ ${staticFallbackHtml}
                 const longest = Math.max(w, h);
                 if (longest < minLong && longest > 0) { const b = minLong / longest; w *= b; h *= b; }
                 imgStyle = ' style="width:' + Math.max(8, Math.round(w)) + 'px;height:' + Math.max(8, Math.round(h)) + 'px"';
+              } else if (pliScale !== 1.0) {
+                imgStyle = ' style="width:' + basePx + 'px;height:' + basePx + 'px"';
               }
               return '<div class="pli-item' + (p.isSubmodel ? ' is-submodel' : '') + '">' +
                 (p.thumb ? '<img src="' + p.thumb + '"' + imgStyle + ' alt="' + esc(p.name) + '" />' : '') +

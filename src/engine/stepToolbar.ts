@@ -487,7 +487,6 @@ export interface StepOverrideLike {
   camPanX?: number;
   camPanY?: number;
   pliPos?: { x: number; y: number };
-  pliScale?: number;
   calloutPos?: { x: number; y: number };
   calloutAsPages?: boolean;
   calloutDir?: string;
@@ -567,8 +566,7 @@ export function resolveStepToolbarCapabilities(
   const calloutPos = ov.calloutPos;
   const hasMovedPli = Boolean(pliPos && (pliPos.x !== 0 || pliPos.y !== 0));
   const hasMovedCallout = Boolean(calloutPos && (calloutPos.x !== 0 || calloutPos.y !== 0));
-  const hasScaledPli = typeof ov.pliScale === 'number' && Math.abs(ov.pliScale - 1) > 0.001;
-  const hasCustomArrangeLayout = hasMovedPli || hasMovedCallout || hasScaledPli;
+  const hasCustomArrangeLayout = hasMovedPli || hasMovedCallout;
 
   const followingCount = input.followingStepCount ?? 0;
   const totalSteps = input.totalStepCount ?? (followingCount > 0 ? followingCount + 1 : 1);
@@ -619,7 +617,6 @@ export function clearStepCameraOverride<T extends StepOverrideLike>(
 export function clearStepArrangeOverride<T extends StepOverrideLike>(override?: T | null): Partial<T> {
   const next = { ...(override || {}) } as Partial<T>;
   next.pliPos = { x: 0, y: 0 };
-  next.pliScale = 1;
   next.calloutPos = { x: 0, y: 0 };
   return next;
 }

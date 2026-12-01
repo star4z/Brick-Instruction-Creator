@@ -59,7 +59,7 @@ Use **Collapse All / Expand All** in the header to scan sections quickly:
 - **Page Background** — Choose **Solid** or **Gradient** (`Vertical`, `Diagonal`, `Horizontal`), enable a **Blueprint Grid Overlay**, or upload a background image.
 - **Text, Boxes & Accents** — Customize text colors, step numbers, PLI box fills and borders, callout highlights, and accent colors.
 - **Typography** — Pick separate **Heading** and **Body** fonts from 18 bundled self-hosted fonts across four categories, or upload `.ttf` / `.otf` / `.woff2` / `.woff` fonts.
-- **Rendering Style** — Configure lighting (`Flat`, `Standard`, `Studio`), **Outline All Parts**, **Outline New Parts**, **Fade Earlier Parts** (`Off`, `Subtle`, `Muted`, `Faint`), **Placement Arrow Style** (`Flat 2D`, `3D`, `Off`), **Step Number Weight**, **Proportional Parts List**, **Attachment Starburst**, **Step Dividers** (`Lines`, `Boxes`, `None`), and **Build Progress Bar** (`Page`, `2-Page Spread`, `None`).
+- **Rendering Style & Step Display** — Configure lighting (`Flat`, `Standard`, `Studio`), **Outline All Parts**, **Outline New Parts**, **Fade Earlier Parts** (`Off`, `Subtle`, `Muted`, `Faint`), **Placement Arrow Style** (`Flat 2D`, `3D`, `Off`), **Step Number Weight**, **Proportional Parts List**, **Parts Box Size** (`60%`–`160%` across all steps), **Attachment Starburst**, **Step Dividers** (`Off`, `Lines`, `Boxes`), and **Build Progress Bar** (`Off`, `Single Page`, `Two Page`).
 
 ---
 

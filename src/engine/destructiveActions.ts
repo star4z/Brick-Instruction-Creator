@@ -76,13 +76,12 @@ export interface StepOverrideSummary {
   hasFraming: boolean;
   hasCameraAny: boolean;
   partOffsetCount: number;
-  hasPliScale: boolean;
   hasPageBreak: boolean;
   hasCalloutOverride: boolean;
   insertCount: number;
   hasSubassembly: boolean;
   labels: string[];
-  /** Labels for edits made outside the Parts tab (camera, Parts Box, page break, callout, notes). */
+  /** Labels for edits made outside the Parts tab (camera, page break, callout, notes). */
   nonPartLabels: string[];
   hasAny: boolean;
 }
@@ -90,7 +89,6 @@ export interface StepOverrideSummary {
 export interface ManualEditsSummary {
   cameraOverrideSteps: number;
   partOffsetCount: number;
-  pliScaleSteps: number;
   pageBreakSteps: number;
   calloutOverrideSteps: number;
   stepInsertCount: number;
@@ -201,14 +199,12 @@ export function summarizeStepOverrides(
     }
   }
 
-  const hasPliScale = typeof ov.pliScale === 'number' && Math.abs(ov.pliScale - 1) > 0.001;
   const hasPageBreak = Boolean(ov.pin);
   const hasCalloutOverride = Boolean(ov.calloutAsPages) || ov.calloutDir === 'vertical';
   const safeInserts = Math.max(0, Math.round(Number(insertCount) || 0));
 
   const nonPartLabels: string[] = [];
   if (hasCameraAny) nonPartLabels.push('custom camera');
-  if (hasPliScale) nonPartLabels.push('Parts Box size');
   if (hasPageBreak) nonPartLabels.push('page break');
   if (hasCalloutOverride) nonPartLabels.push('callout layout');
   if (safeInserts > 0) nonPartLabels.push(plural(safeInserts, 'note'));
@@ -217,7 +213,6 @@ export function summarizeStepOverrides(
   const labels: string[] = [];
   if (hasCameraAny) labels.push('custom camera');
   if (partOffsetCount > 0) labels.push(plural(partOffsetCount, 'part nudge'));
-  if (hasPliScale) labels.push('Parts Box size');
   if (hasPageBreak) labels.push('page break');
   if (hasCalloutOverride) labels.push('callout layout');
   if (safeInserts > 0) labels.push(plural(safeInserts, 'note'));
@@ -229,7 +224,6 @@ export function summarizeStepOverrides(
     hasFraming,
     hasCameraAny,
     partOffsetCount,
-    hasPliScale,
     hasPageBreak,
     hasCalloutOverride,
     insertCount: safeInserts,
@@ -258,7 +252,6 @@ export function summarizeManualEdits(input: {
 
   let cameraOverrideSteps = 0;
   let partOffsetCount = 0;
-  let pliScaleSteps = 0;
   let pageBreakSteps = 0;
   let calloutOverrideSteps = 0;
   let stepInsertCount = 0;
@@ -286,7 +279,6 @@ export function summarizeManualEdits(input: {
       );
       if (summary.hasCameraAny) cameraOverrideSteps += 1;
       partOffsetCount += summary.partOffsetCount;
-      if (summary.hasPliScale) pliScaleSteps += 1;
       if (summary.hasPageBreak) pageBreakSteps += 1;
       if (summary.hasCalloutOverride) calloutOverrideSteps += 1;
     }
@@ -351,7 +343,6 @@ export function summarizeManualEdits(input: {
   if (manualSplitSteps > 0) stepItems.push(plural(manualSplitSteps, 'split step'));
   if (cameraOverrideSteps > 0) stepItems.push(plural(cameraOverrideSteps, 'camera override'));
   if (partOffsetCount > 0) stepItems.push(plural(partOffsetCount, 'part nudge'));
-  if (pliScaleSteps > 0) stepItems.push(plural(pliScaleSteps, 'Parts Box size'));
   if (pageBreakSteps > 0) stepItems.push(plural(pageBreakSteps, 'page break'));
   if (calloutOverrideSteps > 0) stepItems.push(plural(calloutOverrideSteps, 'callout layout'));
   if (stepInsertCount > 0) stepItems.push(plural(stepInsertCount, 'step note'));
@@ -364,7 +355,6 @@ export function summarizeManualEdits(input: {
   return {
     cameraOverrideSteps,
     partOffsetCount,
-    pliScaleSteps,
     pageBreakSteps,
     calloutOverrideSteps,
     stepInsertCount,

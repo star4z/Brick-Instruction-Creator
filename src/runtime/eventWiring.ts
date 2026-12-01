@@ -54,7 +54,7 @@ import {
   getIosHtmlExportWarningDialog,
   isIosDevice,
 } from '../export/interactiveHtmlExporter';
-import { BUILT_IN_THEME_IDS, THEME_FONT_CATEGORIES, applyThemeBackgroundToElement, applyThemeFontsToElement, collectReferencedCustomFonts, getAllThemeFontOptions, getAllThemes, getCustomUploadedFonts, getThemeFontOption, getThemeFontStack, getThemeStyleOptions, hydrateCustomUploadedFonts, mergeImportedThemes, normalizeCustomTheme, orderThemesByRecent, parseImportedThemeFileWithFonts, parseUploadedFontFile, resolveThemeById, sanitizeThemeFontId, saveThemeRecentsToStorage, serializeThemeExport, getStepDividerLineColor, isDarkHexColor, sanitizeLineWeight, sanitizePlacementArrowStyle, sanitizeProgressBarSpan, sanitizeStepBorderStyle, sanitizeStepLightingMode, toHexColor, touchThemeRecent, unregisterCustomUploadedFont } from '../themes/customThemes';
+import { BUILT_IN_THEME_IDS, MAX_PLI_SCALE, MIN_PLI_SCALE, PLI_SCALE_STEP, THEME_FONT_CATEGORIES, applyThemeBackgroundToElement, applyThemeFontsToElement, collectReferencedCustomFonts, getAllThemeFontOptions, getAllThemes, getCustomUploadedFonts, getThemeFontOption, getThemeFontStack, getThemeStyleOptions, hydrateCustomUploadedFonts, mergeImportedThemes, normalizeCustomTheme, orderThemesByRecent, parseImportedThemeFileWithFonts, parseUploadedFontFile, resolveThemeById, sanitizePliScale, sanitizeThemeFontId, saveThemeRecentsToStorage, serializeThemeExport, getStepDividerLineColor, isDarkHexColor, sanitizeLineWeight, sanitizePlacementArrowStyle, sanitizeProgressBarSpan, sanitizeStepBorderStyle, sanitizeStepLightingMode, toHexColor, touchThemeRecent, unregisterCustomUploadedFont } from '../themes/customThemes';
 import { createInitialThemeEditorSession, getStylePanelPresentation, type ThemeEditorOrigin } from '../themes/themeEditorState';
 import { PROJECT_FILE_EXT, THEME_FILE_EXT, assertProjectFileName, buildProjectFileName, buildThemeFileName, isProjectFileName, parseStudioProjectJson } from '../storage/fileFormats';
 import { BACK_COVER_CREDIT, PROGRAM_URL, clampCoverElevation, createDefaultBackMeta, createDefaultCompleteMeta, createDefaultCoverMeta, createDefaultDesignerNoteMeta, isHeroCameraCustomized, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
@@ -1154,12 +1154,14 @@ function renderThemeEditorPreview(t: any) {
         ? `border-right:1px solid ${dividerColor};`
         : '';
 
+  const previewPliScale = Math.max(0.75, Math.min(1.25, sanitizePliScale(opts.pliScale)));
+
   preview.innerHTML = `
     <div class="flex items-stretch justify-between gap-2 min-h-0 flex-1">
       <div class="flex-1 min-w-0 pr-2 flex flex-col justify-between" style="${stepBorderCss}">
         <div class="flex items-center justify-between gap-1.5">
           <span class="text-lg leading-none" style="font-family:${escHtml(headingStack)};font-weight:${opts.stepNumWeight};color:${escHtml(t.text)}">12</span>
-          <span class="px-1.5 py-0.5 rounded-[4px] text-[9px] font-bold leading-none inline-flex items-center gap-1" style="background:${escHtml(t.pliBg)};border:1px solid ${escHtml(t.pliBorder)};color:${escHtml(t.text)};font-family:${escHtml(headingStack)}">
+          <span class="px-1.5 py-0.5 rounded-[4px] text-[9px] font-bold leading-none inline-flex items-center gap-1" style="background:${escHtml(t.pliBg)};border:1px solid ${escHtml(t.pliBorder)};color:${escHtml(t.text)};font-family:${escHtml(headingStack)};transform:scale(${previewPliScale});transform-origin:right center">
             <span class="w-2.5 h-1.5 rounded-[1px] bg-[#c91a09] inline-block"></span>
             <span>2×</span>
           </span>
@@ -1173,6 +1175,16 @@ function renderThemeEditorPreview(t: any) {
     </div>
     ${opts.showProgressBar ? `<div class="mt-1.5 h-1 rounded-full overflow-hidden" style="background:rgba(100,116,139,0.28)"><div class="h-full w-3/5 rounded-full" style="background:${escHtml(t.accent)}"></div></div>` : ''}
   `;
+}
+
+function syncPliScaleUI(rawScale: any) {
+  const scale = sanitizePliScale(rawScale);
+  const valEl: any = document.getElementById('pliScaleValue');
+  if (valEl) valEl.textContent = `${Math.round(scale * 100)}%`;
+  const downBtn: any = document.getElementById('pliScaleDown');
+  if (downBtn) downBtn.disabled = scale <= MIN_PLI_SCALE + 0.001;
+  const upBtn: any = document.getElementById('pliScaleUp');
+  if (upBtn) upBtn.disabled = scale >= MAX_PLI_SCALE - 0.001;
 }
 
 function syncStylePanel() {
@@ -1239,6 +1251,7 @@ function syncStylePanel() {
   setChk('toggleRotCues', opts.showRotCues);
   setChk('toggleSizeGuides', opts.showSizeGuides);
   setChk('toggleProportionalPli', opts.proportionalPli);
+  syncPliScaleUI(opts.pliScale);
   setChk('toggleAttachmentStarburst', opts.showAttachmentStarburst);
   setChk('toggleMinifig1to1', opts.showMinifig1to1);
   syncStepBorderStyleUI(opts.stepBorderStyle);
@@ -3534,6 +3547,17 @@ if (propPliToggleEl) {
     patchEditedTheme({ proportionalPli: e.target.checked });
   };
 }
+const stepPliScale = (delta: number) => {
+  const cur = sanitizePliScale(getThemeStyleOptions(getEditedTheme()).pliScale);
+  const next = sanitizePliScale(Number((cur + delta).toFixed(2)));
+  if (Math.abs(next - cur) < 0.001) return;
+  overviewThumbCache.bumpEpoch();
+  patchEditedTheme({ pliScale: next });
+};
+const pliScaleDownEl: any = document.getElementById('pliScaleDown');
+if (pliScaleDownEl) pliScaleDownEl.onclick = () => stepPliScale(-PLI_SCALE_STEP);
+const pliScaleUpEl: any = document.getElementById('pliScaleUp');
+if (pliScaleUpEl) pliScaleUpEl.onclick = () => stepPliScale(PLI_SCALE_STEP);
 const attachStarburstToggleEl: any = document.getElementById('toggleAttachmentStarburst');
 if (attachStarburstToggleEl) {
   attachStarburstToggleEl.onchange = (e: any) => {
@@ -4529,6 +4553,7 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
       fadeOpacity: state.fadeOpacity,
       unlit: state.stepLighting === 'none',
       proportionalPli: state.proportionalPli !== false,
+      pliScale: sanitizePliScale(state.pliScale),
       skipStaticFallback: isPreview,
       prototypes,
       textures,
@@ -4906,6 +4931,7 @@ async function handleIncomingProjectFile(f: any) {
     if (typeof data.showRotCues === 'boolean') state.showRotCues = data.showRotCues;
     if (typeof data.showSizeGuides === 'boolean') state.showSizeGuides = data.showSizeGuides;
     if (typeof data.proportionalPli === 'boolean') state.proportionalPli = data.proportionalPli;
+    if (typeof data.pliScale === 'number' && Number.isFinite(data.pliScale)) state.pliScale = sanitizePliScale(data.pliScale);
     if (typeof data.showAttachmentStarburst === 'boolean') state.showAttachmentStarburst = data.showAttachmentStarburst;
     if (Array.isArray(data.customFonts) && data.customFonts.length > 0) {
       showOperationLoadingOverlay('project_fonts', { label: projLabel });

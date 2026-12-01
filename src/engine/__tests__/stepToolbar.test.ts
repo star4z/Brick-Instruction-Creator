@@ -197,7 +197,7 @@ describe('Step Toolbar & Scope-Based Editor Capabilities', () => {
       isMinifigBuild: false,
       minifigStyle: 'exploded',
       hasSubassembly: false,
-      override: { az: 145, el: 25, pliScale: 1.2 },
+      override: { az: 145, el: 25, pliPos: { x: 12, y: 4 } },
       stepInsertCount: 0,
       totalStepCount: 2,
       followingStepCount: 1,
@@ -249,13 +249,12 @@ describe('Step Toolbar & Scope-Based Editor Capabilities', () => {
     });
   });
 
-  it('resets only arrange box offsets and PLI scale without disturbing camera or page breaks', () => {
+  it('resets only arrange box offsets without disturbing camera or page breaks', () => {
     const next = clearStepArrangeOverride({
       az: 120,
       el: 35,
       modelScale: 1.25,
       pliPos: { x: 40, y: 12 },
-      pliScale: 1.3,
       calloutPos: { x: -10, y: 8 },
       pin: true,
     });
@@ -264,7 +263,6 @@ describe('Step Toolbar & Scope-Based Editor Capabilities', () => {
       el: 35,
       modelScale: 1.25,
       pliPos: { x: 0, y: 0 },
-      pliScale: 1,
       calloutPos: { x: 0, y: 0 },
       pin: true,
     });

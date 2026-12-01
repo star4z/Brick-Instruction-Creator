@@ -209,14 +209,6 @@ if (confirmActionSecondaryBtnEl) confirmActionSecondaryBtnEl.onclick = () => clo
 const confirmActionConfirmBtnEl: any = document.getElementById('confirmActionConfirm');
 if (confirmActionConfirmBtnEl) confirmActionConfirmBtnEl.onclick = () => closeConfirmActionDialog(true);
 
-function renderZoomStepperHtml({ downId, upId, pct, downLabel, upLabel }: any) {
-  return `<div class="inline-flex items-center gap-0.5 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] p-0.5">
-    <button type="button" id="${downId}" aria-label="${escHtml(downLabel)}" title="${escHtml(downLabel)}" class="w-6 h-6 rounded bg-[var(--card)] hover:bg-[var(--surface-hover)] font-bold flex items-center justify-center cursor-pointer">−</button>
-    <span class="font-mono text-[11px] font-bold tabular-nums min-w-[40px] text-center">${pct}%</span>
-    <button type="button" id="${upId}" aria-label="${escHtml(upLabel)}" title="${escHtml(upLabel)}" class="w-6 h-6 rounded bg-[var(--card)] hover:bg-[var(--surface-hover)] font-bold flex items-center justify-center cursor-pointer">+</button>
-  </div>`;
-}
-
 function insertDividerAfterCurrentPage(page: any) {
   if (!state.model || !canInsertDividerAfterPage(page, state.dividerAfter)) return false;
   pushUndo();
@@ -699,11 +691,10 @@ function renderSelectionBar(page: any) {
       };
     } else if (kind === 'partsBox') {
       label = 'Parts Box selected';
-      resetTitle = 'Reset Parts Box size';
+      resetTitle = 'Reset Parts Box position';
       onReset = () => {
         pushUndo();
         const nextOv = { ...ov };
-        delete nextOv.pliScale;
         delete nextOv.pliPos;
         state.overrides[step.id] = nextOv;
         showToast('Reset Parts Box.');
@@ -857,7 +848,6 @@ function renderContextOverflowMenu(page: any) {
       })
     : null;
 
-  const pliScalePct = Math.round((ov.pliScale || 1.0) * 100);
   const activeSlotIdx = slots.findIndex((sl: any) => sl.step.id === step.id);
   const activeSlot = activeSlotIdx >= 0 ? slots[activeSlotIdx] : null;
   const isSeqCont = isStepBreakContinuationSlice(activeSlot);
@@ -893,12 +883,6 @@ function renderContextOverflowMenu(page: any) {
           <span>Edit Note…</span>
         </button>
         <div class="my-1 border-t border-[var(--border)]"></div>` : ''}
-
-      ${caps.hasPartsBox ? `
-        <div class="px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-2 ${state.selectionKind === 'partsBox' ? 'bg-[var(--primary-soft)]' : ''}">
-          <span class="font-semibold">Parts Box Size</span>
-          ${renderZoomStepperHtml({ downId: 'menuPliDown', upId: 'menuPliUp', pct: pliScalePct, downLabel: 'Decrease Parts Box size', upLabel: 'Increase Parts Box size' })}
-        </div>` : ''}
 
       ${!isSeqCont ? `
         <button type="button" id="menuPageBreakBtn" role="menuitem" aria-pressed="${hasBreak ? 'true' : 'false'}" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
@@ -1140,10 +1124,6 @@ function renderContextOverflowMenu(page: any) {
   if (editSelNoteBtn && selectedNote) {
     editSelNoteBtn.onclick = () => openStepNoteDialog(step, selectedNote.id);
   }
-  const pliDown: any = menuEl.querySelector('#menuPliDown');
-  const pliUp: any = menuEl.querySelector('#menuPliUp');
-  if (pliDown) pliDown.onclick = () => { pushUndo(); state.overrides[step.id] = { ...ov, pliScale: Math.max(0.6, Number(((ov.pliScale || 1) - 0.1).toFixed(2))) }; renderAll(); renderContextOverflowMenu(page); };
-  if (pliUp) pliUp.onclick = () => { pushUndo(); state.overrides[step.id] = { ...ov, pliScale: Math.min(1.6, Number(((ov.pliScale || 1) + 0.1).toFixed(2))) }; renderAll(); renderContextOverflowMenu(page); };
 
   const pbBtn: any = menuEl.querySelector('#menuPageBreakBtn');
   if (pbBtn) pbBtn.onclick = () => { toggleStepPageBreak(step, { ch, followToggledStep: true }); setContextMenuOpen(false); };

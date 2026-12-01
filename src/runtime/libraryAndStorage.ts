@@ -50,7 +50,7 @@ import { getPageSizeWarningStepLinks, normalizeLayoutGroups, normalizePageLayout
 import { applyExtraPagesConfig, canOpenExtraPageSettings, hasAnyExtraPagesFlag, pickExtraPagesConfig } from '../engine/extraPages';
 import { getLibraryRemovePartConfirmDialog } from '../engine/destructiveActions';
 import { clampRenderDimensions } from '../engine/stepRenderResolution';
-import { BUILT_IN_THEME_IDS, collectReferencedCustomFonts, getCustomUploadedFonts, hydrateCustomUploadedFonts, normalizeCustomTheme, resolveThemeById, saveCustomThemesToStorage, sanitizeLineWeight, sanitizeStepLightingMode } from '../themes/customThemes';
+import { BUILT_IN_THEME_IDS, MAX_PLI_SCALE, MIN_PLI_SCALE, collectReferencedCustomFonts, getCustomUploadedFonts, hydrateCustomUploadedFonts, normalizeCustomTheme, resolveThemeById, saveCustomThemesToStorage, sanitizeLineWeight, sanitizePliScale, sanitizeStepLightingMode } from '../themes/customThemes';
 import { PROJECT_FILE_FORMAT, PROJECT_FILE_STUDIO_VERSION } from '../storage/fileFormats';
 import { normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
 import { ONLINE_STARTER_PACKS, buildLibraryColorPalette, buildLibraryIndex, classifyDatEntryKind, computeStarterPackProgress, computeViewportPopoverPlacement, extractFetchablePartIdFromQuery, filterLibraryItems, getAllStarterPackPartIds, getModelFetchCopy, isOnlineOnlyItem, sortLDrawColorIdsPerceptually } from '../engine/bricksLibrary';
@@ -3379,7 +3379,7 @@ function scheduleSaveSessionPrefs() {
       highlightLineWeight: state.highlightLineWeight,
       fadePrev: state.fadePrev, fadeOpacity: state.fadeOpacity, skipColorCamoOffsetsWhenFaded: state.skipColorCamoOffsetsWhenFaded, stepLighting: state.stepLighting, highQualityStepRender: state.highQualityStepRender,
       starkBlackOutlines: state.starkBlackOutlines, outlineLineWeight: state.outlineLineWeight, showRotCues: state.showRotCues,
-      showSizeGuides: state.showSizeGuides, proportionalPli: state.proportionalPli, showAttachmentStarburst: state.showAttachmentStarburst, minifigStyle: state.minifigStyle, minifigPlacement: state.minifigPlacement, showMinifig1to1: state.showMinifig1to1, stepBorderStyle: state.stepBorderStyle, showStepBorders: state.showStepBorders,
+      showSizeGuides: state.showSizeGuides, proportionalPli: state.proportionalPli, pliScale: state.pliScale, showAttachmentStarburst: state.showAttachmentStarburst, minifigStyle: state.minifigStyle, minifigPlacement: state.minifigPlacement, showMinifig1to1: state.showMinifig1to1, stepBorderStyle: state.stepBorderStyle, showStepBorders: state.showStepBorders,
       showPageTitle: state.showPageTitle, wordlessMode: state.wordlessMode, bomShowTextFields: state.bomShowTextFields,
       pageNumberFormat: state.pageNumberFormat,
       pageNumberPosition: normalizePageNumberPosition(state.pageNumberPosition),
@@ -3473,6 +3473,7 @@ function buildBiwProjectPayload({ includeSessionMeta = false }: any = {}) {
     showRotCues: state.showRotCues,
     showSizeGuides: state.showSizeGuides,
     proportionalPli: state.proportionalPli,
+    pliScale: state.pliScale,
     showAttachmentStarburst: state.showAttachmentStarburst,
     pageNumberFormat: state.pageNumberFormat,
     pageNumberPosition: normalizePageNumberPosition(state.pageNumberPosition),
@@ -4054,6 +4055,13 @@ async function restoreLastSessionOnStart() {
     (document.getElementById('toggleSizeGuides') as any).checked = state.showSizeGuides;
     const propPliEl: any = document.getElementById('toggleProportionalPli');
     if (propPliEl) propPliEl.checked = state.proportionalPli !== false;
+    const syncedPliScale = sanitizePliScale(state.pliScale);
+    const pliValEl: any = document.getElementById('pliScaleValue');
+    if (pliValEl) pliValEl.textContent = `${Math.round(syncedPliScale * 100)}%`;
+    const pliDownEl: any = document.getElementById('pliScaleDown');
+    if (pliDownEl) pliDownEl.disabled = syncedPliScale <= MIN_PLI_SCALE + 0.001;
+    const pliUpEl: any = document.getElementById('pliScaleUp');
+    if (pliUpEl) pliUpEl.disabled = syncedPliScale >= MAX_PLI_SCALE - 0.001;
     const attachSbEl: any = document.getElementById('toggleAttachmentStarburst');
     if (attachSbEl) attachSbEl.checked = Boolean(state.showAttachmentStarburst);
     const mf1El: any = document.getElementById('toggleMinifig1to1');

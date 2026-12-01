@@ -22,7 +22,7 @@ import { computePageDividerLines, computePageSlotRects, resolveEffectiveStepBord
 import { computeBomCellTypography, computeBomTableColumns, computeBomTableTypography, getEnabledBomFields, wrapBomTextLines } from '../engine/partsList';
 import { computeProportionalPliLayout } from '../engine/pliProportional';
 import { computeCoverHeroRenderSize, computeMinifigDiagramRenderSize, computePdfPagePixelDimensions, computeStepSlotRenderSize } from '../engine/stepRenderResolution';
-import { THEME_FONTS, ensureThemeFontsLoaded, fillThemeBackgroundCanvas, getStepDividerLineColor, isDarkHexColor, sanitizeStepBorderStyle, themeCanvasFont, toHexColor } from '../themes/customThemes';
+import { THEME_FONTS, ensureThemeFontsLoaded, fillThemeBackgroundCanvas, getStepDividerLineColor, isDarkHexColor, sanitizePliScale, sanitizeStepBorderStyle, themeCanvasFont, toHexColor } from '../themes/customThemes';
 import { BACK_COVER_CREDIT, COVER_MADE_WITH_LABEL, COVER_QR_HINT_TEXT, PROGRAM_NAME, PROGRAM_URL, computeCoverLayout, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
 import { drawQrCanvas } from '../cover/qrCode';
 import { buildPdfBinaryChunks, canvasRectToPdfLink } from '../export/pdfBinary';
@@ -1879,7 +1879,7 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
         // PLI Box (shows finished submodel/minifigure thumbnail + ×N or Connect verb/icon on prep & attachment steps, or raw parts otherwise)
         const pliPosOffX = Math.round((Number(ov.pliPos?.x) || 0) * canonicalScale);
         const pliPosOffY = Math.round((Number(ov.pliPos?.y) || 0) * canonicalScale);
-        const pliScaleFactor = typeof ov.pliScale === 'number' && ov.pliScale > 0 ? ov.pliScale : 1.0;
+        const pliScaleFactor = sanitizePliScale(state.pliScale);
         const basePliX = stackHeaderBadges
           ? sx + slotPadPx
           : stepNumX + numWidth + Math.round(typo.pt(6));
@@ -1889,7 +1889,7 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
         const pliRightLimit = stackHeaderBadges ? (sx + slotW - slotPadPx) : badgeRightX;
         const pliX = basePliX + pliPosOffX;
         const pliY = basePliY + pliPosOffY;
-        const pliAvailW = Math.max(60, pliRightLimit - basePliX);
+        const pliAvailW = Math.max(60, Math.floor((pliRightLimit - basePliX) / pliScaleFactor));
         const pliIconSz = Math.max(13, Math.round(st.pliSubCountFont * 1.25));
 
         ctx.save();

@@ -435,6 +435,33 @@ describe('theme style options, recents & naming', () => {
     expect(draft.bomConfig?.fields[0].id).toBe('partId');
   });
 
+  it('defaults, clamps, and round-trips manual-wide pliScale in ThemeStyleOptions', async () => {
+    const m = await import('../customThemes');
+    expect(m.DEFAULT_THEME_STYLE_OPTIONS.pliScale).toBe(1.0);
+    expect(m.sanitizePliScale(undefined)).toBe(1.0);
+    expect(m.sanitizePliScale(0.2)).toBe(0.6);
+    expect(m.sanitizePliScale(2.5)).toBe(1.6);
+    expect(m.sanitizePliScale(1.3)).toBe(1.3);
+
+    const themed = normalizeCustomTheme({
+      ...BUILT_IN_THEMES.blue,
+      id: 'custom_pli_scale',
+      name: 'Large Parts Box',
+      builtIn: false,
+      pliScale: 1.3,
+    })!;
+    expect(themed.pliScale).toBe(1.3);
+    const [imported] = parseImportedThemesJson(serializeThemeExport(themed));
+    expect(imported.pliScale).toBe(1.3);
+    expect(m.themeStyleOptionsEqual(m.getThemeStyleOptions(imported), m.getThemeStyleOptions(themed))).toBe(true);
+    expect(
+      m.themeStyleOptionsEqual(
+        m.getThemeStyleOptions({ ...themed, pliScale: 1.2 }),
+        m.getThemeStyleOptions(themed),
+      ),
+    ).toBe(false);
+  });
+
   it('detects dark hex colors accurately including pure black #000000', () => {
     expect(isDarkHexColor('#000000')).toBe(true);
     expect(isDarkHexColor('#000')).toBe(true);

@@ -1697,6 +1697,7 @@ const state: any = {
   showRotCues: true,
   showSizeGuides: true,
   proportionalPli: true,
+  pliScale: 1.0,
   showAttachmentStarburst: false,
   minifigStyle: 'exploded', // 'exploded' (IMG_0316) | 'sequential' (IMG_0315) | 'classic'
   minifigPlacement: 'beginning', // 'beginning' | 'section_start' | 'before_placement'
@@ -1712,7 +1713,7 @@ const state: any = {
   pageNumberFormat: initialWordlessDefaults.pageNumberFormat, // 'number' | 'page_n' | 'n_of_total' | 'none'
   pageNumberPosition: DEFAULT_PAGE_NUMBER_POSITION, // 'right' | 'outside'
   ...createDefaultExtraPagesConfig(),
-  overrides: {},           // keyed by stepId: { pin, side, corner, az, el, modelScale, pliScale, pliPos:{x,y}, calloutPos:{x,y}, calloutDir, calloutAsPages, minifigStyle, partOffsets:{ [partId]: {x,y,z,tilt,arrow} } }
+  overrides: {},           // keyed by stepId: { pin, side, corner, az, el, modelScale, pliPos:{x,y}, calloutPos:{x,y}, calloutDir, calloutAsPages, minifigStyle, partOffsets:{ [partId]: {x,y,z,tilt,arrow} } }
   stepInserts: {},         // keyed by stepId: [ { id, kind:'text'|'image', text, src, corner, x, y, scale } ]
   pageInserts: {},         // legacy page-keyed inserts (auto-migrated to stepInserts on load)
   dividerAfter: {},        // keyed by pageId: { title, note }
@@ -2372,12 +2373,14 @@ function rebuildPages() {
     pageHeightIn: dims.heightIn,
     density: state.density,
     hasSubmodelIntro: false,
+    pliScale: state.pliScale,
   });
   const autoCtxWithIntro = buildSmartAutoPageContext({
     pageWidthIn: dims.widthIn,
     pageHeightIn: dims.heightIn,
     density: state.density,
     hasSubmodelIntro: true,
+    pliScale: state.pliScale,
   });
   const pageLayoutAspect = autoCtxNoIntro.gridWidthIn / Math.max(0.5, autoCtxNoIntro.gridHeightIn);
   if (

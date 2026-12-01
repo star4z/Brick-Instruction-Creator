@@ -1096,6 +1096,8 @@ export interface SmartAutoPageContext {
   slotPadIn: number;
   /** Scale factor from computePageTypography (relative to 8.5" US Letter short side). */
   typeScale: number;
+  /** Manual-wide Parts Box scale multiplier (default 1.0, range 0.6..1.6). */
+  pliScale?: number;
   /** Minimum 3D step visual width in inches (default 1.0"). */
   minStepAreaWidthIn: number;
   /** Minimum 3D step visual height in inches (default 1.0"). */
@@ -1303,6 +1305,7 @@ export function buildSmartAutoPageContext(params: {
   pageHeightIn: number;
   density?: PageDensity | string;
   hasSubmodelIntro?: boolean;
+  pliScale?: number;
   minStepAreaWidthIn?: number;
   minStepAreaHeightIn?: number;
   minStudSizeCm?: number;
@@ -1323,6 +1326,10 @@ export function buildSmartAutoPageContext(params: {
     ? (typo.steps.introThumbH + typo.pt(20)) / 72
     : 0;
   const slotPadIn = typo.steps.slotPad / 72;
+  const pliScale =
+    typeof params.pliScale === 'number' && Number.isFinite(params.pliScale) && params.pliScale > 0
+      ? Math.max(0.6, Math.min(1.6, params.pliScale))
+      : 1.0;
 
   return {
     pageWidthIn: safeW,
@@ -1332,6 +1339,7 @@ export function buildSmartAutoPageContext(params: {
     gapIn,
     slotPadIn,
     typeScale: typo.typeScale,
+    pliScale,
     minStepAreaWidthIn: Math.max(
       0.25,
       params.minStepAreaWidthIn ?? SMART_AUTO_MIN_STEP_AREA_WIDTH_IN,
@@ -1457,13 +1465,17 @@ export function computeStepPliOverlaySpec(
   }
 
   const pliCount = Math.max(0, Math.min(7, Math.round(step.pliUniqueCount ?? 1)));
-  const pliThumbIn = (25 / 72) * ts;
+  const pliScale =
+    typeof ctx.pliScale === 'number' && Number.isFinite(ctx.pliScale) && ctx.pliScale > 0
+      ? Math.max(0.6, Math.min(1.6, ctx.pliScale))
+      : 1.0;
+  const pliThumbIn = (25 / 72) * ts * pliScale;
   // Match actual rendered PLI box chrome in pageRenderer/pdfExporter (~25pt thumb + 3pt chip pad + 5pt box pad)
-  const singlePliRowHIn = pliThumbIn + (8 / 72) * ts;
+  const singlePliRowHIn = pliThumbIn + (8 / 72) * ts * pliScale;
   const headerGapIn = (4 / 72) * ts;
   const stepNumPt = 21;
   const stepNumWIn = ((stepNumPt * 1.2) / 72) * ts;
-  const chipWIn = pliThumbIn + (18 / 72) * ts;
+  const chipWIn = pliThumbIn + (18 / 72) * ts * pliScale;
   const availPliWIn = Math.max(0.35, fullInnerWidthIn - stepNumWIn - (6 / 72) * ts);
   const chipsPerRow = Math.max(1, Math.floor(availPliWIn / Math.max(0.3, chipWIn)));
   const pliRows = pliCount <= 1 ? 1 : Math.min(3, Math.ceil(pliCount / chipsPerRow));
@@ -1479,7 +1491,7 @@ export function computeStepPliOverlaySpec(
   }
 
   const pliBoxWIn =
-    pliCount > 0 ? pliCount * chipWIn + Math.max(0, pliCount - 1) * (5 / 72) * ts + (12 / 72) * ts : 0;
+    pliCount > 0 ? pliCount * chipWIn + Math.max(0, pliCount - 1) * (5 / 72) * ts * pliScale + (12 / 72) * ts * pliScale : 0;
   const headerWIn = stepNumWIn + (pliCount > 0 ? (6 / 72) * ts + pliBoxWIn : 0) + (6 / 72) * ts;
   const headerHIn = singlePliRowHIn + headerGapIn;
   const widthFrac = Math.min(1, headerWIn / fullInnerWidthIn);
@@ -1537,15 +1549,19 @@ export function evaluateStepInSlot(
     headerHIn = slotCount > 1 ? ((7.5 * 1.8) / 72) * ts : 0;
     singleRowHeaderHIn = headerHIn;
   } else {
-    const pliThumbIn = ((isTight ? 20 : 25) / 72) * ts;
-    const singlePliRowHIn = pliThumbIn + (10 / 72) * ts;
+    const pliScale =
+      typeof ctx.pliScale === 'number' && Number.isFinite(ctx.pliScale) && ctx.pliScale > 0
+        ? Math.max(0.6, Math.min(1.6, ctx.pliScale))
+        : 1.0;
+    const pliThumbIn = ((isTight ? 20 : 25) / 72) * ts * pliScale;
+    const singlePliRowHIn = pliThumbIn + (10 / 72) * ts * pliScale;
     const headerGapIn = (8 / 72) * ts;
     singleRowHeaderHIn = singlePliRowHIn + headerGapIn;
     const pliCount = Math.max(0, Math.min(7, Math.round(step.pliUniqueCount ?? 1)));
     const stepNumPt = isTight ? 15 : slotCount === 1 ? 21 : 17.5;
     const stepNumWIn = ((stepNumPt * 1.3) / 72) * ts;
     const availPliWIn = Math.max(0.35, safeSlotW - slotPadIn * 2 - stepNumWIn - (8 / 72) * ts);
-    const chipWIn = pliThumbIn + (20 / 72) * ts;
+    const chipWIn = pliThumbIn + (20 / 72) * ts * pliScale;
     const chipsPerRow = Math.max(1, Math.floor(availPliWIn / Math.max(0.3, chipWIn)));
     const pliRows = pliCount <= 1 ? 1 : Math.min(3, Math.ceil(pliCount / chipsPerRow));
     const rawHeaderHIn = singlePliRowHIn * (1 + (pliRows - 1) * 0.72) + headerGapIn;

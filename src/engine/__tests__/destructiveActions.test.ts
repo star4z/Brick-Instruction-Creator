@@ -54,7 +54,6 @@ describe('destructiveActions engine', () => {
       {
         az: 142,
         modelScale: 1.2,
-        pliScale: 1.3,
         pin: true,
         calloutDir: 'vertical',
         partOffsets: {
@@ -70,7 +69,6 @@ describe('destructiveActions engine', () => {
     expect(stepSum.labels).toEqual([
       'custom camera',
       '1 part nudge',
-      'Parts Box size',
       'page break',
       'callout layout',
       '2 notes',
@@ -78,7 +76,6 @@ describe('destructiveActions engine', () => {
     ]);
     expect(stepSum.nonPartLabels).toEqual([
       'custom camera',
-      'Parts Box size',
       'page break',
       'callout layout',
       '2 notes',

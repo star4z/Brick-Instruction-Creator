@@ -31,7 +31,7 @@ Each card shows a mini page preview (background, step number `"1"` in the headin
   2. **Page Background** (`All Pages`).
   3. **Text, Boxes & Accents** (`All Pages`) with **Colors** and **Fonts** (`#styleTypographySection`) subheadings.
   4. **Rendering Style** (`All Steps`): lighting (`None` / `Standard` / `Studio`), outlines, placement arrows, and `Fade Earlier Pieces`.
-  5. **Step Display** (`All Pages`): rotation badges, 1:1 axle & beam guides, attachment starburst, minifigure step style & 1:1 view, step dividers, step number weight, model title, and build progress bar.
+  5. **Step Display** (`All Pages`): rotation badges, 1:1 axle & beam guides, proportional parts list, parts box size (`60%`–`160%`), attachment starburst, minifigure step style & 1:1 view, step dividers, step number weight, model title, and build progress bar.
   6. **Parts List** (no redundant scope chip): direct link (`#btnStyleOpenBomSetup`) to `#bomSetupModal` (hidden in Import Wizard, Settings, and when opened from Parts List Setup).
 - `patchEditedTheme(patch)` routes edits to `patchActiveTheme(patch)` for project-scoped origins, or updates/auto-forks `appSettings.customDefaults.themeId` when opened from App Settings (also syncing the open project if it happens to use the same theme). **Built-in themes are never modified.**
 - Custom themes save automatically (300 ms debounced storage persistence, RAF-batched re-renders). Renaming applies as you type and restores the saved name on blur if cleared.

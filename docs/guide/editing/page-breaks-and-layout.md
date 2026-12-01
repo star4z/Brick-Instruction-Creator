@@ -13,16 +13,14 @@ Click or tap directly inside any step (or tap its **Parts Box** background) and 
 <!-- platform:desktop -->
 #### Desktop
 
-![Contextual overflow menu on Desktop showing Parts Box Size, Page Break, Insert Blank or Divider Page, and Notes](../../images/guide/desktop/step-mode-layout.png)
+![Contextual overflow menu on Desktop showing Page Break, Insert Blank or Divider Page, and Notes](../../images/guide/desktop/step-mode-layout.png)
 <!-- platform:mobile -->
 #### Mobile
 
-![Contextual overflow menu on Mobile showing Parts Box Size, Page Break, Insert Blank or Divider Page, and Notes](../../images/guide/mobile/step-mode-layout.png)
+![Contextual overflow menu on Mobile showing Page Break, Insert Blank or Divider Page, and Notes](../../images/guide/mobile/step-mode-layout.png)
 <!-- /platform -->
 
-### Parts Box Size (`This Step`)
-
-Use the `−` / `+` buttons beside **Parts Box Size** in the **`⋯`** menu (or tap the Parts Box directly to select it) to scale the active step's Parts List (PLI) box up or down without changing other steps.
+> **Tip:** To resize the Parts List (PLI) box across all steps at once, use **Parts Box Size** (`60%`–`160%`) under **Style → Step Display** (see [Themes & Styles](../styling-and-layout/themes-and-styles.md)).
 
 ### Pinning a Page Break (`Affects Later Pages`)
 
