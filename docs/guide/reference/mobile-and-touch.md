@@ -36,7 +36,7 @@ On narrow screens, the Side Menu collapses into a slide-over drawer behind the t
 
 ### 3D Piece Manipulation (Tap Any Highlighted Part Directly)
 
-- **Tap Any Part** — Immediately selects the piece without needing to select the step first; tap more parts to multi-select.
+- **Tap Any Part** — Immediately selects the piece and strongly fades earlier-step pieces without needing to select the step first; tap more parts to multi-select.
 - **1-Finger Drag** — Moves selected piece(s) in 3D along the screen plane.
 - **2-Finger Drag / Twist** — Adjusts depth and tilt; when **Snap** is on, releasing snaps to 1-stud and 15° increments.
 - **`⋯` Menu** — Open for precise nudges, arrow toggle, splitting into a new step, moving to another step, or creating a submodel.

@@ -1774,7 +1774,9 @@ function renderAll(renderOpts: any = {}) {
         stepMeta?.canOverlayPli &&
         stepMeta?.pliObstacle,
       );
-      const isStepSelectedForFade = state.selectionKind === 'step' && state.selectedStepId === step.id;
+      const isStepSelectedForFade =
+        state.selectedStepId === step.id &&
+        (state.selectionKind === 'step' || ((state.selectionKind === 'parts' || state.mode === 'parts') && state.selectedPartIds.size > 0));
       const effectiveFadePrev = isStepSelectedForFade ? true : state.fadePrev;
       const effectiveFadeOpacity = isStepSelectedForFade
         ? Math.min(typeof state.fadeOpacity === 'number' ? state.fadeOpacity : 1, 0.22)

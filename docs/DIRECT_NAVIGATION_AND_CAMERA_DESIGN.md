@@ -14,7 +14,7 @@ Brick Instruction Works uses a **direct tap-to-select** navigation model across 
 
 ### 2. Tap-to-Select Targets
 - **New Part** (tapped directly on any unselected or selected step, or on a part chip in the Parts Box):
-  - Immediately highlights the part and enters `parts` selection (`1 part selected`, `2 parts selected`, etc.) without needing to select the step first.
+  - Immediately highlights the part, strongly fades pieces from earlier steps (`fadeOpacity ≤ 0.22`) just like `step` selection so the active step's parts stand out clearly, and enters `parts` selection (`1 part selected`, `2 parts selected`, etc.) without needing to select the step first.
   - Tapping additional parts adds/toggles them in the multi-part selection.
   - Activates live 3D piece manipulation directly on `#liveRotateCanvas`:
     - **1-finger drag** (or left-click drag): Moves selected piece(s) smoothly along the camera screen plane.

@@ -1578,6 +1578,13 @@ describe('studioRuntime safety checks', () => {
     expect(css).toContain('#importWizardModal > .studio-sheet > :last-child');
     expect(css).toContain('#btnOverviewJumpBottom');
   });
+
+  it('applies strong earlier-step piece fade when either a step or part(s) in that step are selected', () => {
+    const pageRenderer = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/pageRenderer.ts'), 'utf8');
+    expect(pageRenderer).toContain("state.selectionKind === 'step' || ((state.selectionKind === 'parts' || state.mode === 'parts') && state.selectedPartIds.size > 0)");
+    expect(pageRenderer).toContain('const effectiveFadePrev = isStepSelectedForFade ? true : state.fadePrev;');
+    expect(pageRenderer).toContain("Math.min(typeof state.fadeOpacity === 'number' ? state.fadeOpacity : 1, 0.22)");
+  });
 });
 
 
