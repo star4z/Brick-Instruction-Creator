@@ -2045,7 +2045,6 @@ function getPoseOverlayOptsForStep(step: any) {
   if (step?.isHingePoseStep && step.hingePose) {
     return {
       minifigIndicators: step.hingePose.indicators || [],
-      ghostParts: step.hingePose.ghostParts || [],
     };
   }
   return null;

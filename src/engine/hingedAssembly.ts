@@ -463,8 +463,9 @@ export function analyzeTiltedHingedAssemblies(
       }
     }
 
-    // 8. Build crisp 3D curved rotation arrow indicator(s) arching cleanly over the top
-    //    edge of the hinged assembly, sweeping unmistakably from upright -> final tilted pose.
+    // 8. Build a single crisp curved rotation arrow tightly anchored to the sweeping
+    //    outer edge of the hinged assembly (centered along the hinge axis so it never
+    //    floats off in empty sky and reads cleanly in both 3/4 and side-profile views).
     let maxRadius = 24;
     let minAxisProj = Infinity;
     let maxAxisProj = -Infinity;
@@ -480,18 +481,17 @@ export function analyzeTiltedHingedAssemblies(
         }
       }
     }
-    // Use a tight, high-curvature arc centered just below the top rim of the hinged assembly
-    // so small physical tilt angles (e.g. 8.6°) read as bold, unmistakable curved LEGO arrows
-    // rather than nearly-straight lines on a huge radius.
-    const arcRadius = Math.max(30, Math.min(48, Math.round(maxRadius * 0.44)));
-    const topCenterY = pivot[1] + maxRadius - arcRadius * 0.12;
+    // Compact arc radius skimming just ~6 LDU above the moving top face so the arrow
+    // hugs the hinged part tightly instead of floating high above it.
+    const arcRadius = Math.max(16, Math.min(26, Math.round(maxRadius * 0.55)));
+    const topCenterY = pivot[1] + maxRadius - arcRadius + 6;
     const tiltShift = maxRadius * Math.sin((angleDeg * Math.PI) / 180) * 0.5;
     const arcPivot: [number, number, number] = [
       pivot[0] + tangent[0] * tiltShift,
       topCenterY,
       pivot[2] + tangent[2] * tiltShift,
     ];
-    const displayAngleDeg = Math.max(50, Math.min(72, Math.round(angleDeg + 42)));
+    const displayAngleDeg = Math.max(48, Math.min(72, Math.round(angleDeg + 40)));
     const preBackRad = (displayAngleDeg * 0.52 * Math.PI) / 180;
     const startDir = normalize3([
       -Math.sin(preBackRad) * tangent[0],
@@ -499,26 +499,9 @@ export function analyzeTiltedHingedAssemblies(
       -Math.sin(preBackRad) * tangent[2],
     ]);
 
-    const axisSpan = Number.isFinite(minAxisProj) ? maxAxisProj - minAxisProj : 0;
-    const indicators: HingeCurvedIndicator[] = [];
-    if (axisSpan >= 52) {
-      // Pair of symmetric curved arrows flanking the left & right upper corners of the wide hinged assembly
-      const sideOffsets = [minAxisProj - 8, maxAxisProj + 8];
-      for (const sOff of sideOffsets) {
-        indicators.push({
-          kind: 'hinge_tilt',
-          pivot: arcPivot,
-          axis,
-          startDir,
-          angleDeg: displayAngleDeg,
-          radius: arcRadius,
-          lateralOffset: [axis[0] * sOff, axis[1] * sOff, axis[2] * sOff],
-          color: '#dc2626',
-        });
-      }
-    } else {
-      const midOff = Number.isFinite(minAxisProj) ? (minAxisProj + maxAxisProj) * 0.5 : 0;
-      indicators.push({
+    const midOff = Number.isFinite(minAxisProj) ? (minAxisProj + maxAxisProj) * 0.5 : 0;
+    const indicators: HingeCurvedIndicator[] = [
+      {
         kind: 'hinge_tilt',
         pivot: arcPivot,
         axis,
@@ -526,9 +509,8 @@ export function analyzeTiltedHingedAssemblies(
         angleDeg: displayAngleDeg,
         radius: arcRadius,
         lateralOffset: [axis[0] * midOff, axis[1] * midOff, axis[2] * midOff],
-        color: '#dc2626',
-      });
-    }
+      },
+    ];
 
     asmSeq++;
     const basePrereqPairs = leafBasePairs
@@ -551,4 +533,28 @@ export function analyzeTiltedHingedAssemblies(
   }
 
   return { assemblies, allBasePrereqPairs };
+}
+
+/**
+ * Computes a clean side-profile camera `(az, el)` looking perpendicular to the hinge
+ * tilt plane (directly along the hinge rotation axis), choosing whichever of the two
+ * opposing axis directions is closest to `referenceAzDeg` so the view turns minimally.
+ */
+export function computeHingeSideProfileCamera(
+  axis: readonly [number, number, number],
+  referenceAzDeg = 38,
+): { side: 'top'; az: number; el: number } {
+  const hLen = Math.hypot(axis[0], axis[2]);
+  if (hLen < 1e-4) {
+    return { side: 'top', az: ((referenceAzDeg % 360) + 360) % 360, el: 10 };
+  }
+  const az1 = ((Math.atan2(axis[0], axis[2]) * 180) / Math.PI + 360) % 360;
+  const az2 = (az1 + 180) % 360;
+  const ref = ((referenceAzDeg % 360) + 360) % 360;
+  const angDist = (a: number, b: number) => {
+    const d = Math.abs(a - b) % 360;
+    return d > 180 ? 360 - d : d;
+  };
+  const bestAz = angDist(az1, ref) <= angDist(az2, ref) ? az1 : az2;
+  return { side: 'top', az: Math.round(bestAz), el: 10 };
 }

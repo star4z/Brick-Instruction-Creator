@@ -64,6 +64,7 @@ import {
 } from '../engine/undersideAssembly';
 import {
   analyzeTiltedHingedAssemblies,
+  computeHingeSideProfileCamera,
   isHingeBasePart,
   isHingeLeafPart,
 } from '../engine/hingedAssembly';
@@ -2601,6 +2602,22 @@ function optimizeManualStepCameras(chapters: any, targetAspect = getActivePageLa
         };
         const beforeLen = allOccluders.length;
         appendOccluderBoxes(step.parts, allOccluders);
+        for (let k = beforeLen; k < allOccluders.length; k++) {
+          builtBounds = expandBoundsWithBox(builtBounds, allOccluders[k].box);
+        }
+      } else if (step.isHingePoseStep && step.hingePose) {
+        flushPendingRun();
+        const refAz = lastModelCam?.az ?? seqBaseAzimuth;
+        const hingeAxis = step.hingePose.axis || step.hingePose.indicators?.[0]?.axis || [1, 0, 0];
+        const profileCam = computeHingeSideProfileCamera(hingeAxis, refAz);
+        step.side = profileCam.side;
+        step.corner = lastModelCam?.corner || DEFAULT_STUDIO_CAMERA.corner;
+        step.az = profileCam.az;
+        step.el = profileCam.el;
+        step.cue = 'none';
+        const activeParts = Array.isArray(step.hingePose.posedParts) ? step.hingePose.posedParts : step.parts;
+        const beforeLen = allOccluders.length;
+        appendOccluderBoxes(activeParts, allOccluders);
         for (let k = beforeLen; k < allOccluders.length; k++) {
           builtBounds = expandBoundsWithBox(builtBounds, allOccluders[k].box);
         }

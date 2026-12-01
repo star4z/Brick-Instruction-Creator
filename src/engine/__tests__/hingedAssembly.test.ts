@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   analyzeTiltedHingedAssemblies,
+  computeHingeSideProfileCamera,
   isHingeBasePart,
   isHingeLeafPart,
   mat3FromAxisAngle,
@@ -189,10 +190,17 @@ describe('hingedAssembly — general 3D rigid-body hinged sub-assembly kinematic
     expect(asm.restStopIndices).toContain(6);
     expect(asm.restStopIndices).not.toContain(7);
 
-    // Wide 80-LDU windshield gets a symmetric left+right pair of curved 3D tilt indicators
-    expect(asm.indicators).toHaveLength(2);
+    // Hinged assembly gets a single centered curved tilt arrow tightly anchored over the sweeping edge
+    expect(asm.indicators).toHaveLength(1);
     expect(asm.indicators[0].kind).toBe('hinge_tilt');
     expect(asm.indicators[0].angleDeg).toBeGreaterThanOrEqual(45);
+    expect(asm.indicators[0].radius).toBeLessThanOrEqual(26);
+    expect(asm.indicators[0].color).toBeUndefined();
+    // Side-profile camera looks straight along the hinge axis with low elevation
+    const profileCam = computeHingeSideProfileCamera(asm.axis, 38);
+    expect(profileCam.side).toBe('top');
+    expect(profileCam.el).toBe(10);
+    expect(profileCam.az).toBe(90);
   });
 
   it('still records base->top prerequisites for upright 0° stacked hinges without emitting a tilt step', () => {

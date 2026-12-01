@@ -402,7 +402,29 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
     ];
     const lat = ind.lateralOffset || [0, 0, 0];
     const ctr = [ind.pivot[0] + lat[0], ind.pivot[1] + lat[1], ind.pivot[2] + lat[2]];
-    const col = hexToRgb255(ind.color || opts.accent || '#f97316', 0);
+    const isHingeTilt = ind.kind === 'hinge_tilt';
+    let arrowHex = ind.color || opts.accent || '#f97316';
+    if (isHingeTilt) {
+      const baseHex = ind.color || opts.arrowColor || DEFAULT_ARROW_COLOR;
+      const midPt = [
+        ctr[0] + (Math.cos(totalAng * 0.5) * u0[0] + Math.sin(totalAng * 0.5) * u1[0]) * r,
+        ctr[1] + (Math.cos(totalAng * 0.5) * u0[1] + Math.sin(totalAng * 0.5) * u1[1]) * r,
+        ctr[2] + (Math.cos(totalAng * 0.5) * u0[2] + Math.sin(totalAng * 0.5) * u1[2]) * r,
+      ];
+      const probeBox = {
+        min: [midPt[0] - r, midPt[1] - r, midPt[2] - r] as [number, number, number],
+        max: [midPt[0] + r, midPt[1] + r, midPt[2] + r] as [number, number, number],
+        center: [midPt[0], midPt[1], midPt[2]] as [number, number, number],
+      };
+      const neighborRgbs = collectArrowNeighborRgbs(probeBox, arrowColorNeighbors, {
+        cameraAzDeg: typeof opts.cameraAz === 'number' ? opts.cameraAz : null,
+        cameraElDeg: typeof opts.cameraEl === 'number' ? opts.cameraEl : null,
+        margin: 12,
+      });
+      const primaryRgb = neighborRgbs[0] || ([128, 128, 128] as const);
+      arrowHex = resolveContrastArrowColor(baseHex, primaryRgb, neighborRgbs.slice(1), opts.arrowFallbackColor);
+    }
+    const col = hexToRgb255(arrowHex, 0);
     const ink = [24, 34, 48];
 
     const radAt = (a: any) => {
@@ -415,17 +437,61 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
     };
 
     const arcLen = r * totalAng;
-    const isHingeTilt = ind.kind === 'hinge_tilt';
     const headLen = isHingeTilt
-      ? Math.min(15.5, Math.max(10.5, arcLen * 0.36))
+      ? Math.min(13.5, Math.max(9.0, arcLen * 0.36))
       : Math.min(10.5, Math.max(5.5, arcLen * 0.34));
     const headAng = Math.min(totalAng * 0.42, headLen / Math.max(6, r));
     const shaftEndAng = Math.max(0.05, totalAng - headAng);
     const isBodyYaw = ind.kind === 'body_yaw';
-    const tubeR = isHingeTilt ? 3.3 : (isBodyYaw ? 1.85 : 2.05);
-    const coneR = isHingeTilt ? 8.4 : (isBodyYaw ? 5.1 : 5.5);
+    const tubeR = isHingeTilt ? 2.8 : (isBodyYaw ? 1.85 : 2.05);
+    const coneR = isHingeTilt ? 7.2 : (isBodyYaw ? 5.1 : 5.5);
     const segs = Math.max(10, Math.min(32, Math.ceil(((shaftEndAng * 180) / Math.PI) / 7)));
     const crossSegs = 8;
+
+    // For hinge_tilt, follow the active placement arrow style ('flat' 2D ribbon vs '3d' cylindrical tube)
+    const useFlatRibbon = isHingeTilt && opts.arrowStyle !== '3d';
+    const drawOutlines = isHingeTilt ? Boolean(opts.arrowOutlines) : true;
+    if (useFlatRibbon) {
+      const shaftHalfW = 2.5;
+      const headHalfW = 6.6;
+      const negAx = [-ax[0], -ax[1], -ax[2]];
+      const ribbonPt = (a: number, rOff: number) => {
+        const rd = radAt(a);
+        const rr = r + rOff;
+        return [ctr[0] + rd[0] * rr, ctr[1] + rd[1] * rr, ctr[2] + rd[2] * rr];
+      };
+      let prevIn = ribbonPt(0, -shaftHalfW);
+      let prevOut = ribbonPt(0, shaftHalfW);
+      if (drawOutlines) pushEdge(prevIn, prevOut, ink, 225);
+      for (let i = 1; i <= segs; i++) {
+        const a = (i / segs) * shaftEndAng;
+        const curIn = ribbonPt(a, -shaftHalfW);
+        const curOut = ribbonPt(a, shaftHalfW);
+        // Double-sided flat ribbon in the rotation plane so it is crisp from either side profile
+        pushTri(prevIn, prevOut, curOut, ax, col, 255);
+        pushTri(prevIn, curOut, curIn, ax, col, 255);
+        pushTri(prevIn, curOut, prevOut, negAx, col, 255);
+        pushTri(prevIn, curIn, curOut, negAx, col, 255);
+        if (drawOutlines) {
+          pushEdge(prevIn, curIn, ink, 225);
+          pushEdge(prevOut, curOut, ink, 225);
+        }
+        prevIn = curIn;
+        prevOut = curOut;
+      }
+      const headIn = ribbonPt(shaftEndAng, -headHalfW);
+      const headOut = ribbonPt(shaftEndAng, headHalfW);
+      const tip = arcPt(totalAng);
+      pushTri(headIn, headOut, tip, ax, col, 255);
+      pushTri(headIn, tip, headOut, negAx, col, 255);
+      if (drawOutlines) {
+        pushEdge(prevIn, headIn, ink, 225);
+        pushEdge(prevOut, headOut, ink, 225);
+        pushEdge(headIn, tip, ink, 225);
+        pushEdge(headOut, tip, ink, 225);
+      }
+      return;
+    }
 
     // 1. Start anchor marker ("FROM" node at angle = 0) — omitted on hinge_tilt for clean LEGO manual curved arrows
     if (!isHingeTilt) {
@@ -489,8 +555,10 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
         pushTri(prevRing.pts[k], prevRing.pts[kn], curRing.pts[kn], n, col, 255);
         pushTri(prevRing.pts[k], curRing.pts[kn], curRing.pts[k], n, col, 255);
       }
-      pushEdge(prevRing.pts[0], curRing.pts[0], ink, 225);
-      pushEdge(prevRing.pts[halfCross], curRing.pts[halfCross], ink, 225);
+      if (drawOutlines) {
+        pushEdge(prevRing.pts[0], curRing.pts[0], ink, 225);
+        pushEdge(prevRing.pts[halfCross], curRing.pts[halfCross], ink, 225);
+      }
       prevRing = curRing;
     }
 
@@ -526,10 +594,12 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
       const h0 = coneRing(a0), h1 = coneRing(a1);
       pushTri(h0, h1, tip, sn, col, 255);
       pushTri(baseC, h1, h0, [-cu[0], -cu[1], -cu[2]], col, 255);
-      pushEdge(h0, h1, ink, 225);
+      if (drawOutlines) pushEdge(h0, h1, ink, 225);
     }
-    pushEdge(coneRing(0), tip, ink, 225);
-    pushEdge(coneRing(Math.PI), tip, ink, 225);
+    if (drawOutlines) {
+      pushEdge(coneRing(0), tip, ink, 225);
+      pushEdge(coneRing(Math.PI), tip, ink, 225);
+    }
   };
 
   const addTopStuds = (def: any, m: any, ox: any, oy: any, oz: any, hinge: any, col: any, eCol: any, aByte: any) => {
