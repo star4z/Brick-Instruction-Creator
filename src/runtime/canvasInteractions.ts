@@ -4,23 +4,28 @@
 
 import { textureStore } from '../engine/textureStore';
 import { computeAttachmentStarburstPlacement } from '../engine/calloutCraft';
-import { clampStepModelScale, findMatchingCameraPreset } from '../engine/stepToolbar';
+import { clampStepModelScale } from '../engine/stepToolbar';
 import {
-  HERO_BOTTOM_ELEVATION,
-  HERO_TOP_ELEVATION,
-  STEP_BOTTOM_ELEVATION,
-  STEP_TOP_ELEVATION,
   clampStepCameraPan,
   computeSnappedPartDepthDelta,
   computeSnappedPartDragDelta,
+  findCanonicalCornerForAzimuth,
   normalizeAzimuthDeg,
+  resolveCanonicalHeroSnapTargets,
+  resolveCanonicalStepSnapTargets,
   snapCameraAngles,
   snapPartOffsetLdu,
   snapPartTiltDeg,
 } from '../engine/cameraSnap';
 import { computeLiveOrbitRenderSize } from '../engine/stepRenderResolution';
 import { isDarkHexColor, sanitizePlacementArrowStyle, toHexColor } from '../themes/customThemes';
-import { clampCoverElevation, clampCoverZoom, computeCameraBasis } from '../cover/coverLayout';
+import {
+  clampCoverElevation,
+  clampCoverZoom,
+  computeCameraBasis,
+  createDefaultCompleteMeta,
+  createDefaultCoverMeta,
+} from '../cover/coverLayout';
 import { getRotationCueDisplay } from '../engine/wordlessMode';
 import { computeRotationBadgeMetrics, computeRotationBadgePlacement } from '../engine/rotationBadgeLayout';
 import { matchesDesktopGestureModifier } from '../engine/appSettings';
@@ -461,10 +466,13 @@ function bindHeroCameraInteractions(page: any) {
       if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
       if (moved) {
         if (orbited && state.cameraSnapEnabled !== false) {
+          const heroDefaults = isCover ? createDefaultCoverMeta() : createDefaultCompleteMeta();
+          const heroSnapTargets = resolveCanonicalHeroSnapTargets(heroDefaults.az, heroDefaults.el);
           const snapped = snapCameraAngles(rawAz, rawEl, {
             enabled: true,
-            topElevation: HERO_TOP_ELEVATION,
-            bottomElevation: HERO_BOTTOM_ELEVATION,
+            snapAzimuths: heroSnapTargets.snapAzimuths,
+            topElevation: heroSnapTargets.topElevation,
+            bottomElevation: heroSnapTargets.bottomElevation,
             minElevation: -65,
             maxElevation: 65,
           });
@@ -866,9 +874,11 @@ function bindStepPageInteractions(page: any) {
         partsDirty = true;
       };
 
+      const stepSnapTargets = resolveCanonicalStepSnapTargets(info.step);
+
       const persistStepCameraState = () => {
         const nextSide = el < 0 ? 'bottom' : 'top';
-        const matchedPreset = findMatchingCameraPreset(az);
+        const matchedCorner = findCanonicalCornerForAzimuth(az, stepSnapTargets.snapAzimuths);
         const nextOv: any = {
           ...(state.overrides[info.step.id] || {}),
           side: nextSide,
@@ -880,7 +890,7 @@ function bindStepPageInteractions(page: any) {
         else delete nextOv.camPanX;
         if (Math.abs(camPanY) > 0.001) nextOv.camPanY = camPanY;
         else delete nextOv.camPanY;
-        if (matchedPreset) nextOv.corner = matchedPreset.id;
+        if (matchedCorner) nextOv.corner = matchedCorner;
         else delete nextOv.corner;
         state.overrides[info.step.id] = nextOv;
         info.ov = nextOv;
@@ -1172,8 +1182,9 @@ function bindStepPageInteractions(page: any) {
             if (orbited && state.cameraSnapEnabled !== false) {
               const snapped = snapCameraAngles(rawAz, rawEl, {
                 enabled: true,
-                topElevation: STEP_TOP_ELEVATION,
-                bottomElevation: STEP_BOTTOM_ELEVATION,
+                snapAzimuths: stepSnapTargets.snapAzimuths,
+                topElevation: stepSnapTargets.topElevation,
+                bottomElevation: stepSnapTargets.bottomElevation,
                 minElevation: -75,
                 maxElevation: 75,
               });

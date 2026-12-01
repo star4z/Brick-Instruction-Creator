@@ -2,13 +2,26 @@
  * Pure camera snapping (on release), part offset snapping, and 3D step camera pan utilities.
  *
  * When Snap is enabled, releasing a 3D orbit drag snaps cleanly to the nearest
- * canonical Top/Bottom perspective and the nearest of the four standard 90°
- * isometric viewing angles (matching CAMERA_ANGLE_PRESETS).
+ * canonical Top/Bottom perspective and the nearest of the four canonical
+ * 3/4 viewing angles for the active step or hero page.
  */
 
-import { CAMERA_ANGLE_PRESETS } from './stepToolbar';
+import type { StudioCornerId } from './minifigCamera';
+import {
+  buildCanonicalViewsForBaseAzimuth,
+  CANONICAL_STUDIO_VIEWS,
+} from './stepCamera';
 
-export const STANDARD_SNAP_AZIMUTHS: readonly number[] = CAMERA_ANGLE_PRESETS.map((p) => p.az);
+const CANONICAL_CORNER_IDS: readonly StudioCornerId[] = [
+  'front_right',
+  'back_right',
+  'back_left',
+  'front_left',
+];
+
+export const STANDARD_SNAP_AZIMUTHS: readonly number[] = CANONICAL_STUDIO_VIEWS
+  .slice(0, 4)
+  .map((v) => v.az);
 export const STEP_TOP_ELEVATION = 30;
 export const STEP_BOTTOM_ELEVATION = -30;
 export const HERO_TOP_ELEVATION = 24;
@@ -17,7 +30,7 @@ export const HERO_BOTTOM_ELEVATION = -24;
 export const MAX_STEP_CAMERA_PAN = 1.5;
 
 export const CAMERA_SNAP_TOOLTIP =
-  'Snap camera to standard 90° views on release, and snap parts to world axes, studs (20 LDU), and 15° tilt while dragging';
+  'Snap camera to canonical 3/4 views on release, and snap parts to world axes, studs (20 LDU), and 15° tilt while dragging';
 
 export interface CameraSnapOptions {
   enabled?: boolean;
@@ -36,10 +49,176 @@ export interface CameraSnapResult {
   snappedEl: boolean;
 }
 
+export interface CanonicalSnapTargets {
+  snapAzimuths: readonly number[];
+  topElevation: number;
+  bottomElevation: number;
+  baseAz: number;
+}
+
+export interface CanonicalSnapStepLike {
+  canonicalBaseAz?: number | null;
+  az?: number | null;
+  el?: number | null;
+  isStandaloneFigure?: boolean;
+  isMinifigPoseStep?: boolean;
+  isHingePoseStep?: boolean;
+}
+
 /** Normalizes any angle in degrees into [0, 360). */
 export function normalizeAzimuthDeg(deg: number): number {
   if (!Number.isFinite(deg)) return 38;
   return ((deg % 360) + 360) % 360;
+}
+
+/** Folds any azimuth in degrees into its symmetric first-quadrant base angle in [0, 90]. */
+export function foldAzimuthToBaseQuadrant(deg: number): number {
+  const norm = normalizeAzimuthDeg(deg);
+  if (norm <= 90) return norm;
+  if (norm <= 180) return 180 - norm;
+  if (norm <= 270) return norm - 180;
+  return 360 - norm;
+}
+
+/** Builds the 4 symmetric 3/4 azimuths `[theta, 180-theta, 180+theta, 360-theta]` for `baseAzDeg`. */
+export function buildSymmetricSnapAzimuths(baseAzDeg: number): readonly [number, number, number, number] {
+  const theta = Math.round(Math.max(1, Math.min(89, Number.isFinite(baseAzDeg) ? baseAzDeg : 38)));
+  return [
+    normalizeAzimuthDeg(theta),
+    normalizeAzimuthDeg(180 - theta),
+    normalizeAzimuthDeg(180 + theta),
+    normalizeAzimuthDeg(360 - theta),
+  ];
+}
+
+/**
+ * Resolves the canonical Top/Bottom snap targets for a build step, matching the
+ * exact layout-aligned canonical 3/4 views chosen by `optimizeStudioStepCameraSequence`
+ * (or the minifigure portrait camera for standalone/pose minifigure steps).
+ */
+export function resolveCanonicalStepSnapTargets(
+  step: CanonicalSnapStepLike | null | undefined,
+): CanonicalSnapTargets {
+  if (step?.isStandaloneFigure || step?.isMinifigPoseStep) {
+    const folded =
+      typeof step.az === 'number' && Number.isFinite(step.az)
+        ? foldAzimuthToBaseQuadrant(step.az)
+        : 38;
+    const baseAz = folded >= 10 && folded <= 80 ? Math.round(folded) : 38;
+    const topEl =
+      typeof step.el === 'number' && Number.isFinite(step.el) && Math.abs(step.el) >= 5
+        ? Math.round(Math.abs(step.el))
+        : STEP_TOP_ELEVATION;
+    return {
+      snapAzimuths: buildSymmetricSnapAzimuths(baseAz),
+      topElevation: topEl,
+      bottomElevation: -topEl,
+      baseAz,
+    };
+  }
+
+  if (typeof step?.canonicalBaseAz === 'number' && Number.isFinite(step.canonicalBaseAz)) {
+    const views = buildCanonicalViewsForBaseAzimuth(step.canonicalBaseAz);
+    return {
+      snapAzimuths: views.slice(0, 4).map((v) => v.az),
+      topElevation: STEP_TOP_ELEVATION,
+      bottomElevation: STEP_BOTTOM_ELEVATION,
+      baseAz: views[0].az,
+    };
+  }
+
+  if (!step?.isHingePoseStep && typeof step?.az === 'number' && Number.isFinite(step.az)) {
+    const folded = foldAzimuthToBaseQuadrant(step.az);
+    if (folded >= 24 && folded <= 66) {
+      const views = buildCanonicalViewsForBaseAzimuth(folded);
+      return {
+        snapAzimuths: views.slice(0, 4).map((v) => v.az),
+        topElevation: STEP_TOP_ELEVATION,
+        bottomElevation: STEP_BOTTOM_ELEVATION,
+        baseAz: views[0].az,
+      };
+    }
+  }
+
+  return {
+    snapAzimuths: STANDARD_SNAP_AZIMUTHS,
+    topElevation: STEP_TOP_ELEVATION,
+    bottomElevation: STEP_BOTTOM_ELEVATION,
+    baseAz: STANDARD_SNAP_AZIMUTHS[0],
+  };
+}
+
+/**
+ * Resolves the canonical Top/Bottom snap targets for a hero page (Cover / Build Complete)
+ * from its default canonical azimuth and elevation.
+ */
+export function resolveCanonicalHeroSnapTargets(
+  defaultAzDeg: number,
+  defaultElDeg: number,
+): CanonicalSnapTargets {
+  const folded = Math.round(foldAzimuthToBaseQuadrant(defaultAzDeg));
+  const useFolded = Number.isFinite(defaultAzDeg) && folded >= 15 && folded <= 75;
+  const baseAz = useFolded ? folded : STANDARD_SNAP_AZIMUTHS[0];
+  const snapAzimuths = useFolded ? buildSymmetricSnapAzimuths(baseAz) : STANDARD_SNAP_AZIMUTHS;
+  const topEl =
+    Number.isFinite(defaultElDeg) && Math.abs(defaultElDeg) >= 5
+      ? Math.round(Math.abs(defaultElDeg))
+      : HERO_TOP_ELEVATION;
+  return {
+    snapAzimuths,
+    topElevation: topEl,
+    bottomElevation: -topEl,
+    baseAz,
+  };
+}
+
+/**
+ * Matches an azimuth against a 4-corner canonical azimuth table
+ * (`[front_right, back_right, back_left, front_left]`) within `toleranceDeg`.
+ */
+export function findCanonicalCornerForAzimuth(
+  azDeg: number,
+  snapAzimuths: readonly number[] = STANDARD_SNAP_AZIMUTHS,
+  toleranceDeg = 14,
+): StudioCornerId | null {
+  if (!Number.isFinite(azDeg)) return null;
+  const targets = snapAzimuths.length >= 4 ? snapAzimuths : STANDARD_SNAP_AZIMUTHS;
+  const norm = normalizeAzimuthDeg(azDeg);
+  let bestCorner: StudioCornerId | null = null;
+  let bestDist = Infinity;
+  for (let i = 0; i < CANONICAL_CORNER_IDS.length; i++) {
+    const dist = Math.abs(shortestAngleDeltaDeg(norm, targets[i]));
+    if (dist <= toleranceDeg && dist < bestDist) {
+      bestDist = dist;
+      bestCorner = CANONICAL_CORNER_IDS[i];
+    }
+  }
+  return bestCorner;
+}
+
+/**
+ * Steps `currentAz` to the next (`dir = 1`) or previous (`dir = -1`) canonical
+ * azimuth in `snapAzimuths` (ordered `[front_right, back_right, back_left, front_left]`).
+ */
+export function stepCanonicalAzimuth(
+  currentAz: number,
+  dir: -1 | 1,
+  snapAzimuths: readonly number[] = STANDARD_SNAP_AZIMUTHS,
+): number {
+  const targets = snapAzimuths.length > 0 ? snapAzimuths : STANDARD_SNAP_AZIMUTHS;
+  const norm = normalizeAzimuthDeg(currentAz);
+  let nearestIdx = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < targets.length; i++) {
+    const dist = Math.abs(shortestAngleDeltaDeg(norm, targets[i]));
+    if (dist < bestDist) {
+      bestDist = dist;
+      nearestIdx = i;
+    }
+  }
+  const stepDir = dir < 0 ? -1 : 1;
+  const nextIdx = (nearestIdx + stepDir + targets.length) % targets.length;
+  return normalizeAzimuthDeg(Math.round(targets[nextIdx]));
 }
 
 /** Signed shortest angular distance from `fromDeg` to `toDeg` in (-180, 180]. */
@@ -64,7 +243,7 @@ export function clampOrbitElevation(
 
 /**
  * Snaps `(rawAz, rawEl)` to the nearest canonical Top/Bottom perspective and
- * nearest standard 90° isometric azimuth. Intended to be applied on pointer release
+ * nearest canonical 3/4 azimuth. Intended to be applied on pointer release
  * while allowing completely free, smooth orbiting during the drag itself.
  */
 export function snapCameraAngles(

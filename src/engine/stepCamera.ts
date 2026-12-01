@@ -2123,6 +2123,7 @@ export interface StudioStepCameraSource {
   corner?: StudioCornerId | string;
   az?: number;
   el?: number;
+  canonicalBaseAz?: number;
   cue?: StudioRotationCue | string;
   isStandaloneFigure?: boolean;
   isMinifigPoseStep?: boolean;

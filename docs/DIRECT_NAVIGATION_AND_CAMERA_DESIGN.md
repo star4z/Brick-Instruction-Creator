@@ -24,7 +24,7 @@ Brick Instruction Works uses a **direct tap-to-select** navigation model across 
   - Additional precision nudges, arrow toggle, split step, move to step, and make submodel live at the top of the **`⋯`** dropdown menu (no bottom sheet).
 - **Step** (tapped inside a step slot, away from new parts):
   - Enters `step` selection (`Step N selected`), strongly fades pieces from earlier steps (`fadeOpacity ≤ 0.22`) so the active step stands out clearly, and activates live 3D camera manipulation directly on `#liveRotateCanvas`:
-    - **1-finger drag** (or left-click drag): Orbits freely; when **Snap** is on, releasing snaps to the nearest Top/Bottom elevation and nearest standard 90° isometric rotation (`38°`, `142°`, `218°`, `322°`).
+    - **1-finger drag** (or left-click drag): Orbits freely; when **Snap** is on, releasing snaps to the step's nearest canonical Top/Bottom elevation and nearest of its 4 symmetric canonical 3/4 views (default `38°`, `142°`, `218°`, `322°`, or the layout-aligned `[θ, 180−θ, 180+θ, 360−θ]` views computed for elongated models / minifigure portrait steps).
     - **2-finger pinch** (or configurable **Pinch/Twist key + mouse drag**, default `Alt+drag` / `⌥+drag`, or mouse wheel over the step): Zooms 3D step model (`modelScale`).
     - **2-finger drag** (or configurable **2-Finger Drag key + mouse drag**, default `Shift+drag`, or right/middle-drag): Pans 3D step camera (`camPanX`, `camPanY`).
 - **Parts Box** (tapped on the Parts Box container outside individual part chips):
@@ -33,7 +33,7 @@ Brick Instruction Works uses a **direct tap-to-select** navigation model across 
   - Highlights the note (`Note selected`) and enables direct 1-finger/mouse dragging to reposition it.
   - Opening `⋯` surfaces **Edit Note…** at the top, opening `#stepNoteDialogModal` with text editing, image import/removal, corner placement, scale, and delete.
 - **Cover / Build Complete 3D Model** (tapped directly on the render):
-  - Enters `hero` selection (`Cover selected` / `Model selected`) for live 1-finger/left-drag orbit (with snap-on-release) and 2-finger pinch / configurable **Pinch/Twist key + mouse drag** / mouse-wheel zoom.
+  - Enters `hero` selection (`Cover selected` / `Model selected`) for live 1-finger/left-drag orbit (with snap-on-release to the page's canonical 3/4 views and elevation) and 2-finger pinch / configurable **Pinch/Twist key + mouse drag** / mouse-wheel zoom.
 
 > **Configurable Desktop Modifier Keys**: Both desktop mouse+key gesture modifiers (**2-Finger Drag Key**, default `Shift`; and **Pinch / Twist Key**, default `Alt` / `⌥ Option`) are configurable in **Settings → Editor & Workspace** (`Shift`, `Alt`/`⌥ Option`, `Ctrl`/`⌘ Cmd`, or `Space`), automatically swapping if assigned the same key, and reflected live in `#navHelpModal`.
 
@@ -41,7 +41,7 @@ Brick Instruction Works uses a **direct tap-to-select** navigation model across 
 Positioned cleanly below the main header row so it never collides with the Menu button or Undo/Redo/Style/Export pills:
 - **Left (`#selectionControls`)** — visible only when an item is selected:
   - Selection indicator pill (e.g., `Step 1 selected`, `2 parts selected`, `Parts Box selected`, `Note selected`) with a compact `×` deselect button.
-  - **Snap** toggle pill (shown for `step`, `parts`, and `hero` selections, **enabled by default**): on release, snaps camera orbit to the nearest Top/Bottom elevation and 90° isometric angle (`38°`, `142°`, `218°`, `322°`), or snaps dragged pieces to 1-stud (20 LDU) and 15° increments. Hovering displays a tooltip explaining what Snap does.
+  - **Snap** toggle pill (shown for `step`, `parts`, and `hero` selections, **enabled by default**): on release, snaps camera orbit to the nearest canonical Top/Bottom elevation and canonical 3/4 view for the active step or hero page, or snaps dragged pieces to 1-stud (20 LDU) and 15° increments. Hovering displays a tooltip explaining what Snap does.
   - **Reset** pill button right next to Snap — **icon-only on mobile**, icon + `Reset` on desktop (`sm:+`) — context-dependent (resets step camera, selected part offsets, Parts Box size, note position/scale, or cover hero camera).
 - **Right**:
   - **`?` Navigation Help button (`#btnNavHelp`)** — icon-only on mobile, icon + `Help` on desktop; opens `#navHelpModal` explaining page, 3D camera, parts, parts box, and note navigation, with a link to `./guide/getting-started/navigating-pages.html`.

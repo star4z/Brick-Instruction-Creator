@@ -1,17 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildSymmetricSnapAzimuths,
   clampOrbitElevation,
   clampStepCameraPan,
   computeSnappedPartDepthDelta,
   computeSnappedPartDragDelta,
+  findCanonicalCornerForAzimuth,
+  foldAzimuthToBaseQuadrant,
   hasCustomStepCameraPan,
   normalizeAzimuthDeg,
+  resolveCanonicalHeroSnapTargets,
+  resolveCanonicalStepSnapTargets,
   shortestAngleDeltaDeg,
   snapCameraAngles,
   snapPartOffsetLdu,
   snapPartTiltDeg,
+  stepCanonicalAzimuth,
 } from '../cameraSnap';
-import { computeCameraBasis } from '../../cover/coverLayout';
+import { buildCanonicalViewsForBaseAzimuth } from '../stepCamera';
+import { computeCameraBasis, createDefaultCompleteMeta, createDefaultCoverMeta } from '../../cover/coverLayout';
 
 describe('cameraSnap', () => {
   it('normalizes azimuth angles into [0, 360)', () => {
@@ -19,6 +26,18 @@ describe('cameraSnap', () => {
     expect(normalizeAzimuthDeg(-38)).toBe(322);
     expect(normalizeAzimuthDeg(398)).toBe(38);
     expect(normalizeAzimuthDeg(720)).toBe(0);
+  });
+
+  it('folds any quadrant azimuth back to its canonical first-quadrant base angle', () => {
+    expect(foldAzimuthToBaseQuadrant(38)).toBe(38);
+    expect(foldAzimuthToBaseQuadrant(142)).toBe(38);
+    expect(foldAzimuthToBaseQuadrant(218)).toBe(38);
+    expect(foldAzimuthToBaseQuadrant(322)).toBe(38);
+    expect(foldAzimuthToBaseQuadrant(60)).toBe(60);
+    expect(foldAzimuthToBaseQuadrant(120)).toBe(60);
+    expect(foldAzimuthToBaseQuadrant(240)).toBe(60);
+    expect(foldAzimuthToBaseQuadrant(300)).toBe(60);
+    expect(buildSymmetricSnapAzimuths(60)).toEqual([60, 120, 240, 300]);
   });
 
   it('computes shortest signed angular delta across 0/360 seam', () => {
@@ -34,7 +53,7 @@ describe('cameraSnap', () => {
     expect(clampOrbitElevation(-95)).toBe(-75);
   });
 
-  it('always snaps on release to the nearest 90° isometric corner and nearest Top/Bottom perspective', () => {
+  it('always snaps on release to the nearest canonical 3/4 corner and nearest Top/Bottom perspective', () => {
     // Near 38° / Top
     expect(snapCameraAngles(80, 62, { enabled: true })).toEqual({
       az: 38,
@@ -70,6 +89,122 @@ describe('cameraSnap', () => {
       snappedAz: true,
       snappedEl: true,
     });
+  });
+
+  it('resolves layout-aligned canonical step snap targets matching buildCanonicalViewsForBaseAzimuth', () => {
+    const elongatedBase = 60;
+    const expectedCanonical = buildCanonicalViewsForBaseAzimuth(elongatedBase).slice(0, 4).map((v) => v.az);
+    expect(expectedCanonical).toEqual([60, 120, 240, 300]);
+
+    // Step with explicit canonicalBaseAz (set by optimizeManualStepCameras)
+    const fromBase = resolveCanonicalStepSnapTargets({ canonicalBaseAz: 60, az: 240, el: 30 });
+    expect(fromBase.snapAzimuths).toEqual(expectedCanonical);
+    expect(fromBase.topElevation).toBe(30);
+    expect(fromBase.bottomElevation).toBe(-30);
+
+    // Snapping near 115° lands on canonical 120° (not 142°)
+    expect(snapCameraAngles(115, 22, {
+      enabled: true,
+      snapAzimuths: fromBase.snapAzimuths,
+      topElevation: fromBase.topElevation,
+      bottomElevation: fromBase.bottomElevation,
+    })).toEqual({
+      az: 120,
+      el: 30,
+      side: 'top',
+      snappedAz: true,
+      snappedEl: true,
+    });
+
+    // Legacy step without canonicalBaseAz recovers layout-aligned canonical views by folding step.az
+    const fromLegacyAz = resolveCanonicalStepSnapTargets({ az: 156, el: -30 });
+    expect(fromLegacyAz.snapAzimuths).toEqual([24, 156, 204, 336]);
+
+    // Hinge pose step with explicit canonicalBaseAz ignores its side-profile az and uses sequence canonical views
+    const fromHinge = resolveCanonicalStepSnapTargets({
+      isHingePoseStep: true,
+      canonicalBaseAz: 54,
+      az: 90,
+      el: 12,
+    });
+    expect(fromHinge.snapAzimuths).toEqual([54, 126, 234, 306]);
+
+    // Standalone minifigure step preserves its portrait elevation and symmetric 3/4 azimuths
+    const fromMinifig = resolveCanonicalStepSnapTargets({
+      isStandaloneFigure: true,
+      az: 26,
+      el: 16,
+    });
+    expect(fromMinifig).toEqual({
+      snapAzimuths: [26, 154, 206, 334],
+      topElevation: 16,
+      bottomElevation: -16,
+      baseAz: 26,
+    });
+  });
+
+  it('resolves canonical hero snap targets matching Cover and Build Complete defaults', () => {
+    const coverDef = createDefaultCoverMeta();
+    const coverTargets = resolveCanonicalHeroSnapTargets(coverDef.az, coverDef.el);
+    expect(coverTargets).toEqual({
+      snapAzimuths: [34, 146, 214, 326],
+      topElevation: 18,
+      bottomElevation: -18,
+      baseAz: 34,
+    });
+    expect(snapCameraAngles(37, 22, {
+      enabled: true,
+      snapAzimuths: coverTargets.snapAzimuths,
+      topElevation: coverTargets.topElevation,
+      bottomElevation: coverTargets.bottomElevation,
+    })).toEqual({
+      az: coverDef.az,
+      el: coverDef.el,
+      side: 'top',
+      snappedAz: true,
+      snappedEl: true,
+    });
+
+    const completeDef = createDefaultCompleteMeta();
+    const completeTargets = resolveCanonicalHeroSnapTargets(completeDef.az, completeDef.el);
+    expect(completeTargets).toEqual({
+      snapAzimuths: [45, 135, 225, 315],
+      topElevation: 28,
+      bottomElevation: -28,
+      baseAz: 45,
+    });
+    expect(snapCameraAngles(310, 25, {
+      enabled: true,
+      snapAzimuths: completeTargets.snapAzimuths,
+      topElevation: completeTargets.topElevation,
+      bottomElevation: completeTargets.bottomElevation,
+    })).toEqual({
+      az: completeDef.az,
+      el: completeDef.el,
+      side: 'top',
+      snappedAz: true,
+      snappedEl: true,
+    });
+  });
+
+  it('matches canonical corner IDs and steps cleanly across custom canonical azimuth tables', () => {
+    const az60 = [60, 120, 240, 300] as const;
+    expect(findCanonicalCornerForAzimuth(60, az60)).toBe('front_right');
+    expect(findCanonicalCornerForAzimuth(120, az60)).toBe('back_right');
+    expect(findCanonicalCornerForAzimuth(240, az60)).toBe('back_left');
+    expect(findCanonicalCornerForAzimuth(300, az60)).toBe('front_left');
+    expect(findCanonicalCornerForAzimuth(180, az60)).toBeNull();
+
+    // Stepping cycles through the exact canonical views (not +90° off-grid)
+    expect(stepCanonicalAzimuth(38, 1)).toBe(142);
+    expect(stepCanonicalAzimuth(142, 1)).toBe(218);
+    expect(stepCanonicalAzimuth(218, 1)).toBe(322);
+    expect(stepCanonicalAzimuth(322, 1)).toBe(38);
+    expect(stepCanonicalAzimuth(38, -1)).toBe(322);
+
+    expect(stepCanonicalAzimuth(60, 1, az60)).toBe(120);
+    expect(stepCanonicalAzimuth(120, 1, az60)).toBe(240);
+    expect(stepCanonicalAzimuth(240, -1, az60)).toBe(120);
   });
 
   it('returns unsnapped rounded angles when snapping is disabled', () => {

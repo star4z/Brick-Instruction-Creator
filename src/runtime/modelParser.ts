@@ -2531,6 +2531,7 @@ function optimizeManualStepCameras(chapters: any, targetAspect = getActivePageLa
         s.corner = ch.corner;
         s.az = ch.az;
         s.el = ch.el;
+        s.canonicalBaseAz = seqBaseAzimuth;
         s.cue = lastModelCam ? computeStudioRotationCue(lastModelCam, ch) : 'none';
         lastModelCam = { side: ch.side, corner: ch.corner, az: ch.az, el: ch.el };
         if (
@@ -2621,6 +2622,7 @@ function optimizeManualStepCameras(chapters: any, targetAspect = getActivePageLa
         step.corner = chosen.corner;
         step.az = chosen.az;
         step.el = chosen.el;
+        step.canonicalBaseAz = seqBaseAzimuth;
         step.cue = lastModelCam ? chosen.cue : 'none';
         lastModelCam = {
           side: chosen.side,
@@ -2642,6 +2644,7 @@ function optimizeManualStepCameras(chapters: any, targetAspect = getActivePageLa
         step.corner = lastModelCam?.corner || DEFAULT_STUDIO_CAMERA.corner;
         step.az = profileCam.az;
         step.el = profileCam.el;
+        step.canonicalBaseAz = seqBaseAzimuth;
         step.cue = 'none';
         const activeParts = Array.isArray(step.hingePose.posedParts) ? step.hingePose.posedParts : step.parts;
         const beforeLen = allOccluders.length;

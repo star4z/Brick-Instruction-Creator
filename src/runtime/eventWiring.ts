@@ -42,7 +42,13 @@ import { createDefaultPageLayoutSpec, describePageLayoutSpec, DEFAULT_PAGE_NUMBE
 import { applyExtraPagesConfig, canOpenExtraPageSettings, getExtraPageSettingsAction, pickExtraPagesConfig } from '../engine/extraPages';
 import { BRICK_SEPARATOR_PANELS } from '../engine/brickSeparatorGuide';
 import { MAX_BOM_GRID_TRACKS, MAX_BOM_TABLE_ROWS, MIN_BOM_GRID_TRACKS, MIN_BOM_TABLE_ROWS, getEnabledBomFields, normalizeBomConfig } from '../engine/partsList';
-import { applyCameraAngleToStepSelection, clearStepCameraOverride, findMatchingCameraPreset, resolveStepToolbarCapabilities, rotateCameraAzimuth } from '../engine/stepToolbar';
+import { applyCameraAngleToStepSelection, clearStepCameraOverride, resolveStepToolbarCapabilities, rotateCameraAzimuth } from '../engine/stepToolbar';
+import {
+  findCanonicalCornerForAzimuth,
+  resolveCanonicalHeroSnapTargets,
+  resolveCanonicalStepSnapTargets,
+  stepCanonicalAzimuth,
+} from '../engine/cameraSnap';
 import { computePdfPagePixelDimensions } from '../engine/stepRenderResolution';
 import { getCloseModelConfirmDialog, getDeleteThemeConfirmDialog, getLibraryClearSavedConfirmDialog, getReplaceModelConfirmDialog, getStepGenerationDestructiveNotice, getStepRegenerationPageBreakDialog } from '../engine/destructiveActions';
 import { SHORTCUT_ACTION_MAP, SHORTCUT_CATEGORIES, countCustomizedShortcuts, eventToCanonicalCombo, filterShortcutActions, findShortcutConflict, formatShortcutCombo, formatShortcutTooltip, getEffectiveShortcut, getResetAllShortcutsNotice, isEditableEventTarget, isInteractiveActivationTarget, isShortcutCustomized, resetAllShortcutOverrides, resetShortcutOverride, resolveShortcutActionForEvent, saveShortcutOverridesToStorage, setShortcutOverride, validateRecordedCombo } from '../engine/keyboardShortcuts';
@@ -1739,14 +1745,20 @@ function rotateActiveCameraByStep(dir: any) {
   if (!state.model) return;
   const pg = state.pages[state.pageIdx];
   if (!pg) return;
-  const deltaDeg = dir * 90;
+  const stepDir: -1 | 1 = dir < 0 ? -1 : 1;
+  const deltaDeg = stepDir * 90;
+  const snapOn = state.cameraSnapEnabled !== false;
   if (pg.kind === 'cover' || pg.kind === 'complete') {
     const isCover = pg.kind === 'cover';
     if (isCover) state.coverMeta = normalizeCoverMeta(state.coverMeta, !state.wordlessMode);
     else state.completeMeta = normalizeCompleteMeta(state.completeMeta);
     const meta = isCover ? state.coverMeta : state.completeMeta;
+    const defaults = isCover ? createDefaultCoverMeta() : createDefaultCompleteMeta();
+    const heroTargets = resolveCanonicalHeroSnapTargets(defaults.az, defaults.el);
     pushUndo();
-    meta.az = rotateCameraAzimuth(meta.az, deltaDeg);
+    meta.az = snapOn
+      ? stepCanonicalAzimuth(meta.az, stepDir, heroTargets.snapAzimuths)
+      : rotateCameraAzimuth(meta.az, deltaDeg);
     meta.el = clampCoverElevation(meta.el);
     overviewThumbCache.bumpEpoch();
     renderAll();
@@ -1758,14 +1770,17 @@ function rotateActiveCameraByStep(dir: any) {
   const { step } = active;
   const cur = state.overrides[step.id] || {};
   const curCam = getStepCamera(step);
+  const stepTargets = resolveCanonicalStepSnapTargets(step);
   pushUndo();
-  const nextAz = rotateCameraAzimuth(curCam.az, deltaDeg);
-  const nextCorner = findMatchingCameraPreset(nextAz)?.id;
+  const nextAz = snapOn
+    ? stepCanonicalAzimuth(curCam.az, stepDir, stepTargets.snapAzimuths)
+    : rotateCameraAzimuth(curCam.az, deltaDeg);
+  const nextCorner = findCanonicalCornerForAzimuth(nextAz, stepTargets.snapAzimuths);
   const nextOv = {
     ...cur,
     side: curCam.side || 'top',
     az: nextAz,
-    el: curCam.el ?? ((curCam.side || 'top') === 'bottom' ? -30 : 30),
+    el: curCam.el ?? ((curCam.side || 'top') === 'bottom' ? stepTargets.bottomElevation : stepTargets.topElevation),
   };
   if (nextCorner) nextOv.corner = nextCorner;
   else delete nextOv.corner;
@@ -1783,8 +1798,13 @@ function flipActiveCameraSide() {
     else state.completeMeta = normalizeCompleteMeta(state.completeMeta);
     const meta = isCover ? state.coverMeta : state.completeMeta;
     const defaults = isCover ? createDefaultCoverMeta() : createDefaultCompleteMeta();
+    const heroTargets = resolveCanonicalHeroSnapTargets(defaults.az, defaults.el);
     pushUndo();
-    meta.el = clampCoverElevation(meta.el < 0 ? (Math.abs(meta.el) || defaults.el) : -(Math.abs(meta.el) || 24));
+    meta.el = clampCoverElevation(
+      meta.el < 0
+        ? (Math.abs(meta.el) || heroTargets.topElevation)
+        : -(Math.abs(meta.el) || heroTargets.topElevation),
+    );
     overviewThumbCache.bumpEpoch();
     renderAll();
     return;
@@ -1795,9 +1815,10 @@ function flipActiveCameraSide() {
   const { step } = active;
   const cur = state.overrides[step.id] || {};
   const curCam = getStepCamera(step);
+  const stepTargets = resolveCanonicalStepSnapTargets(step);
   const nextSide = curCam.side === 'bottom' ? 'top' : 'bottom';
-  const nextEl = nextSide === 'bottom' ? -30 : 30;
-  const matched = findMatchingCameraPreset(curCam.az);
+  const nextEl = nextSide === 'bottom' ? stepTargets.bottomElevation : stepTargets.topElevation;
+  const matched = findCanonicalCornerForAzimuth(curCam.az, stepTargets.snapAzimuths);
   pushUndo();
   const nextOv = {
     ...cur,
@@ -1805,7 +1826,7 @@ function flipActiveCameraSide() {
     az: curCam.az,
     el: nextEl,
   };
-  if (matched) nextOv.corner = matched.id;
+  if (matched) nextOv.corner = matched;
   else delete nextOv.corner;
   state.overrides[step.id] = nextOv;
   renderAll();
