@@ -297,9 +297,15 @@ export function classifySubdivisionPartFlags(
     else if (/\bjumper\b|1\s*stud|2\s*studs/i.test(name)) studFraction = 0.5;
   }
 
+  const isSnotBrick =
+    /^(?:bl_)?(?:4070|87087|11211|4733|47905|22885|99206|99207|99780|99781|44728|36840|36841|32952|26604|18677|30414|30042|2436|73825|79389|79757|41682|6541)[a-z]?$/i.test(key) ||
+    /^(?:4070|87087|11211|4733|47905|22885|99206|99207|99780|99781|44728|36840|36841|32952|26604|18677|30414|30042|2436|73825|79389|79757|41682|6541)$/i.test(baseNum) ||
+    /studs?\s+on\b|headlight/i.test(name);
+
   const isSidewaysCapable =
     hints?.isSidewaysCapable ??
-    (isTechnicPin ||
+    (isSnotBrick ||
+      isTechnicPin ||
       isTechnicAxle ||
       isClipOrHinge ||
       isWheel ||
@@ -3405,9 +3411,10 @@ export function buildStructuralModulesProposal(
         // section, move those SNOT host bricks back into the upright wall section.
         {
           const enriched = allParts.map(enrichPartInput);
-          const allBuckets: Array<{ indices: number[]; kind: 'body' | 'cap' }> = [
+          const allBuckets: Array<{ indices: number[]; kind: 'body' | 'cap' | 'joint' }> = [
             ...orderedBodies.map((indices) => ({ indices, kind: 'body' as const })),
             ...capBuckets.map((c) => ({ indices: c.indices, kind: 'cap' as const })),
+            ...orderedJoints.map((indices) => ({ indices, kind: 'joint' as const })),
           ];
           const partToBucket = new Map<number, number>();
           allBuckets.forEach((b, bi) => {
@@ -3425,9 +3432,70 @@ export function buildStructuralModulesProposal(
             return gapAB <= 4.5 || gapBA <= 4.5;
           };
 
+          // 1. General physical vertical-sandwich reclamation:
+          //    An upright brick `u` in bucket A that is studded directly between an upright
+          //    part BELOW it in bucket B AND an upright part ABOVE it in bucket B is trapped
+          //    inside B's vertical wall and cannot be inserted later without disassembly.
+          //    Always reclaim `u` into B.
+          for (let pass = 0; pass < 3; pass++) {
+            let movedAny = false;
+            for (let ai = 0; ai < allBuckets.length; ai++) {
+              const bucketA = allBuckets[ai];
+              if (bucketA.indices.length === 0) continue;
+              const toMove: Array<{ u: number; targetBi: number }> = [];
+              for (const u of bucketA.indices) {
+                const pu = enriched[u];
+                if (!pu || pu.isUpright === false || pu.isWheel || pu.isBogiePart) continue;
+                const belowByBucket = new Map<number, number>();
+                const aboveByBucket = new Map<number, number>();
+                for (const nb of adjacency[u] ?? []) {
+                  const bi = partToBucket.get(nb);
+                  if (bi === undefined || bi === ai) continue;
+                  const pb = enriched[nb];
+                  if (!pb || pb.isUpright === false) continue;
+                  const ovX = Math.min(pu.box.max[0], pb.box.max[0]) - Math.max(pu.box.min[0], pb.box.min[0]);
+                  const ovZ = Math.min(pu.box.max[2], pb.box.max[2]) - Math.max(pu.box.min[2], pb.box.min[2]);
+                  if (ovX < 4 || ovZ < 4) continue;
+                  if (Math.abs(pu.box.min[1] - pb.box.max[1]) <= 4.5 && pb.box.center[1] < pu.box.center[1] - 1) {
+                    belowByBucket.set(bi, (belowByBucket.get(bi) ?? 0) + 1);
+                  }
+                  if (Math.abs(pb.box.min[1] - pu.box.max[1]) <= 4.5 && pb.box.center[1] > pu.box.center[1] + 1) {
+                    aboveByBucket.set(bi, (aboveByBucket.get(bi) ?? 0) + 1);
+                  }
+                }
+                let bestTarget = -1;
+                let bestScore = 0;
+                for (const [bi, bCnt] of belowByBucket.entries()) {
+                  const aCnt = aboveByBucket.get(bi) ?? 0;
+                  if (aCnt <= 0) continue;
+                  const score = (bCnt + aCnt) * 1000 + allBuckets[bi].indices.length;
+                  if (score > bestScore) {
+                    bestScore = score;
+                    bestTarget = bi;
+                  }
+                }
+                if (bestTarget >= 0) {
+                  toMove.push({ u, targetBi: bestTarget });
+                }
+              }
+              if (toMove.length === 0) continue;
+              const movedSet = new Set(toMove.map((m) => m.u));
+              const nextA = bucketA.indices.filter((idx) => !movedSet.has(idx));
+              bucketA.indices.length = 0;
+              bucketA.indices.push(...nextA);
+              for (const { u, targetBi } of toMove) {
+                allBuckets[targetBi].indices.push(u);
+                partToBucket.set(u, targetBi);
+                movedAny = true;
+              }
+            }
+            if (!movedAny) break;
+          }
+
+          // 2. General SNOT-host ownership rule for sideways appendages:
           for (let ai = 0; ai < allBuckets.length; ai++) {
             const bucketA = allBuckets[ai];
-            if (bucketA.indices.length < 3) continue;
+            if (bucketA.indices.length < 2) continue;
             const hasSidewaysPart = bucketA.indices.some((idx) => enriched[idx]?.isUpright === false);
             if (!hasSidewaysPart) continue;
 
@@ -3479,15 +3547,37 @@ export function buildStructuralModulesProposal(
             for (const [targetBi, moveIds] of movesByTarget.entries()) {
               const moveSet = new Set(moveIds);
               const nextA = bucketA.indices.filter((idx) => !moveSet.has(idx));
-              if (nextA.length === 0 || !isConnectedSubgraph(nextA, adjacency)) continue;
               const targetBucket = allBuckets[targetBi];
               const nextB = [...targetBucket.indices, ...moveIds];
-              if (!isConnectedSubgraph(nextB, adjacency)) continue;
-              bucketA.indices.length = 0;
-              bucketA.indices.push(...nextA);
-              targetBucket.indices.push(...moveIds);
-              for (const u of moveIds) partToBucket.set(u, targetBi);
+              if (nextA.length > 0 && isConnectedSubgraph(nextA, adjacency) && isConnectedSubgraph(nextB, adjacency)) {
+                bucketA.indices.length = 0;
+                bucketA.indices.push(...nextA);
+                targetBucket.indices.push(...moveIds);
+                for (const u of moveIds) partToBucket.set(u, targetBi);
+              } else {
+                // Fall back to moving individual SNOT host bricks that preserve connectivity
+                for (const u of moveIds) {
+                  const singleNextA = bucketA.indices.filter((idx) => idx !== u);
+                  const singleNextB = [...targetBucket.indices, u];
+                  if (singleNextA.length > 0 && isConnectedSubgraph(singleNextA, adjacency) && isConnectedSubgraph(singleNextB, adjacency)) {
+                    bucketA.indices.length = 0;
+                    bucketA.indices.push(...singleNextA);
+                    targetBucket.indices.push(u);
+                    partToBucket.set(u, targetBi);
+                  }
+                }
+              }
             }
+          }
+          // Prune any buckets emptied by reclamation
+          for (let i = orderedBodies.length - 1; i >= 0; i--) {
+            if (orderedBodies[i].length === 0) orderedBodies.splice(i, 1);
+          }
+          for (let i = capBuckets.length - 1; i >= 0; i--) {
+            if (capBuckets[i].indices.length === 0) capBuckets.splice(i, 1);
+          }
+          for (let i = orderedJoints.length - 1; i >= 0; i--) {
+            if (orderedJoints[i].length === 0) orderedJoints.splice(i, 1);
           }
 
           // Recompute cap minY/maxY after any SNOT host transfers, and if a large upright
@@ -4545,8 +4635,100 @@ export function buildBaseplateSplitProposal(
 }
 
 /**
- * Top-level Model Subdivision Analyzer:
- * Assesses size/span/readability and generates ranked LEGO-native subdivision proposals.
+ * Universal physical post-pass across all subdivision proposals: if any upright
+ * brick in section A is vertically sandwiched between upright bricks directly
+ * below AND directly above it in section B, reclaim it into section B so section B
+ * never builds over a sealed gap that would require disassembly to fill later.
+ */
+function reclaimSandwichedSectionBricks(
+  proposal: SubdivisionProposal,
+  allParts: SubdivisionPartInput[],
+  adjacency: number[][],
+): SubdivisionProposal {
+  if (proposal.sections.length < 2) return proposal;
+  const enriched = allParts.map(enrichPartInput);
+  // Only operate on non-repeated sections so repeatPartIndexGroups stay intact
+  const buckets = proposal.sections.map((s) => ({
+    indices: [...s.partIndices],
+    locked: Boolean(s.repeatPartIndexGroups && s.repeatPartIndexGroups.length > 1),
+  }));
+  const partToSec = new Map<number, number>();
+  buckets.forEach((b, si) => {
+    for (const idx of b.indices) partToSec.set(idx, si);
+  });
+
+  let anyChanged = false;
+  for (let pass = 0; pass < 3; pass++) {
+    let movedAny = false;
+    for (let ai = 0; ai < buckets.length; ai++) {
+      const bucketA = buckets[ai];
+      if (bucketA.locked || bucketA.indices.length === 0) continue;
+      const toMove: Array<{ u: number; targetBi: number }> = [];
+      for (const u of bucketA.indices) {
+        const pu = enriched[u];
+        if (!pu || pu.isUpright === false || pu.isWheel || pu.isBogiePart) continue;
+        const belowBySec = new Map<number, number>();
+        const aboveBySec = new Map<number, number>();
+        for (const nb of adjacency[u] ?? []) {
+          const bi = partToSec.get(nb);
+          if (bi === undefined || bi === ai || buckets[bi].locked) continue;
+          const pb = enriched[nb];
+          if (!pb || pb.isUpright === false) continue;
+          const ovX = Math.min(pu.box.max[0], pb.box.max[0]) - Math.max(pu.box.min[0], pb.box.min[0]);
+          const ovZ = Math.min(pu.box.max[2], pb.box.max[2]) - Math.max(pu.box.min[2], pb.box.min[2]);
+          if (ovX < 4 || ovZ < 4) continue;
+          if (Math.abs(pu.box.min[1] - pb.box.max[1]) <= 4.5 && pb.box.center[1] < pu.box.center[1] - 1) {
+            belowBySec.set(bi, (belowBySec.get(bi) ?? 0) + 1);
+          }
+          if (Math.abs(pb.box.min[1] - pu.box.max[1]) <= 4.5 && pb.box.center[1] > pu.box.center[1] + 1) {
+            aboveBySec.set(bi, (aboveBySec.get(bi) ?? 0) + 1);
+          }
+        }
+        let bestTarget = -1;
+        let bestScore = 0;
+        for (const [bi, bCnt] of belowBySec.entries()) {
+          const aCnt = aboveBySec.get(bi) ?? 0;
+          if (aCnt <= 0) continue;
+          const score = (bCnt + aCnt) * 1000 + buckets[bi].indices.length;
+          if (score > bestScore) {
+            bestScore = score;
+            bestTarget = bi;
+          }
+        }
+        if (bestTarget >= 0) toMove.push({ u, targetBi: bestTarget });
+      }
+      if (toMove.length === 0) continue;
+      const moveSet = new Set(toMove.map((m) => m.u));
+      bucketA.indices = bucketA.indices.filter((idx) => !moveSet.has(idx));
+      for (const { u, targetBi } of toMove) {
+        buckets[targetBi].indices.push(u);
+        partToSec.set(u, targetBi);
+        movedAny = true;
+        anyChanged = true;
+      }
+    }
+    if (!movedAny) break;
+  }
+
+  if (!anyChanged) return proposal;
+  const nextSections = proposal.sections
+    .map((sec, si) => {
+      const idxs = buckets[si].indices;
+      if (idxs.length === 0) return null;
+      return {
+        ...sec,
+        partIndices: idxs,
+        partIds: idxs.map((i) => allParts[i].id),
+        cutEdgeCount: countCutEdges(idxs, adjacency),
+      };
+    })
+    .filter((s): s is ProposedSection => s !== null);
+
+  return { ...proposal, sections: nextSections };
+}
+
+/**
+ * Generates up to 4 ranked, physically verified (zero-floating) subdivision proposals.
  */
 export function analyzeModelSubdivisions(
   parts: SubdivisionPartInput[],
@@ -4556,13 +4738,13 @@ export function analyzeModelSubdivisions(
   const proposals: SubdivisionProposal[] = [];
 
   const floors = buildHorizontalFloorsProposal(parts, adjacency);
-  if (floors) proposals.push(floors);
+  if (floors) proposals.push(reclaimSandwichedSectionBricks(floors, parts, adjacency));
 
   const sectors = buildSpatialSectorsProposal(parts, adjacency);
-  if (sectors) proposals.push(sectors);
+  if (sectors) proposals.push(reclaimSandwichedSectionBricks(sectors, parts, adjacency));
 
   const modules = buildStructuralModulesProposal(parts, adjacency);
-  if (modules) proposals.push(modules);
+  if (modules) proposals.push(reclaimSandwichedSectionBricks(modules, parts, adjacency));
 
   proposals.sort((a, b) => b.confidence - a.confidence);
   const ranked = proposals.slice(0, 4);
@@ -4570,7 +4752,7 @@ export function analyzeModelSubdivisions(
   // Splitting by baseplate is always offered when 2+ ground baseplates exist (never trimmed by ranking)
   const baseplates = buildBaseplateSplitProposal(parts, adjacency);
   if (baseplates) {
-    ranked.push(baseplates);
+    ranked.push(reclaimSandwichedSectionBricks(baseplates, parts, adjacency));
     ranked.sort((a, b) => b.confidence - a.confidence);
   }
   return {
