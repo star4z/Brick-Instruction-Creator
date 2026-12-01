@@ -12,6 +12,7 @@ import {
   compareFrontierCandidates,
   computeBoundsFromBoxes,
   computeEvenRunTarget,
+  computeTallPartDeferredLayerY,
   createGroundedPrereqChecker,
   expandBoundsWithBox,
   findCameraOccludedBackSideParts,
@@ -1189,5 +1190,88 @@ describe('dynamicStepSizer', () => {
     expect(pickedGrilles.length).toBeGreaterThanOrEqual(5);
     expect(pickedGrilles.length).toBeLessThanOrEqual(8);
   });
+
+  it('defers tall doors and windows (>= 48 LDU) until surrounding walls reach their top or a dependent needs them', () => {
+    // 0: baseplate (y=0..8)
+    // 1: 5-brick-tall door (y=8..128, height=120)
+    // 2: lintel resting on top of the door (y=128..152)
+    // 3: normal Layer 1 wall brick (y=8..32, height=24)
+    // 4: tall window (y=8..80, height=72) with a mid-height fixture (5) hanging solely off it at y=40..48
+    const boxes: WorldBox[] = [
+      makeBox(0, 4, 0, 160, 8, 160),
+      makeBox(0, 68, 70, 40, 120, 20),
+      makeBox(0, 140, 70, 80, 24, 20),
+      makeBox(60, 20, 70, 40, 24, 20),
+      makeBox(-60, 44, 70, 40, 72, 20),
+      makeBox(-60, 44, 84, 20, 8, 8),
+    ];
+    const adj: number[][] = [
+      [1, 3, 4],
+      [0, 2],
+      [1],
+      [0],
+      [0, 5],
+      [4],
+    ];
+    const belowMap: number[][] = [
+      [],
+      [0],
+      [1],
+      [0],
+      [0],
+      [],
+    ];
+    const claddingFlags = [false, false, false, false, false, false];
+    const existingLayerY = boxes.map((b) => b.min[1]);
+
+    const deferred = computeTallPartDeferredLayerY(
+      boxes,
+      adj,
+      belowMap,
+      claddingFlags,
+      existingLayerY,
+    );
+
+    // Door (1) defers from y=8 to y=104 (one brick below its top y=128, still before lintel at y=128)
+    expect(deferred.get(1)).toBe(104);
+    // Normal wall brick (3) is untouched
+    expect(deferred.has(3)).toBe(false);
+    // Tall window (4) is capped at y=40 because fixture (5) hangs solely off it at y=40
+    expect(deferred.get(4)).toBe(40);
+  });
+
+  it('allows compact unobstructed opposite-wall bricks of different SKUs to build one layer together while keeping cladding separated', () => {
+    // 8-stud-wide compact house (span = 160 <= COMPACT_PAIR_MAX_DIST_LDU = 180)
+    const houseBounds = makeBox(0, 48, 0, 160, 96, 160);
+    const frontBrick = makePart(0, '3004', 4, makeBox(60, 20, 60, 20, 24, 40));
+    const backBrick = makePart(1, '3005', 4, makeBox(-60, 20, -60, 20, 24, 20));
+    const picked = selectDynamicStepIndices({
+      anchor: 0,
+      parts: [frontBrick, backBrick],
+      getEligibleCandidates: (placed) => [0, 1].filter((i) => !placed.has(i)),
+      modelBounds: houseBounds,
+      builtBounds: houseBounds,
+      activeCam: DEFAULT_STUDIO_CAMERA,
+      isFirstStep: false,
+      totalPartsInScope: 30,
+    });
+    expect(picked).toEqual([0, 1]);
+
+    // Sideways cladding on opposite exterior walls still stays separated (opposite outward faces)
+    const frontClad = { ...makePart(0, '3069b', 4, makeBox(70, 20, 0, 8, 24, 40)), isCladding: true };
+    const backClad = { ...makePart(1, '3070b', 4, makeBox(-70, 20, 0, 8, 24, 20)), isCladding: true };
+    const pickedClad = selectDynamicStepIndices({
+      anchor: 0,
+      parts: [frontClad, backClad],
+      getEligibleCandidates: (placed) => [0, 1].filter((i) => !placed.has(i)),
+      modelBounds: houseBounds,
+      builtBounds: houseBounds,
+      activeCam: DEFAULT_STUDIO_CAMERA,
+      isFirstStep: false,
+      totalPartsInScope: 30,
+    });
+    expect(pickedClad).toEqual([0]);
+  });
 });
+
 

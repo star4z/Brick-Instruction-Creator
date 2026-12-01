@@ -28,6 +28,7 @@ import {
   compareFrontierCandidates,
   computeBoundsFromBoxes,
   computeEvenRunTarget,
+  computeTallPartDeferredLayerY,
   createGroundedPrereqChecker,
   expandBoundsWithBox,
   findCameraOccludedBackSideParts,
@@ -1143,6 +1144,10 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
     belowMap,
   );
   for (const [idx, effY] of snotAppendages.deferredLayerY.entries()) {
+    if (effY > layerY[idx]) layerY[idx] = effY;
+  }
+  const tallDeferredY = computeTallPartDeferredLayerY(boxes, adj, belowMap, claddingFlags, layerY);
+  for (const [idx, effY] of tallDeferredY.entries()) {
     if (effY > layerY[idx]) layerY[idx] = effY;
   }
   for (const [capIdx, supIdx] of snotAppendages.overheadCapPrereqPairs) {
@@ -3409,12 +3414,20 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       });
     }
     const snotAppendages = analyzeSnotAppendages(snotInputs, adj, belowMap, scopeIndices);
-    const scopeLayerY = snotAppendages.deferredLayerY.size > 0 ? layerY.slice() : layerY;
-    const scopeDescriptors = snotAppendages.deferredLayerY.size > 0 ? allPartDescriptors.slice() : allPartDescriptors;
+    const tallDeferredY = computeTallPartDeferredLayerY(boxes, adj, belowMap, claddingFlags, layerY, scopeIndices);
+    const hasDeferredLayer = snotAppendages.deferredLayerY.size > 0 || tallDeferredY.size > 0;
+    const scopeLayerY = hasDeferredLayer ? layerY.slice() : layerY;
+    const scopeDescriptors = hasDeferredLayer ? allPartDescriptors.slice() : allPartDescriptors;
     for (const [gi, effY] of snotAppendages.deferredLayerY.entries()) {
       if (effY > scopeLayerY[gi]) {
         scopeLayerY[gi] = effY;
         scopeDescriptors[gi] = { ...allPartDescriptors[gi], layerY: effY };
+      }
+    }
+    for (const [gi, effY] of tallDeferredY.entries()) {
+      if (effY > scopeLayerY[gi]) {
+        scopeLayerY[gi] = effY;
+        scopeDescriptors[gi] = { ...scopeDescriptors[gi], layerY: effY };
       }
     }
     for (const [capIdx, supIdx] of snotAppendages.overheadCapPrereqPairs) {
@@ -4890,12 +4903,19 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       });
     }
     const secSnotAppendages = analyzeSnotAppendages(secSnotInputs, secAdj, belowMap, indices);
-    if (secSnotAppendages.deferredLayerY.size > 0) {
+    const secTallDeferredY = computeTallPartDeferredLayerY(secBoxes, secAdj, belowMap, claddingFlags, secLayerY, indices);
+    if (secSnotAppendages.deferredLayerY.size > 0 || secTallDeferredY.size > 0) {
       if (!hasHingeTilt) {
         secLayerY = layerY.slice();
         secDescriptors = allPartDescriptors.slice();
       }
       for (const [gi, effY] of secSnotAppendages.deferredLayerY.entries()) {
+        if (effY > secLayerY[gi]) {
+          secLayerY[gi] = effY;
+          secDescriptors[gi] = { ...secDescriptors[gi], layerY: effY };
+        }
+      }
+      for (const [gi, effY] of secTallDeferredY.entries()) {
         if (effY > secLayerY[gi]) {
           secLayerY[gi] = effY;
           secDescriptors[gi] = { ...secDescriptors[gi], layerY: effY };

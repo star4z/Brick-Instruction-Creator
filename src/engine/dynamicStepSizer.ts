@@ -481,6 +481,87 @@ export function findComponentBridgingCandidates(
   return best;
 }
 
+/**
+ * Defers tall upright wall-spanning parts (doors, tall windows, tall wall panels, tall pillars
+ * with height >= 48 LDU = 2+ bricks) until surrounding walls reach one brick below their top
+ * (`max[1] - 24`), or until their lowest direct physical dependent needs them.
+ *
+ * Building around doorway/window openings first keeps the interior and rear walls completely
+ * unobstructed during lower layers, then drops the tall part cleanly into its slot right
+ * before any lintel or upper course bridges over its top.
+ */
+export function computeTallPartDeferredLayerY(
+  boxes: readonly WorldBox[],
+  adj: readonly (readonly number[])[],
+  belowMap: readonly (readonly number[])[],
+  claddingFlags: readonly boolean[],
+  existingLayerY: readonly number[],
+  scopeIndices?: readonly number[],
+): Map<number, number> {
+  const TALL_HEIGHT_MIN_LDU = 48;
+  const deferred = new Map<number, number>();
+  const indices = scopeIndices ?? boxes.map((_, i) => i);
+  const scopeSet = scopeIndices ? new Set<number>(scopeIndices) : null;
+
+  // Build reverse belowMap (vertical dependents resting on top of part i)
+  const aboveMap = new Map<number, number[]>();
+  for (const u of indices) {
+    const belows = belowMap[u];
+    if (!belows) continue;
+    for (const sup of belows) {
+      if (scopeSet && !scopeSet.has(sup)) continue;
+      let list = aboveMap.get(sup);
+      if (!list) {
+        list = [];
+        aboveMap.set(sup, list);
+      }
+      list.push(u);
+    }
+  }
+
+  for (const i of indices) {
+    if (claddingFlags[i]) continue;
+    const b = boxes[i];
+    if (!b) continue;
+    const height = b.max[1] - b.min[1];
+    if (height < TALL_HEIGHT_MIN_LDU) continue;
+
+    let targetY = b.max[1] - 24;
+
+    // Never defer past any part that rests directly on top of this tall part
+    const above = aboveMap.get(i);
+    if (above) {
+      for (const u of above) {
+        const bu = boxes[u];
+        if (bu) targetY = Math.min(targetY, bu.min[1] - 8);
+      }
+    }
+
+    // Never defer past a shorter laterally attached fixture whose only support is this tall part
+    const nbs = adj[i] || [];
+    for (const u of nbs) {
+      if (scopeSet && !scopeSet.has(u)) continue;
+      const bu = boxes[u];
+      if (!bu) continue;
+      if (bu.max[1] - bu.min[1] >= TALL_HEIGHT_MIN_LDU) continue;
+      if (bu.min[1] <= b.min[1] + 4) continue;
+      const uBelows = belowMap[u] || [];
+      const hasIndependentLowerSupport = uBelows.some(
+        (sup) => sup !== i && (!scopeSet || scopeSet.has(sup)),
+      );
+      if (!hasIndependentLowerSupport) {
+        targetY = Math.min(targetY, bu.min[1]);
+      }
+    }
+
+    if (targetY > existingLayerY[i] + 4) {
+      deferred.set(i, targetY);
+    }
+  }
+
+  return deferred;
+}
+
 export function compareFrontierCandidates(
   a: DynamicPartDescriptor,
   b: DynamicPartDescriptor,
@@ -1103,9 +1184,11 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
     modelBounds.max[0] - modelBounds.min[0],
     modelBounds.max[2] - modelBounds.min[2],
   );
-  const baseMaxSpread = modelHorizSpan >= 400 ? 120 : 165;
+  const baseMaxSpread = modelHorizSpan >= 400 ? 120 : (modelHorizSpan <= COMPACT_PAIR_MAX_DIST_LDU ? COMPACT_PAIR_MAX_DIST_LDU : 165);
   const structuredMaxFootprint = clamp(Math.max(160, modelHorizSpan * 0.55), 160, 260);
-  const mixedMaxFootprint = clamp(Math.max(120, modelHorizSpan * 0.42), 120, 185);
+  const mixedMaxFootprint = modelHorizSpan <= COMPACT_PAIR_MAX_DIST_LDU
+    ? Math.max(120, modelHorizSpan)
+    : clamp(Math.max(120, modelHorizSpan * 0.42), 120, 185);
 
   const stepIndices: number[] = [anchor];
   const placedInStep = new Set<number>([anchor]);
@@ -1221,9 +1304,24 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
         continue;
       }
 
-      // Opposite-wall spatial guard (allow compact structured pair only for same-SKU structured patterns,
-      // and allow structural floor/overhang-support partners directly coupled to the anchor).
-      const allowCompactPair = isSameSku && pattern === 'structured';
+      // Opposite-wall spatial guard:
+      // - Keep hard separation for wide builds (> COMPACT_PAIR_MAX_DIST_LDU = 9 studs),
+      //   sideways/exterior cladding (opposite outward faces), and occluded parts.
+      // - For compact/medium builds where both parts are upright and unobstructed from
+      //   the active camera, allow layer-by-layer multi-wall building (with a soft
+      //   same-wall preference in scoring below).
+      const isConnectorOrSpecialRole = (role: string) =>
+        role === 'pin' || role === 'axle' || role === 'wheel' || role === 'figure';
+      const isCompactUnobstructedWall =
+        !isFirstStep &&
+        !anchorPart.isCladding &&
+        !cand.isCladding &&
+        !isConnectorOrSpecialRole(anchorPart.role) &&
+        !isConnectorOrSpecialRole(cand.role) &&
+        !anchorOccluded &&
+        !(cameraOccludedSet && cameraOccludedSet.has(idx));
+      const allowCompactPair = (isSameSku && pattern === 'structured') || isCompactUnobstructedWall;
+      const onStrictOppositeWall = areOnOppositeWalls(anchorPart.box, cand.box, refBounds, false);
       if (!isStructuralPartner && areOnOppositeWalls(anchorPart.box, cand.box, refBounds, allowCompactPair)) {
         continue;
       }
@@ -1313,6 +1411,9 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
         score += sameShapePattern === 'structured' ? 55 : 30;
       }
       if (cand.role === anchorPart.role) score += 15;
+      if (onStrictOppositeWall && !isStructuralPartner && !(isSameSku && pattern === 'structured')) {
+        score -= 28;
+      }
       if (isCoPlanarPartner) score += 40;
       if (isOverhangPartner) score += 220;
 
