@@ -3014,4 +3014,64 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
     // Custom configurable fallback color is honored when contrast is needed
     expect(resolveContrastArrowColor(DEFAULT_ARROW_COLOR, DARK_GRAY, neighborRgbs, '#0ea5e9')).toBe('#0ea5e9');
   });
+
+  it('adds a placement arrow for an opposite-side vertical attachment (brick hanging underneath an overhang in top view)', () => {
+    const steps: PlacementStepInput[] = [
+      {
+        id: 's1',
+        camera: { az: 38, el: 18, side: 'top' },
+        parts: [
+          makePart('base_l', 0, 0, -40, 160, 8, 80, TAN),
+          makePart('pillar', 0, 8, -40, 20, 96, 20, RED),
+          makePart('overhang_1x4', 0, 104, -10, 20, 24, 80, RED),
+        ],
+      },
+      {
+        id: 's2',
+        camera: { az: 38, el: 18, side: 'top' },
+        parts: [
+          // 1x2 brick attached underneath the front lip of the cantilevered overhang (supportedFromAbove only)
+          makePart('hanging_1x2', 0, 80, 20, 20, 24, 40, YELLOW),
+        ],
+      },
+    ];
+    const s2 = computeAutoPlacementOffsetsForSequence(steps).get('s2');
+    expect(s2?.['hanging_1x2']).toBeDefined();
+    expect(s2!['hanging_1x2'].y).toBeLessThan(-10);
+    expect(s2!['hanging_1x2'].arrow).toBe(true);
+  });
+
+  it('adds a colorCamouflageOnly placement arrow for a compact 1x1 same-color brick on a large same-color wall, and for a 1x4 wall brick right after a 90° camera rotation', () => {
+    const wallBase: PlacementPartInput[] = [
+      makePart('base', 0, 0, 0, 320, 8, 160, TAN),
+      makePart('w1', -150, 8, -40, 20, 28, 80, RED),
+      makePart('w2', -150, 8, 40, 20, 28, 80, RED),
+      makePart('w3', 0, 8, -70, 280, 28, 20, RED),
+      makePart('w4', 150, 8, 0, 20, 28, 160, RED),
+    ];
+
+    // Compact 1x1 red brick on red wall without camera rotation -> camouflaged arrow
+    const res1x1 = computeAutoPlacementOffsetsForSequence([
+      { id: 's1', camera: { az: 24, el: 30, side: 'top' }, parts: wallBase },
+      { id: 's2', camera: { az: 24, el: 30, side: 'top' }, parts: [makePart('b1x1', -150, 32, -40, 20, 28, 20, RED)] },
+    ]).get('s2');
+    expect(res1x1?.['b1x1']).toBeDefined();
+    expect(res1x1!['b1x1'].colorCamouflageOnly).toBe(true);
+
+    // 1x4 red brick on red wall WITHOUT camera rotation -> stays un-offset
+    const res1x4Steady = computeAutoPlacementOffsetsForSequence([
+      { id: 's1', camera: { az: 24, el: 30, side: 'top' }, parts: wallBase },
+      { id: 's2', camera: { az: 24, el: 30, side: 'top' }, parts: [makePart('b1x4', -150, 32, -40, 20, 28, 80, RED)] },
+    ]).get('s2');
+    expect(res1x4Steady).toBeUndefined();
+
+    // Same 1x4 red brick on red wall IMMEDIATELY AFTER a 90° camera rotation -> gets colorCamouflageOnly arrow
+    const res1x4Rotated = computeAutoPlacementOffsetsForSequence([
+      { id: 's1', camera: { az: 24, el: 30, side: 'top' }, parts: wallBase },
+      { id: 's2', camera: { az: 336, el: 30, side: 'top' }, parts: [makePart('b1x4', -150, 32, -40, 20, 28, 80, RED)] },
+    ]).get('s2');
+    expect(res1x4Rotated?.['b1x4']).toBeDefined();
+    expect(res1x4Rotated!['b1x4'].colorCamouflageOnly).toBe(true);
+    expect(res1x4Rotated!['b1x4'].y).toBeGreaterThan(20);
+  });
 });

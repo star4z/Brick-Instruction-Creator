@@ -2296,7 +2296,7 @@ function computeSubsequentStepOffsets(
   step: PlacementStepInput,
   prevParts: ReadonlyArray<PlacementPartInput>,
   builtBounds: PlacementAABB | null,
-  options?: { skipColorCamouflage?: boolean },
+  options?: { skipColorCamouflage?: boolean; cameraRotated?: boolean },
 ): Record<string, AutoPartOffset> {
   if (step.parts.length === 0 || prevParts.length === 0 || !builtBounds) return {};
 
@@ -2534,23 +2534,39 @@ function computeSubsequentStepOffsets(
       nonColorScore += 3.5;
     }
 
+    // 1b. Opposite-side vertical attachment (e.g. hanging a brick underneath an overhang
+    //     while viewing from top, or capping from above while viewing from bottom).
+    const isOppositeSideVertical =
+      !isCoaxialOrLateral &&
+      ((!isBottomView && contacts.supportedFromAbove && !contacts.supportedFromBelow) ||
+        (isBottomView && contacts.supportedFromBelow && !contacts.supportedFromAbove));
+    if (isOppositeSideVertical) {
+      nonColorScore += 2.4;
+    }
+
     // 2. Partial occlusion from the step's actual camera view
     const occlusion = estimateCameraOcclusion(part.box, prevParts, step.camera.az, step.camera.el);
     if (occlusion >= 0.18) {
       nonColorScore += 2.2 + occlusion * 2.0;
     }
 
-    // 3. Color camouflage: only low-profile plates/tiles (height <= 14 LDU, i.e. 8 LDU tile
-    //    or 12 LDU studded plate) resting predominantly on a same-color supporting surface
-    //    genuinely blend into the build. Full-height bricks/panels/slopes (height >= 20 LDU)
-    //    and pieces resting on contrasting support (merely touching a same-color neighbor
-    //    end-to-end) stand out cleanly on their own without offset arrows.
+    // 3. Color camouflage: low-profile plates/tiles (height <= 14 LDU), compact 1-stud-wide
+    //    bricks (1x1 or 1x2) on a much larger build, or narrow wall bricks placed immediately
+    //    after a camera rotation, when resting predominantly on a same-color supporting surface.
     let colorScore = 0;
     if (!options?.skipColorCamouflage && prevParts.length >= 4) {
       const isLowProfileModest =
         height <= 14 &&
         (minHoriz <= 22 || (minHoriz <= 44 && maxHoriz <= 84 && relDiag < 0.42));
-      if (isLowProfileModest) {
+      const isCompactBrickCamo =
+        height <= 30 && minHoriz <= 22 && maxHoriz <= 44 && relDiag < 0.28;
+      const isPostRotationBrickCamo =
+        Boolean(options?.cameraRotated) &&
+        height <= 30 &&
+        minHoriz <= 22 &&
+        maxHoriz <= 84 &&
+        relDiag < 0.42;
+      if (isLowProfileModest || isCompactBrickCamo || isPostRotationBrickCamo) {
         const partSubs = part.subBoxes && part.subBoxes.length > 0 ? part.subBoxes : [part.box];
         const checkSide = (side: 'below' | 'above'): { total: number; same: number; minDist: number } => {
           let total = 0;
@@ -2957,13 +2973,20 @@ export function computeAutoPlacementOffsetsForSequence(
   const prevParts: PlacementPartInput[] = [];
   let builtBounds: PlacementAABB | null = null;
 
+  let prevCamera: PlacementStepInput['camera'] | null = null;
+
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i];
+    const azDiffRaw = prevCamera ? Math.abs((((step.camera.az - prevCamera.az) % 360) + 540) % 360 - 180) : 0;
+    const cameraRotated = Boolean(
+      prevCamera &&
+      (azDiffRaw >= 15 || (step.camera.side ?? 'top') !== (prevCamera.side ?? 'top')),
+    );
     if (!step.skip && step.parts.length > 0) {
       const offsets =
         prevParts.length === 0
           ? computeFirstStepOffsets(step)
-          : computeSubsequentStepOffsets(step, prevParts, builtBounds, options);
+          : computeSubsequentStepOffsets(step, prevParts, builtBounds, { ...options, cameraRotated });
       if (Object.keys(offsets).length > 0) {
         result.set(step.id, offsets);
       }
@@ -2973,6 +2996,7 @@ export function computeAutoPlacementOffsetsForSequence(
       prevParts.push(p);
       builtBounds = expandBounds(builtBounds, p.box);
     }
+    prevCamera = step.camera;
   }
 
   return result;

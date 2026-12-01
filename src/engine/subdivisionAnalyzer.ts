@@ -3499,22 +3499,26 @@ export function buildStructuralModulesProposal(
             const hasSidewaysPart = bucketA.indices.some((idx) => enriched[idx]?.isUpright === false);
             if (!hasSidewaysPart) continue;
 
-            // Identify upright SNOT host bricks in A that vertically lock into another upright bucket B
-            const movesByTarget = new Map<number, number[]>();
-            for (const u of bucketA.indices) {
-              const pu = enriched[u];
-              if (!pu || pu.isUpright === false || !pu.isSidewaysCapable) continue;
-              // Must connect to at least one sideways part in A
-              const touchesSidewaysInA = (adjacency[u] ?? []).some(
+            // Identify upright SNOT host bricks in A that vertically lock into another upright bucket B.
+            // Determine SNOT-host role geometrically (upright part connected to a sideways part in A)
+            // so compiled .dat SNOT bricks (whose synthetic sideCap is 'none' because their real 4 LDU
+            // side studs already produce 3-axis contact) are handled identically to synthetic parts.
+            const isUprightSnotHostInA = (idx: number): boolean => {
+              const p = enriched[idx];
+              if (!p || p.isUpright === false) return false;
+              return (adjacency[idx] ?? []).some(
                 (nb) => partToBucket.get(nb) === ai && enriched[nb]?.isUpright === false,
               );
-              if (!touchesSidewaysInA) continue;
+            };
+            const movesByTarget = new Map<number, number[]>();
+            for (const u of bucketA.indices) {
+              if (!isUprightSnotHostInA(u)) continue;
               // Must NOT be vertically stacked on/under another non-SNOT upright brick inside A
               const hasInternalVerticalUpright = (adjacency[u] ?? []).some(
                 (nb) =>
                   partToBucket.get(nb) === ai &&
                   enriched[nb]?.isUpright !== false &&
-                  !enriched[nb]?.isSidewaysCapable &&
+                  !isUprightSnotHostInA(nb) &&
                   hasVerticalUprightStudContact(u, nb),
               );
               if (hasInternalVerticalUpright) continue;
@@ -3578,6 +3582,67 @@ export function buildStructuralModulesProposal(
           }
           for (let i = orderedJoints.length - 1; i >= 0; i--) {
             if (orderedJoints[i].length === 0) orderedJoints.splice(i, 1);
+          }
+
+          // General physical vertical-sandwich rule:
+          // A smaller bucket whose upright parts have rigid vertical stud clutch to the SAME
+          // larger bucket B on BOTH its underside (below) AND its topside (above) is trapped
+          // inside B's wall/frame and cannot be slid in later. Merge it back into B.
+          for (let ai = 0; ai < allBuckets.length; ai++) {
+            const bucketA = allBuckets[ai];
+            if (bucketA.indices.length === 0) continue;
+            const belowTargets = new Set<number>();
+            const aboveTargets = new Set<number>();
+            for (const u of bucketA.indices) {
+              const pu = enriched[u];
+              if (!pu || pu.isUpright === false) continue;
+              const uStudFrac = pu.studFraction ?? (pu.hasTopStuds === false ? 0 : 1);
+              for (const nb of adjacency[u] ?? []) {
+                const bi = partToBucket.get(nb);
+                if (bi === undefined || bi === ai) continue;
+                const pnb = enriched[nb];
+                if (!pnb || pnb.isUpright === false) continue;
+                if (!hasVerticalUprightStudContact(u, nb)) continue;
+                const nbStudFrac = pnb.studFraction ?? (pnb.hasTopStuds === false ? 0 : 1);
+                if (
+                  pnb.box.center[1] < pu.box.center[1] &&
+                  Math.abs(pnb.box.max[1] - pu.box.min[1]) <= 4.5 &&
+                  nbStudFrac > 0.05
+                ) {
+                  belowTargets.add(bi);
+                } else if (
+                  pu.box.center[1] < pnb.box.center[1] &&
+                  Math.abs(pu.box.max[1] - pnb.box.min[1]) <= 4.5 &&
+                  uStudFrac > 0.05
+                ) {
+                  aboveTargets.add(bi);
+                }
+              }
+            }
+            let sandwichHost = -1;
+            let bestHostLen = bucketA.indices.length;
+            for (const bi of belowTargets) {
+              if (!aboveTargets.has(bi)) continue;
+              const hostLen = allBuckets[bi].indices.length;
+              if (hostLen > bestHostLen) {
+                bestHostLen = hostLen;
+                sandwichHost = bi;
+              }
+            }
+            if (sandwichHost >= 0) {
+              const hostBucket = allBuckets[sandwichHost];
+              for (const u of bucketA.indices) {
+                hostBucket.indices.push(u);
+                partToBucket.set(u, sandwichHost);
+              }
+              bucketA.indices.length = 0;
+            }
+          }
+          for (let bi = orderedBodies.length - 1; bi >= 0; bi--) {
+            if (orderedBodies[bi].length === 0) orderedBodies.splice(bi, 1);
+          }
+          for (let ci = capBuckets.length - 1; ci >= 0; ci--) {
+            if (capBuckets[ci].indices.length === 0) capBuckets.splice(ci, 1);
           }
 
           // Recompute cap minY/maxY after any SNOT host transfers, and if a large upright

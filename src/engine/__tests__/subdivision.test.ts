@@ -1664,6 +1664,124 @@ describe('Large & Elongated Model Subdivision Analyzer', () => {
       expect(new Set(joinSec.articulatedJoin!.bogiePartIndices)).toEqual(new Set([bogieHolder, bw1, bw2]));
       expect(verifyProposalZeroFloating(top, adj).valid).toBe(true);
     });
+
+    it('returns compiled upright SNOT host bricks (even when isSidewaysCapable is false) to their upright wall and merges vertically sandwiched wall layers', () => {
+      const parts: SubdivisionPartInput[] = [];
+      const adj: number[][] = [];
+      const addPart = (
+        id: string,
+        partId: string,
+        partName: string,
+        min: [number, number, number],
+        max: [number, number, number],
+        opts?: { isUpright?: boolean; isSidewaysCapable?: boolean; isTile?: boolean; hasTopStuds?: boolean },
+      ): number => {
+        const idx = parts.length;
+        const box = {
+          min,
+          max,
+          center: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2] as [number, number, number],
+        };
+        parts.push({
+          index: idx,
+          id,
+          partId,
+          partName,
+          colorId: 4,
+          box,
+          ...classifySubdivisionPartFlags(partId, partName, box, opts),
+        });
+        adj.push([]);
+        return idx;
+      };
+      const link = (a: number, b: number) => {
+        if (!adj[a].includes(b)) adj[a].push(b);
+        if (!adj[b].includes(a)) adj[b].push(a);
+      };
+
+      // Main upright building on baseplate: floor + back/right walls + upper left wall
+      const base = addPart('base', '92438', 'Plate 16 x 8', [-160, 0, -80], [160, 12, 80]);
+      const backWalls: number[] = [];
+      for (let layer = 0; layer < 6; layer++) {
+        const y0 = 8 + layer * 24;
+        const w1 = addPart(`bw_${layer}_a`, '3008', 'Brick 1 x 8', [-160, y0, -80], [0, y0 + 28, -60]);
+        const w2 = addPart(`bw_${layer}_b`, '3008', 'Brick 1 x 8', [0, y0, -80], [160, y0 + 28, -60]);
+        const r1 = addPart(`rw_${layer}`, '3008', 'Brick 1 x 8', [140, y0, -60], [160, y0 + 28, 80]);
+        const f1 = addPart(`fw_${layer}`, '3008', 'Brick 1 x 8', [0, y0, 60], [140, y0 + 28, 80]);
+        backWalls.push(w1, w2, r1, f1);
+        if (layer === 0) {
+          link(base, w1);
+          link(base, w2);
+          link(base, r1);
+          link(base, f1);
+        } else {
+          link(backWalls[(layer - 1) * 4], w1);
+          link(backWalls[(layer - 1) * 4 + 1], w2);
+          link(backWalls[(layer - 1) * 4 + 2], r1);
+          link(backWalls[(layer - 1) * 4 + 3], f1);
+        }
+      }
+
+      // Ground-floor upright SNOT bricks on the left wall (compiled .dat => isSidewaysCapable: false)
+      const snot1 = addPart('snot_1', '30414', 'Brick 1 x 4 with 4 Studs on One Side', [-160, 8, -60], [-140, 36, 20], {
+        isUpright: true,
+        isSidewaysCapable: false,
+      });
+      const snot2 = addPart('snot_2', '30414', 'Brick 1 x 4 with 4 Studs on One Side', [-160, 8, 20], [-140, 36, 80], {
+        isUpright: true,
+        isSidewaysCapable: false,
+      });
+      link(base, snot1);
+      link(base, snot2);
+
+      // Upper left wall bricks sitting above the SNOT bricks
+      const lwUpper = addPart('lw_upper', '3010', 'Brick 1 x 4', [-160, 56, -80], [-140, 84, 0]);
+      link(backWalls[3], lwUpper); // connects to layer 1 back wall corner
+
+      // Sandwiched middle plates between snot1 (y=8..36) and lwUpper (y=56..84)
+      const midP1 = addPart('mid_p1', '3710', 'Plate 1 x 4', [-160, 32, -40], [-140, 44, 40]);
+      const midP2 = addPart('mid_p2', '3710', 'Plate 1 x 4', [-160, 40, -40], [-140, 52, 40]);
+      const midHandle = addPart('mid_h', '48336', 'Plate Special 1 x 2 with Handle', [-160, 48, -40], [-140, 60, 0]);
+      link(snot1, midP1);
+      link(snot2, midP1);
+      link(midP1, midP2);
+      link(midP2, midHandle);
+      link(midHandle, lwUpper);
+
+      // Sideways trellis attached to the side studs of snot1 & snot2
+      const grille = addPart('grille', '4151b', 'Plate Special 8 x 8 with Grille', [-168, 8, -60], [-160, 128, 80], {
+        isUpright: false,
+        isSidewaysCapable: true,
+      });
+      const leaf1 = addPart('leaf1', '2417', 'Plant Leaves 6 x 5', [-176, 20, -40], [-168, 60, 0], {
+        isUpright: false,
+        isSidewaysCapable: true,
+      });
+      const leaf2 = addPart('leaf2', '2423', 'Plant Leaves 4 x 3', [-176, 60, 0], [-168, 100, 40], {
+        isUpright: false,
+        isSidewaysCapable: true,
+      });
+      const leaf3 = addPart('leaf3', '2423', 'Plant Leaves 4 x 3', [-176, 80, -40], [-168, 120, 0], {
+        isUpright: false,
+        isSidewaysCapable: true,
+      });
+      link(snot1, grille);
+      link(snot2, grille);
+      link(grille, leaf1);
+      link(grille, leaf2);
+      link(grille, leaf3);
+
+      const { proposals } = analyzeModelSubdivisions(parts, adj);
+      const top = proposals[0];
+      const baseSec = top.sections.find((s) => s.partIndices.includes(base))!;
+      expect(baseSec).toBeDefined();
+      // Ground-floor upright SNOT wall bricks and sandwiched middle plates must stay in the main building section!
+      expect(baseSec.partIndices).toContain(snot1);
+      expect(baseSec.partIndices).toContain(snot2);
+      expect(baseSec.partIndices).toContain(midP1);
+      expect(baseSec.partIndices).toContain(midP2);
+      expect(baseSec.partIndices).toContain(midHandle);
+    });
   });
 });
 
