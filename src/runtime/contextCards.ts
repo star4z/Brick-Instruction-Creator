@@ -950,9 +950,9 @@ function renderContextOverflowMenu(page: any) {
   const fMode = ov.focusMode || 'auto';
   const prevStep = stepIdxInCh > 0 ? ch.steps[stepIdxInCh - 1] : null;
 
-  menuEl.innerHTML = `
-    <div class="space-y-1">
-      ${hasSelectedParts && pOv ? `
+  if (hasSelectedParts && pOv) {
+    menuEl.innerHTML = `
+      <div class="space-y-1">
         <div class="px-2 py-1.5 space-y-2">
           <div class="flex items-center justify-between gap-2">
             <span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">${escHtml(formatPartCount(selPartCount))} Selected</span>
@@ -966,90 +966,93 @@ function renderContextOverflowMenu(page: any) {
           </div>
           ${renderDestructiveNoticeHtml(moveStepNotice, { compact: true })}
         </div>
-        <div class="my-1 border-t border-[var(--border)]"></div>` : ''}
+      </div>`;
+  } else {
+    menuEl.innerHTML = `
+      <div class="space-y-1">
+        ${selectedNote ? `
+          <button type="button" id="menuEditSelectedNote" role="menuitem" class="w-full px-3 py-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
+            <span>Edit Note…</span>
+          </button>
+          <div class="my-1 border-t border-[var(--border)]"></div>` : ''}
 
-      ${selectedNote ? `
-        <button type="button" id="menuEditSelectedNote" role="menuitem" class="w-full px-3 py-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
-          <span>Edit Note…</span>
-        </button>
-        <div class="my-1 border-t border-[var(--border)]"></div>` : ''}
-
-      ${!isSeqCont ? `
-        <button type="button" id="menuPageBreakBtn" role="menuitem" aria-pressed="${hasBreak ? 'true' : 'false'}" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
-          <span>Page Break Before Step ${step.num}</span>
-          <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${hasBreak ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] text-[var(--muted-foreground)]'}">${hasBreak ? 'On' : 'Off'}</span>
-        </button>
-        ${breakCount > 0 ? `
-          <button type="button" id="menuClearBreaksBtn" role="menuitem" class="w-full px-2.5 py-1.5 rounded-lg hover:bg-[var(--surface-hover)] text-[var(--primary-ink)] font-semibold text-left transition-colors cursor-pointer">
-            Clear All Page Breaks (${breakCount})
-          </button>` : ''}
-        <button type="button" id="menuBagBreakBtn" role="menuitem" aria-pressed="${hasBagBreak ? 'true' : 'false'}" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
-          <span>New Bag at Step ${step.num}</span>
-          <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${hasBagBreak ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] text-[var(--muted-foreground)]'}">${hasBagBreak && stepBagNum != null ? `Bag ${stepBagNum}` : 'Off'}</span>
-        </button>
-        ${bagBreakCount > 0 ? `
-          <button type="button" id="menuClearBagBreaksBtn" role="menuitem" class="w-full px-2.5 py-1.5 rounded-lg hover:bg-[var(--surface-hover)] text-[var(--primary-ink)] font-semibold text-left transition-colors cursor-pointer">
-            Clear All Bag Starts (${bagBreakCount})
-          </button>` : ''}` : ''}
-
-      ${caps.canInsertDividerAfterPage ? `
-        <button type="button" id="menuInsertDividerBtn" role="menuitem" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">
-          Insert Blank / Divider Page After Current
-        </button>` : hasDividerAfter ? `
-        <button type="button" id="menuGotoDividerBtn" role="menuitem" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">
-          Edit Divider Page…
-        </button>` : ''}
-
-      <button type="button" id="menuAddNoteBtn" role="menuitem" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
-        <span>Add Note / Image</span>
-      </button>
-
-      <div class="my-1 border-t border-[var(--border)]"></div>
-
-      <div class="px-2.5 py-1.5 space-y-1.5">
-        <div class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Step ${step.num} Framing</div>
-        <div class="inline-flex rounded-md bg-[var(--surface-sunken)] p-0.5 gap-0.5 w-full">
-          ${FOCUS_MODE_OPTIONS.map((opt: any) => `<button type="button" data-menu-focus="${opt.id}" title="${escHtml(opt.description)}" class="menu-focus-btn flex-1 px-1.5 py-1 rounded text-[10px] font-semibold transition-colors cursor-pointer ${fMode === opt.id ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--surface-hover)]'}">${escHtml(opt.label)}</button>`).join('')}
-        </div>
-        ${caps.canApplyAngleToRange ? `
-          <button type="button" id="menuApplyAngleBtn" role="menuitem" class="w-full mt-1 px-2.5 py-1.5 rounded-md bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">
-            Apply Camera to Steps…
-          </button>` : ''}
-      </div>
-
-      ${(caps.canMergeWithPrev && prevStep) || caps.showSubassemblySettings || caps.showMinifigSettings ? `<div class="my-1 border-t border-[var(--border)]"></div>` : ''}
-
-      ${caps.canMergeWithPrev && prevStep ? `
-        <button type="button" id="menuMergePrevBtn" role="menuitem" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">
-          Merge into Step ${prevStep.num}
-        </button>` : ''}
-
-      ${caps.showSubassemblySettings ? `
-        <div class="px-2.5 py-1.5 space-y-1.5">
-          <div class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Subassembly</div>
-          <div class="grid grid-cols-2 gap-1">
-            <button type="button" id="menuSubCallout" class="py-1 px-2 rounded-md text-[11px] font-semibold cursor-pointer ${!ov.calloutAsPages ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}">Callout Box</button>
-            <button type="button" id="menuSubPages" class="py-1 px-2 rounded-md text-[11px] font-semibold cursor-pointer ${ov.calloutAsPages ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}">Full Pages</button>
-          </div>
-          ${!ov.calloutAsPages ? `
-            <div class="grid grid-cols-2 gap-1">
-              <button type="button" id="menuSubHoriz" class="py-1 px-2 rounded-md text-[11px] font-semibold cursor-pointer ${ov.calloutDir !== 'vertical' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}">Side-by-Side</button>
-              <button type="button" id="menuSubVert" class="py-1 px-2 rounded-md text-[11px] font-semibold cursor-pointer ${ov.calloutDir === 'vertical' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}">Stacked</button>
-            </div>` : ''}
-        </div>` : ''}
-
-      ${caps.showMinifigSettings ? `
-        <div class="px-2.5 py-1.5 space-y-1.5">
-          <div class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Minifigure Style</div>
-          <div class="grid grid-cols-3 gap-1">
-            ${MINIFIG_STYLE_OPTIONS.map((opt: any) => `<button type="button" data-menu-mf-style="${opt.id}" class="menu-mf-style-btn py-1 px-1 rounded-md text-[11px] font-semibold cursor-pointer ${curMfStyle === opt.id ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}">${escHtml(opt.label)}</button>`).join('')}
-          </div>
-          <label class="flex items-center justify-between gap-2 pt-1 cursor-pointer">
-            <span class="text-[11px] font-medium text-[var(--muted-foreground)]">1:1 Height Card</span>
-            <input id="menuMf1to1Chk" type="checkbox" ${state.showMinifig1to1 ? 'checked' : ''} class="w-4 h-4 accent-[var(--primary)] cursor-pointer" />
+        ${!isSeqCont ? `
+          <label class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
+            <span>Page Break Before Step ${step.num}</span>
+            <input id="menuPageBreakBtn" type="checkbox" ${hasBreak ? 'checked' : ''} class="w-4 h-4 accent-[var(--primary)] cursor-pointer shrink-0" />
           </label>
-        </div>` : ''}
-    </div>`;
+          ${breakCount > 0 ? `
+            <button type="button" id="menuClearBreaksBtn" role="menuitem" class="w-full px-2.5 py-1.5 rounded-lg hover:bg-[var(--surface-hover)] text-[var(--primary-ink)] font-semibold text-left transition-colors cursor-pointer">
+              Clear All Page Breaks (${breakCount})
+            </button>` : ''}
+          <label class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
+            <span>New Bag at Step ${step.num}${hasBagBreak && stepBagNum != null ? ` (Bag ${stepBagNum})` : ''}</span>
+            <input id="menuBagBreakBtn" type="checkbox" ${hasBagBreak ? 'checked' : ''} class="w-4 h-4 accent-[var(--primary)] cursor-pointer shrink-0" />
+          </label>
+          ${bagBreakCount > 0 ? `
+            <button type="button" id="menuClearBagBreaksBtn" role="menuitem" class="w-full px-2.5 py-1.5 rounded-lg hover:bg-[var(--surface-hover)] text-[var(--primary-ink)] font-semibold text-left transition-colors cursor-pointer">
+              Clear All Bag Starts (${bagBreakCount})
+            </button>` : ''}` : ''}
+
+        ${caps.canInsertDividerAfterPage ? `
+          <button type="button" id="menuInsertDividerBtn" role="menuitem" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">
+            Insert Blank / Divider Page After Current
+          </button>` : hasDividerAfter ? `
+          <button type="button" id="menuGotoDividerBtn" role="menuitem" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">
+            Edit Divider Page…
+          </button>` : ''}
+
+        <button type="button" id="menuAddNoteBtn" role="menuitem" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
+          <span>Add Note / Image</span>
+        </button>
+
+        <div class="my-1 border-t border-[var(--border)]"></div>
+
+        <div class="px-2.5 py-1.5 space-y-1.5">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Step ${step.num} Framing</div>
+          <div class="inline-flex rounded-md bg-[var(--surface-sunken)] p-0.5 gap-0.5 w-full">
+            ${FOCUS_MODE_OPTIONS.map((opt: any) => `<button type="button" data-menu-focus="${opt.id}" title="${escHtml(opt.description)}" class="menu-focus-btn flex-1 px-1.5 py-1 rounded text-[10px] font-semibold transition-colors cursor-pointer ${fMode === opt.id ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--surface-hover)]'}">${escHtml(opt.label)}</button>`).join('')}
+          </div>
+          ${caps.canApplyAngleToRange ? `
+            <button type="button" id="menuApplyAngleBtn" role="menuitem" class="w-full mt-1 px-2.5 py-1.5 rounded-md bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">
+              Apply Camera to Steps…
+            </button>` : ''}
+        </div>
+
+        ${(caps.canMergeWithPrev && prevStep) || caps.showSubassemblySettings || caps.showMinifigSettings ? `<div class="my-1 border-t border-[var(--border)]"></div>` : ''}
+
+        ${caps.canMergeWithPrev && prevStep ? `
+          <button type="button" id="menuMergePrevBtn" role="menuitem" class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">
+            Merge into Step ${prevStep.num}
+          </button>` : ''}
+
+        ${caps.showSubassemblySettings ? `
+          <div class="px-2.5 py-1.5 space-y-1.5">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Subassembly</div>
+            <div class="grid grid-cols-2 gap-1">
+              <button type="button" id="menuSubCallout" class="py-1 px-2 rounded-md text-[11px] font-semibold cursor-pointer ${!ov.calloutAsPages ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}">Callout Box</button>
+              <button type="button" id="menuSubPages" class="py-1 px-2 rounded-md text-[11px] font-semibold cursor-pointer ${ov.calloutAsPages ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}">Full Pages</button>
+            </div>
+            ${!ov.calloutAsPages ? `
+              <div class="grid grid-cols-2 gap-1">
+                <button type="button" id="menuSubHoriz" class="py-1 px-2 rounded-md text-[11px] font-semibold cursor-pointer ${ov.calloutDir !== 'vertical' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}">Side-by-Side</button>
+                <button type="button" id="menuSubVert" class="py-1 px-2 rounded-md text-[11px] font-semibold cursor-pointer ${ov.calloutDir === 'vertical' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}">Stacked</button>
+              </div>` : ''}
+          </div>` : ''}
+
+        ${caps.showMinifigSettings ? `
+          <div class="px-2.5 py-1.5 space-y-1.5">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Minifigure Style</div>
+            <div class="grid grid-cols-3 gap-1">
+              ${MINIFIG_STYLE_OPTIONS.map((opt: any) => `<button type="button" data-menu-mf-style="${opt.id}" class="menu-mf-style-btn py-1 px-1 rounded-md text-[11px] font-semibold cursor-pointer ${curMfStyle === opt.id ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)]'}">${escHtml(opt.label)}</button>`).join('')}
+            </div>
+            <label class="flex items-center justify-between gap-2 pt-1 cursor-pointer">
+              <span class="text-[11px] font-medium text-[var(--muted-foreground)]">1:1 Height Card</span>
+              <input id="menuMf1to1Chk" type="checkbox" ${state.showMinifig1to1 ? 'checked' : ''} class="w-4 h-4 accent-[var(--primary)] cursor-pointer" />
+            </label>
+          </div>` : ''}
+      </div>`;
+  }
 
   // Wire selected-parts actions (when 1+ parts are selected)
   if (hasSelectedParts && pOv) {
@@ -1198,6 +1201,7 @@ function renderContextOverflowMenu(page: any) {
       showToast(`Created "${name}" callout on Step ${step.num}.`);
       renderAll();
     });
+    return;
   }
 
   // Wire menu actions
@@ -1207,9 +1211,9 @@ function renderContextOverflowMenu(page: any) {
   }
 
   const pbBtn: any = menuEl.querySelector('#menuPageBreakBtn');
-  if (pbBtn) pbBtn.onclick = () => { toggleStepPageBreak(step, { ch, followToggledStep: true }); setContextMenuOpen(false); };
+  if (pbBtn) pbBtn.onchange = () => { toggleStepPageBreak(step, { ch, followToggledStep: true }); setContextMenuOpen(false); };
   const bagBtn: any = menuEl.querySelector('#menuBagBreakBtn');
-  if (bagBtn) bagBtn.onclick = () => { toggleStepBagBreak(step, { ch, followToggledStep: true }); setContextMenuOpen(false); };
+  if (bagBtn) bagBtn.onchange = () => { toggleStepBagBreak(step, { ch, followToggledStep: true }); setContextMenuOpen(false); };
   wirePageLevelMenuActions(step.id);
   menuEl.querySelector('#menuAddNoteBtn')?.addEventListener('click', () => openStepNoteDialog(step, null));
 

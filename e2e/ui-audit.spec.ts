@@ -457,6 +457,12 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       await expect(page.locator('#contextOverflowMenu .nudge-btn')).toHaveCount(0);
       await expect(page.locator('#contextOverflowMenu .tilt-btn')).toHaveCount(0);
       await expect(page.locator('#contextOverflowMenu #menuCamTop')).toHaveCount(0);
+      await expect(page.locator('#contextOverflowMenu #menuPageBreakBtn')).toHaveCount(0);
+      await expect(page.locator('#contextOverflowMenu #menuBagBreakBtn')).toHaveCount(0);
+      await expect(page.locator('#contextOverflowMenu #menuAddNoteBtn')).toHaveCount(0);
+      await expect(page.locator('#contextOverflowMenu .menu-focus-btn')).toHaveCount(0);
+      await expect(page.locator('#contextOverflowMenu #menuMergePrevBtn')).toHaveCount(0);
+      await expect(page.locator('#contextOverflowMenu #menuInsertDividerBtn')).toHaveCount(0);
       await auditSurface(page, `${testInfo.project.name}: Part Selected Overflow Menu`, {
         activeContainerSelector: '#contextOverflowMenu',
       });
@@ -1663,10 +1669,10 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await page.locator('#btnContextMenu').click();
     const stepPageBreakBtn = page.locator('#menuPageBreakBtn');
     await expect(stepPageBreakBtn).toBeVisible();
-    await expect(stepPageBreakBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(stepPageBreakBtn).not.toBeChecked();
     await stepPageBreakBtn.click();
     await page.locator('#btnContextMenu').click();
-    await expect(page.locator('#menuPageBreakBtn')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#menuPageBreakBtn')).toBeChecked();
     await auditSurface(page, `${testInfo.project.name}: Step Overflow Menu (Page Break On)`, {
       activeContainerSelector: '#contextOverflowMenu',
     });
@@ -1718,7 +1724,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#overviewModal')).toBeHidden();
     await selectStepById(remappedStepId);
     await page.locator('#btnContextMenu').click();
-    await expect(page.locator('#menuPageBreakBtn')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#menuPageBreakBtn')).toBeChecked();
     await page.locator('#btnContextMenu').click();
 
     // 3) Switching back to Auto-Step and choosing Proceed & Remove Page Breaks clears all page breaks
@@ -1740,7 +1746,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#overviewModal')).toBeHidden();
     await selectStepById(restoredStepId);
     await page.locator('#btnContextMenu').click();
-    await expect(page.locator('#menuPageBreakBtn')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#menuPageBreakBtn')).not.toBeChecked();
     await expect(page.locator('#menuClearBreaksBtn')).toHaveCount(0);
     await page.locator('#btnContextMenu').click();
 
@@ -1772,11 +1778,11 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await page.locator('#btnContextMenu').click();
     const menuBagBreakBtn = page.locator('#menuBagBreakBtn');
     await expect(menuBagBreakBtn).toBeVisible();
-    await expect(menuBagBreakBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(menuBagBreakBtn).not.toBeChecked();
     await menuBagBreakBtn.click();
     await page.locator('#btnContextMenu').click();
-    await expect(page.locator('#menuBagBreakBtn')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#menuBagBreakBtn')).toContainText('Bag 2');
+    await expect(page.locator('#menuBagBreakBtn')).toBeChecked();
+    await expect(page.locator('#contextOverflowMenu')).toContainText('Bag 2');
     await page.locator('#btnContextMenu').click();
 
     // Enable Build Roadmap in Page Setup and navigate to it via Pages & Steps
