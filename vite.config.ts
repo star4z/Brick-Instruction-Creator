@@ -97,7 +97,7 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     const indexUrl = new URL('./index.html', self.registration.scope).href;
     event.respondWith(
-      fetch(request)
+      fetch(new Request(request.url, { cache: 'no-cache' }))
         .then((response) => {
           if (response && response.ok && response.status === 200) {
             const copy = response.clone();

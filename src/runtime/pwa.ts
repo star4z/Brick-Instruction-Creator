@@ -205,14 +205,36 @@ export function initPwaSupport(options: PwaSupportOptions): PwaController {
     (protocol === 'https:' || protocol === 'http:') &&
     Boolean(win.navigator?.serviceWorker && typeof win.navigator.serviceWorker.register === 'function');
 
+  let swRegistration: ServiceWorkerRegistration | null = null;
+  let reloadingForSwUpdate = false;
+  const onVisibilityChange = () => {
+    if (win.document?.visibilityState === 'visible' && swRegistration) {
+      swRegistration.update().catch(() => {});
+    }
+  };
+  const onControllerChange = () => {
+    if (reloadingForSwUpdate) return;
+    reloadingForSwUpdate = true;
+    win.location?.reload?.();
+  };
+
   if (canRegisterSw) {
+    const hadController = Boolean(win.navigator.serviceWorker.controller);
+    if (hadController && typeof win.navigator.serviceWorker.addEventListener === 'function') {
+      win.navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+    }
     const registerSw = () => {
       win.navigator.serviceWorker
-        .register('./sw.js', { scope: './' })
+        .register('./sw.js', { scope: './', updateViaCache: 'none' })
+        .then((reg) => {
+          swRegistration = reg;
+          reg.update().catch(() => {});
+        })
         .catch(() => {
           // Non-fatal: app continues working normally without offline SW caching.
         });
     };
+    win.document?.addEventListener?.('visibilitychange', onVisibilityChange);
     if (win.document?.readyState === 'complete') {
       registerSw();
     } else {
@@ -230,6 +252,10 @@ export function initPwaSupport(options: PwaSupportOptions): PwaController {
     dispose: () => {
       win.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       win.removeEventListener('appinstalled', handleAppInstalled);
+      win.document?.removeEventListener?.('visibilitychange', onVisibilityChange);
+      if (canRegisterSw && typeof win.navigator.serviceWorker.removeEventListener === 'function') {
+        win.navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+      }
       if (installBtn) {
         installBtn.removeEventListener('click', onInstallButtonClick);
       }

@@ -243,7 +243,7 @@ describe('initPwaSupport', () => {
       onModelFile: vi.fn(),
       win: prodWin as unknown as Window,
     });
-    expect(registerProd).toHaveBeenCalledWith('./sw.js', { scope: './' });
+    expect(registerProd).toHaveBeenCalledWith('./sw.js', { scope: './', updateViaCache: 'none' });
     prodCtrl.dispose();
 
     const registerDev = vi.fn().mockResolvedValue({});
