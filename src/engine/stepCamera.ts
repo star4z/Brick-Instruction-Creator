@@ -2367,3 +2367,304 @@ export function partitionMixedVisibilityStepParts(
   hiddenIndices.sort((a, b) => a - b);
   return { visibleIndices, hiddenIndices };
 }
+
+export interface PostViterbiMergeStepInput {
+  /** World-space AABBs of each leaf part in this step. */
+  stepBoxes: readonly WorldBox[];
+  /** Number of logical parts in this step. */
+  partCount: number;
+  /** Chosen camera pose from Viterbi optimization. */
+  camera: Pick<StudioCameraPose, 'side' | 'corner' | 'az' | 'el'>;
+  /** True only for plain placement steps eligible to merge with nearby small steps. */
+  mergeable: boolean;
+  /** True for steps that change physical model pose (e.g. hinge tilt) and cannot be skipped across. */
+  isPoseBarrier?: boolean;
+}
+
+function sameCameraPose(
+  a: Pick<StudioCameraPose, 'side' | 'corner' | 'az' | 'el'>,
+  b: Pick<StudioCameraPose, 'side' | 'corner' | 'az' | 'el'>,
+): boolean {
+  return (
+    a.side === b.side &&
+    a.corner === b.corner &&
+    Math.abs(a.az - b.az) <= 1 &&
+    Math.abs(a.el - b.el) <= 1
+  );
+}
+
+/**
+ * Returns true if any box in `upper` sits directly above (in build direction) any box
+ * in `lower` with meaningful XZ footprint overlap (> 2 LDU), meaning placing `upper`
+ * before `lower` would vertically trap/sandwich `lower`.
+ */
+function hasBuildDirectionOverhang(
+  upper: readonly WorldBox[],
+  lower: readonly WorldBox[],
+  isBottom: boolean,
+): boolean {
+  for (let i = 0; i < upper.length; i++) {
+    const u = upper[i];
+    for (let j = 0; j < lower.length; j++) {
+      const l = lower[j];
+      const ovX = Math.min(u.max[0], l.max[0]) - Math.max(u.min[0], l.min[0]);
+      if (ovX <= 2) continue;
+      const ovZ = Math.min(u.max[2], l.max[2]) - Math.max(u.min[2], l.min[2]);
+      if (ovZ <= 2) continue;
+      if (isBottom) {
+        if (u.max[1] <= l.min[1] + 4.5 && u.center[1] < l.center[1] - 1) return true;
+      } else {
+        if (u.min[1] >= l.max[1] - 4.5 && u.center[1] > l.center[1] + 1) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Returns true if any box in `boxesA` and any box in `boxesB` are directly stacked
+ * vertically in contact (one resting on top of the other).
+ */
+function hasDirectVerticalStacking(
+  boxesA: readonly WorldBox[],
+  boxesB: readonly WorldBox[],
+): boolean {
+  for (let i = 0; i < boxesA.length; i++) {
+    const a = boxesA[i];
+    for (let j = 0; j < boxesB.length; j++) {
+      const b = boxesB[j];
+      const ovX = Math.min(a.max[0], b.max[0]) - Math.max(a.min[0], b.min[0]);
+      if (ovX <= 2) continue;
+      const ovZ = Math.min(a.max[2], b.max[2]) - Math.max(a.min[2], b.min[2]);
+      if (ovZ <= 2) continue;
+      if (b.min[1] >= a.max[1] - 4.5 && b.min[1] <= a.max[1] + 4.5 && b.center[1] > a.center[1] + 1) {
+        return true;
+      }
+      if (a.min[1] >= b.max[1] - 4.5 && a.min[1] <= b.max[1] + 4.5 && a.center[1] > b.center[1] + 1) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Verifies that every individual part in `mergedBoxes` is clearly visible from `cam`
+ * against both `occsBefore` AND every other part in `mergedBoxes` (mutual non-occlusion).
+ */
+function areAllMergedPartsVisible(
+  mergedBoxes: readonly WorldBox[],
+  occsBefore: ReadonlyArray<WorldBox | OccluderBox>,
+  cam: Pick<StudioCameraPose, 'az' | 'el'>,
+  minVis: number,
+): boolean {
+  for (let i = 0; i < mergedBoxes.length; i++) {
+    // Check against prior structure + all OTHER parts in the merged step
+    const others: Array<WorldBox | OccluderBox> = [];
+    for (let k = 0; k < occsBefore.length; k++) others.push(occsBefore[k]);
+    for (let k = 0; k < mergedBoxes.length; k++) {
+      if (k !== i) others.push(mergedBoxes[k]);
+    }
+    const vis = evaluateStepOcclusionVisibility([mergedBoxes[i]], others, cam.az, cam.el).visibility;
+    if (vis < minVis) return false;
+  }
+  return true;
+}
+
+/**
+ * Post-Viterbi same-camera small-step merge planner.
+ *
+ * Scans a camera-optimized step sequence within a single chapter and merges nearby
+ * small steps (1–2 pieces) when:
+ * - They are adjacent or separated by up to 2 intervening steps (skip-1 / skip-2 lookahead),
+ * - Neither is separated by a pose barrier (hinge tilt / vertical flip),
+ * - The merged step stays within cognitive budget (<= 5 parts when either step is 1 piece,
+ *   <= 4 parts when both are 2 pieces) and reasonable vertical proximity (<= 48 LDU gap),
+ * - No part in one step rests directly on top of a part in the other step,
+ * - For non-adjacent merges, the moved step is physically independent of all intervening
+ *   steps (no contact/overlap, no vertical sandwiching) and does not occlude them, and
+ * - Every individual part in the merged step remains clearly unobstructed from the target
+ *   camera (both against prior structure and mutually against the other merged parts).
+ *
+ * Returns the merged index groups (e.g. `[[0], [1, 3], [2]]`) if at least one merge
+ * occurred, or `null` if the sequence is unchanged.
+ */
+export function planPostViterbiSmallStepMerges(
+  steps: readonly PostViterbiMergeStepInput[],
+  baseOccluders: ReadonlyArray<WorldBox | OccluderBox> = [],
+): number[][] | null {
+  const n = steps.length;
+  if (n < 2) return null;
+
+  const MAX_LOOKAHEAD = 3; // adjacent (1), skip-1 (2), skip-2 (3)
+  const MAX_VERTICAL_GAP_LDU = 48; // 2 brick heights = 6 plates
+  const SAME_CAM_MIN_VIS = 0.72;
+
+  interface WorkStep {
+    origIndices: number[];
+    stepBoxes: WorldBox[];
+    partCount: number;
+    camera: Pick<StudioCameraPose, 'side' | 'corner' | 'az' | 'el'>;
+    mergeable: boolean;
+    isPoseBarrier: boolean;
+  }
+
+  const work: WorkStep[] = steps.map((s, idx) => ({
+    origIndices: [idx],
+    stepBoxes: [...s.stepBoxes],
+    partCount: s.partCount,
+    camera: s.camera,
+    mergeable: s.mergeable && s.stepBoxes.length > 0 && s.partCount > 0,
+    isPoseBarrier: Boolean(s.isPoseBarrier),
+  }));
+
+  const buildOccludersBefore = (pos: number): Array<WorldBox | OccluderBox> => {
+    const out: Array<WorldBox | OccluderBox> = [...baseOccluders];
+    for (let k = 0; k < pos; k++) {
+      for (const b of work[k].stepBoxes) out.push(b);
+    }
+    return out;
+  };
+
+  let mergedAny = false;
+
+  // Iterate until a full pass finds no more valid merges
+  let passChanged = true;
+  while (passChanged) {
+    passChanged = false;
+
+    for (let i = 0; i < work.length; i++) {
+      const a = work[i];
+      if (!a.mergeable) continue;
+      if (a.partCount >= 5) continue;
+
+      let bestMerge: { j: number; direction: 'pull_back' | 'push_forward' } | null = null;
+
+      const maxJ = Math.min(work.length - 1, i + MAX_LOOKAHEAD);
+      for (let j = i + 1; j <= maxJ; j++) {
+        const b = work[j];
+
+        // Never cross a pose barrier (hinge tilt or side flip)
+        let crossesBarrier = false;
+        for (let k = i + 1; k < j; k++) {
+          if (work[k].isPoseBarrier || work[k].camera.side !== a.camera.side) {
+            crossesBarrier = true;
+            break;
+          }
+        }
+        if (crossesBarrier) break;
+
+        if (!b.mergeable) continue;
+        if (!sameCameraPose(a.camera, b.camera)) continue;
+
+        // Small-step trigger & cognitive budget
+        const minParts = Math.min(a.partCount, b.partCount);
+        const totalParts = a.partCount + b.partCount;
+        if (minParts > 2) continue;
+        const maxBudget = minParts === 1 ? 5 : 4;
+        if (totalParts > maxBudget) continue;
+
+        // Vertical proximity check (allows staggered multi-plate layers on same visible face,
+        // prevents merging wildly distant elevations)
+        const unionA = unionBoxes(a.stepBoxes);
+        const unionB = unionBoxes(b.stepBoxes);
+        const vGap = Math.max(0, unionB.min[1] - unionA.max[1], unionA.min[1] - unionB.max[1]);
+        if (vGap > MAX_VERTICAL_GAP_LDU) continue;
+
+        // Never merge two steps where one rests directly on top of the other
+        if (hasDirectVerticalStacking(a.stepBoxes, b.stepBoxes)) continue;
+
+        const isBottom = a.camera.side === 'bottom';
+        const mergedBoxes = [...a.stepBoxes, ...b.stepBoxes];
+
+        // Option 1 (preferred): Pull step j backward into step i
+        const canPullBack = (() => {
+          // j must not touch/depend on or overhang any intervening step k (i < k < j)
+          for (let k = i + 1; k < j; k++) {
+            if (boxesTouchOrOverlap(work[k].stepBoxes, b.stepBoxes, 4)) return false;
+            if (hasBuildDirectionOverhang(b.stepBoxes, work[k].stepBoxes, isBottom)) return false;
+          }
+          const occsBeforeI = buildOccludersBefore(i);
+          if (!areAllMergedPartsVisible(mergedBoxes, occsBeforeI, a.camera, SAME_CAM_MIN_VIS)) {
+            return false;
+          }
+
+          // Placing j earlier must not occlude any intervening step k from k's camera
+          if (j > i + 1) {
+            const occsOrig: Array<WorldBox | OccluderBox> = [...occsBeforeI, ...a.stepBoxes];
+            const occsWithJ: Array<WorldBox | OccluderBox> = [...occsOrig, ...b.stepBoxes];
+            for (let k = i + 1; k < j; k++) {
+              const stepK = work[k];
+              if (stepK.stepBoxes.length > 0) {
+                const origV = evaluateStepOcclusionVisibility(
+                  stepK.stepBoxes,
+                  occsOrig,
+                  stepK.camera.az,
+                  stepK.camera.el,
+                ).visibility;
+                const nextV = evaluateStepOcclusionVisibility(
+                  stepK.stepBoxes,
+                  occsWithJ,
+                  stepK.camera.az,
+                  stepK.camera.el,
+                ).visibility;
+                if (nextV < Math.min(SAME_CAM_MIN_VIS, origV - 0.03)) return false;
+              }
+              for (const box of stepK.stepBoxes) {
+                occsOrig.push(box);
+                occsWithJ.push(box);
+              }
+            }
+          }
+          return true;
+        })();
+
+        if (canPullBack) {
+          bestMerge = { j, direction: 'pull_back' };
+          break;
+        }
+
+        // Option 2: Push step i forward into step j (when j > i + 1 and pull-back was blocked)
+        const canPushForward = (() => {
+          if (j === i + 1) return false;
+          // No intervening step k (i < k < j) may touch/depend on i or sit above i
+          for (let k = i + 1; k < j; k++) {
+            if (boxesTouchOrOverlap(a.stepBoxes, work[k].stepBoxes, 4)) return false;
+            if (hasBuildDirectionOverhang(work[k].stepBoxes, a.stepBoxes, isBottom)) return false;
+          }
+          // Build occluders before j EXCLUDING step i (since i is moving into j)
+          const occsBeforeJWithoutI: Array<WorldBox | OccluderBox> = [...baseOccluders];
+          for (let k = 0; k < j; k++) {
+            if (k === i) continue;
+            for (const box of work[k].stepBoxes) occsBeforeJWithoutI.push(box);
+          }
+          if (!areAllMergedPartsVisible(mergedBoxes, occsBeforeJWithoutI, b.camera, SAME_CAM_MIN_VIS)) {
+            return false;
+          }
+          return true;
+        })();
+
+        if (canPushForward) {
+          bestMerge = { j, direction: 'push_forward' };
+          break;
+        }
+      }
+
+      if (bestMerge) {
+        const { j, direction } = bestMerge;
+        const donor = direction === 'pull_back' ? work[j] : work[i];
+        const target = direction === 'pull_back' ? work[i] : work[j];
+        target.origIndices = [...target.origIndices, ...donor.origIndices];
+        target.stepBoxes = [...target.stepBoxes, ...donor.stepBoxes];
+        target.partCount += donor.partCount;
+        work.splice(direction === 'pull_back' ? j : i, 1);
+        mergedAny = true;
+        passChanged = true;
+        break;
+      }
+    }
+  }
+
+  return mergedAny ? work.map((w) => w.origIndices) : null;
+}
+

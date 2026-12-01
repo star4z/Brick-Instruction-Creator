@@ -30,6 +30,7 @@ import {
   isStrictUndersidePlacement,
   optimizeStudioStepCameraSequence,
   partitionMixedVisibilityStepParts,
+  planPostViterbiSmallStepMerges,
   resolveEffectiveStudioStepCue,
   resolveStudioStepCamera,
   stepCameraTransitionCost,
@@ -1318,6 +1319,96 @@ describe('Step Camera Stability & Steady Framing', () => {
     });
   });
 });
+
+describe('planPostViterbiSmallStepMerges', () => {
+  const frontCam = { side: 'top' as const, corner: 'front_right' as const, az: 38, el: 30 };
+  const backCam = { side: 'top' as const, corner: 'back_left' as const, az: 218, el: 30 };
+  const baseplate = makeBox(-80, 0, -60, 80, 8, 60);
+
+  it('merges two adjacent 1-piece steps on staggered layers of the same visible wall', () => {
+    const plan = planPostViterbiSmallStepMerges(
+      [
+        { stepBoxes: [baseplate], partCount: 1, camera: frontCam, mergeable: false },
+        { stepBoxes: [makeBox(20, 8, 40, 60, 16, 60)], partCount: 1, camera: frontCam, mergeable: true },
+        { stepBoxes: [makeBox(-40, 24, 40, 0, 48, 60)], partCount: 1, camera: frontCam, mergeable: true },
+      ],
+      [],
+    );
+    expect(plan).toEqual([[0], [1, 2]]);
+  });
+
+  it('skips an independent intervening step (skip-1) to pull a matching 1-piece step backward', () => {
+    const plan = planPostViterbiSmallStepMerges(
+      [
+        { stepBoxes: [baseplate], partCount: 1, camera: frontCam, mergeable: false },
+        { stepBoxes: [makeBox(20, 8, 40, 60, 32, 60)], partCount: 1, camera: frontCam, mergeable: true },
+        // Intervening back-wall step on the opposite camera, physically disjoint from step 3
+        { stepBoxes: [makeBox(-60, 8, -60, 60, 32, -40)], partCount: 3, camera: backCam, mergeable: true },
+        // Later front-wall 1-piece step, independent of step 2
+        { stepBoxes: [makeBox(-40, 8, 40, 0, 32, 60)], partCount: 1, camera: frontCam, mergeable: true },
+      ],
+      [],
+    );
+    expect(plan).toEqual([[0], [1, 3], [2]]);
+  });
+
+  it('refuses skip-1 pull-backward when the later step touches the intervening step', () => {
+    const plan = planPostViterbiSmallStepMerges(
+      [
+        { stepBoxes: [baseplate], partCount: 1, camera: frontCam, mergeable: false },
+        { stepBoxes: [makeBox(20, 8, 40, 60, 32, 60)], partCount: 1, camera: frontCam, mergeable: true },
+        // Intervening step sitting directly under step 3 AND touching step 1 so neither can skip it
+        { stepBoxes: [makeBox(-40, 8, 40, 20, 32, 60)], partCount: 3, camera: backCam, mergeable: true },
+        // Step 3 sits directly on top of step 2
+        { stepBoxes: [makeBox(-40, 32, 40, 0, 40, 60)], partCount: 1, camera: frontCam, mergeable: true },
+      ],
+      [],
+    );
+    expect(plan).toBeNull();
+  });
+
+  it('pushes an independent 1-piece step forward across an intervening step when pull-back is blocked', () => {
+    const plan = planPostViterbiSmallStepMerges(
+      [
+        { stepBoxes: [baseplate], partCount: 1, camera: frontCam, mergeable: false },
+        // Step 1: front-right corner, completely disjoint from step 2
+        { stepBoxes: [makeBox(40, 8, 40, 80, 32, 60)], partCount: 1, camera: frontCam, mergeable: true },
+        // Step 2: back-left wall on backCam, disjoint from step 1
+        { stepBoxes: [makeBox(-80, 8, -60, -20, 32, -20)], partCount: 3, camera: backCam, mergeable: true },
+        // Step 3: touches step 2 (cannot pull back before step 2), still clearly visible from frontCam
+        { stepBoxes: [makeBox(-80, 32, -60, -40, 56, -20)], partCount: 1, camera: frontCam, mergeable: true },
+      ],
+      [],
+    );
+    expect(plan).toEqual([[0], [2], [3, 1]]);
+  });
+
+  it('refuses to merge two steps when one sits directly on top of the other', () => {
+    const plan = planPostViterbiSmallStepMerges(
+      [
+        { stepBoxes: [baseplate], partCount: 1, camera: frontCam, mergeable: false },
+        { stepBoxes: [makeBox(0, 8, 40, 40, 16, 60)], partCount: 1, camera: frontCam, mergeable: true },
+        { stepBoxes: [makeBox(0, 16, 40, 40, 40, 60)], partCount: 1, camera: frontCam, mergeable: true },
+      ],
+      [],
+    );
+    expect(plan).toBeNull();
+  });
+
+  it('never skips across a hinge-pose barrier', () => {
+    const plan = planPostViterbiSmallStepMerges(
+      [
+        { stepBoxes: [baseplate], partCount: 1, camera: frontCam, mergeable: false },
+        { stepBoxes: [makeBox(20, 8, 40, 60, 32, 60)], partCount: 1, camera: frontCam, mergeable: true },
+        { stepBoxes: [makeBox(-60, 8, -60, -40, 32, -40)], partCount: 1, camera: frontCam, mergeable: false, isPoseBarrier: true },
+        { stepBoxes: [makeBox(-40, 8, 40, 0, 32, 60)], partCount: 1, camera: frontCam, mergeable: true },
+      ],
+      [],
+    );
+    expect(plan).toBeNull();
+  });
+});
+
 
 
 

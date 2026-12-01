@@ -40,7 +40,7 @@ import {
   selectDynamicStepIndices,
   shouldInlineSimpleSubmodel,
 } from '../engine/dynamicStepSizer';
-import { computeCameraProximityStepOrder, computeLayoutAlignedCanonicalAzimuth, optimizeStudioStepCameraSequence, partitionMixedVisibilityStepParts } from '../engine/stepCamera';
+import { computeCameraProximityStepOrder, computeLayoutAlignedCanonicalAzimuth, optimizeStudioStepCameraSequence, partitionMixedVisibilityStepParts, planPostViterbiSmallStepMerges } from '../engine/stepCamera';
 import { computeAutoPlacementOffsetsForSequence, computeSubassemblyAttachmentOffsets } from '../engine/placementArrows';
 import {
   buildPhysicalVerticalPrereqMap,
@@ -2804,6 +2804,104 @@ function optimizeManualStepCameras(chapters: any, targetAspect = getActivePageLa
     }
     // Renumber affected sections and re-run Viterbi so newly split steps get unobstructed views
     for (const secKey of affectedSecKeys) {
+      const rebuilt: any[] = [];
+      let num = 0;
+      for (const ch of chapters) {
+        if (ch.kind === 'minifigure') continue;
+        const k = ch.kind === 'submodel'
+          ? `submodel:${ch.sectionId || ch.id}`
+          : `main:${ch.sectionId || ch.id}`;
+        if (k !== secKey) continue;
+        for (const s of ch.steps || []) {
+          num++;
+          s.num = num;
+          rebuilt.push(s);
+        }
+      }
+      optimizeStepList(rebuilt, null);
+    }
+  }
+
+  // 2.5. Post-Viterbi same-camera small-step merge pass: combine nearby 1–2 piece steps
+  //      (adjacent or skipping up to 2 physically independent intervening steps) when they
+  //      remain clearly unobstructed and within LEGO cognitive budget, then re-sync cameras.
+  {
+    const secOccluders = new Map<string, any[]>();
+    const mergedSecKeys = new Set<string>();
+    for (const ch of chapters) {
+      if (ch.kind === 'minifigure' || !Array.isArray(ch.steps) || ch.steps.length === 0) continue;
+      const secKey = ch.kind === 'submodel'
+        ? `submodel:${ch.sectionId || ch.id}`
+        : `main:${ch.sectionId || ch.id}`;
+      if (!secOccluders.has(secKey)) secOccluders.set(secKey, []);
+      const baseOccs = secOccluders.get(secKey)!;
+
+      if (ch.steps.length >= 2) {
+        const mergeInputs = ch.steps.map((s: any, idx: number) => {
+          const activeParts = (s.isHingePoseStep && s.hingePose?.posedParts)
+            ? s.hingePose.posedParts
+            : (s.parts || []);
+          const stepOccs: any[] = [];
+          appendOccluderBoxes(activeParts, stepOccs);
+          const stepBoxes = stepOccs.map((o: any) => o.box);
+          const isPlainStep = Boolean(
+            !s.attachedSubmodel &&
+            !s.attachedMinifig &&
+            !s.subassembly &&
+            !s.isStandaloneFigure &&
+            !s.isMinifigPoseStep &&
+            !s.isHingePoseStep &&
+            !s.isSubmodelFinal &&
+            !(s.defaultPartOffsets && Object.keys(s.defaultPartOffsets).length > 0) &&
+            !(s.callouts && s.callouts.length > 0) &&
+            !(s.substeps && s.substeps.length > 0) &&
+            Array.isArray(s.parts) &&
+            s.parts.length > 0 &&
+            !s.parts.some((p: any) => p.children && p.children.length > 0),
+          );
+          // Protect Step 1 foundation when nothing has been built yet in this section
+          const isInitialFoundation = idx === 0 && baseOccs.length === 0;
+          return {
+            stepBoxes,
+            partCount: Array.isArray(s.parts) ? s.parts.length : 0,
+            camera: {
+              side: (s.side || 'top') as 'top' | 'bottom',
+              corner: (s.corner || DEFAULT_STUDIO_CAMERA.corner),
+              az: typeof s.az === 'number' ? s.az : DEFAULT_STUDIO_CAMERA.az,
+              el: typeof s.el === 'number' ? s.el : DEFAULT_STUDIO_CAMERA.el,
+            },
+            mergeable: isPlainStep && !isInitialFoundation,
+            isPoseBarrier: Boolean(s.isHingePoseStep || s.isStandaloneFigure || s.isMinifigPoseStep),
+          };
+        });
+
+        const mergePlan = planPostViterbiSmallStepMerges(mergeInputs, baseOccs);
+        if (mergePlan) {
+          ch.steps = mergePlan.map((grp) => {
+            const primary = ch.steps[grp[0]];
+            if (grp.length > 1) {
+              const combinedParts: any[] = [];
+              for (const gIdx of grp) {
+                for (const p of ch.steps[gIdx].parts || []) combinedParts.push(p);
+              }
+              primary.parts = combinedParts;
+            }
+            return primary;
+          });
+          mergedSecKeys.add(secKey);
+        }
+      }
+
+      for (const s of ch.steps) {
+        if (s.isStandaloneFigure || s.isMinifigPoseStep) continue;
+        const activeParts = (s.isHingePoseStep && s.hingePose?.posedParts)
+          ? s.hingePose.posedParts
+          : (s.parts || []);
+        appendOccluderBoxes(activeParts, baseOccs);
+      }
+    }
+
+    for (const secKey of mergedSecKeys) {
       const rebuilt: any[] = [];
       let num = 0;
       for (const ch of chapters) {
