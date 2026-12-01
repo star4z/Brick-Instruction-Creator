@@ -36,7 +36,7 @@ Klikk på **Sideoppsett** i venstre sidemeny (eller trykk `P`):
 
 ## Tekst og etiketter (Ordløs modus)
 
-- **Ordløs** *(aktivert som standard)* — Bruker universell LEGO-inspirert ikonografi uten tekstetiketter på tvers av direkte forhåndsvisning, PDF-eksport og interaktiv 3D HTML-eksport.
+- **Ordløs** *(aktivert som standard)* — Bruker universell ikonbasert ikonografi uten tekstetiketter på tvers av direkte forhåndsvisning, PDF-eksport og interaktiv 3D HTML-eksport.
 - **Med tekstetiketter** — Viser kapitteltitler, trinnetiketter og delnavn/-farger. Du kan også slå tekstsynlighet av eller på individuelt for Forside, Bygg ferdig-side og Deleliste.
 
 ---
@@ -46,14 +46,14 @@ Klikk på **Sideoppsett** i venstre sidemeny (eller trykk `P`):
 - **Sidetallformat og plassering** — Vis eller skjul sidetall, og velg **Nederst til høyre** eller **Ytterkant (hefte)** (plasserer partallssider på venstre kant og oddetallssider på høyre kant for trykte stiftede hefter).
 - **Fremdriftslinje** — Velg enkeltside, tosidig oppslag eller av.
 - **Inkluderte sider** — Slå valgfrie heftesider av eller på:
-  - **Forside**
-  - **Spesifikasjonsark**
-  - **Klosseskiller-guide**
-  - **Byggeoversikt**
-  - **Lekefunksjoner**
-  - **Bygg ferdig**
-  - **Deleliste (BOM)**
-  - **Bakside**
+ - **Forside**
+ - **Spesifikasjonsark**
+ - **Klosseskiller-guide**
+ - **Byggeoversikt**
+ - **Lekefunksjoner**
+ - **Bygg ferdig**
+ - **Deleliste (BOM)**
+ - **Bakside**
 
 ---
 

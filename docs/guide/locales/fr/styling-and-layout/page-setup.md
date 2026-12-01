@@ -36,7 +36,7 @@ Cliquez sur **Mise en page** dans le menu latéral gauche (ou appuyez sur `P`) :
 
 ## Texte et étiquettes (Mode sans texte)
 
-- **Sans texte** *(activé par défaut)* — Utilise une iconographie universelle de style LEGO sans libellés texte dans l'aperçu en direct, l'export PDF et la visionneuse HTML 3D interactive.
+- **Sans texte** *(activé par défaut)* — Utilise une iconographie universelle de style sans libellés texte dans l'aperçu en direct, l'export PDF et la visionneuse HTML 3D interactive.
 - **Avec étiquettes texte** — Affiche les titres de chapitres, numéros libellés et noms/couleurs de pièces. Vous pouvez aussi régler le texte séparément pour la Couverture, la page Construction terminée et la Liste de pièces.
 
 ---
@@ -46,14 +46,14 @@ Cliquez sur **Mise en page** dans le menu latéral gauche (ou appuyez sur `P`) :
 - **Format et position du numéro de page** — Affichez ou masquez la pagination et choisissez **En bas à droite** ou **Bord extérieur (livret)** (place les numéros pairs/verso à gauche et impairs/recto à droite pour les livrets brochés).
 - **Barre de progression du montage** — Par page, double page ou masquée.
 - **Pages incluses** — Activez ou désactivez les pages optionnelles du livret :
-  - **Couverture**
-  - **Fiche technique**
-  - **Guide du séparateur de briques**
-  - **Plan de montage visuel**
-  - **Fonctions de jeu**
-  - **Construction terminée**
-  - **Liste de pièces (BOM)**
-  - **Quatrième de couverture**
+ - **Couverture**
+ - **Fiche technique**
+ - **Guide du séparateur de briques**
+ - **Plan de montage visuel**
+ - **Fonctions de jeu**
+ - **Construction terminée**
+ - **Liste de pièces (BOM)**
+ - **Quatrième de couverture**
 
 ---
 

@@ -14,7 +14,7 @@ Napsauta oikean yläkulman palkissa **Tyyli** (tai sivuvalikossa **Tyyli**, tai 
 
 ### Sisäänrakennetut esiasetukset
 
-- **Klassinen sininen** *(oletus)* — Klassiset virallisten LEGO-ohjeiden vaaleansiniset liukuvärisivut.
+- **Klassinen sininen** *(oletus)* — Klassiset virallisten ohjeiden vaaleansiniset liukuvärisivut.
 - **Clean White** — Kirkkaan studiovalkoiset sivut terävään kotitulostukseen.
 - **Editorial Dark** — Hiilenharmaat toimitukselliset sivut korkeakontrastisilla korostuksilla.
 - **Blueprint** — Tekninen sinikopiosininen valinnaisella ruudukolla.
@@ -44,13 +44,13 @@ Käytä otsikossa **Pienennä kaikki / Laajenna kaikki** -toimintoa selataksesi 
 - **Teksti, laatikot ja korostukset** — Mukauta tekstivärejä, vaihenumeroita, osalaatikoiden (PLI) täyttöjä ja reunoja, nostokorostuksia sekä korostusvärejä.
 - **Typografia** — Valitse erilliset **Otsikko**- ja **Leipäteksti**-fontit 18 sisäänrakennetusta fontista neljässä kategoriassa (Sans ja geometrinen, Tekninen ja sci-fi, Toimituksellinen ja slab, Näyttö ja leikkisä) tai lähetä omia `.ttf`- / `.otf`- / `.woff2`- / `.woff`-fontteja.
 - **Renderöintityyli**:
-  - **Valaistus** — `Litteä` (viralliset tasaiset värit, oletus), `Vakio` tai `Studio`.
-  - **Kaikkien osien ääriviivat** ja **Uusien osien ääriviivat** — Säädä reunaviivojen paksuutta ja uusien osien korostusviivoja.
-  - **Häivytä aiemmat osat** — `Pois`, `Hienovarainen`, `Hillitty` tai `Haalea` häivytys aiemmin sijoitetuille osille (valinnaisella *Ohita samanväriset siirrot* -asetuksella).
-  - **Sijoitusnuolten tyyli** — `Litteä 2D` (oletus), `3D` (valinnaisilla ääriviivoilla/valaistuksella) tai `Pois`.
-  - **Vaihenumeron lihavuus** — `Vaalea`, `Keskitaso` tai `Lihavoitu`.
-  - **Suhteellinen osaluettelo** ja **Kiinnitystähti** — Vaihda viralliset skaalatut osalaatikon pikkukuvat ja kiinnitystähtimerkit päälle/pois.
-  - **Vaiheiden erottimet** (`Viivat`, `Laatikot`, `Pois`) ja **Edistymispalkki** (`Yksittäissivu`, `Kaksisivuinen`, `Pois`).
+ - **Valaistus** — `Litteä` (viralliset tasaiset värit, oletus), `Vakio` tai `Studio`.
+ - **Kaikkien osien ääriviivat** ja **Uusien osien ääriviivat** — Säädä reunaviivojen paksuutta ja uusien osien korostusviivoja.
+ - **Häivytä aiemmat osat** — `Pois`, `Hienovarainen`, `Hillitty` tai `Haalea` häivytys aiemmin sijoitetuille osille (valinnaisella *Ohita samanväriset siirrot* -asetuksella).
+ - **Sijoitusnuolten tyyli** — `Litteä 2D` (oletus), `3D` (valinnaisilla ääriviivoilla/valaistuksella) tai `Pois`.
+ - **Vaihenumeron lihavuus** — `Vaalea`, `Keskitaso` tai `Lihavoitu`.
+ - **Suhteellinen osaluettelo** ja **Kiinnitystähti** — Vaihda viralliset skaalatut osalaatikon pikkukuvat ja kiinnitystähtimerkit päälle/pois.
+ - **Vaiheiden erottimet** (`Viivat`, `Laatikot`, `Pois`) ja **Edistymispalkki** (`Yksittäissivu`, `Kaksisivuinen`, `Pois`).
 
 ---
 

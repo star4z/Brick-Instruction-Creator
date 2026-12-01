@@ -20,7 +20,7 @@ Kliknij **Ustawienia listy elementów** w lewym menu bocznym (lub naciśnij `L`)
 
 ## Format Siatka vs. Tabela
 
-- **Siatka** *(domyślny)* — Oficjalny układ wizualnych kafelków pokazujący render 3D każdego unikalnego elementu, ilość (`4×`) oraz opcjonalne ID elementu LEGO / kolor.
+- **Siatka** *(domyślny)* — Oficjalny układ wizualnych kafelków pokazujący render 3D każdego unikalnego elementu, ilość (`4×`) oraz opcjonalne ID elementu / kolor.
 - **Tabela** — Uporządkowany wykaz w wierszach i kolumnach idealny do drukowanych list kontrolnych i kompletowania klocków.
 
 ---
@@ -28,11 +28,11 @@ Kliknij **Ustawienia listy elementów** w lewym menu bocznym (lub naciśnij `L`)
 ## Opcje rozmiaru, skali i przepływu
 
 - **Rozmiar siatki**:
-  - **Automatycznie** — Automatycznie rozszerza kafelki, aby estetycznie wypełnić strony przy wybranym **Minimalnym rozmiarze elementu** (`Gęste 0,5″`, `Zwarte 0,75″`, `Średnia 1,0″` lub `Duży 1,4″`).
-  - **Własna siatka** — Wybierz dokładną liczbę **Kolumn × Wierszy** na stronę listy elementów.
+ - **Automatycznie** — Automatycznie rozszerza kafelki, aby estetycznie wypełnić strony przy wybranym **Minimalnym rozmiarze elementu** (`Gęste 0,5″`, `Zwarte 0,75″`, `Średnia 1,0″` lub `Duży 1,4″`).
+ - **Własna siatka** — Wybierz dokładną liczbę **Kolumn × Wierszy** na stronę listy elementów.
 - **Kierunek siatki** — Wybierz dowolny z 8 kierunków przepływu (`Wiersze` lub `Kolumny` × `Lewo → Prawo` / `Prawo → Lewo` × `Góra → Dół` / `Dół → Góra`).
 - **Względna skala i kolumny o zmiennej szerokości** — Renderuje większe elementy proporcjonalnie szerzej niż małe płytki (tak jak na oficjalnych stronach BOM) oraz wyświetla oznaczenia długości na belkach Technic, osiach i płytkach.
-- **Pola i sortowanie** — Przeciągaj, aby zmienić kolejność widocznych kolumn/pól (np. **Obraz elementu**, **Ilość**, **ID elementu LEGO**, **Nazwa elementu** i **Próbka koloru**), przełączaj **Zawijaj nazwy elementów** oraz sortuj według **Koloru**, **Kategorii**, **Rozmiaru**, **Ilości** lub **ID elementu**.
+- **Pola i sortowanie** — Przeciągaj, aby zmienić kolejność widocznych kolumn/pól (np. **Obraz elementu**, **Ilość**, **ID elementu **, **Nazwa elementu** i **Próbka koloru**), przełączaj **Zawijaj nazwy elementów** oraz sortuj według **Koloru**, **Kategorii**, **Rozmiaru**, **Ilości** lub **ID elementu**.
 
 ---
 

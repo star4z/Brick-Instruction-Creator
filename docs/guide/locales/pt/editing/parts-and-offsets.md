@@ -28,7 +28,7 @@ Selecione peças individuais num passo para ajustar deslocamentos explodidos, al
 
 ### 2. Alternar setas de colocação (`A`)
 
-- O Brick Instruction Works adiciona automaticamente setas de colocação ao estilo oficial LEGO para ligações do Passo 1, inserções laterais, encaixes ocultos, peças da mesma cor e pequenos detalhes.
+- O Brick Instruction Works adiciona automaticamente setas de colocação ao estilo oficial para ligações do Passo 1, inserções laterais, encaixes ocultos, peças da mesma cor e pequenos detalhes.
 - Prima **`A`** (ou use o interruptor no modo Peças) para forçar ou ocultar explicitamente uma seta de colocação nas peças selecionadas.
 
 ### 3. Articular dobradiças e inclinações

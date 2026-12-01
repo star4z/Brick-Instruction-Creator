@@ -28,7 +28,7 @@ Pasirinkite atskiras žingsnio detales, kad pakoreguotumėte išskleistus montav
 
 ### 2. Perjungti montavimo rodykles (`A`)
 
-- **Brick Instruction Works** automatiškai prideda LEGO stiliaus montavimo rodykles 1-ojo žingsnio jungtims, šoniniams įstatymams, užstojamoms jungtims, tos pačios spalvos detalėms ir smulkioms detalėms.
+- **Brick Instruction Works** automatiškai prideda stiliaus montavimo rodykles 1-ojo žingsnio jungtims, šoniniams įstatymams, užstojamoms jungtims, tos pačios spalvos detalėms ir smulkioms detalėms.
 - Paspauskite **`A`** (arba naudokite detalių režimo jungiklį), kad aiškiai priverstinai parodytumėte arba paslėptumėte pasirinktų detalių montavimo rodyklę.
 
 ### 3. Pozicionuoti lankstus ir pasvirimus

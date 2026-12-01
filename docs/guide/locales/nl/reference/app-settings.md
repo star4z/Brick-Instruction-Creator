@@ -37,7 +37,7 @@ Klik op **Instellingen** in het linker zijmenu (beschikbaar zowel in het welkoms
 
 ### Editor en werkruimte
 
-- **Taal** — Kies uit alle 29 door LEGO ondersteunde talen (inclusief rechts-naar-links Arabisch). Bij het eerste bezoek of na het resetten van instellingen wordt automatisch de taal en regio van je browser gekozen. De link **Gebruikershandleiding** in het zijmenu opent de handleiding ook in je gekozen taal.
+- **Taal** — Kies uit alle 29 ingebouwde talen (inclusief rechts-naar-links Arabisch). Bij het eerste bezoek of na het resetten van instellingen wordt automatisch de taal en regio van je browser gekozen. De link **Gebruikershandleiding** in het zijmenu opent de handleiding ook in je gekozen taal.
 - **Uiterlijk** — Schakel de editorinterface tussen **Systeem**, **Licht** en **Donker** (onafhankelijk van het paginathema van je handleiding).
 - **Maateenheden** — Kies **Inches (`in`)** of **Centimeters (`cm`)** voor papierformaten en aangepaste afmetingen. Bij het eerste bezoek wordt dit automatisch ingesteld op **Inches (`in`)** in imperiale regio's (zoals de VS) en **Centimeters (`cm`)** in metrische regio's.
 - **Desktop-zijmenu bij opstarten** — Kies **Uitgevouwen**, **Samengevouwen** of **Onthouden**.

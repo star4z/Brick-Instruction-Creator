@@ -28,7 +28,7 @@ Selecciona piezas individuales dentro de un paso para ajustar desplazamientos ex
 
 ### 2. Alternar flechas de colocación (`A`)
 
-- Brick Instruction Works añade automáticamente flechas de colocación al estilo oficial LEGO para uniones del Paso 1, inserciones laterales, conexiones ocultas, camuflaje del mismo color y pequeños detalles.
+- Brick Instruction Works añade automáticamente flechas de colocación al estilo oficial para uniones del Paso 1, inserciones laterales, conexiones ocultas, camuflaje del mismo color y pequeños detalles.
 - Pulsa **`A`** (o usa el interruptor del modo Piezas) para forzar u ocultar explícitamente una flecha de colocación en las piezas seleccionadas.
 
 ### 3. Articular bisagras e inclinaciones

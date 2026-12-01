@@ -37,7 +37,7 @@ Haz clic en **Ajustes** en el menú lateral izquierdo (disponible tanto en la pa
 
 ### Editor y espacio de trabajo
 
-- **Idioma** — Elige entre los 29 idiomas admitidos por LEGO (incluido árabe de derecha a izquierda). En la primera visita o tras restablecer ajustes, el idioma se ajusta automáticamente al idioma y región del navegador. El enlace **Guía de usuario** del menú lateral también abre el manual en el idioma seleccionado.
+- **Idioma** — Elige entre los 29 idiomas admitidos por (incluido árabe de derecha a izquierda). En la primera visita o tras restablecer ajustes, el idioma se ajusta automáticamente al idioma y región del navegador. El enlace **Guía de usuario** del menú lateral también abre el manual en el idioma seleccionado.
 - **Apariencia** — Alterna la interfaz del editor entre **Sistema**, **Claro** y **Oscuro** (independiente del tema de página del manual).
 - **Unidades de medida** — Elige **Pulgadas (`in`)** o **Centímetros (`cm`)** para medidas de papel y dimensiones personalizadas. En la primera visita se selecciona automáticamente **Pulgadas (`in`)** en regiones imperiales (como EE. UU.) y **Centímetros (`cm`)** en regiones métricas.
 - **Menú lateral de escritorio al iniciar** — Elige **Expandido**, **Contraído** o **Recordar**.

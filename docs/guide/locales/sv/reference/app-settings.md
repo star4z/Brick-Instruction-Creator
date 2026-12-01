@@ -37,7 +37,7 @@ Klicka på **Inställningar** i vänstra sidomenyn (tillgänglig både på välk
 
 ### Redigerare och arbetsyta
 
-- **Språk** — Välj bland alla 29 språk som stöds av LEGO (inklusive höger-till-vänster arabiska). Vid första besöket eller efter återställning ställs språket automatiskt in efter webbläsarens språk och region. Länken **Användarguide** i sidomenyn öppnar även manualen på ditt valda språk.
+- **Språk** — Välj bland alla 29 språk som stöds innebygd (inklusive höger-till-vänster arabiska). Vid första besöket eller efter återställning ställs språket automatiskt in efter webbläsarens språk och region. Länken **Användarguide** i sidomenyn öppnar även manualen på ditt valda språk.
 - **Utseende** — Växla redigerarens gränssnitt mellan **System**, **Ljust** och **Mörkt** (oberoende av manualens sidtema).
 - **Måttenheter** — Välj **Tum (`in`)** eller **Centimeter (`cm`)** för pappersformat och egna mått. Vid första besöket väljs automatiskt **Tum (`in`)** i imperiella regioner (t.ex. USA) och **Centimeter (`cm`)** i metriska regioner.
 - **Sidomeny på dator vid start** — Välj **Utfälld**, **Ihopfälld** eller **Kom ihåg**.

@@ -20,7 +20,7 @@ Uma **Pré-visualização do esquema em tempo real** mantém-se fixa no topo da 
 
 ## Formato Grelha vs. Tabela
 
-- **Grelha** *(predefinido)* — Esquema visual oficial em mosaicos mostrando a renderização 3D de cada peça única, quantidade (`4×`) e ID de peça LEGO / cor opcionais.
+- **Grelha** *(predefinido)* — Esquema visual oficial em mosaicos mostrando a renderização 3D de cada peça única, quantidade (`4×`) e ID de peça / cor opcionais.
 - **Tabela** — Inventário estruturado em linhas e colunas, ideal para listas de verificação impressas e pesquisa de peças.
 
 ---
@@ -28,11 +28,11 @@ Uma **Pré-visualização do esquema em tempo real** mantém-se fixa no topo da 
 ## Opções de tamanho, escala e direção
 
 - **Tamanho da grelha**:
-  - **Automático** — Expande automaticamente os mosaicos para preencher páginas de forma limpa usando o **Tamanho mínimo por peça** escolhido (`Denso 0,5″`, `Compacto 0,75″`, `Médio 1,0″` ou `Grande 1,4″`).
-  - **Grelha personalizada** — Escolha **Colunas × Linhas** exatas por página da Lista de peças.
+ - **Automático** — Expande automaticamente os mosaicos para preencher páginas de forma limpa usando o **Tamanho mínimo por peça** escolhido (`Denso 0,5″`, `Compacto 0,75″`, `Médio 1,0″` ou `Grande 1,4″`).
+ - **Grelha personalizada** — Escolha **Colunas × Linhas** exatas por página da Lista de peças.
 - **Direção da grelha** — Escolha qualquer uma das 8 direções de preenchimento (`Linhas` ou `Colunas` × `Esquerda → Direita` / `Direita → Esquerda` × `Cima → Baixo` / `Baixo → Cima`).
 - **Escala relativa e colunas de largura variável** — Apresenta peças maiores proporcionalmente mais largas do que peças pequenas (como nas páginas BOM oficiais) e mostra etiquetas de comprimento específicas em vigas Technic, eixos e placas.
-- **Campos e ordenação** — Arraste para reordenar colunas/campos visíveis (como **Imagem da peça**, **Quantidade**, **ID de peça LEGO**, **Nome da peça** e **Amostra de cor**), ative **Quebrar nomes das peças** e ordene por **Cor**, **Categoria**, **Tamanho**, **Quantidade** ou **ID da peça**.
+- **Campos e ordenação** — Arraste para reordenar colunas/campos visíveis (como **Imagem da peça**, **Quantidade**, **ID de peça **, **Nome da peça** e **Amostra de cor**), ative **Quebrar nomes das peças** e ordene por **Cor**, **Categoria**, **Tamanho**, **Quantidade** ou **ID da peça**.
 
 ---
 

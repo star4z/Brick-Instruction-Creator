@@ -28,7 +28,7 @@ Altta yatan model geometrisini değiştirmeden patlatılmış yerleştirme kayd�
 
 ### 2. Yerleştirme Oklarını Açıp Kapatma (`A`)
 
-- Brick Instruction Works; Adım 1 bağlantıları, yanal yerleştirmeler, gizli kalan bağlantılar, aynı renk kamuflajı ve küçük ayrıntılar için LEGO standartlarına uygun yerleştirme oklarını otomatik olarak ekler.
+- Brick Instruction Works; Adım 1 bağlantıları, yanal yerleştirmeler, gizli kalan bağlantılar, aynı renk kamuflajı ve küçük ayrıntılar için standartlarına uygun yerleştirme oklarını otomatik olarak ekler.
 - Seçili parçalarda yerleştirme okunu açıkça göstermek veya gizlemek için **`A`** tuşuna basın (veya Parçalar Modu düğmesini kullanın).
 
 ### 3. Menteşeleri ve Eğimleri Hareket Ettirme

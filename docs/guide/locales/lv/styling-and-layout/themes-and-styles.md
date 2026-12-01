@@ -14,7 +14,7 @@ Augšējā labajā joslā noklikšķiniet uz **Stils** (vai **Stils** Sānu izv�
 
 ### Iebūvētās sagataves
 
-- **Klasiski zilā** *(noklusējums)* — Klasiskas oficiālās LEGO gaiši zilā gradienta lapas.
+- **Klasiski zilā** *(noklusējums)* — Klasiskas oficiālās gaiši zilā gradienta lapas.
 - **Tīri baltā** — Gaišas studijas baltās lapas skaidrai drukāšanai mājās.
 - **Redakcionāli tumšā** — Ogļu pelēkas redakcionālas lapas ar augsta kontrasta akcentiem.
 - **Rasējums** — Tehniskā rasējuma zils fons ar izvēles režģa pārklājumu.
@@ -44,13 +44,13 @@ Izmantojiet **Sakļaut visu / Izvērst visu** galvenē, lai ātri pārskatītu s
 - **Teksts, lodziņi un akcenti** — Pielāgojiet teksta krāsas, soļu numurus, detaļu lodziņu aizpildījumus un apmales, izsaukumu izcēlumus un akcenta krāsas.
 - **Tipogrāfija** — Izvēlieties atsevišķus **Virsrakstu** un **Pamatteksta** fontus no 18 iebūvētiem fontiem četrās kategorijās (Sans un ģeometriskie, Tehniskie un zinātniskās fantastikas, Redakcionālie un Slab, Dekoratīvie un rotaļīgie) vai augšupielādējiet savus `.ttf` / `.otf` / `.woff2` / `.woff` fontus.
 - **Renderēšanas stils**:
-  - **Apgaismojums** — `Plakans` (oficiālās vienmērīgās krāsas, noklusējums), `Standarta` vai `Studija`.
-  - **Visu detaļu kontūras** un **Jauno detaļu kontūras** — Kontrolējiet malu līniju biezumu un jauno detaļu izcēluma kontūras.
-  - **Izbalināt iepriekšējās detaļas** — `Izslēgts`, `Smalks`, `Pieklusināts` vai `Bāls` piesātinājuma samazinājums iepriekš ievietotajām detaļām (ar opciju *Izlaist vienādas krāsas nobīdes*).
-  - **Novietošanas bultiņu stils** — `Plakans 2D` (noklusējums), `3D` (ar izvēles kontūrām/apgaismojumu) vai `Izslēgts`.
-  - **Soļu numuru biezums** — `Viegls`, `Vidējs` vai `Treknraksts`.
-  - **Proporcionāls detaļu saraksts** un **Savienojuma zvaigznīte** — Pārslēdziet oficiālos mērogotos detaļu saraksta sīktēlus un savienojuma zvaigznītes marķierus.
-  - **Soļu atdalītāji** (`Līnijas`, `Rāmji`, `Izslēgts`) un **Būves progresa josla** (`Viena lapa`, `Divas lapas`, `Izslēgts`).
+ - **Apgaismojums** — `Plakans` (oficiālās vienmērīgās krāsas, noklusējums), `Standarta` vai `Studija`.
+ - **Visu detaļu kontūras** un **Jauno detaļu kontūras** — Kontrolējiet malu līniju biezumu un jauno detaļu izcēluma kontūras.
+ - **Izbalināt iepriekšējās detaļas** — `Izslēgts`, `Smalks`, `Pieklusināts` vai `Bāls` piesātinājuma samazinājums iepriekš ievietotajām detaļām (ar opciju *Izlaist vienādas krāsas nobīdes*).
+ - **Novietošanas bultiņu stils** — `Plakans 2D` (noklusējums), `3D` (ar izvēles kontūrām/apgaismojumu) vai `Izslēgts`.
+ - **Soļu numuru biezums** — `Viegls`, `Vidējs` vai `Treknraksts`.
+ - **Proporcionāls detaļu saraksts** un **Savienojuma zvaigznīte** — Pārslēdziet oficiālos mērogotos detaļu saraksta sīktēlus un savienojuma zvaigznītes marķierus.
+ - **Soļu atdalītāji** (`Līnijas`, `Rāmji`, `Izslēgts`) un **Būves progresa josla** (`Viena lapa`, `Divas lapas`, `Izslēgts`).
 
 ---
 

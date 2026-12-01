@@ -37,7 +37,7 @@ Sol Yan Menü'de **Ayarlar** seçeneğine tıklayın (hem Karşılama ekranında
 
 ### Düzenleyici ve Çalışma Alanı
 
-- **Dil** — LEGO tarafından desteklenen 29 dilin tamamı arasından seçim yapın (sağdan sola Arapça dahil). İlk ziyarette veya ayarlar sıfırlandıktan sonra dil, tarayıcınızın diline ve bölgesine otomatik olarak ayarlanır. Yan Menü'deki **Kullanım Kılavuzu** bağlantısı da kılavuzu seçtiğiniz dilde açar.
+- **Dil** — tarafından desteklenen 29 dilin tamamı arasından seçim yapın (sağdan sola Arapça dahil). İlk ziyarette veya ayarlar sıfırlandıktan sonra dil, tarayıcınızın diline ve bölgesine otomatik olarak ayarlanır. Yan Menü'deki **Kullanım Kılavuzu** bağlantısı da kılavuzu seçtiğiniz dilde açar.
 - **Görünüm** — Düzenleyici arayüzünü **Sistem**, **Açık** ve **Koyu** arasında değiştirin (kılavuzunuzun sayfa temasından bağımsızdır).
 - **Ölçü Birimleri** — Kağıt boyutu okumaları ve özel boyutlar için **İnç (`in`)** veya **Santimetre (`cm`)** seçin. İlk ziyarette bu ayar, emperyal bölgelerde (Amerika Birleşik Devletleri gibi) otomatik olarak **İnç (`in`)**, metrik bölgelerde ise **Santimetre (`cm`)** olarak ayarlanır.
 - **Başlangıçta Masaüstü Yan Menüsü** — **Genişletilmiş**, **Daraltılmış** veya **Hatırla** seçin.

@@ -20,7 +20,7 @@ Az ablak tetején rögzített **Élő elrendezés-előnézet** mutatja, így a b
 
 ## Rács vs. Táblázat formátum
 
-- **Rács** *(alapértelmezett)* — Hivatalos vizuális csempeelrendezés minden egyedi elem 3D renderével, darabszámával (`4×`) és opcionális LEGO elem-azonosítóval / színinformációval.
+- **Rács** *(alapértelmezett)* — Hivatalos vizuális csempeelrendezés minden egyedi elem 3D renderével, darabszámával (`4×`) és opcionális elem-azonosítóval / színinformációval.
 - **Táblázat** — Strukturált soros-oszlopos leltár, ideális nyomtatott ellenőrzőlistákhoz és alkatrész-beszerzéshez.
 
 ---
@@ -28,11 +28,11 @@ Az ablak tetején rögzített **Élő elrendezés-előnézet** mutatja, így a b
 ## Méretezés, arányok és iránybeállítások
 
 - **Rácsméretezés**:
-  - **Automatikus** — Automatikusan kitölti az oldalakat a választott **Minimális méret elemenként** (`Sűrű 0,5″`, `Kompakt 0,75″`, `Közepes 1,0″` vagy `Nagy 1,4″`) alapján.
-  - **Egyéni rács** — Pontos **Oszlopok × Sorok** számának megadása oldalanként.
+ - **Automatikus** — Automatikusan kitölti az oldalakat a választott **Minimális méret elemenként** (`Sűrű 0,5″`, `Kompakt 0,75″`, `Közepes 1,0″` vagy `Nagy 1,4″`) alapján.
+ - **Egyéni rács** — Pontos **Oszlopok × Sorok** számának megadása oldalanként.
 - **Rács iránya** — Bármelyik a 8 irány közül (`Sorok` vagy `Oszlopok` × `Balról → Jobbra` / `Jobbról → Balra` × `Felülről → Lefelé` / `Alulról → Felfelé`).
 - **Relatív méret és változó szélességű oszlopok** — A nagyobb elemeket arányosan szélesebben jeleníti meg az apró csempéknél (akárcsak a hivatalos BOM oldalakon), és alakszerinti hosszjelvényeket mutat a Technic gerendákon, tengelyeken és lapokon.
-- **Mezők és rendezés** — Húzással átrendezheted a látható oszlopokat/mezőket (pl. **Elem képe**, **Mennyiség**, **LEGO elem-azonosító**, **Elem neve** és **Színminta**), kapcsolhatod az **Elemnevek sortörését**, és rendezhetsz **Szín**, **Kategória**, **Méret**, **Mennyiség** vagy **Elem-azonosító** szerint.
+- **Mezők és rendezés** — Húzással átrendezheted a látható oszlopokat/mezőket (pl. **Elem képe**, **Mennyiség**, **elem-azonosító**, **Elem neve** és **Színminta**), kapcsolhatod az **Elemnevek sortörését**, és rendezhetsz **Szín**, **Kategória**, **Méret**, **Mennyiség** vagy **Elem-azonosító** szerint.
 
 ---
 

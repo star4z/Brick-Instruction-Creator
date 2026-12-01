@@ -28,7 +28,7 @@ Seleziona singoli pezzi all'interno di un passaggio per regolare spostamenti esp
 
 ### 2. Attivare/disattivare le frecce di posizionamento (`A`)
 
-- Brick Instruction Works aggiunge automaticamente frecce di posizionamento in stile ufficiale LEGO per gli agganci del Passaggio 1, gli inserimenti laterali, i punti nascosti, i pezzi dello stesso colore e i piccoli dettagli.
+- Brick Instruction Works aggiunge automaticamente frecce di posizionamento in stile ufficiale per gli agganci del Passaggio 1, gli inserimenti laterali, i punti nascosti, i pezzi dello stesso colore e i piccoli dettagli.
 - Premi **`A`** (o usa l'interruttore della modalità Pezzi) per forzare o nascondere esplicitamente una freccia di posizionamento sui pezzi selezionati.
 
 ### 3. Articolare cerniere e inclinazioni

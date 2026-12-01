@@ -45,7 +45,7 @@ Open **Settings** from the Side Menu (available both on the Welcome screen and w
 
 ### Editor & Workspace
 
-- **Language** — Choose from all 29 languages supported by LEGO (including right-to-left Arabic). On first visit or after resetting settings, the language automatically defaults to match your browser's language and region. The Side Menu's **User Guide** link also opens the manual in your selected language.
+- **Language** — Choose from 29 built-in languages (including right-to-left Arabic). On first visit or after resetting settings, the language automatically defaults to match your browser's language and region. The Side Menu's **User Guide** link also opens the manual in your selected language.
 - **Appearance** — Switch editor chrome between **System**, **Light**, and **Dark** (independent of your manual's page theme).
 - **Measurement Units** — Choose **Inches (`in`)** or **Centimeters (`cm`)** for paper size readouts and custom dimensions. On first visit, this automatically defaults to **Inches (`in`)** in imperial regions (such as the United States) and **Centimeters (`cm`)** in metric regions.
 - **Desktop Side Menu on Startup** — Choose **Expanded**, **Collapsed**, or **Remember**.

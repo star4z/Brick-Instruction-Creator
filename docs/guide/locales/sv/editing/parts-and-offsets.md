@@ -28,7 +28,7 @@ Markera enskilda delar i ett steg för att flytta sprängvy-förskjutningar, vä
 
 ### 2. Växla placeringspilar (`A`)
 
-- Brick Instruction Works lägger automatiskt till LEGO-autentiska placeringspilar för fästen i Steg 1, sidoinpassningar, skymda kopplingar, samma-färg-kamouflage och små detaljer.
+- Brick Instruction Works lägger automatiskt till autentiska placeringspilar för fästen i Steg 1, sidoinpassningar, skymda kopplingar, samma-färg-kamouflage och små detaljer.
 - Tryck på **`A`** (eller använd reglaget i läget Delar) för att uttryckligen visa eller dölja en placeringspil på markerade delar.
 
 ### 3. Vinkla gångjärn och lutningar

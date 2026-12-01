@@ -36,7 +36,7 @@ Klik på **Sideopsætning** i venstre sidemenu (eller tryk `P`):
 
 ## Tekst og etiketter (Ordløs tilstand)
 
-- **Ordløs** *(aktiveret som standard)* — Bruger universel LEGO-ikonografi uden brødtekst på tværs af live forhåndsvisning, PDF-eksport og interaktiv 3D HTML-eksport.
+- **Ordløs** *(aktiveret som standard)* — Bruger universel ikonografi uden brødtekst på tværs af live forhåndsvisning, PDF-eksport og interaktiv 3D HTML-eksport.
 - **Med tekstetiketter** — Viser kapiteltitler, trinetiketter samt delnavne/-farver. Du kan også slå tekst til/fra separat for Forside, Byggeri fuldført og Stykliste.
 
 ---
@@ -46,14 +46,14 @@ Klik på **Sideopsætning** i venstre sidemenu (eller tryk `P`):
 - **Format og placering af sidetal** — Vis eller skjul sidetal, og vælg **Nederst til højre** eller **Yderkant (hæfte)** (placerer lige/venstreside-sidetal ved venstre kant og ulige/højreside-sidetal ved højre kant til trykte hæfter).
 - **Bygge-statuslinje** — Vælg pr. side, dobbeltside eller skjult.
 - **Inkluderede sider** — Slå valgfrie hæftesider til eller fra:
-  - **Forside**
-  - **Specifikationsark**
-  - **Vejledning til klodsadskiller**
-  - **Visuel byggeoversigt**
-  - **Legefunktioner**
-  - **Byggeri fuldført**
-  - **Stykliste (BOM)**
-  - **Bagside**
+ - **Forside**
+ - **Specifikationsark**
+ - **Vejledning til klodsadskiller**
+ - **Visuel byggeoversigt**
+ - **Legefunktioner**
+ - **Byggeri fuldført**
+ - **Stykliste (BOM)**
+ - **Bagside**
 
 ---
 

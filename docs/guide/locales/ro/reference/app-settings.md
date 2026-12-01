@@ -37,7 +37,7 @@ Fă clic pe **Setări** în Meniul lateral stâng (disponibil atât pe ecranul d
 
 ### Editor și spațiu de lucru
 
-- **Limbă** — Alege dintre toate cele 29 de limbi suportate de LEGO (inclusiv arabă de la dreapta la stânga). La prima vizită sau după resetarea setărilor, limba se setează automat conform limbii și regiunii browserului. Linkul **Ghid de utilizare** din Meniul lateral deschide manualul în limba selectată.
+- **Limbă** — Alege dintre toate cele 29 de limbi suportate de (inclusiv arabă de la dreapta la stânga). La prima vizită sau după resetarea setărilor, limba se setează automat conform limbii și regiunii browserului. Linkul **Ghid de utilizare** din Meniul lateral deschide manualul în limba selectată.
 - **Aspect** — Comută interfața editorului între **Sistem**, **Luminos** și **Întunecat** (independent de tema paginilor manualului).
 - **Unități de măsură** — Alege **Inci (`in`)** sau **Centimetri (`cm`)** pentru dimensiunile hârtiei și dimensiunile personalizate. La prima vizită, se setează automat **Inci (`in`)** în regiunile imperiale (precum SUA) și **Centimetri (`cm`)** în regiunile metrice.
 - **Meniu lateral pe desktop la pornire** — Alege **Extins**, **Restrâns** sau **Memorează**.

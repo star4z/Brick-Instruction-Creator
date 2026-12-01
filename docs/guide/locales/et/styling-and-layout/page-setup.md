@@ -36,7 +36,7 @@ Klõpsa vasakus külgmenüüs **Lehekülje seaded** (või vajuta `P`):
 
 ## Tekst ja sildid (sõnadeta režiim)
 
-- **Sõnadeta** *(vaikimisi lubatud)* — Kasutab universaalset LEGO-stiilis ikoonikeelt ilma tekstisiltideta reaalajas eelvaates, PDF-ekspordis ja interaktiivses 3D HTML-ekspordis.
+- **Sõnadeta** *(vaikimisi lubatud)* — Kasutab universaalset ikoonipõhiseid ikoonikeelt ilma tekstisiltideta reaalajas eelvaates, PDF-ekspordis ja interaktiivses 3D HTML-ekspordis.
 - **Tekstisiltidega** — Kuvab peatükkide pealkirjad, sammude sildid ja osade nimed/värvid. Teksti nähtavust saad eraldi lülitada ka esikaanel, „Ehitus valmis“ lehel ja osade loendis.
 
 ---
@@ -46,14 +46,14 @@ Klõpsa vasakus külgmenüüs **Lehekülje seaded** (või vajuta `P`):
 - **Leheküljenumbri vorming ja asukoht** — Kuva või peida leheküljenumbrid ning vali **All paremal** või **Välisserv (brošüür)** (asetab paaris/vasakpoolsed numbrid vasakusse serva ja paaritud/parempoolsed paremasse serva klamberköites brošüüride jaoks).
 - **Ehituse edenemisriba** — Vali üks leht, 2-leheline paarisleht või peidetud.
 - **Kaasatud lehed** — Lülita valikulisi brošüürilehti sisse või välja:
-  - **Esikaas**
-  - **Tehniline leht**
-  - **Klotsieraldaja** juhend
-  - **Visuaalne ehituskava**
-  - **Mängufunktsioonid**
-  - **Ehitus valmis**
-  - **Osade loend (BOM)**
-  - **Tagakaas**
+ - **Esikaas**
+ - **Tehniline leht**
+ - **Klotsieraldaja** juhend
+ - **Visuaalne ehituskava**
+ - **Mängufunktsioonid**
+ - **Ehitus valmis**
+ - **Osade loend (BOM)**
+ - **Tagakaas**
 
 ---
 

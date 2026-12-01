@@ -36,7 +36,7 @@ Fă clic pe **Configurare pagină** în Meniul lateral stâng (sau apasă `P`):
 
 ## Text și etichete (Modul Fără text)
 
-- **Fără text** *(activat implicit)* — Folosește iconografie universală în stil LEGO fără etichete text în Previzualizarea live, exportul PDF și exportul HTML 3D interactiv.
+- **Fără text** *(activat implicit)* — Folosește iconografie universală în stil fără etichete text în Previzualizarea live, exportul PDF și exportul HTML 3D interactiv.
 - **Cu etichete text** — Afișează titlurile capitolelor, etichetele pașilor și numele/culorile pieselor. Poți comuta vizibilitatea textului și individual pentru Coperta față, Construcție finalizată și Lista de piese.
 
 ---
@@ -46,14 +46,14 @@ Fă clic pe **Configurare pagină** în Meniul lateral stâng (sau apasă `P`):
 - **Format și poziție număr pagină** — Afișează sau ascunde numerele de pagină și alege **Dreapta jos** sau **Margine exterioară (broșură)** (plasează numerele paginilor pare/stânga pe marginea stângă și cele impare/dreapta pe marginea dreaptă pentru broșuri capsate).
 - **Bară de progres** — Alege pe o pagină, pe două pagini sau oprit.
 - **Pagini incluse** — Activează sau dezactivează paginile opționale ale broșurii:
-  - **Copertă față**
-  - **Fișă tehnică**
-  - **Ghid separator de cărămizi**
-  - **Plan vizual de construcție**
-  - **Funcții de joacă**
-  - **Construcție finalizată**
-  - **Listă de piese (BOM)**
-  - **Copertă spate**
+ - **Copertă față**
+ - **Fișă tehnică**
+ - **Ghid separator de cărămizi**
+ - **Plan vizual de construcție**
+ - **Funcții de joacă**
+ - **Construcție finalizată**
+ - **Listă de piese (BOM)**
+ - **Copertă spate**
 
 ---
 

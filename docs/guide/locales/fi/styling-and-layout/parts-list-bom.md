@@ -20,7 +20,7 @@ Napsauta vasemman sivuvalikon kohtaa **Osaluettelon asetukset** (tai paina `L`):
 
 ## Ruudukko- vs. taulukkomuoto
 
-- **Ruudukko** *(oletus)* — Virallinen visuaalinen laatta-asettelu, jossa näkyvät kunkin yksilöllisen osan 3D-kuva, määrä (`4×`) sekä valinnainen LEGO-osatunnus / väritieto.
+- **Ruudukko** *(oletus)* — Virallinen visuaalinen laatta-asettelu, jossa näkyvät kunkin yksilöllisen osan 3D-kuva, määrä (`4×`) sekä valinnainen osatunnus / väritieto.
 - **Taulukko** — Rakenteellinen rivi- ja sarakeluettelo, joka sopii erinomaisesti tulostettaviin tarkistuslistoihin ja osien hankintaan.
 
 ---
@@ -28,11 +28,11 @@ Napsauta vasemman sivuvalikon kohtaa **Osaluettelon asetukset** (tai paina `L`):
 ## Mitoitus-, skaalaus- ja suuntavalinnat
 
 - **Ruudukon mitoitus**:
-  - **Automaattinen** — Laajentaa laatat automaattisesti täyttämään sivut siististi valitsemallasi **Osan vähimmäiskoolla** (`Tiheä 0,5″`, `Tiivis 0,75″`, `Keskitaso 1,0″` tai `Suuri 1,4″`).
-  - **Mukautettu ruudukko** — Valitse tarkat **Sarakkeet × Rivit** osaluettelosivua kohden.
+ - **Automaattinen** — Laajentaa laatat automaattisesti täyttämään sivut siististi valitsemallasi **Osan vähimmäiskoolla** (`Tiheä 0,5″`, `Tiivis 0,75″`, `Keskitaso 1,0″` tai `Suuri 1,4″`).
+ - **Mukautettu ruudukko** — Valitse tarkat **Sarakkeet × Rivit** osaluettelosivua kohden.
 - **Ruudukon suunta** — Valitse mikä tahansa 8 täyttösuunnasta (`Rivit` tai `Sarakkeet` × `Vasen → Oikea` / `Oikea → Vasen` × `Ylhäältä → Alas` / `Alhaalta → Ylös`).
 - **Suhteellinen mittakaava ja vaihtelevan levyiset sarakkeet** — Renderöi suuremmat osat suhteellisesti leveämpinä kuin pienet laatat (kuten virallisilla osaluettelosivuilla) ja näyttää muotokohtaiset pituusmerkit Technic-palkeissa, akseleissa ja laatoissa.
-- **Kentät ja lajittelu** — Järjestä näkyvät sarakkeet/kentät uudelleen vetämällä (kuten **Osan kuva**, **Määrä**, **LEGO-osatunnus**, **Osan nimi** ja **Värinäyte**), ota **Rivitä osien nimet** käyttöön tai pois ja lajittele **Värin**, **Kategorian**, **Koon**, **Määrän** tai **Osatunnuksen** mukaan.
+- **Kentät ja lajittelu** — Järjestä näkyvät sarakkeet/kentät uudelleen vetämällä (kuten **Osan kuva**, **Määrä**, **osatunnus**, **Osan nimi** ja **Värinäyte**), ota **Rivitä osien nimet** käyttöön tai pois ja lajittele **Värin**, **Kategorian**, **Koon**, **Määrän** tai **Osatunnuksen** mukaan.
 
 ---
 

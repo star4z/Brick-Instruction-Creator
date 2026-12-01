@@ -36,7 +36,7 @@ Kreisajā Sānu izvēlnē noklikšķiniet uz **Lapas iestatījumi** (vai nospied
 
 ## Teksts un etiķetes (režīms bez teksta)
 
-- **Bez teksta** *(iespējots pēc noklusējuma)* — Izmanto universālas LEGO stila ikonas bez teksta paskaidrojumiem tiešajā priekšskatījumā, PDF eksportā un interaktīvajā 3D HTML eksportā.
+- **Bez teksta** *(iespējots pēc noklusējuma)* — Izmanto universālas simbolu ikonas bez teksta paskaidrojumiem tiešajā priekšskatījumā, PDF eksportā un interaktīvajā 3D HTML eksportā.
 - **Rādīt tekstu** — Attēlo nodaļu virsrakstus, soļu etiķetes un detaļu nosaukumus/krāsas. Teksta redzamību var pārslēgt arī atsevišķi Priekšējam vākam, lapai «Būve pabeigta» un Detaļu sarakstam.
 
 ---
@@ -46,14 +46,14 @@ Kreisajā Sānu izvēlnē noklikšķiniet uz **Lapas iestatījumi** (vai nospied
 - **Lapu numuru formāts un pozīcija** — Rādiet vai paslēpiet lapu numurus un izvēlieties **Apakšā pa labi** vai **Ārējā mala (buklets)** (novieto pāra lapu numurus kreisajā malā un nepāra lapu numurus labajā malā drukātiem bukletiem).
 - **Būves progresa josla** — Izvēlieties katrai lapai, 2 lapu atvērumam vai paslēptu.
 - **Iekļautās lapas** — Ieslēdziet vai izslēdziet papildu bukleta lapas:
-  - **Priekšējais vāks**
-  - **Specifikācijas lapa**
-  - **Klucīšu atdalītāja ceļvedis**
-  - **Vizuālais būves ceļvedis**
-  - **Spēles funkcijas**
-  - **Būve pabeigta**
-  - **Detaļu saraksts (BOM)**
-  - **Aizmugurējais vāks**
+ - **Priekšējais vāks**
+ - **Specifikācijas lapa**
+ - **Klucīšu atdalītāja ceļvedis**
+ - **Vizuālais būves ceļvedis**
+ - **Spēles funkcijas**
+ - **Būve pabeigta**
+ - **Detaļu saraksts (BOM)**
+ - **Aizmugurējais vāks**
 
 ---
 

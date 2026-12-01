@@ -36,7 +36,7 @@ Kairiajame šoniniame meniu spustelėkite **Puslapio sąranka** (arba paspauskit
 
 ## Tekstas ir etiketės (režimas be teksto)
 
-- **Be teksto** *(įjungta pagal numatytuosius nustatymus)* — Naudoja universalią LEGO stiliaus piktogramų kalbą be tekstinių etikečių tiesioginėje peržiūroje, PDF eksporte ir interaktyviame 3D HTML eksporte.
+- **Be teksto** *(įjungta pagal numatytuosius nustatymus)* — Naudoja universalią stiliaus piktogramų kalbą be tekstinių etikečių tiesioginėje peržiūroje, PDF eksporte ir interaktyviame 3D HTML eksporte.
 - **Rodyti tekstą** — Rodo skyrių pavadinimus, žingsnių etiketes ir detalių pavadinimus bei spalvas. Teksto matomumą taip pat galite atskirai perjungti priekiniam viršeliui, baigimo puslapiui ir detalių sąrašui.
 
 ---
@@ -46,14 +46,14 @@ Kairiajame šoniniame meniu spustelėkite **Puslapio sąranka** (arba paspauskit
 - **Puslapio numerio formatas ir padėtis** — Rodykite arba slėpkite puslapių numerius ir pasirinkite **Apačioje dešinėje** arba **Išorinis kraštas (brošiūra)** (lyginių / kairiųjų puslapių numerius deda kairiajame krašte, o nelyginių / dešiniųjų – dešiniajame krašte spausdinamoms brošiūroms).
 - **Konstravimo eigos juosta** — Pasirinkite `Išjungta`, `Vienas puslapis` arba `Du puslapiai`.
 - **Įtraukti puslapiai** — Įjunkite arba išjunkite pasirenkamus brošiūros puslapius:
-  - **Priekinis viršelis**
-  - **Specifikacijų lapas**
-  - **Kaladėlių skirtuvo gidas**
-  - **Konstravimo planas**
-  - **Žaidimo funkcijos**
-  - **Konstravimas baigtas**
-  - **Detalių sąrašas (BOM)**
-  - **Galinis viršelis**
+ - **Priekinis viršelis**
+ - **Specifikacijų lapas**
+ - **Kaladėlių skirtuvo gidas**
+ - **Konstravimo planas**
+ - **Žaidimo funkcijos**
+ - **Konstravimas baigtas**
+ - **Detalių sąrašas (BOM)**
+ - **Galinis viršelis**
 
 ---
 

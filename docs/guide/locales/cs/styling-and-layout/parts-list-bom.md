@@ -20,7 +20,7 @@ Klikněte na **Nastavení seznamu dílků** v levé boční nabídce (nebo stisk
 
 ## Formát Mřížka vs. Tabulka
 
-- **Mřížka** *(výchozí)* — Oficiální vizuální rozvržení dlaždic zobrazující 3D náhled každého jedinečného dílku, množství (`4×`) a volitelné LEGO ID dílku / barvu.
+- **Mřížka** *(výchozí)* — Oficiální vizuální rozvržení dlaždic zobrazující 3D náhled každého jedinečného dílku, množství (`4×`) a volitelné ID dílku / barvu.
 - **Tabulka** — Strukturovaný soupis v řádcích a sloupcích ideální pro tištěné kontrolní seznamy a shánění dílků.
 
 ---
@@ -28,11 +28,11 @@ Klikněte na **Nastavení seznamu dílků** v levé boční nabídce (nebo stisk
 ## Možnosti velikosti, měřítka a toku
 
 - **Velikost mřížky**:
-  - **Automaticky** — Automaticky rozšíří dlaždice pro čisté vyplnění stránek podle zvolené **Minimální velikosti dílku** (`Husté 0,5″`, `Kompaktní 0,75″`, `Střední 1,0″` nebo `Velký 1,4″`).
-  - **Vlastní mřížka** — Vyberte přesný počet **Sloupců × Řádků** na stránku seznamu dílků.
+ - **Automaticky** — Automaticky rozšíří dlaždice pro čisté vyplnění stránek podle zvolené **Minimální velikosti dílku** (`Husté 0,5″`, `Kompaktní 0,75″`, `Střední 1,0″` nebo `Velký 1,4″`).
+ - **Vlastní mřížka** — Vyberte přesný počet **Sloupců × Řádků** na stránku seznamu dílků.
 - **Směr mřížky** — Zvolte kterýkoli z 8 směrů toku (`Řádky` nebo `Sloupce` × `Zleva → Doprava` / `Zprava → Doleva` × `Shora → Dolů` / `Zdola → Nahoru`).
 - **Relativní měřítko a sloupce s proměnlivou šířkou** — Vykreslí větší dílky poměrně širší než drobné destičky (stejně jako na oficiálních stránkách BOM) a zobrazí štítky délek na nosnících Technic, osách a deskách.
-- **Pole a řazení** — Přetažením změňte pořadí viditelných sloupců/polí (např. **Obrázek dílku**, **Množství**, **LEGO ID dílku**, **Název dílku** a **Vzorek barvy**), přepínejte **Zalamovat názvy dílků** a řaďte podle **Barvy**, **Kategorie**, **Velikosti**, **Množství** nebo **ID dílku**.
+- **Pole a řazení** — Přetažením změňte pořadí viditelných sloupců/polí (např. **Obrázek dílku**, **Množství**, **ID dílku**, **Název dílku** a **Vzorek barvy**), přepínejte **Zalamovat názvy dílků** a řaďte podle **Barvy**, **Kategorie**, **Velikosti**, **Množství** nebo **ID dílku**.
 
 ---
 

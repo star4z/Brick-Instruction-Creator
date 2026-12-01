@@ -14,7 +14,7 @@ Yerleşik kılavuz hazır ayarları arasında geçiş yapın, renkleri, arka pla
 
 ### Yerleşik Hazır Ayarlar
 
-- **Klasik Mavi** *(varsayılan)* — Klasik resmi LEGO açık mavi gradyan sayfaları.
+- **Klasik Mavi** *(varsayılan)* — Klasik resmi açık mavi gradyan sayfaları.
 - **Temiz Beyaz** — Evde net baskı için parlak stüdyo beyazı sayfalar.
 - **Editoryal Koyu** — Yüksek kontrastlı vurgularla antrasit editoryal sayfalar.
 - **Mavi Kopya** — İsteğe bağlı ızgara katmanlı teknik çizim mavisi.
@@ -44,13 +44,13 @@ Bölümleri hızlıca taramak için başlıktaki **Tümünü Daralt / Tümünü 
 - **Metin, Kutular ve Vurgular** — Metin renklerini, adım numaralarını, PLI kutusu dolgularını ve kenarlıklarını, açıklama vurgularını ve vurgu renklerini özelleştirin.
 - **Tipografi** — Dört kategorideki (Sans & Geometrik, Teknik & Bilim Kurgu, Editoryal & Slab, Ekran & Eğlenceli) 18 yerleşik kendi kendine barındırılan yazı tipinden ayrı **Başlık** ve **Gövde** yazı tipleri seçin veya kendi `.ttf` / `.otf` / `.woff2` / `.woff` yazı tiplerinizi yükleyin.
 - **Çizim Stili**:
-  - **Aydınlatma** — `Düz` (resmi tek tip renkler, varsayılan), `Standart` veya `Stüdyo`.
-  - **Tüm Parçalara Dış Çizgi** ve **Yeni Parçalara Dış Çizgi** — Kenar çizgisi kalınlığını ve yeni parça vurgu dış çizgilerini kontrol edin.
-  - **Önceki Parçaları Soldur** — Önceden yerleştirilmiş parçalarda `Kapalı`, `Hafif`, `Soluk` veya `Çok Soluk` doygunluk azaltma/soldurma (isteğe bağlı *Aynı renkli ayırmaları atla* ile).
-  - **Yerleştirme Oku Stili** — `Düz 2D` (varsayılan), `3D` (isteğe bağlı dış çizgi/aydınlatma ile) veya `Kapalı`.
-  - **Adım Numarası Kalınlığı** — `İnce`, `Orta` veya `Kalın`.
-  - **Orantılı Parça Listesi** ve **Bağlantı Parlaması** — Resmi ölçekli PLI küçük resimlerini ve bağlantı parlaması işaretlerini açıp kapatın.
-  - **Adım Ayırıcıları** (`Çizgiler`, `Kutular`, `Kapalı`) ve **Yapım İlerleme Çubuğu** (`Tek Sayfa`, `İki Sayfa`, `Kapalı`).
+ - **Aydınlatma** — `Düz` (resmi tek tip renkler, varsayılan), `Standart` veya `Stüdyo`.
+ - **Tüm Parçalara Dış Çizgi** ve **Yeni Parçalara Dış Çizgi** — Kenar çizgisi kalınlığını ve yeni parça vurgu dış çizgilerini kontrol edin.
+ - **Önceki Parçaları Soldur** — Önceden yerleştirilmiş parçalarda `Kapalı`, `Hafif`, `Soluk` veya `Çok Soluk` doygunluk azaltma/soldurma (isteğe bağlı *Aynı renkli ayırmaları atla* ile).
+ - **Yerleştirme Oku Stili** — `Düz 2D` (varsayılan), `3D` (isteğe bağlı dış çizgi/aydınlatma ile) veya `Kapalı`.
+ - **Adım Numarası Kalınlığı** — `İnce`, `Orta` veya `Kalın`.
+ - **Orantılı Parça Listesi** ve **Bağlantı Parlaması** — Resmi ölçekli PLI küçük resimlerini ve bağlantı parlaması işaretlerini açıp kapatın.
+ - **Adım Ayırıcıları** (`Çizgiler`, `Kutular`, `Kapalı`) ve **Yapım İlerleme Çubuğu** (`Tek Sayfa`, `İki Sayfa`, `Kapalı`).
 
 ---
 

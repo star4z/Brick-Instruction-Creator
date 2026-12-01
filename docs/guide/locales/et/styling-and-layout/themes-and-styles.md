@@ -14,7 +14,7 @@ Klõpsa ülemisel paremal ribal **Stiil** (või külgmenüüs **Stiil**, või va
 
 ### Sisseehitatud eelseaded
 
-- **Klassikaline sinine** *(vaikimisi)* — Klassikalised ametlikud LEGO helesinise üleminekuga lehed.
+- **Klassikaline sinine** *(vaikimisi)* — Klassikalised ametlikud helesinise üleminekuga lehed.
 - **Puhas valge** — Heledad stuudiovalged lehed teravaks koduseks printimiseks.
 - **Toimetuse tume** — Söehallid lehed kõrge kontrastsusega aktsentidega.
 - **Joonis (Blueprint)** — Tehniline joonisesinine koos valikulise ruudustikukihiga.
@@ -44,13 +44,13 @@ Kasuta päises nuppu **Ahenda kõik / Laienda kõik** jaotiste kiireks ülevaata
 - **Tekst, kastid ja aktsendid** — Kohanda tekstivärve, sammude numbreid, PLI-kasti täiteid ja ääriseid, viitekasti esiletõsteid ja aktsentvärve.
 - **Tüpograafia** — Vali eraldi **Pealkirja** ja **Põhiteksti** fondid 18 sisseehitatud kohaliku fondi hulgast neljas kategoorias (Sans & Geometric, Technical & Sci-Fi, Editorial & Slab, Display & Playful) või laadi üles oma `.ttf` / `.otf` / `.woff2` / `.woff` fondid.
 - **Renderdusstiil**:
-  - **Valgustus** — `Lame` (ametlikud ühtlased värvid, vaikimisi), `Standard` või `Stuudio`.
-  - **Kõigi osade piirjooned** ja **Uute osade piirjooned** — Määra servajoonte paksus ja uute osade esiletõstu piirjooned.
-  - **Hajuta varasemaid osi** — `Väljas`, `Peen`, `Summutatud` või `Õrn` küllastuse vähendamine/hajutus varem paigutatud osadel (valikuga *Jäta sama värvi nihked vahele*).
-  - **Paigutusnoolte stiil** — `Lame 2D` (vaikimisi), `3D` (valikuliste piirjoonte/valgustusega) või `Väljas`.
-  - **Sammu numbri paksus** — `Peenike`, `Keskmine` või `Paks`.
-  - **Proportsionaalne osade loend** ja **Kinnituse täheke** — Lülita ametlikke skaleeritud PLI-pisipilte ja kinnituse tähekesi.
-  - **Sammude eraldajad** (`Jooned`, `Kastid`, `Väljas`) ja **Ehituse edenemisriba** (`Üks leht`, `Kaks lehte`, `Väljas`).
+ - **Valgustus** — `Lame` (ametlikud ühtlased värvid, vaikimisi), `Standard` või `Stuudio`.
+ - **Kõigi osade piirjooned** ja **Uute osade piirjooned** — Määra servajoonte paksus ja uute osade esiletõstu piirjooned.
+ - **Hajuta varasemaid osi** — `Väljas`, `Peen`, `Summutatud` või `Õrn` küllastuse vähendamine/hajutus varem paigutatud osadel (valikuga *Jäta sama värvi nihked vahele*).
+ - **Paigutusnoolte stiil** — `Lame 2D` (vaikimisi), `3D` (valikuliste piirjoonte/valgustusega) või `Väljas`.
+ - **Sammu numbri paksus** — `Peenike`, `Keskmine` või `Paks`.
+ - **Proportsionaalne osade loend** ja **Kinnituse täheke** — Lülita ametlikke skaleeritud PLI-pisipilte ja kinnituse tähekesi.
+ - **Sammude eraldajad** (`Jooned`, `Kastid`, `Väljas`) ja **Ehituse edenemisriba** (`Üks leht`, `Kaks lehte`, `Väljas`).
 
 ---
 

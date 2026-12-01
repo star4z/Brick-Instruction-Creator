@@ -28,7 +28,7 @@ Wähle einzelne Teile innerhalb eines Schritts aus, um Explosions-Absetzungen zu
 
 ### 2. Platzierungspfeile umschalten (`A`)
 
-- Brick Instruction Works fügt automatisch LEGO-authentische Platzierungspfeile für Schritt-1-Verbindungen, seitliches Einschieben, verdeckte Anschlüsse, gleichfarbige Tarnung und kleine Details hinzu.
+- Brick Instruction Works fügt automatisch authentische Platzierungspfeile für Schritt-1-Verbindungen, seitliches Einschieben, verdeckte Anschlüsse, gleichfarbige Tarnung und kleine Details hinzu.
 - Drücke **`A`** (oder nutze den Schalter im Teile-Modus), um Platzierungspfeile für ausgewählte Teile gezielt einzublenden oder auszublenden.
 
 ### 3. Scharniere & Neigungen ausrichten

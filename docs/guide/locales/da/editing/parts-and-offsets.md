@@ -28,7 +28,7 @@ Vælg enkelte dele i et trin for at finjustere eksploderede placeringsforskydnin
 
 ### 2. Slå placeringspile til/fra (`A`)
 
-- Brick Instruction Works tilføjer automatisk LEGO-autentiske placeringspile for montering i Trin 1, sidelæns indføringer, skjulte samlinger, ensfarvet camouflage og små detaljer.
+- Brick Instruction Works tilføjer automatisk autentiske placeringspile for montering i Trin 1, sidelæns indføringer, skjulte samlinger, ensfarvet camouflage og små detaljer.
 - Tryk **`A`** (eller brug knappen i tilstanden Dele) for eksplicit at gennemtvinge eller skjule en placeringspil på valgte dele.
 
 ### 3. Bevæg hængsler og hældninger

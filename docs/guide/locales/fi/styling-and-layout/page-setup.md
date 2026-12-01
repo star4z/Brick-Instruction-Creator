@@ -36,7 +36,7 @@ Napsauta vasemman sivuvalikon kohtaa **Sivun asetukset** (tai paina `P`):
 
 ## Teksti ja merkinnät (Sanaton tila)
 
-- **Sanaton** *(käytössä oletuksena)* — Käyttää yleismaailmallista LEGO-tyylistä kuvakekieltä ilman tekstejä reaaliaikaisessa esikatselussa, PDF-viennissä ja interaktiivisessa 3D HTML -viennissä.
+- **Sanaton** *(käytössä oletuksena)* — Käyttää yleismaailmallista tyylistä kuvakekieltä ilman tekstejä reaaliaikaisessa esikatselussa, PDF-viennissä ja interaktiivisessa 3D HTML -viennissä.
 - **Tekstimerkinnöillä** — Näyttää lukujen otsikot, vaihemerkinnät ja osien nimet/värit. Voit myös kytkeä tekstin näkyvyyden erikseen Etukannelle, Rakennus valmis -sivulle ja Osaluettelolle.
 
 ---
@@ -46,14 +46,14 @@ Napsauta vasemman sivuvalikon kohtaa **Sivun asetukset** (tai paina `P`):
 - **Sivunumeron muoto ja sijainti** — Näytä tai piilota sivunumerot ja valitse **Alhaalla oikealla** tai **Ulkoreuna (vihko)** (sijoittaa parillisten sivujen numerot vasempaan reunaan ja parittomien oikeaan reunaan painettuja nidottuja vihkoja varten).
 - **Edistymispalkki** — Valitse yksittäissivu, kaksisivuinen aukeama tai pois.
 - **Sisällytetyt sivut** — Kytke valinnaiset vihkosivut päälle tai pois:
-  - **Etukansi**
-  - **Tekniset tiedot**
-  - **Palikanerottimen opas**
-  - **Rakennuskartta**
-  - **Leikkitoiminnot**
-  - **Rakennus valmis**
-  - **Osaluettelo (BOM)**
-  - **Takakansi**
+ - **Etukansi**
+ - **Tekniset tiedot**
+ - **Palikanerottimen opas**
+ - **Rakennuskartta**
+ - **Leikkitoiminnot**
+ - **Rakennus valmis**
+ - **Osaluettelo (BOM)**
+ - **Takakansi**
 
 ---
 

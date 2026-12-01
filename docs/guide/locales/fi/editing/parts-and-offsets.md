@@ -28,7 +28,7 @@ Valitse yksittäisiä osia vaiheen sisältä säätääksesi räjäytettyjä sij
 
 ### 2. Vaihda sijoitusnuolet (`A`)
 
-- Brick Instruction Works lisää automaattisesti virallisten LEGO-ohjeiden mukaiset sijoitusnuolet vaiheen 1 liitoksille, sivukiinnityksille, peittyville liitoksille, samanvärisille osille ja pienille yksityiskohdille.
+- Brick Instruction Works lisää automaattisesti virallisten ohjeiden mukaiset sijoitusnuolet vaiheen 1 liitoksille, sivukiinnityksille, peittyville liitoksille, samanvärisille osille ja pienille yksityiskohdille.
 - Paina **`A`** (tai käytä Osat-tilan kytkintä) pakottaaksesi sijoitusnuolen näkyviin tai piilottaaksesi sen valituilta osilta.
 
 ### 3. Käännä saranoita ja kallistuksia

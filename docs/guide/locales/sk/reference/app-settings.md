@@ -37,7 +37,7 @@ Kliknite na **Nastavenia** v ľavom bočnom menu (dostupné na uvítacej obrazov
 
 ### Editor a pracovná plocha
 
-- **Jazyk** — Vyberte si zo všetkých 29 jazykov podporovaných spoločnosťou LEGO (vrátane arabčiny sprava doľava). Pri prvej návšteve alebo po obnovení nastavení sa jazyk automaticky nastaví podľa jazyka a regiónu vášho prehliadača. Odkaz **Používateľská príručka** v bočnom menu otvorí príručku vo vybranom jazyku.
+- **Jazyk** — Vyberte si zo všetkých 29 jazykov podporovaných spoločnosťou (vrátane arabčiny sprava doľava). Pri prvej návšteve alebo po obnovení nastavení sa jazyk automaticky nastaví podľa jazyka a regiónu vášho prehliadača. Odkaz **Používateľská príručka** v bočnom menu otvorí príručku vo vybranom jazyku.
 - **Vzhľad** — Prepínajte rozhranie editora medzi **Systémový**, **Svetlý** a **Tmavý** (nezávisle od motívu stránok návodu).
 - **Jednotky merania** — Vyberte **Palce (`in`)** alebo **Centimetre (`cm`)** pre zobrazenie formátov papiera a vlastných rozmerov. Pri prvej návšteve sa automaticky nastavia **Palce (`in`)** v imperiálnych regiónoch (napr. USA) a **Centimetre (`cm`)** v metrických regiónoch.
 - **Bočné menu na počítači pri spustení** — Vyberte **Rozbalené**, **Zbalené** alebo **Zapamätať**.

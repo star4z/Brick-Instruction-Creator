@@ -20,7 +20,7 @@ Klik **Pengaturan Daftar Komponen** di Menu Samping kiri (atau tekan `L`):
 
 ## Format Grid vs. Tabel
 
-- **Grid** *(bawaan)* — Tata letak ubin visual resmi yang menampilkan render 3D tiap komponen unik, jumlah (`4×`), serta info opsional ID Komponen LEGO / warna.
+- **Grid** *(bawaan)* — Tata letak ubin visual resmi yang menampilkan render 3D tiap komponen unik, jumlah (`4×`), serta info opsional ID Komponen / warna.
 - **Tabel** — Inventaris baris-dan-kolom terstruktur yang ideal untuk daftar periksa cetak dan pengadaan komponen.
 
 ---
@@ -28,11 +28,11 @@ Klik **Pengaturan Daftar Komponen** di Menu Samping kiri (atau tekan `L`):
 ## Opsi Ukuran, Skala & Alur
 
 - **Ukuran Grid**:
-  - **Otomatis** — Secara otomatis memperluas ubin untuk mengisi halaman dengan rapi menggunakan **Ukuran Minimum per Komponen** pilihan Anda (`Padat 0,5″`, `Ringkas 0,75″`, `Sedang 1,0″`, atau `Besar 1,4″`).
-  - **Grid Kustom** — Pilih tepat **Kolom × Baris** per halaman Daftar Komponen.
+ - **Otomatis** — Secara otomatis memperluas ubin untuk mengisi halaman dengan rapi menggunakan **Ukuran Minimum per Komponen** pilihan Anda (`Padat 0,5″`, `Ringkas 0,75″`, `Sedang 1,0″`, atau `Besar 1,4″`).
+ - **Grid Kustom** — Pilih tepat **Kolom × Baris** per halaman Daftar Komponen.
 - **Arah Grid** — Pilih salah satu dari 8 alur arah (`Baris` atau `Kolom` × `Kiri → Kanan` / `Kanan → Kiri` × `Atas → Bawah` / `Bawah → Atas`).
 - **Skala Relatif & Kolom Lebar Variabel** — Merender komponen lebih besar secara proporsional lebih lebar dibandingkan ubin kecil (sama seperti halaman BOM resmi bergaya masonry) dan menampilkan lencana panjang khusus bentuk pada balok, poros, dan pelat Technic.
-- **Bidang Item & Pengurutan** — Seret untuk mengurutkan ulang kolom/bidang yang terlihat (seperti **Gambar Komponen**, **Jumlah**, **ID Komponen LEGO**, **Nama Komponen**, dan **Contoh Warna**), alihkan **Bungkus Nama Komponen**, dan urutkan menurut **Warna**, **Kategori**, **Ukuran**, **Jumlah**, atau **ID Komponen**.
+- **Bidang Item & Pengurutan** — Seret untuk mengurutkan ulang kolom/bidang yang terlihat (seperti **Gambar Komponen**, **Jumlah**, **ID Komponen **, **Nama Komponen**, dan **Contoh Warna**), alihkan **Bungkus Nama Komponen**, dan urutkan menurut **Warna**, **Kategori**, **Ukuran**, **Jumlah**, atau **ID Komponen**.
 
 ---
 

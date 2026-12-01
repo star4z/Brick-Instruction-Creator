@@ -22,7 +22,7 @@ Select **Style** in the top-right action bar (or **Style** in the Side Menu, or 
 
 ### Built-in Presets
 
-- **Classic Blue** *(default)* — Classic official LEGO light-blue gradient pages.
+- **Classic Blue** *(default)* — Classic light-blue gradient pages.
 - **Clean White** — Bright studio-white pages for crisp home printing.
 - **Editorial Dark** — Charcoal editorial pages with high-contrast accents.
 - **Blueprint** — Technical drafting blue with optional grid overlay.

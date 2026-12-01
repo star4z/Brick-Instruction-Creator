@@ -36,7 +36,7 @@ Kattints az **Oldalbeállítás** elemre a bal oldali menüben (vagy nyomd meg a
 
 ## Szöveg és feliratok (Szöveg nélküli mód)
 
-- **Szöveg nélkül** *(alapértelmezetten bekapcsolva)* — Univerzális LEGO-stílusú ikonográfiát használ szöveges feliratok nélkül az élő előnézetben, a PDF exportban és az interaktív 3D HTML exportban.
+- **Szöveg nélkül** *(alapértelmezetten bekapcsolva)* — Univerzális stílusú ikonográfiát használ szöveges feliratok nélkül az élő előnézetben, a PDF exportban és az interaktív 3D HTML exportban.
 - **Szöveges feliratokkal** — Megjeleníti a fejezetcímeket, lépésfeliratokat és elemneveket/-színeket. A szöveg láthatósága külön is kapcsolható a Címlapon, az Építés kész oldalon és az Alkatrészlistán.
 
 ---
@@ -46,14 +46,14 @@ Kattints az **Oldalbeállítás** elemre a bal oldali menüben (vagy nyomd meg a
 - **Oldalszám formátuma és pozíciója** — Oldalszámok megjelenítése vagy elrejtése, valamint választás a **Jobb alsó** és a **Külső szél (füzet)** között (nyomtatott tűzött füzetekhez a páros/bal oldalakon a bal szélre, a páratlan/jobb oldalakon a jobb szélre helyezi a számot).
 - **Építési folyamatjelző** — Választható oldalankénti, kétoldalas vagy kikapcsolt mód.
 - **Tartalmazott oldalak** — Opcionális füzetoldalak ki- és bekapcsolása:
-  - **Címlap**
-  - **Adatlap**
-  - **Kockaszétválasztó útmutató**
-  - **Vizuális építési ütemterv**
-  - **Játékfunkciók**
-  - **Építés kész**
-  - **Alkatrészlista (BOM)**
-  - **Hátlap**
+ - **Címlap**
+ - **Adatlap**
+ - **Kockaszétválasztó útmutató**
+ - **Vizuális építési ütemterv**
+ - **Játékfunkciók**
+ - **Építés kész**
+ - **Alkatrészlista (BOM)**
+ - **Hátlap**
 
 ---
 

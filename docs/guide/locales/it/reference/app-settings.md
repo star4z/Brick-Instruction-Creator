@@ -37,7 +37,7 @@ Fai clic su **Impostazioni** nel menu laterale sinistro (disponibile sia nella s
 
 ### Editor e area di lavoro
 
-- **Lingua** — Scegli tra tutte le 29 lingue supportate da LEGO (incluso l'arabo da destra a sinistra). Alla prima visita o dopo il ripristino delle impostazioni, la lingua si imposta automaticamente in base alla lingua e regione del browser. Anche il link **Guida utente** nel menu laterale apre il manuale nella lingua selezionata.
+- **Lingua** — Scegli tra tutte le 29 lingue supportate da (incluso l'arabo da destra a sinistra). Alla prima visita o dopo il ripristino delle impostazioni, la lingua si imposta automaticamente in base alla lingua e regione del browser. Anche il link **Guida utente** nel menu laterale apre il manuale nella lingua selezionata.
 - **Aspetto** — Passa l'interfaccia dell'editor tra **Sistema**, **Chiaro** e **Scuro** (indipendentemente dal tema delle pagine del manuale).
 - **Unità di misura** — Scegli **Pollici (`in`)** o **Centimetri (`cm`)** per i formati carta e le dimensioni personalizzate. Alla prima visita si imposta automaticamente su **Pollici (`in`)** nelle regioni imperiali (come gli Stati Uniti) e **Centimetri (`cm`)** nelle regioni metriche.
 - **Menu laterale desktop all'avvio** — Scegli **Espanso**, **Compresso** o **Ricorda**.

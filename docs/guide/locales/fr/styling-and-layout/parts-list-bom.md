@@ -20,7 +20,7 @@ Un **Aperçu en direct de la mise en page** reste épinglé en haut de la fenêt
 
 ## Format Grille vs Tableau
 
-- **Grille** *(par défaut)* — Présentation visuelle officielle montrant le rendu 3D de chaque pièce unique, sa quantité (`4×`) et en option son ID LEGO et sa couleur.
+- **Grille** *(par défaut)* — Présentation visuelle officielle montrant le rendu 3D de chaque pièce unique, sa quantité (`4×`) et en option son ID et sa couleur.
 - **Tableau** — Inventaire structuré en lignes et colonnes, idéal pour les listes de contrôle imprimées et la commande de pièces.
 
 ---
@@ -28,11 +28,11 @@ Un **Aperçu en direct de la mise en page** reste épinglé en haut de la fenêt
 ## Taille, échelle et sens de remplissage
 
 - **Dimensionnement de la grille** :
-  - **Automatique** — Étend automatiquement les vignettes pour remplir proprement les pages selon votre **Taille minimale par pièce** (`Dense 0,5″`, `Compact 0,75″`, `Moyen 1,0″` ou `Grand 1,4″`).
-  - **Grille personnalisée** — Définissez exactement **Colonnes × Lignes** par page de liste de pièces.
+ - **Automatique** — Étend automatiquement les vignettes pour remplir proprement les pages selon votre **Taille minimale par pièce** (`Dense 0,5″`, `Compact 0,75″`, `Moyen 1,0″` ou `Grand 1,4″`).
+ - **Grille personnalisée** — Définissez exactement **Colonnes × Lignes** par page de liste de pièces.
 - **Sens de remplissage** — Choisissez l'un des 8 sens possibles (`Lignes` ou `Colonnes` × `Gauche → Droite` / `Droite → Gauche` × `Haut → Bas` / `Bas → Haut`).
 - **Échelle relative et colonnes à largeur variable** — Affiche les grandes pièces proportionnellement plus larges que les petites tuiles (comme dans les pages BOM officielles) et ajoute des badges de longueur sur les poutres Technic, axes et plaques.
-- **Champs et tri** — Glissez pour réordonner les colonnes/champs visibles (**Image de pièce**, **Quantité**, **ID de pièce LEGO**, **Nom de pièce**, **Pastille de couleur**), activez le **Retour à la ligne des noms** et triez par **Couleur**, **Catégorie**, **Taille**, **Quantité** ou **ID de pièce**.
+- **Champs et tri** — Glissez pour réordonner les colonnes/champs visibles (**Image de pièce**, **Quantité**, **ID de pièce **, **Nom de pièce**, **Pastille de couleur**), activez le **Retour à la ligne des noms** et triez par **Couleur**, **Catégorie**, **Taille**, **Quantité** ou **ID de pièce**.
 
 ---
 

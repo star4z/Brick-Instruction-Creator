@@ -37,7 +37,7 @@ Clique em **Definições** no menu lateral esquerdo (disponível tanto no ecrã 
 
 ### Editor e área de trabalho
 
-- **Idioma** — Escolha entre todos os 29 idiomas suportados pela LEGO (incluindo árabe da direita para a esquerda). Na primeira visita ou após repor as definições, o idioma ajusta-se automaticamente ao idioma e região do navegador. A ligação **Guia do utilizador** no menu lateral também abre o manual no idioma selecionado.
+- **Idioma** — Escolha entre todos os 29 idiomas suportados pela (incluindo árabe da direita para a esquerda). Na primeira visita ou após repor as definições, o idioma ajusta-se automaticamente ao idioma e região do navegador. A ligação **Guia do utilizador** no menu lateral também abre o manual no idioma selecionado.
 - **Aspeto** — Alterne a interface do editor entre **Sistema**, **Claro** e **Escuro** (independentemente do tema das páginas do manual).
 - **Unidades de medida** — Escolha **Polegadas (`in`)** ou **Centímetros (`cm`)** para dimensões de papel e tamanhos personalizados. Na primeira visita, assume automaticamente **Polegadas (`in`)** em regiões imperiais (como os EUA) e **Centímetros (`cm`)** em regiões métricas.
 - **Menu lateral no arranque (computador)** — Escolha **Expandido**, **Recolhido** ou **Recordar**.

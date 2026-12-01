@@ -36,7 +36,7 @@ Kliknite na **Nastavenie stránky** v ľavom bočnom menu (alebo stlačte `P`):
 
 ## Text a popisky (režim Bez textu)
 
-- **Bez textu** *(predvolene zapnuté)* — Používa univerzálnu ikonografiu v štýle LEGO bez textových popiskov v živom náhľade, exporte PDF aj interaktívnom 3D HTML.
+- **Bez textu** *(predvolene zapnuté)* — Používa univerzálnu ikonografiu v štýle bez textových popiskov v živom náhľade, exporte PDF aj interaktívnom 3D HTML.
 - **S textovými popiskami** — Zobrazuje názvy kapitol, popisky krokov a názvy/farby dielikov. Viditeľnosť textu môžete prepínať aj samostatne pre Prednú obálku, stránku Stavba dokončená a Zoznam dielikov.
 
 ---
@@ -46,14 +46,14 @@ Kliknite na **Nastavenie stránky** v ľavom bočnom menu (alebo stlačte `P`):
 - **Formát a poloha čísla stránky** — Zobrazte alebo skryte čísla stránok a vyberte **Vpravo dole** alebo **Vonkajší okraj (brožúra)** (umiestni párne/ľavé čísla na ľavý okraj a nepárne/pravé na pravý okraj pre tlačené šité brožúry).
 - **Ukazovateľ priebehu stavby** — Vyberte pre jednu stránku, dvojstránku alebo vypnutý.
 - **Zahrnuté stránky** — Zapnite alebo vypnite voliteľné stránky brožúry:
-  - **Predná obálka**
-  - **Karta parametrov**
-  - **Návod na oddeľovač kociek**
-  - **Vizuálny plán stavby**
-  - **Herné prvky**
-  - **Stavba dokončená**
-  - **Zoznam dielikov (BOM)**
-  - **Zadná obálka**
+ - **Predná obálka**
+ - **Karta parametrov**
+ - **Návod na oddeľovač kociek**
+ - **Vizuálny plán stavby**
+ - **Herné prvky**
+ - **Stavba dokončená**
+ - **Zoznam dielikov (BOM)**
+ - **Zadná obálka**
 
 ---
 

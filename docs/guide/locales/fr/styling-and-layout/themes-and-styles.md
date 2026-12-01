@@ -14,7 +14,7 @@ Cliquez sur **Style** dans la barre supérieure droite (ou sur **Style** dans le
 
 ### Préréglages intégrés
 
-- **Bleu classique** *(par défaut)* — Pages classiques LEGO officielles à dégradé bleu clair.
+- **Bleu classique** *(par défaut)* — Pages classiques officielles à dégradé bleu clair.
 - **Blanc pur** — Pages blanc studio lumineuses pour une impression domestique nette.
 - **Éditorial sombre** — Pages éditoriales anthracite aux accents très contrastés.
 - **Plan technique** — Bleu plan d'architecte avec grille optionnelle.
@@ -44,13 +44,13 @@ Utilisez **Tout réduire / Tout déplier** dans l'en-tête pour parcourir rapide
 - **Texte, encadrés et accents** — Personnalisez les couleurs de texte, numéros d'étapes, fonds et bordures des boîtes à pièces, encadrés et accents.
 - **Typographie** — Choisissez des polices distinctes pour les **Titres** et le **Corps** parmi 18 polices intégrées dans quatre catégories (Sans & Geometric, Technical & Sci-Fi, Editorial & Slab, Display & Playful), ou importez vos propres polices `.ttf` / `.otf` / `.woff2` / `.woff`.
 - **Style de rendu** :
-  - **Éclairage** — `Plat` (couleurs unies officielles, par défaut), `Standard` ou `Studio`.
-  - **Contours de toutes les pièces** et **Contours des nouvelles pièces** — Réglez l'épaisseur des arêtes et le surlignage des nouvelles pièces.
-  - **Estomper les pièces précédentes** — `Non`, `Subtil`, `Atténué` ou `Très léger` sur les pièces déjà posées (avec l'option *Ignorer décalages même couleur*).
-  - **Style de flèches de placement** — `2D plat` (par défaut), `3D` (avec contours/éclairage en option) ou `Non`.
-  - **Graisse du numéro d'étape** — `Clair`, `Moyen` ou `Gras`.
-  - **Liste de pièces proportionnelle** et **Étoile d'assemblage** — Activez les vignettes proportionnelles officielles et les étoiles d'assemblage.
-  - **Séparateurs d'étapes** (`Lignes`, `Encadrés`, `Non`) et **Barre de progression du montage** (`Page unique`, `Double page`, `Non`).
+ - **Éclairage** — `Plat` (couleurs unies officielles, par défaut), `Standard` ou `Studio`.
+ - **Contours de toutes les pièces** et **Contours des nouvelles pièces** — Réglez l'épaisseur des arêtes et le surlignage des nouvelles pièces.
+ - **Estomper les pièces précédentes** — `Non`, `Subtil`, `Atténué` ou `Très léger` sur les pièces déjà posées (avec l'option *Ignorer décalages même couleur*).
+ - **Style de flèches de placement** — `2D plat` (par défaut), `3D` (avec contours/éclairage en option) ou `Non`.
+ - **Graisse du numéro d'étape** — `Clair`, `Moyen` ou `Gras`.
+ - **Liste de pièces proportionnelle** et **Étoile d'assemblage** — Activez les vignettes proportionnelles officielles et les étoiles d'assemblage.
+ - **Séparateurs d'étapes** (`Lignes`, `Encadrés`, `Non`) et **Barre de progression du montage** (`Page unique`, `Double page`, `Non`).
 
 ---
 

@@ -28,7 +28,7 @@ Selectează piese individuale într-un pas pentru a ajusta decalajele explodate 
 
 ### 2. Comutarea săgeților de plasare (`A`)
 
-- Brick Instruction Works adaugă automat săgeți de plasare autentice în stil LEGO pentru prinderile din Pasul 1, inserări laterale, prinderi ascunse, piese de aceeași culoare și detalii mici.
+- Brick Instruction Works adaugă automat săgeți de plasare autentice în stil pentru prinderile din Pasul 1, inserări laterale, prinderi ascunse, piese de aceeași culoare și detalii mici.
 - Apasă **`A`** (sau folosește comutatorul din modul Piese) pentru a forța sau ascunde explicit o săgeată de plasare pe piesele selectate.
 
 ### 3. Articularea balamalelor și înclinărilor

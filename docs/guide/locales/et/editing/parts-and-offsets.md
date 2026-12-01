@@ -28,7 +28,7 @@ Vali sammu sees üksikuid osi, et nihutada lahtivõetud paigutusnihkeid, lülita
 
 ### 2. Lülita paigutusnooli (`A`)
 
-- Brick Instruction Works lisab automaatselt LEGO-ehtsad paigutusnooled 1. sammu kinnitustele, külgmistele sisestustele, varjatud kinnitustele, sama värvi detailidele ja väikestele osadele.
+- Brick Instruction Works lisab automaatselt ehtsad paigutusnooled 1. sammu kinnitustele, külgmistele sisestustele, varjatud kinnitustele, sama värvi detailidele ja väikestele osadele.
 - Vajuta **`A`** (või kasuta osade režiimi lülitit), et valitud osadel paigutusnoolt selgesõnaliselt kuvada või peita.
 
 ### 3. Liiguta hingi ja kaldeid

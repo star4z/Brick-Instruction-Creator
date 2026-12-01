@@ -14,7 +14,7 @@ Klikk på **Stil** i den øverste høyre linjen (eller **Stil** i sidemenyen, el
 
 ### Innebygde forhåndsvalg
 
-- **Klassisk blå** *(standard)* — Klassiske offisielle LEGO lyseblå gradientsider.
+- **Klassisk blå** *(standard)* — Klassiske offisielle lyseblå gradientsider.
 - **Clean White** — Lyse studiohvite sider for skarp hjemmeutskrift.
 - **Editorial Dark** — Kullgrå redaksjonelle sider med høykontrast-aksenter.
 - **Blueprint** — Teknisk tegningsblå med valgfritt rutenettoverlegg.
@@ -44,13 +44,13 @@ Bruk **Skjul alle / Utvid alle** i toppteksten for å skanne seksjoner raskt:
 - **Tekst, bokser og aksenter** — Tilpass tekstfarger, trinnnumre, fyll og kanter for delebokser (PLI), uthevingsmarkeringer og aksentfarger.
 - **Typografi** — Velg separate skrifter for **Overskrift** og **Brødtekst** blant 18 innebygde egenhostede skrifter i fire kategorier (Sans og geometrisk, Teknisk og sci-fi, Redaksjonell og slab, Display og leken), eller last opp dine egne `.ttf`- / `.otf`- / `.woff2`- / `.woff`-skrifter.
 - **Rendringsstil**:
-  - **Belysning** — `Flat` (offisielle jevne farger, standard), `Standard` eller `Studio`.
-  - **Konturer på alle deler** og **Konturer på nye deler** — Styr tykkelse på kantlinjer og uthevingskonturer for nye deler.
-  - **Ton ned tidligere deler** — `Av`, `Diskret`, `Dempet` eller `Svak` nedtoning på tidligere plasserte deler (med valgfritt *Hopp over forskyvning ved lik farge*).
-  - **Stil på plasseringspiler** — `Flat 2D` (standard), `3D` (med valgfrie konturer/belysning) eller `Av`.
-  - **Tykkelse på trinnnummer** — `Lys`, `Medium` eller `Halvfet`.
-  - **Proporsjonal deleliste** og **Festestjerne** — Slå av/på offisielle skalerte deleboks-miniatyrer og festestjernemarkører.
-  - **Trinnskillelinjer** (`Linjer`, `Bokser`, `Av`) og **Fremdriftslinje** (`Enkeltside`, `Tosidig`, `Av`).
+ - **Belysning** — `Flat` (offisielle jevne farger, standard), `Standard` eller `Studio`.
+ - **Konturer på alle deler** og **Konturer på nye deler** — Styr tykkelse på kantlinjer og uthevingskonturer for nye deler.
+ - **Ton ned tidligere deler** — `Av`, `Diskret`, `Dempet` eller `Svak` nedtoning på tidligere plasserte deler (med valgfritt *Hopp over forskyvning ved lik farge*).
+ - **Stil på plasseringspiler** — `Flat 2D` (standard), `3D` (med valgfrie konturer/belysning) eller `Av`.
+ - **Tykkelse på trinnnummer** — `Lys`, `Medium` eller `Halvfet`.
+ - **Proporsjonal deleliste** og **Festestjerne** — Slå av/på offisielle skalerte deleboks-miniatyrer og festestjernemarkører.
+ - **Trinnskillelinjer** (`Linjer`, `Bokser`, `Av`) og **Fremdriftslinje** (`Enkeltside`, `Tosidig`, `Av`).
 
 ---
 

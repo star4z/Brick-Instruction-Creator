@@ -28,7 +28,7 @@ Jelölj ki egyes elemeket egy lépésen belül a robbantott elhelyezési eltolá
 
 ### 2. Elhelyezési nyilak kapcsolása (`A`)
 
-- A Brick Instruction Works automatikusan ad hozzá LEGO-stílusú elhelyezési nyilakat az 1. lépés csatlakozásaihoz, oldalirányú beillesztésekhez, takart csatlakozásokhoz, azonos színű elemekhez és apró részletekhez.
+- A Brick Instruction Works automatikusan ad hozzá stílusú elhelyezési nyilakat az 1. lépés csatlakozásaihoz, oldalirányú beillesztésekhez, takart csatlakozásokhoz, azonos színű elemekhez és apró részletekhez.
 - Nyomd meg az **`A`** billentyűt (vagy használd az Elemek mód kapcsolóját) az elhelyezési nyíl kényszerített megjelenítéséhez vagy elrejtéséhez a kijelölt elemeken.
 
 ### 3. Zsanérok és dőlésszögek beállítása

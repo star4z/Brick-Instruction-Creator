@@ -20,7 +20,7 @@ En **direkte forhåndsvisning av oppsettet** forblir festet øverst i dialogen, 
 
 ## Rutenett kontra tabellformat
 
-- **Rutenett** *(standard)* — Offisielt visuelt flisoppsett som viser hver unike dels 3D-bilde, antall (`4×`) og valgfri LEGO del-ID / fargeinfo.
+- **Rutenett** *(standard)* — Offisielt visuelt flisoppsett som viser hver unike dels 3D-bilde, antall (`4×`) og valgfri del-ID / fargeinfo.
 - **Tabell** — Strukturert oversikt med rader og kolonner som er ideell for utskrevne sjekklister og delebestilling.
 
 ---
@@ -28,11 +28,11 @@ En **direkte forhåndsvisning av oppsettet** forblir festet øverst i dialogen, 
 ## Valg for størrelse, skala og flyt
 
 - **Rutenettstørrelse**:
-  - **Automatisk** — Utvider flisene automatisk for å fylle sidene pent med valgt **Minimumsstørrelse per del** (`Tett 0,5″`, `Kompakt 0,75″`, `Medium 1,0″` eller `Stor 1,4″`).
-  - **Egendefinert rutenett** — Velg nøyaktig **Kolonner × Rader** per delelisteside.
+ - **Automatisk** — Utvider flisene automatisk for å fylle sidene pent med valgt **Minimumsstørrelse per del** (`Tett 0,5″`, `Kompakt 0,75″`, `Medium 1,0″` eller `Stor 1,4″`).
+ - **Egendefinert rutenett** — Velg nøyaktig **Kolonner × Rader** per delelisteside.
 - **Rutenettretning** — Velg en hvilken som helst av de 8 flytretningene (`Rader` eller `Kolonner` × `Venstre → Høyre` / `Høyre → Venstre` × `Topp → Bunn` / `Bunn → Topp`).
 - **Relativ skala og kolonner med variabel bredde** — Rendrer større deler proporsjonalt bredere enn små fliser (akkurat som i offisielle delelister) og viser formspesifikke lengdemerker på Technic-bjelker, aksler og plater.
-- **Felt og sortering** — Dra for å endre rekkefølgen på synlige kolonner/felt (som **Delbilde**, **Antall**, **LEGO del-ID**, **Delnavn** og **Fargeprøve**), slå av/på **Bryt delnavn**, og sorter etter **Farge**, **Kategori**, **Størrelse**, **Antall** eller **Del-ID**.
+- **Felt og sortering** — Dra for å endre rekkefølgen på synlige kolonner/felt (som **Delbilde**, **Antall**, **del-ID**, **Delnavn** og **Fargeprøve**), slå av/på **Bryt delnavn**, og sorter etter **Farge**, **Kategori**, **Størrelse**, **Antall** eller **Del-ID**.
 
 ---
 

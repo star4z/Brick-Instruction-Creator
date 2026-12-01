@@ -37,7 +37,7 @@ Klik **Pengaturan** di Menu Samping kiri (tersedia baik di layar Selamat Datang 
 
 ### Editor & Ruang Kerja
 
-- **Bahasa** — Pilih dari semua 29 bahasa yang didukung oleh LEGO (termasuk bahasa Arab kanan-ke-kiri). Pada kunjungan pertama atau setelah mengatur ulang pengaturan, bahasa otomatis menyesuaikan dengan bahasa dan wilayah browser Anda. Tautan **Panduan Pengguna** di Menu Samping juga membuka manual dalam bahasa pilihan Anda.
+- **Bahasa** — Pilih dari semua 29 bahasa yang didukung oleh (termasuk bahasa Arab kanan-ke-kiri). Pada kunjungan pertama atau setelah mengatur ulang pengaturan, bahasa otomatis menyesuaikan dengan bahasa dan wilayah browser Anda. Tautan **Panduan Pengguna** di Menu Samping juga membuka manual dalam bahasa pilihan Anda.
 - **Tampilan** — Alihkan antarmuka editor antara **Sistem**, **Terang**, dan **Gelap** (terpisah dari tema halaman manual Anda).
 - **Satuan Pengukuran** — Pilih **Inci (`in`)** atau **Sentimeter (`cm`)** untuk tampilan ukuran kertas dan dimensi kustom. Pada kunjungan pertama, pengaturan ini otomatis menggunakan **Inci (`in`)** di wilayah imperial (seperti Amerika Serikat) dan **Sentimeter (`cm`)** di wilayah metrik.
 - **Menu Samping Desktop saat Memulai** — Pilih **Dibentangkan**, **Diciutkan**, atau **Ingat**.

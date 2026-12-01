@@ -28,7 +28,7 @@ Pilih komponen satuan di dalam sebuah langkah untuk menggeser offset penempatan 
 
 ### 2. Alihkan Panah Penempatan (`A`)
 
-- Brick Instruction Works secara otomatis menambahkan panah penempatan autentik LEGO untuk pemasangan Langkah 1, penyisipan samping, pemasangan terhalang, kamuflase warna sama, dan detail kecil.
+- Brick Instruction Works secara otomatis menambahkan panah penempatan autentik untuk pemasangan Langkah 1, penyisipan samping, pemasangan terhalang, kamuflase warna sama, dan detail kecil.
 - Tekan **`A`** (atau gunakan tombol alih Mode Komponen) untuk secara eksplisit memaksa muncul atau menyembunyikan panah penempatan pada komponen terpilih.
 
 ### 3. Gerakkan Engsel & Kemiringan

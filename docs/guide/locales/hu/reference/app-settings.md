@@ -37,7 +37,7 @@ Kattints a **Beállítások** elemre a bal oldali menüben (elérhető az üdvö
 
 ### Szerkesztő és munkaterület
 
-- **Nyelv** — Válassz a LEGO által támogatott mind a 29 nyelv közül (beleértve a jobbról balra író arabot is). Első látogatáskor vagy a beállítások visszaállítása után a nyelv automatikusan a böngésződ nyelvéhez és régiójához igazodik. Az oldalsó menü **Felhasználói kézikönyv** linkje is a választott nyelven nyitja meg a kézikönyvet.
+- **Nyelv** — Válassz a által támogatott mind a 29 nyelv közül (beleértve a jobbról balra író arabot is). Első látogatáskor vagy a beállítások visszaállítása után a nyelv automatikusan a böngésződ nyelvéhez és régiójához igazodik. Az oldalsó menü **Felhasználói kézikönyv** linkje is a választott nyelven nyitja meg a kézikönyvet.
 - **Megjelenés** — Váltás a szerkesztő felületén **Rendszer**, **Világos** és **Sötét** között (függetlenül az útmutató oldaltémájától).
 - **Mértékegységek** — Válassz **Hüvelyk (`in`)** vagy **Centiméter (`cm`)** között a papírméretekhez és egyéni méretekhez. Első látogatáskor automatikusan **Hüvelyk (`in`)** az angolszász régiókban (pl. Egyesült Államok) és **Centiméter (`cm`)** a metrikus régiókban.
 - **Asztali oldalsó menü indításkor** — Válassz **Kibontva**, **Összecsukva** vagy **Megjegyzés** közül.

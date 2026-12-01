@@ -36,7 +36,7 @@ Haz clic en **Configuración de página** en el menú lateral izquierdo (o pulsa
 
 ## Texto y etiquetas (Modo sin texto)
 
-- **Sin texto** *(activado por defecto)* — Usa iconografía universal estilo LEGO sin etiquetas de texto en la vista previa, exportación PDF y exportación HTML 3D interactiva.
+- **Sin texto** *(activado por defecto)* — Usa iconografía universal estilo sin etiquetas de texto en la vista previa, exportación PDF y exportación HTML 3D interactiva.
 - **Con etiquetas de texto** — Muestra títulos de capítulo, etiquetas de paso y nombres/colores de piezas. También puedes activar o desactivar el texto individualmente para Portada, Construcción completada y Lista de piezas.
 
 ---
@@ -46,14 +46,14 @@ Haz clic en **Configuración de página** en el menú lateral izquierdo (o pulsa
 - **Formato y posición del número de página** — Muestra u oculta los números y elige **Inferior derecha** o **Borde exterior (folleto)** (coloca números pares en el borde izquierdo e impares en el borde derecho para folletos impresos).
 - **Barra de progreso de montaje** — Elige por página, doble página u oculta.
 - **Páginas incluidas** — Activa o desactiva páginas opcionales del folleto:
-  - **Portada**
-  - **Ficha técnica**
-  - **Guía del separador de ladrillos**
-  - **Mapa visual de montaje**
-  - **Funciones de juego**
-  - **Construcción completada**
-  - **Lista de piezas (BOM)**
-  - **Contraportada**
+ - **Portada**
+ - **Ficha técnica**
+ - **Guía del separador de ladrillos**
+ - **Mapa visual de montaje**
+ - **Funciones de juego**
+ - **Construcción completada**
+ - **Lista de piezas (BOM)**
+ - **Contraportada**
 
 ---
 

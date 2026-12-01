@@ -36,7 +36,7 @@ Klicka på **Sidinställningar** i vänstra sidomenyn (eller tryck på `P`):
 
 ## Text och etiketter (Ordlöst läge)
 
-- **Ordlös** *(aktiverat som standard)* — Använder universella LEGO-ikoner utan textetiketter i direktförhandsvisning, PDF-export och interaktiv 3D HTML-export.
+- **Ordlös** *(aktiverat som standard)* — Använder universella ikoner utan textetiketter i direktförhandsvisning, PDF-export och interaktiv 3D HTML-export.
 - **Med textetiketter** — Visar kapitelrubriker, stegetiketter samt delnamn och färger. Du kan även växla textvisning separat för Framsida, Bygge klart och Dellista.
 
 ---
@@ -46,14 +46,14 @@ Klicka på **Sidinställningar** i vänstra sidomenyn (eller tryck på `P`):
 - **Sidnummerformat och position** — Visa eller dölj sidnummer och välj **Längst ned till höger** eller **Ytterkant (häfte)** (placerar jämna/vänstra sidnummer i vänsterkanten och udda/högra i högerkanten för klammerhäftade häften).
 - **Förloppsindikator** — Välj Av, Enkel sida eller Uppslag.
 - **Inkluderade sidor** — Slå på eller av valfria häftessidor:
-  - **Framsida**
-  - **Specifikationsblad**
-  - **Guide för klossdelare**
-  - **Visuell byggöversikt**
-  - **Lekfunktioner**
-  - **Bygge klart**
-  - **Dellista (BOM)**
-  - **Baksida**
+ - **Framsida**
+ - **Specifikationsblad**
+ - **Guide för klossdelare**
+ - **Visuell byggöversikt**
+ - **Lekfunktioner**
+ - **Bygge klart**
+ - **Dellista (BOM)**
+ - **Baksida**
 
 ---
 

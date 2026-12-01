@@ -14,7 +14,7 @@ Fă clic pe **Stil** în bara din dreapta sus (sau **Stil** în Meniul lateral, 
 
 ### Presetări integrate
 
-- **Albastru clasic** *(implicit)* — Pagini clasice oficiale LEGO cu gradient albastru deschis.
+- **Albastru clasic** *(implicit)* — Pagini clasice oficiale cu gradient albastru deschis.
 - **Alb curat** — Pagini albe luminoase de studio pentru tipărire clară acasă.
 - **Editorial întunecat** — Pagini editoriale antracit cu accente de contrast ridicat.
 - **Plan tehnic** — Albastru de desen tehnic cu suprapunere opțională de grilă.
@@ -44,13 +44,13 @@ Folosește **Restrânge tot / Extinde tot** din antet pentru a parcurge rapid se
 - **Text, casete și accente** — Personalizează culorile textului, numerelor de pași, umplerile și chenarele casetelor PLI, evidențierile de detalii și culorile de accent.
 - **Tipografie** — Alege fonturi separate pentru **Titluri** și **Text** dintre 18 fonturi integrate din patru categorii (Sans & Geometric, Tehnic & Sci-Fi, Editorial & Slab, Display & Jucăuș), sau încarcă propriile fonturi `.ttf` / `.otf` / `.woff2` / `.woff`.
 - **Stil de randare**:
-  - **Iluminare** — `Plat` (culori oficiale uniforme, implicit), `Standard` sau `Studio`.
-  - **Contur toate piesele** și **Contur piese noi** — Controlează grosimea liniilor de margine și contururile de evidențiere pentru piesele noi.
-  - **Estompează piesele anterioare** — `Oprit`, `Subtil`, `Atenuat` sau `Slab` pentru piesele deja plasate (cu opțiunea *Omite decalările de aceeași culoare*).
-  - **Stil săgeți de plasare** — `2D plat` (implicit), `3D` (cu contururi/iluminare opționale) sau `Oprit`.
-  - **Grosime număr pas** — `Subțire`, `Mediu` sau `Aldin`.
-  - **Listă de piese proporțională** și **Stea de prindere** — Comută miniaturile PLI scalate oficial și marcajele stea de prindere.
-  - **Separatoare pași** (`Linii`, `Casete`, `Oprit`) și **Bară de progres** (`O pagină`, `Două pagini`, `Oprit`).
+ - **Iluminare** — `Plat` (culori oficiale uniforme, implicit), `Standard` sau `Studio`.
+ - **Contur toate piesele** și **Contur piese noi** — Controlează grosimea liniilor de margine și contururile de evidențiere pentru piesele noi.
+ - **Estompează piesele anterioare** — `Oprit`, `Subtil`, `Atenuat` sau `Slab` pentru piesele deja plasate (cu opțiunea *Omite decalările de aceeași culoare*).
+ - **Stil săgeți de plasare** — `2D plat` (implicit), `3D` (cu contururi/iluminare opționale) sau `Oprit`.
+ - **Grosime număr pas** — `Subțire`, `Mediu` sau `Aldin`.
+ - **Listă de piese proporțională** și **Stea de prindere** — Comută miniaturile PLI scalate oficial și marcajele stea de prindere.
+ - **Separatoare pași** (`Linii`, `Casete`, `Oprit`) și **Bară de progres** (`O pagină`, `Două pagini`, `Oprit`).
 
 ---
 

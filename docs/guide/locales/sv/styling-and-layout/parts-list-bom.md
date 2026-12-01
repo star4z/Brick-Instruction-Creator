@@ -20,7 +20,7 @@ En **Direkt layoutförhandsvisning** ligger fast längst upp i dialogrutan så a
 
 ## Rutnät kontra Tabell
 
-- **Rutnät** *(standard)* — Officiell visuell rutnätslayout som visar varje unik dels 3D-rendering, antal (`4×`) samt valfritt LEGO del-ID / färginfo.
+- **Rutnät** *(standard)* — Officiell visuell rutnätslayout som visar varje unik dels 3D-rendering, antal (`4×`) samt valfritt del-ID / färginfo.
 - **Tabell** — Strukturerad lista med rader och kolumner, perfekt för utskrivna checklistor och delplockning.
 
 ---
@@ -28,11 +28,11 @@ En **Direkt layoutförhandsvisning** ligger fast längst upp i dialogrutan så a
 ## Alternativ för storlek, skala och riktning
 
 - **Rutnätsstorlek**:
-  - **Automatisk** — Expanderar rutorna automatiskt för att fylla sidorna snyggt utifrån vald **Minsta storlek per del** (`Tät 0,5″`, `Kompakt 0,75″`, `Medel 1,0″` eller `Stor 1,4″`).
-  - **Eget rutnät** — Välj exakta **Kolumner × Rader** per dellistsida.
+ - **Automatisk** — Expanderar rutorna automatiskt för att fylla sidorna snyggt utifrån vald **Minsta storlek per del** (`Tät 0,5″`, `Kompakt 0,75″`, `Medel 1,0″` eller `Stor 1,4″`).
+ - **Eget rutnät** — Välj exakta **Kolumner × Rader** per dellistsida.
 - **Rutnätsriktning** — Välj valfri av de 8 riktningarna (`Rader` eller `Kolumner` × `Vänster → Höger` / `Höger → Vänster` × `Uppifrån → Ned` / `Nedifrån → Upp`).
 - **Relativ skala och kolumner med variabel bredd** — Visar större delar proportionellt bredare än små delar (precis som i officiella BOM-sidor) och visar längdmärken på Technic-balkar, axlar och plattor.
-- **Fält och sortering** — Dra för att ändra ordning på synliga kolumner/fält (som **Delbild**, **Antal**, **LEGO del-ID**, **Delnamn** och **Färgprov**), växla **Radbryt delnamn** och sortera efter **Färg**, **Kategori**, **Storlek**, **Antal** eller **Del-ID**.
+- **Fält och sortering** — Dra för att ändra ordning på synliga kolumner/fält (som **Delbild**, **Antal**, **del-ID**, **Delnamn** och **Färgprov**), växla **Radbryt delnamn** och sortera efter **Färg**, **Kategori**, **Storlek**, **Antal** eller **Del-ID**.
 
 ---
 

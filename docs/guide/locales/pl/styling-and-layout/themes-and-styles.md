@@ -14,7 +14,7 @@ Kliknij **Styl** na górnym prawym pasku (lub **Styl** w menu bocznym, albo naci
 
 ### Wbudowane szablony
 
-- **Klasyczny niebieski** *(domyślny)* — Klasyczne oficjalne strony LEGO z jasnoniebieskim gradientem.
+- **Klasyczny niebieski** *(domyślny)* — Klasyczne oficjalne strony z jasnoniebieskim gradientem.
 - **Clean White** — Jasne, studyjne białe strony idealne do wyraźnego druku domowego.
 - **Editorial Dark** — Ciemnografitowe strony redakcyjne z kontrastowymi akcentami.
 - **Blueprint** — Techniczny niebieski z opcjonalną nakładką siatki projektu.
@@ -44,13 +44,13 @@ Użyj **Zwiń wszystko / Rozwiń wszystko** w nagłówku, aby szybko przegląda�
 - **Tekst, ramki i akcenty** — Dostosuj kolory tekstu, numerów kroków, wypełnień i obramowań ramek części (PLI), wyróżnień wywołań i kolorów akcentów.
 - **Typografia** — Wybierz osobne czcionki dla **Nagłówków** i **Tekstu** spośród 18 wbudowanych czcionek w czterech kategoriach (Bezszeryfowe i geometryczne, Techniczne i sci-fi, Redakcyjne i slab, Dekoracyjne i zabawowe) lub prześlij własne czcionki `.ttf` / `.otf` / `.woff2` / `.woff`.
 - **Styl renderowania**:
-  - **Oświetlenie** — `Płaski` (oficjalne jednolite kolory, domyślne), `Standardowy` lub `Studio`.
-  - **Kontury wszystkich elementów** i **Kontury nowych elementów** — Kontroluj grubość linii krawędzi i konturów wyróżniających nowe części.
-  - **Przygaś wcześniejsze elementy** — `Wył.`, `Subtelne`, `Stonowane` lub `Słabe` przygaszenie wcześniej ułożonych części (z opcjonalnym *Pomiń odsunięcia tego samego koloru*).
-  - **Styl strzałek montażu** — `Płaskie 2D` (domyślny), `3D` (z opcjonalnymi konturami/oświetleniem) lub `Wył.`.
-  - **Grubość numeru kroku** — `Jasny`, `Średnia` lub `Pogrubiona`.
-  - **Proporcjonalna lista elementów** i **Rozbłysk połączenia** — Przełącz oficjalne skalowane miniatury w ramkach części oraz znaczniki rozbłysku połączeń.
-  - **Podział kroków** (`Linie`, `Ramki`, `Wył.`) i **Pasek postępu** (`Jedna strona`, `Dwie strony`, `Wył.`).
+ - **Oświetlenie** — `Płaski` (oficjalne jednolite kolory, domyślne), `Standardowy` lub `Studio`.
+ - **Kontury wszystkich elementów** i **Kontury nowych elementów** — Kontroluj grubość linii krawędzi i konturów wyróżniających nowe części.
+ - **Przygaś wcześniejsze elementy** — `Wył.`, `Subtelne`, `Stonowane` lub `Słabe` przygaszenie wcześniej ułożonych części (z opcjonalnym *Pomiń odsunięcia tego samego koloru*).
+ - **Styl strzałek montażu** — `Płaskie 2D` (domyślny), `3D` (z opcjonalnymi konturami/oświetleniem) lub `Wył.`.
+ - **Grubość numeru kroku** — `Jasny`, `Średnia` lub `Pogrubiona`.
+ - **Proporcjonalna lista elementów** i **Rozbłysk połączenia** — Przełącz oficjalne skalowane miniatury w ramkach części oraz znaczniki rozbłysku połączeń.
+ - **Podział kroków** (`Linie`, `Ramki`, `Wył.`) i **Pasek postępu** (`Jedna strona`, `Dwie strony`, `Wył.`).
 
 ---
 

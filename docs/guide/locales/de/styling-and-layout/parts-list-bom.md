@@ -20,7 +20,7 @@ Oben im Dialog bleibt eine **Live-Layout-Vorschau** fixiert, sodass du sofort de
 
 ## Raster- vs. Tabellenformat
 
-- **Raster** *(Standard)* — Offizielles visuelles Kachellayout mit 3D-Darstellung jedes Teils, Menge (`4×`) sowie optionaler LEGO-Teile-ID und Farbangabe.
+- **Raster** *(Standard)* — Offizielles visuelles Kachellayout mit 3D-Darstellung jedes Teils, Menge (`4×`) sowie optionaler Teile-ID und Farbangabe.
 - **Tabelle** — Strukturierte Zeilen-und-Spalten-Liste, ideal als gedruckte Checkliste oder Einkaufsliste.
 
 ---
@@ -28,11 +28,11 @@ Oben im Dialog bleibt eine **Live-Layout-Vorschau** fixiert, sodass du sofort de
 ## Größe, Maßstab & Laufrichtung
 
 - **Rastergröße**:
-  - **Automatisch** — Vergrößert Kacheln automatisch auf eine saubere Seitenfüllung gemäß deiner **Mindestgröße pro Teil** (`Dicht 0,5″`, `Kompakt 0,75″`, `Mittel 1,0″` oder `Groß 1,4″`).
-  - **Eigenes Raster** — Exakte **Spalten × Zeilen** pro Teilelistenseite festlegen.
+ - **Automatisch** — Vergrößert Kacheln automatisch auf eine saubere Seitenfüllung gemäß deiner **Mindestgröße pro Teil** (`Dicht 0,5″`, `Kompakt 0,75″`, `Mittel 1,0″` oder `Groß 1,4″`).
+ - **Eigenes Raster** — Exakte **Spalten × Zeilen** pro Teilelistenseite festlegen.
 - **Rasterrichtung** — Wähle eine der 8 möglichen Laufrichtungen (`Zeilen` oder `Spalten` × `Links → Rechts` / `Rechts → Links` × `Oben → Unten` / `Unten → Oben`).
 - **Relativer Maßstab & Spalten mit variabler Breite** — Größere Teile proportional breiter darstellen als winzige Fliesen (wie in offiziellen BOM-Seiten) und formspezifische Längenangaben an Technic-Balken, Achsen und Platten anzeigen.
-- **Felder & Sortierung** — Sichtbare Spalten/Felder per Ziehen sortieren (z. B. **Teilebild**, **Menge**, **LEGO-Teile-ID**, **Teilenamen** und **Farbfeld**), **Teilenamen umbrechen** umschalten und nach **Farbe**, **Kategorie**, **Größe**, **Menge** oder **Teile-ID** sortieren.
+- **Felder & Sortierung** — Sichtbare Spalten/Felder per Ziehen sortieren (z. B. **Teilebild**, **Menge**, **Teile-ID**, **Teilenamen** und **Farbfeld**), **Teilenamen umbrechen** umschalten und nach **Farbe**, **Kategorie**, **Größe**, **Menge** oder **Teile-ID** sortieren.
 
 ---
 

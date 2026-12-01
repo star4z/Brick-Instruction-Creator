@@ -37,7 +37,7 @@ Cliquez sur **Paramètres** dans le menu latéral gauche (accessible depuis l'é
 
 ### Éditeur et espace de travail
 
-- **Langue** — Choisissez parmi les 29 langues prises en charge par LEGO (y compris l'arabe de droite à gauche). Lors de la première visite ou après réinitialisation, la langue s'adapte automatiquement à celle de votre navigateur. Le lien **Guide d'utilisation** du menu latéral ouvre aussi le manuel dans la langue choisie.
+- **Langue** — Choisissez parmi les 29 langues prises en charge par (y compris l'arabe de droite à gauche). Lors de la première visite ou après réinitialisation, la langue s'adapte automatiquement à celle de votre navigateur. Le lien **Guide d'utilisation** du menu latéral ouvre aussi le manuel dans la langue choisie.
 - **Apparence** — Bascule l'interface de l'éditeur entre **Système**, **Clair** et **Sombre** (indépendamment du thème de page de votre manuel).
 - **Unités de mesure** — Choisissez **Pouces (`in`)** ou **Centimètres (`cm`)** pour les formats papier et dimensions personnalisées. Lors de la première visite, l'option choisit automatiquement **Pouces (`in`)** dans les régions impériales (ex. États-Unis) et **Centimètres (`cm`)** dans les régions métriques.
 - **Menu latéral bureau au démarrage** — Choisissez **Déplié**, **Réduit** ou **Mémoriser**.

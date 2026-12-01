@@ -28,7 +28,7 @@ Vyberte jednotlivé dílky v kroku pro úpravu rozložených odsazení, přepín
 
 ### 2. Přepínání šipek umístění (`A`)
 
-- Brick Instruction Works automaticky přidává autentické LEGO šipky umístění pro spoje v 1. kroku, boční zasunutí, zakryté spoje, kamufláž stejné barvy a drobné detaily.
+- Brick Instruction Works automaticky přidává autentické šipky umístění pro spoje v 1. kroku, boční zasunutí, zakryté spoje, kamufláž stejné barvy a drobné detaily.
 - Stisknutím **`A`** (nebo přepínačem v režimu Dílky) můžete šipku umístění na vybraných dílcích explicitně vynutit nebo skrýt.
 
 ### 3. Natáčení pantů a kloubů

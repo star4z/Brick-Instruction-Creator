@@ -636,7 +636,7 @@
   "on a step to drag it or pick": "をステップ上でタップしてドラッグするか、次を選択：",
   "On iOS in-app previews, long-press the preview image to save or print if downloads are restricted by the app sandbox.": "iOS のアプリ内プレビューでダウンロードが制限される場合は、プレビュー画像を長押しして保存または印刷してください。",
   "Online fetch is blocked or offline. Use Import .zip / .dat for offline libraries.": "オンライン取得がブロックされているかオフラインです。オフラインライブラリには「.zip / .dat をインポート」を使用してください。",
-  "Only show parts actually produced in this LEGO color": "このLEGOカラーで実際に製造されているパーツのみ表示",
+  "Only show parts actually produced in this color": "このカラーで実際に製造されているパーツのみ表示",
   "Open": "開く",
   "Open a brick model or saved project.": "ブロックモデルまたは保存済みプロジェクトを開きます。",
   "Open App": "アプリを開く",

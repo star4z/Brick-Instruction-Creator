@@ -20,7 +20,7 @@ Lango viršuje visada lieka prikabinta **Tiesioginė maketo peržiūra**, todėl
 
 ## Tinklelio ir lentelės formatas
 
-- **Tinklelis** *(numatytasis)* — Oficialus vizualinis plytelių maketas, rodantis kiekvienos unikalios detalės 3D atvaizdą, kiekį (`4×`) ir pasirenkamą LEGO detalės ID bei spalvos informaciją.
+- **Tinklelis** *(numatytasis)* — Oficialus vizualinis plytelių maketas, rodantis kiekvienos unikalios detalės 3D atvaizdą, kiekį (`4×`) ir pasirenkamą detalės ID bei spalvos informaciją.
 - **Lentelė** — Struktūrizuotas eilučių ir stulpelių sąrašas, idealiai tinkantis spausdinamiems patikros sąrašams ir detalių surinkimui.
 
 ---
@@ -28,11 +28,11 @@ Lango viršuje visada lieka prikabinta **Tiesioginė maketo peržiūra**, todėl
 ## Dydžio, mastelio ir srauto parinktys
 
 - **Tinklelio dydis**:
-  - **Automatinis** — Automatiškai išplečia plyteles, kad puslapiai būtų tvarkingai užpildyti pagal pasirinktą **Mažiausią dydį detalei** (`Tankus 0,5″`, `Kompaktiškas 0,75″`, `Vidutinis 1,0″` arba `Didelis 1,4″`).
-  - **Pasirinktinis tinklelis** — Pasirinkite tikslius **Stulpelius × Eilutes** kiekvienam detalių sąrašo puslapiui.
+ - **Automatinis** — Automatiškai išplečia plyteles, kad puslapiai būtų tvarkingai užpildyti pagal pasirinktą **Mažiausią dydį detalei** (`Tankus 0,5″`, `Kompaktiškas 0,75″`, `Vidutinis 1,0″` arba `Didelis 1,4″`).
+ - **Pasirinktinis tinklelis** — Pasirinkite tikslius **Stulpelius × Eilutes** kiekvienam detalių sąrašo puslapiui.
 - **Tinklelio kryptis** — Pasirinkite bet kurią iš 8 krypčių (`Eilutės` arba `Stulpeliai` × `Kairė → dešinė` / `Dešinė → kairė` × `Viršus → apačia` / `Apačia → viršus`).
 - **Santykinis mastelis ir kintamo pločio stulpeliai** — Didesnes detales atvaizduokite proporcingai plačiau nei mažas plyteles (kaip oficialiuose BOM puslapiuose) ir rodykite formai būdingus ilgio ženkliukus ant Technic sijų, ašių ir plokštelių.
-- **Elemento laukai ir rikiavimas** — Vilkdami keiskite rodomų stulpelių / laukų tvarką (pvz., **Detalės vaizdas**, **Kiekis**, **LEGO detalės ID**, **Detalės pavadinimas** ir **Spalvos pavyzdys**), perjunkite **Kelti detalių pavadinimus** ir rikiuokite pagal **Spalvą**, **Kategoriją**, **Dydį**, **Kiekį** arba **Detalės ID**.
+- **Elemento laukai ir rikiavimas** — Vilkdami keiskite rodomų stulpelių / laukų tvarką (pvz., **Detalės vaizdas**, **Kiekis**, **detalės ID**, **Detalės pavadinimas** ir **Spalvos pavyzdys**), perjunkite **Kelti detalių pavadinimus** ir rikiuokite pagal **Spalvą**, **Kategoriją**, **Dydį**, **Kiekį** arba **Detalės ID**.
 
 ---
 

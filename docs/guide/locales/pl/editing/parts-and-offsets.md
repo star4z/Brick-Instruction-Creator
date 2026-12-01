@@ -28,7 +28,7 @@ Zaznaczaj pojedyncze elementy w kroku, aby przesuwać rozstrzelone odsunięcia m
 
 ### 2. Przełączanie strzałek montażu (`A`)
 
-- Brick Instruction Works automatycznie dodaje autentyczne strzałki montażowe w stylu LEGO dla połączeń w Kroku 1, wsunięć bocznych, zasłoniętych połączeń, kamuflażu tego samego koloru oraz drobnych detali.
+- Brick Instruction Works automatycznie dodaje autentyczne strzałki montażowe w stylu dla połączeń w Kroku 1, wsunięć bocznych, zasłoniętych połączeń, kamuflażu tego samego koloru oraz drobnych detali.
 - Naciśnij **`A`** (lub użyj przełącznika w trybie Elementy), aby jawnie wymusić lub ukryć strzałkę montażu na zaznaczonych elementach.
 
 ### 3. Ustawianie zawiasów i wychyleń

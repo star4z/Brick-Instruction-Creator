@@ -36,7 +36,7 @@ Clique em **Configuração da página** no menu lateral esquerdo (ou prima `P`):
 
 ## Texto e etiquetas (modo Sem texto)
 
-- **Sem texto** *(ativado por predefinição)* — Utiliza iconografia universal ao estilo LEGO sem texto explicativo na pré-visualização ao vivo, exportação PDF e HTML 3D interativo.
+- **Sem texto** *(ativado por predefinição)* — Utiliza iconografia universal ao estilo sem texto explicativo na pré-visualização ao vivo, exportação PDF e HTML 3D interativo.
 - **Com etiquetas de texto** — Apresenta títulos de capítulos, etiquetas de passos e nomes/cores das peças. Também pode ativar ou desativar o texto individualmente para a Capa, Construção concluída e Lista de peças.
 
 ---
@@ -46,14 +46,14 @@ Clique em **Configuração da página** no menu lateral esquerdo (ou prima `P`):
 - **Formato e posição do número de página** — Mostre ou oculte números de página e escolha **Canto inferior direito** ou **Margem exterior (folheto)** (coloca números de páginas pares/esquerda na margem esquerda e ímpares/direita na margem direita para folhetos agrafados).
 - **Barra de progresso** — Escolha Off, Página única ou Duas páginas.
 - **Páginas incluídas** — Ative ou desative páginas opcionais do folheto:
-  - **Capa**
-  - **Ficha técnica**
-  - **Guia do separador de peças**
-  - **Mapa visual da construção**
-  - **Funcionalidades lúdicas**
-  - **Construção concluída**
-  - **Lista de peças (BOM)**
-  - **Contracapa**
+ - **Capa**
+ - **Ficha técnica**
+ - **Guia do separador de peças**
+ - **Mapa visual da construção**
+ - **Funcionalidades lúdicas**
+ - **Construção concluída**
+ - **Lista de peças (BOM)**
+ - **Contracapa**
 
 ---
 

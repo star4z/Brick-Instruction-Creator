@@ -636,7 +636,7 @@
   "on a step to drag it or pick": "vaiheessa vetääksesi sitä tai valitse",
   "On iOS in-app previews, long-press the preview image to save or print if downloads are restricted by the app sandbox.": "iOS-sovellusten sisäisessä esikatselussa voit tallentaa tai tulostaa painamalla esikatselukuvaa pitkään, jos sovellus rajoittaa latauksia.",
   "Online fetch is blocked or offline. Use Import .zip / .dat for offline libraries.": "Verkkohaku on estetty tai offline-tilassa. Käytä Tuo .zip / .dat -toimintoa offline-kirjastoille.",
-  "Only show parts actually produced in this LEGO color": "Näytä vain osat, joita todella valmistetaan tässä LEGO-värissä",
+  "Only show parts actually produced in this color": "Näytä vain osat, joita todella valmistetaan tässä värissä",
   "Open": "Avaa",
   "Open a brick model or saved project.": "Avaa palikkamalli tai tallennettu projekti.",
   "Open App": "Avaa sovellus",

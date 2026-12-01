@@ -636,7 +636,7 @@
   "on a step to drag it or pick": "на шаге, чтобы перетащить его или выбрать",
   "On iOS in-app previews, long-press the preview image to save or print if downloads are restricted by the app sandbox.": "Во встроенном предпросмотре iOS удерживайте изображение для сохранения или печати, если загрузка ограничена.",
   "Online fetch is blocked or offline. Use Import .zip / .dat for offline libraries.": "Онлайн-загрузка заблокирована или нет сети. Используйте «Импорт .zip / .dat» для офлайн-библиотек.",
-  "Only show parts actually produced in this LEGO color": "Показывать только детали, реально выпускаемые в этом цвете LEGO",
+  "Only show parts actually produced in this color": "Показывать только детали, реально выпускаемые в этом цвете",
   "Open": "Открыть",
   "Open a brick model or saved project.": "Откройте модель из кубиков или сохранённый проект.",
   "Open App": "Открыть приложение",

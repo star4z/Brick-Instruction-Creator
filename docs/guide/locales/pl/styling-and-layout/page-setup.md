@@ -36,7 +36,7 @@ Kliknij **Ustawienia strony** w lewym menu bocznym (lub naciśnij `P`):
 
 ## Tekst i etykiety (tryb bez słów)
 
-- **Bez słów** *(włączony domyślnie)* — Stosuje uniwersalną ikonografię w stylu LEGO bez opisów tekstowych w podglądzie na żywo, eksporcie PDF i interaktywnym eksporcie 3D HTML.
+- **Bez słów** *(włączony domyślnie)* — Stosuje uniwersalną ikonografię w stylu bez opisów tekstowych w podglądzie na żywo, eksporcie PDF i interaktywnym eksporcie 3D HTML.
 - **Z etykietami tekstowymi** — Wyświetla tytuły rozdziałów, etykiety kroków oraz nazwy/kolory elementów. Widoczność tekstu można również przełączać osobno dla Przedniej okładki, strony Model gotowy oraz Listy elementów.
 
 ---
@@ -46,14 +46,14 @@ Kliknij **Ustawienia strony** w lewym menu bocznym (lub naciśnij `P`):
 - **Format i pozycja numeru strony** — Pokaż lub ukryj numery stron i wybierz **Prawy dolny róg** albo **Zewnętrzna krawędź (broszura)** (umieszcza numery stron parzystych przy lewej krawędzi, a nieparzystych przy prawej — dla drukowanych broszur szytych zeszytowo).
 - **Pasek postępu** — Wybierz jedną stronę, rozkładówkę dwustronną lub wyłącz.
 - **Dołączone strony** — Włączaj lub wyłączaj opcjonalne strony broszury:
-  - **Przednia okładka**
-  - **Karta specyfikacji**
-  - **Poradnik rozdzielacza klocków**
-  - **Plan budowy**
-  - **Funkcje zabawowe**
-  - **Model gotowy**
-  - **Lista elementów (BOM)**
-  - **Tylna okładka**
+ - **Przednia okładka**
+ - **Karta specyfikacji**
+ - **Poradnik rozdzielacza klocków**
+ - **Plan budowy**
+ - **Funkcje zabawowe**
+ - **Model gotowy**
+ - **Lista elementów (BOM)**
+ - **Tylna okładka**
 
 ---
 

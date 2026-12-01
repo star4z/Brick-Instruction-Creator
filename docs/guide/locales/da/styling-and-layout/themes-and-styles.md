@@ -14,7 +14,7 @@ Klik på **Stil** i øverste højre linje (eller **Stil** i sidemenuen, eller tr
 
 ### Indbyggede forudindstillinger
 
-- **Klassisk blå** *(standard)* — Klassiske officielle LEGO-sider med lyseblå gradient.
+- **Klassisk blå** *(standard)* — Klassiske officielle sider med lyseblå gradient.
 - **Ren hvid** — Lyse studiehvide sider til skarp hjemmeudskrivning.
 - **Redaktionel mørk** — Mørkegrå redaktionelle sider med højkontrast-accenter.
 - **Blåkopi** — Teknisk tegneblå med valgfri gitteroverlejring.
@@ -44,13 +44,13 @@ Brug **Skjul alle / Udvid alle** i topbjælken til hurtigt at få overblik over 
 - **Tekst, bokse og accenter** — Tilpas tekstfarver, trinnumre, fyld og kanter på PLI-bokse, detaljefremhævelser og accentfarver.
 - **Typografi** — Vælg separate skrifttyper til **Overskrifter** og **Brødtekst** blandt 18 indbyggede skrifttyper i fire kategorier (Sans & Geometric, Technical & Sci-Fi, Editorial & Slab, Display & Playful), eller upload dine egne `.ttf`- / `.otf`- / `.woff2`- / `.woff`-skrifttyper.
 - **Gengivelsesstil**:
-  - **Belysning** — `Flad` (officielle ensartede farver, standard), `Standard` eller `Studio`.
-  - **Kontur på alle dele** og **Kontur på nye dele** — Styr kanttykkelse og fremhævningskontur på nye dele.
-  - **Nedton tidligere dele** — `Fra`, `Diskret`, `Dæmpet` eller `Svag` nedtoning på tidligere placerede dele (med valgfri *Spring ensfarvede forskydninger over*).
-  - **Placeringspile** — `Flad 2D` (standard), `3D` (med valgfri konturer/belysning) eller `Fra`.
-  - **Tykkelse på trinnummer** — `Lys`, `Medium` eller `Fed`.
-  - **Proportional stykliste** og **Monteringsstjerne** — Slå officielle skalerede PLI-miniaturer og monteringsstjerner til/fra.
-  - **Trinadskillere** (`Linjer`, `Bokse`, `Fra`) og **Bygge-statuslinje** (`Enkeltside`, `Dobbeltside`, `Fra`).
+ - **Belysning** — `Flad` (officielle ensartede farver, standard), `Standard` eller `Studio`.
+ - **Kontur på alle dele** og **Kontur på nye dele** — Styr kanttykkelse og fremhævningskontur på nye dele.
+ - **Nedton tidligere dele** — `Fra`, `Diskret`, `Dæmpet` eller `Svag` nedtoning på tidligere placerede dele (med valgfri *Spring ensfarvede forskydninger over*).
+ - **Placeringspile** — `Flad 2D` (standard), `3D` (med valgfri konturer/belysning) eller `Fra`.
+ - **Tykkelse på trinnummer** — `Lys`, `Medium` eller `Fed`.
+ - **Proportional stykliste** og **Monteringsstjerne** — Slå officielle skalerede PLI-miniaturer og monteringsstjerner til/fra.
+ - **Trinadskillere** (`Linjer`, `Bokse`, `Fra`) og **Bygge-statuslinje** (`Enkeltside`, `Dobbeltside`, `Fra`).
 
 ---
 

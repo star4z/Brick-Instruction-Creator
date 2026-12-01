@@ -14,7 +14,7 @@ Fai clic su **Stile** nella barra in alto a destra (oppure **Stile** nel menu la
 
 ### Temi predefiniti integrati
 
-- **Blu classico** *(predefinito)* — Classiche pagine ufficiali LEGO con sfumatura azzurra.
+- **Blu classico** *(predefinito)* — Classiche pagine ufficiali con sfumatura azzurra.
 - **Bianco pulito** — Pagine bianco studio luminose per una stampa domestica nitida.
 - **Editoriale scuro** — Pagine antracite editoriali con accenti ad alto contrasto.
 - **Cianografia** — Blu tecnico da disegno con griglia sovrapposta opzionale.
@@ -44,13 +44,13 @@ Usa **Comprimi tutto / Espandi tutto** nell'intestazione per scorrere rapidament
 - **Testo, riquadri e accenti** — Personalizza colori del testo, numeri di passaggio, riempimenti e bordi dei riquadri PLI, evidenziazioni dei riquadri e colori d'accento.
 - **Tipografia** — Scegli font separati per **Titoli** e **Corpo** tra 18 font integrati in quattro categorie (Sans e geometrici, Tecnici e sci-fi, Editoriali e slab, Display e giocosi), oppure carica i tuoi font `.ttf` / `.otf` / `.woff2` / `.woff`.
 - **Stile di rendering**:
-  - **Illuminazione** — `Piatto` (colori uniformi ufficiali, predefinito), `Standard` o `Studio`.
-  - **Contorno tutti i pezzi** e **Contorno nuovi pezzi** — Regola lo spessore delle linee di bordo e i contorni di evidenziazione dei nuovi pezzi.
-  - **Attenua pezzi precedenti** — `Off`, `Leggero`, `Smorzato` o `Tenue` sui pezzi già posizionati (con opzione *Salta spostamenti stesso colore*).
-  - **Stile frecce di posizionamento** — `2D piatto` (predefinito), `3D` (con contorni/illuminazione opzionali) o `Off`.
-  - **Spessore numero passaggio** — `Leggero`, `Medio` o `Grassetto`.
-  - **Elenco pezzi proporzionale** e **Stella di aggancio** — Attiva/disattiva miniature PLI scalate ufficiali e stelle di aggancio.
-  - **Divisori passaggi** (`Off`, `Linee`, `Riquadri`) e **Barra di avanzamento** (`Off`, `Pagina singola`, `Doppia pagina`).
+ - **Illuminazione** — `Piatto` (colori uniformi ufficiali, predefinito), `Standard` o `Studio`.
+ - **Contorno tutti i pezzi** e **Contorno nuovi pezzi** — Regola lo spessore delle linee di bordo e i contorni di evidenziazione dei nuovi pezzi.
+ - **Attenua pezzi precedenti** — `Off`, `Leggero`, `Smorzato` o `Tenue` sui pezzi già posizionati (con opzione *Salta spostamenti stesso colore*).
+ - **Stile frecce di posizionamento** — `2D piatto` (predefinito), `3D` (con contorni/illuminazione opzionali) o `Off`.
+ - **Spessore numero passaggio** — `Leggero`, `Medio` o `Grassetto`.
+ - **Elenco pezzi proporzionale** e **Stella di aggancio** — Attiva/disattiva miniature PLI scalate ufficiali e stelle di aggancio.
+ - **Divisori passaggi** (`Off`, `Linee`, `Riquadri`) e **Barra di avanzamento** (`Off`, `Pagina singola`, `Doppia pagina`).
 
 ---
 

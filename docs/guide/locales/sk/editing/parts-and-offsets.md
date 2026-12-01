@@ -28,7 +28,7 @@ Vyberte jednotlivé dieliky v kroku a posuňte ich rozložené odsadenie, prepni
 
 ### 2. Prepínanie šípok umiestnenia (`A`)
 
-- Brick Instruction Works automaticky pridáva autentické LEGO šípky umiestnenia pre spoje v 1. kroku, bočné zasunutia, zakryté spoje, maskovanie rovnakou farbou a drobné detaily.
+- Brick Instruction Works automaticky pridáva autentické šípky umiestnenia pre spoje v 1. kroku, bočné zasunutia, zakryté spoje, maskovanie rovnakou farbou a drobné detaily.
 - Stlačte **`A`** (alebo použite prepínač v režime Dieliky) pre explicitné vynútenie alebo skrytie šípky umiestnenia pre vybrané dieliky.
 
 ### 3. Naklápanie pántov a kĺbov

@@ -36,7 +36,7 @@ Klikněte na **Nastavení stránky** v levé boční nabídce (nebo stiskněte `
 
 ## Text a popisky (Režim beze slov)
 
-- **Beze slov** *(zapnuto ve výchozím nastavení)* — Používá univerzální ikonografii ve stylu LEGO bez textových popisků v živém náhledu, PDF exportu i interaktivním 3D HTML exportu.
+- **Beze slov** *(zapnuto ve výchozím nastavení)* — Používá univerzální ikonografii ve stylu bez textových popisků v živém náhledu, PDF exportu i interaktivním 3D HTML exportu.
 - **S textovými popisky** — Zobrazuje názvy kapitol, popisky kroků a názvy/barvy dílků. Viditelnost textu lze přepínat i samostatně pro Přední obálku, stránku Stavba dokončena a Seznam dílků.
 
 ---
@@ -46,14 +46,14 @@ Klikněte na **Nastavení stránky** v levé boční nabídce (nebo stiskněte `
 - **Formát a poloha čísla stránky** — Zobrazte nebo skryjte čísla stránek a vyberte **Vpravo dole** nebo **Vnější okraj (brožura)** (umístí sudá čísla stránek na levý okraj a lichá na pravý okraj pro tištěné sešitové brožury).
 - **Ukazatel průběhu** — Zvolte jednu stránku, dvoustránkový rozvrh nebo vypnuto.
 - **Zahrnuté stránky** — Zapněte nebo vypněte volitelné stránky brožury:
-  - **Přední obálka**
-  - **List specifikací**
-  - **Návod na oddělovač kostek**
-  - **Plán stavby**
-  - **Herní prvky**
-  - **Stavba dokončena**
-  - **Seznam dílků (BOM)**
-  - **Zadní obálka**
+ - **Přední obálka**
+ - **List specifikací**
+ - **Návod na oddělovač kostek**
+ - **Plán stavby**
+ - **Herní prvky**
+ - **Stavba dokončena**
+ - **Seznam dílků (BOM)**
+ - **Zadní obálka**
 
 ---
 

@@ -36,7 +36,7 @@ Fai clic su **Impostazione pagina** nel menu laterale sinistro (o premi `P`):
 
 ## Testo ed etichette (modalità Senza testo)
 
-- **Senza testo** *(attivo per impostazione predefinita)* — Utilizza l'iconografia universale in stile LEGO senza etichette di testo nell'anteprima live, nell'esportazione PDF e nell'HTML 3D interattivo.
+- **Senza testo** *(attivo per impostazione predefinita)* — Utilizza l'iconografia universale in stile senza etichette di testo nell'anteprima live, nell'esportazione PDF e nell'HTML 3D interattivo.
 - **Con etichette di testo** — Mostra titoli di capitolo, etichette dei passaggi e nomi/colori dei pezzi. Puoi anche attivare/disattivare il testo separatamente per Copertina, Costruzione completata ed Elenco pezzi.
 
 ---
@@ -46,14 +46,14 @@ Fai clic su **Impostazione pagina** nel menu laterale sinistro (o premi `P`):
 - **Formato e posizione numero di pagina** — Mostra o nascondi i numeri di pagina e scegli **In basso a destra** o **Bordo esterno (libretto)** (posiziona i numeri delle pagine pari/sinistre sul bordo sinistro e quelli dispari/destri sul bordo destro per libretti rilegati a punto metallico).
 - **Barra di avanzamento** — Scegli Off, Pagina singola o Doppia pagina.
 - **Pagine incluse** — Attiva o disattiva le pagine opzionali del libretto:
-  - **Copertina**
-  - **Scheda tecnica**
-  - **Guida separatore mattoncini**
-  - **Mappa di costruzione visiva**
-  - **Funzioni di gioco**
-  - **Costruzione completata**
-  - **Elenco pezzi (BOM)**
-  - **Retrocopertina**
+ - **Copertina**
+ - **Scheda tecnica**
+ - **Guida separatore mattoncini**
+ - **Mappa di costruzione visiva**
+ - **Funzioni di gioco**
+ - **Costruzione completata**
+ - **Elenco pezzi (BOM)**
+ - **Retrocopertina**
 
 ---
 

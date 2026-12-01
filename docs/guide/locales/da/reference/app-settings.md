@@ -37,7 +37,7 @@ Klik på **Indstillinger** i venstre sidemenu (tilgængelig både på velkomstsk
 
 ### Editor og arbejdsområde
 
-- **Sprog** — Vælg mellem alle 29 sprog understøttet af LEGO (inklusive højre-mod-venstre arabisk). Ved første besøg eller efter nulstilling tilpasses sproget automatisk til din browsers sprog og region. Linket **Brugervejledning** i sidemenuen åbner også manualen på dit valgte sprog.
+- **Sprog** — Vælg mellem alle 29 sprog understøttet af (inklusive højre-mod-venstre arabisk). Ved første besøg eller efter nulstilling tilpasses sproget automatisk til din browsers sprog og region. Linket **Brugervejledning** i sidemenuen åbner også manualen på dit valgte sprog.
 - **Udseende** — Skift editorens udseende mellem **System**, **Lys** og **Mørk** (uafhængigt af manualens sidetema).
 - **Måleenheder** — Vælg **Tommer (`in`)** eller **Centimeter (`cm`)** til visning af papirstørrelser og brugerdefinerede mål. Ved første besøg vælges automatisk **Tommer (`in`)** i imperiale regioner (f.eks. USA) og **Centimeter (`cm`)** i metriske regioner.
 - **Sidemenulinje ved opstart på desktop** — Vælg **Udvidet**, **Skjult** eller **Husk**.

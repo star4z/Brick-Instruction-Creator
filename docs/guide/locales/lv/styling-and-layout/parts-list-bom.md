@@ -20,7 +20,7 @@ Loga augšdaļā vienmēr paliek piesprausts **Tiešais izkārtojuma priekšskat
 
 ## Režģa un tabulas formāts
 
-- **Režģis** *(noklusējums)* — Oficiāls vizuāls flīžu izkārtojums, kas parāda katras unikālās detaļas 3D attēlu, daudzumu (`4×`) un izvēles LEGO detaļas ID / krāsas informāciju.
+- **Režģis** *(noklusējums)* — Oficiāls vizuāls flīžu izkārtojums, kas parāda katras unikālās detaļas 3D attēlu, daudzumu (`4×`) un izvēles detaļas ID / krāsas informāciju.
 - **Tabula** — Strukturēts rindu un kolonnu saraksts, kas ideāli piemērots drukas kontrolsarakstiem un detaļu komplektēšanai.
 
 ---
@@ -28,11 +28,11 @@ Loga augšdaļā vienmēr paliek piesprausts **Tiešais izkārtojuma priekšskat
 ## Izmēru, mēroga un plūsmas opcijas
 
 - **Režģa izmēri**:
-  - **Automātiski** — Automātiski paplašina flīzes, lai tīri aizpildītu lapas, izmantojot izvēlēto **Minimālo izmēru detaļai** (`Blīvs 0,5″`, `Kompakts 0,75″`, `Vidējs 1,0″` vai `Liels 1,4″`).
-  - **Pielāgots režģis** — Izvēlieties precīzu **Kolonnu × Rindu** skaitu katrā detaļu saraksta lapā.
+ - **Automātiski** — Automātiski paplašina flīzes, lai tīri aizpildītu lapas, izmantojot izvēlēto **Minimālo izmēru detaļai** (`Blīvs 0,5″`, `Kompakts 0,75″`, `Vidējs 1,0″` vai `Liels 1,4″`).
+ - **Pielāgots režģis** — Izvēlieties precīzu **Kolonnu × Rindu** skaitu katrā detaļu saraksta lapā.
 - **Režģa virziens** — Izvēlieties jebkuru no 8 plūsmas virzieniem (`Rindas` vai `Kolonnas` × `No kreisās → uz labo` / `No labās → uz kreiso` × `No augšas → uz leju` / `No apakšas → uz augšu`).
 - **Relatīvais mērogs un mainīga platuma kolonnas** — Attēlojiet lielākas detaļas proporcionāli platākas par mazām flīzēm (tāpat kā oficiālajās BOM lapās) un rādiet formai specifiskas garuma nozīmītes uz Technic sijām, asīm un plāksnēm.
-- **Vienumu lauki un kārtošana** — Velciet, lai pārkārtotu redzamās kolonnas/laukus (piemēram, **Detaļas attēls**, **Daudzums**, **LEGO detaļas ID**, **Detaļas nosaukums** un **Krāsas paraugs**), pārslēdziet **Pārnest detaļu nosaukumus** un kārtojiet pēc **Krāsas**, **Kategorijas**, **Izmēra**, **Daudzuma** vai **Detaļas ID**.
+- **Vienumu lauki un kārtošana** — Velciet, lai pārkārtotu redzamās kolonnas/laukus (piemēram, **Detaļas attēls**, **Daudzums**, **detaļas ID**, **Detaļas nosaukums** un **Krāsas paraugs**), pārslēdziet **Pārnest detaļu nosaukumus** un kārtojiet pēc **Krāsas**, **Kategorijas**, **Izmēra**, **Daudzuma** vai **Detaļas ID**.
 
 ---
 

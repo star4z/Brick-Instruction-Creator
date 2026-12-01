@@ -44,7 +44,7 @@ Open **Page Setup** from the Side Menu (or press `P` on desktop):
 
 ## Text & Labels, Page Numbers & Included Pages
 
-- **Text & Labels (Wordless Mode)** — Toggle official LEGO-style **Wordless** instructions on or off, or customize text visibility individually for the Front Cover, Build Complete page, and Parts List.
+- **Text & Labels (Wordless Mode)** — Toggle icon-only **Wordless** instructions on or off, or customize text visibility individually for the Front Cover, Build Complete page, and Parts List.
 - **Page Number Position** — Switch between **Bottom Right** and **Outside Edge (Booklet)** (places even/verso numbers on the left edge and odd/recto numbers on the right edge for printed saddle-stitch booklets).
 - **Build Progress Bar** — Choose per-page, 2-page spread, or hidden.
 - **Included Pages** — Toggle **Front Cover**, **Spec Sheet**, **Brick Separator**, **Visual Build Roadmap**, **Play Features**, **Build Complete**, **Parts List (BOM)**, and **Back Cover**.

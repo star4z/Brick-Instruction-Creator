@@ -127,3 +127,7 @@ npm run dev
 - All architecture specs and feature design proposals live in [`docs/`](docs/README.md) and are updated as the project evolves:
   - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Core system architecture & invariants
   - [docs/SUBDIVISION_DESIGN.md](docs/SUBDIVISION_DESIGN.md) — Large & elongated model subdivision on import
+
+---
+
+*Brick Instruction Works is an independent open-source project and is not affiliated with, sponsored, authorized, or endorsed by the LEGO Group of companies. LEGO® is a trademark of the LEGO Group.*

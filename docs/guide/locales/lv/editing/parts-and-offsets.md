@@ -28,7 +28,7 @@ Atlasiet atsevišķas detaļas solī, lai pielāgotu izjauktās novietošanas no
 
 ### 2. Pārslēgt novietošanas bultiņas (`A`)
 
-- Brick Instruction Works automātiski pievieno LEGO stila novietošanas bultiņas 1. soļa savienojumiem, sānu ievietošanām, aizsegtiem savienojumiem, vienādas krāsas maskēšanās gadījumiem un sīkām detaļām.
+- Brick Instruction Works automātiski pievieno simbolu novietošanas bultiņas 1. soļa savienojumiem, sānu ievietošanām, aizsegtiem savienojumiem, vienādas krāsas maskēšanās gadījumiem un sīkām detaļām.
 - Nospiediet **`A`** (vai izmantojiet Detaļu režīma slēdzi), lai skaidri parādītu vai paslēptu novietošanas bultiņu atlasītajām detaļām.
 
 ### 3. Regulēt eņģes un slīpumus

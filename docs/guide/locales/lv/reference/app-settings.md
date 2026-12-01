@@ -37,7 +37,7 @@ Kreisajā Sānu izvēlnē noklikšķiniet uz **Iestatījumi** (pieejams gan sāk
 
 ### Redaktors un darbvieta
 
-- **Valoda** — Izvēlieties no visām 29 LEGO atbalstītajām valodām (ieskaitot arābu valodu ar rakstību no labās uz kreiso). Pirmajā apmeklējumā vai pēc iestatījumu atiestatīšanas valoda automātiski pielāgojas jūsu pārlūkprogrammas valodai un reģionam. Arī Sānu izvēlnes saite **Lietotāja rokasgrāmata** atver rokasgrāmatu jūsu izvēlētajā valodā.
+- **Valoda** — Izvēlieties no visām 29 atbalstītajām valodām (ieskaitot arābu valodu ar rakstību no labās uz kreiso). Pirmajā apmeklējumā vai pēc iestatījumu atiestatīšanas valoda automātiski pielāgojas jūsu pārlūkprogrammas valodai un reģionam. Arī Sānu izvēlnes saite **Lietotāja rokasgrāmata** atver rokasgrāmatu jūsu izvēlētajā valodā.
 - **Izskats** — Pārslēdziet redaktora interfeisu starp **Sistēmas**, **Gaišs** un **Tumšs** (neatkarīgi no instrukcijas lapas tēmas).
 - **Mērvienības** — Izvēlieties **Collas (`in`)** vai **Centimetri (`cm`)** papīra izmēru attēlošanai un pielāgotajiem izmēriem. Pirmajā apmeklējumā imperiālajos reģionos (piemēram, ASV) pēc noklusējuma tiek iestatītas **Collas (`in`)**, bet metriskajos reģionos — **Centimetri (`cm`)**.
 - **Darbvirsmas sānu izvēlne startējot** — Izvēlieties **Izvērsts**, **Sakļauts** vai **Atcerēties**.

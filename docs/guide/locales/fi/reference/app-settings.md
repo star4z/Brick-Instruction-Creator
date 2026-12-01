@@ -37,7 +37,7 @@ Napsauta vasemman sivuvalikon kohtaa **Asetukset** (käytettävissä sekä terve
 
 ### Editori ja työtila
 
-- **Kieli** — Valitse kaikista 29 LEGO-tuetusta kielestä (mukaan lukien oikealta vasemmalle luettava arabia). Ensimmäisellä käynnillä tai asetusten palautuksen jälkeen kieli valitaan automaattisesti selaimesi kielen ja alueen mukaan. Sivuvalikon **Käyttöopas**-linkki avaa oppaan myös valitsemallasi kielellä.
+- **Kieli** — Valitse kaikista 29 tuetusta kielestä (mukaan lukien oikealta vasemmalle luettava arabia). Ensimmäisellä käynnillä tai asetusten palautuksen jälkeen kieli valitaan automaattisesti selaimesi kielen ja alueen mukaan. Sivuvalikon **Käyttöopas**-linkki avaa oppaan myös valitsemallasi kielellä.
 - **Ulkoasu** — Vaihda editorin ulkoasu tilaan **Järjestelmä**, **Vaalea** tai **Tumma** (riippumatta ohjeesi sivuteemasta).
 - **Mittayksiköt** — Valitse **Tuumat (`in`)** tai **Senttimetrit (`cm`)** paperikokojen ja mukautettujen mittojen näyttämiseen. Ensimmäisellä käynnillä oletus on automaattisesti **Tuumat (`in`)** brittiläisen/amerikkalaisen järjestelmän alueilla (kuten Yhdysvalloissa) ja **Senttimetrit (`cm`)** metrisen järjestelmän alueilla.
 - **Sivuvalikko käynnistyksessä tietokoneella** — Valitse **Laajennettu**, **Pienennetty** tai **Muista**.

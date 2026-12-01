@@ -14,7 +14,7 @@ Viršutinėje dešiniojoje juostoje spustelėkite **Stilius** (arba **Stilius** 
 
 ### Integruoti šablonai
 
-- **Klasikinė mėlyna** *(numatytoji)* — Klasikiniai oficialių LEGO instrukcijų šviesiai mėlyno gradiento puslapiai.
+- **Klasikinė mėlyna** *(numatytoji)* — Klasikiniai oficialių instrukcijų šviesiai mėlyno gradiento puslapiai.
 - **Clean White** — Ryškiai balti studijos puslapiai aiškiam spausdinimui namuose.
 - **Editorial Dark** — Anglies pilkumo redakciniai puslapiai su didelio kontrasto akcentais.
 - **Blueprint** — Techninio brėžinio mėlyna su pasirenkama tinklelio perdanga.
@@ -44,13 +44,13 @@ Naudokite **Sutraukti viską / Išskleisti viską** antraštėje, kad greitai pe
 - **Tekstas, langeliai ir akcentai** — Pritaikykite teksto spalvas, žingsnių numerius, PLI langelių užpildus ir rėmelius, išnašų paryškinimus ir akcento spalvas.
 - **Tipografija** — Pasirinkite atskirus **Antraščių** ir **Teksto** šriftus iš 18 integruotų vietinių šriftų keturiose kategorijose (Sans ir geometriniai, Techniniai ir mokslinės fantastikos, Redakciniai ir Slab, Dekoratyviniai ir žaismingi) arba įkelkite savo `.ttf` / `.otf` / `.woff2` / `.woff` šriftus.
 - **Atvaizdavimo stilius**:
-  - **Apšvietimas** — `Plokščias` (oficialios tolygios spalvos, numatytasis), `Standartinis` arba `Studija`.
-  - **Kontūrai visoms detalėms** ir **Kontūrai naujoms detalėms** — Valdykite briaunų linijų storį ir naujų detalių paryškinimo kontūrus.
-  - **Blankinti ankstesnes detales** — `Išjungta`, `Subtilus`, `Prislopintas` arba `Blyškus` anksčiau padėtų detalių prablukinimas (su pasirenkama parinktimi *Praleisti tos pačios spalvos atitraukimus*).
-  - **Montavimo rodyklių stilius** — `Plokščias 2D` (numatytasis), `3D` (su pasirenkamais kontūrais ir apšvietimu) arba `Išjungta`.
-  - **Žingsnio numerio storis** — `Šviesus`, `Vidutinis` arba `Paryškintas`.
-  - **Proporcingas detalių sąrašas** ir **Tvirtinimo žvaigždutė** — Perjunkite oficialius proporcingo mastelio PLI vaizdus ir žvaigždutės tvirtinimo žymeklius.
-  - **Žingsnių skirtukai** (`Išjungta`, `Linijos`, `Langeliai`) ir **Konstravimo eigos juosta** (`Išjungta`, `Vienas puslapis`, `Du puslapiai`).
+ - **Apšvietimas** — `Plokščias` (oficialios tolygios spalvos, numatytasis), `Standartinis` arba `Studija`.
+ - **Kontūrai visoms detalėms** ir **Kontūrai naujoms detalėms** — Valdykite briaunų linijų storį ir naujų detalių paryškinimo kontūrus.
+ - **Blankinti ankstesnes detales** — `Išjungta`, `Subtilus`, `Prislopintas` arba `Blyškus` anksčiau padėtų detalių prablukinimas (su pasirenkama parinktimi *Praleisti tos pačios spalvos atitraukimus*).
+ - **Montavimo rodyklių stilius** — `Plokščias 2D` (numatytasis), `3D` (su pasirenkamais kontūrais ir apšvietimu) arba `Išjungta`.
+ - **Žingsnio numerio storis** — `Šviesus`, `Vidutinis` arba `Paryškintas`.
+ - **Proporcingas detalių sąrašas** ir **Tvirtinimo žvaigždutė** — Perjunkite oficialius proporcingo mastelio PLI vaizdus ir žvaigždutės tvirtinimo žymeklius.
+ - **Žingsnių skirtukai** (`Išjungta`, `Linijos`, `Langeliai`) ir **Konstravimo eigos juosta** (`Išjungta`, `Vienas puslapis`, `Du puslapiai`).
 
 ---
 

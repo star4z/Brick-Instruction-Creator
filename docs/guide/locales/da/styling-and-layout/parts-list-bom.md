@@ -20,7 +20,7 @@ En **Live layout-forhåndsvisning** er fastgjort øverst i dialogen, så du stra
 
 ## Gitter- vs. tabelformat
 
-- **Gitter** *(standard)* — Officielt visuelt fliselayout med 3D-gengivelse af hver unik del, antal (`4×`) samt valgfri LEGO-del-ID / farveinformation.
+- **Gitter** *(standard)* — Officielt visuelt fliselayout med 3D-gengivelse af hver unik del, antal (`4×`) samt valgfri del-ID / farveinformation.
 - **Tabel** — Struktureret oversigt i rækker og kolonner, ideel til udskrevne tjeklister og indkøb af dele.
 
 ---
@@ -28,11 +28,11 @@ En **Live layout-forhåndsvisning** er fastgjort øverst i dialogen, så du stra
 ## Størrelse, skala og retning
 
 - **Gitterstørrelse**:
-  - **Automatisk** — Udvider automatisk fliserne for at udfylde siderne pænt ud fra din valgte **Mindste størrelse pr. del** (`Tæt 0,5″`, `Kompakt 0,75″`, `Medium 1,0″` eller `Stor 1,4″`).
-  - **Tilpasset gitter** — Vælg præcise **Kolonner × Rækker** pr. styklisteside.
+ - **Automatisk** — Udvider automatisk fliserne for at udfylde siderne pænt ud fra din valgte **Mindste størrelse pr. del** (`Tæt 0,5″`, `Kompakt 0,75″`, `Medium 1,0″` eller `Stor 1,4″`).
+ - **Tilpasset gitter** — Vælg præcise **Kolonner × Rækker** pr. styklisteside.
 - **Gitterretning** — Vælg mellem alle 8 retninger (`Rækker` eller `Kolonner` × `Venstre → Højre` / `Højre → Venstre` × `Top → Bund` / `Bund → Top`).
 - **Relativ skala og kolonner med variabel bredde** — Gengiv større dele proportionalt bredere end små fliser (præcis som på officielle BOM-sider) og vis formspecifikke længdemærker på Technic-bjælker, aksler og plader.
-- **Elementfelter og sortering** — Træk for at ændre rækkefølgen af synlige kolonner/felter (f.eks. **Delbillede**, **Antal**, **LEGO-del-ID**, **Delnavn** og **Farveprøve**), slå **Ombryd delnavne** til/fra, og sortér efter **Farve**, **Kategori**, **Størrelse**, **Antal** eller **Del-ID**.
+- **Elementfelter og sortering** — Træk for at ændre rækkefølgen af synlige kolonner/felter (f.eks. **Delbillede**, **Antal**, **del-ID**, **Delnavn** og **Farveprøve**), slå **Ombryd delnavne** til/fra, og sortér efter **Farve**, **Kategori**, **Størrelse**, **Antal** eller **Del-ID**.
 
 ---
 

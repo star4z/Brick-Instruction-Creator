@@ -14,7 +14,7 @@ Klik **Gaya** di bilah kanan atas (atau **Gaya** di Menu Samping, atau tekan `T`
 
 ### Prasetel Bawaan
 
-- **Biru Klasik** *(bawaan)* — Halaman gradien biru muda resmi LEGO klasik.
+- **Biru Klasik** *(bawaan)* — Halaman gradien biru muda resmi klasik.
 - **Clean White** — Halaman putih studio cerah untuk pencetakan rumahan yang tajam.
 - **Editorial Dark** — Halaman editorial arang dengan aksen kontras tinggi.
 - **Blueprint** — Biru gambar teknik dengan hamparan grid opsional.
@@ -44,13 +44,13 @@ Gunakan **Ciutkan Semua / Bentangkan Semua** di header untuk menelusuri bagian d
 - **Teks, Kotak & Aksen** — Sesuaikan warna teks, nomor langkah, isian dan batas kotak PLI, sorotan callout, dan warna aksen.
 - **Tipografi** — Pilih font **Judul** dan **Isi** secara terpisah dari 18 font bawaan yang di-host mandiri dalam empat kategori (Sans & Geometric, Technical & Sci-Fi, Editorial & Slab, Display & Playful), atau unggah font `.ttf` / `.otf` / `.woff2` / `.woff` Anda sendiri.
 - **Gaya Rendering**:
-  - **Pencahayaan** — `Datar` (warna seragam resmi, bawaan), `Standar`, atau `Studio`.
-  - **Garis Tepi Semua Komponen** & **Garis Tepi Komponen Baru** — Atur ketebalan garis tepi dan garis sorotan komponen baru.
-  - **Pudarkan Komponen Sebelumnya** — `Mati`, `Halus`, `Redup`, atau `Samar` untuk desaturasi/pemudaran komponen yang sudah dipasang sebelumnya (dengan opsi *Lewati pergeseran warna sama*).
-  - **Gaya Panah Penempatan** — `2D Datar` (bawaan), `3D` (dengan garis tepi/pencahayaan opsional), atau `Mati`.
-  - **Ketebalan Nomor Langkah** — `Tipis`, `Sedang`, atau `Tebal`.
-  - **Daftar Komponen Proporsional** & **Kilau Pemasangan** — Alihkan pratinjau PLI berskala resmi dan penanda kilau pemasangan.
-  - **Pemisah Langkah** (`Garis`, `Kotak`, `Mati`) & **Bilah Progres Rakitan** (`Halaman`, `Rentangan 2 Halaman`, `Mati`).
+ - **Pencahayaan** — `Datar` (warna seragam resmi, bawaan), `Standar`, atau `Studio`.
+ - **Garis Tepi Semua Komponen** & **Garis Tepi Komponen Baru** — Atur ketebalan garis tepi dan garis sorotan komponen baru.
+ - **Pudarkan Komponen Sebelumnya** — `Mati`, `Halus`, `Redup`, atau `Samar` untuk desaturasi/pemudaran komponen yang sudah dipasang sebelumnya (dengan opsi *Lewati pergeseran warna sama*).
+ - **Gaya Panah Penempatan** — `2D Datar` (bawaan), `3D` (dengan garis tepi/pencahayaan opsional), atau `Mati`.
+ - **Ketebalan Nomor Langkah** — `Tipis`, `Sedang`, atau `Tebal`.
+ - **Daftar Komponen Proporsional** & **Kilau Pemasangan** — Alihkan pratinjau PLI berskala resmi dan penanda kilau pemasangan.
+ - **Pemisah Langkah** (`Garis`, `Kotak`, `Mati`) & **Bilah Progres Rakitan** (`Halaman`, `Rentangan 2 Halaman`, `Mati`).
 
 ---
 

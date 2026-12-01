@@ -636,7 +636,7 @@
   "on a step to drag it or pick": "을(를) 단계 위에서 탭해 드래그하거나 선택:",
   "On iOS in-app previews, long-press the preview image to save or print if downloads are restricted by the app sandbox.": "iOS 인앱 미리보기에서 앱 샌드박스로 인해 다운로드가 제한된 경우 미리보기 이미지를 길게 눌러 저장하거나 인쇄하세요.",
   "Online fetch is blocked or offline. Use Import .zip / .dat for offline libraries.": "온라인 가져오기가 차단되었거나 오프라인 상태입니다. 오프라인 라이브러리는 .zip / .dat 가져오기를 사용하세요.",
-  "Only show parts actually produced in this LEGO color": "이 LEGO 색상으로 실제 생산된 부품만 표시",
+  "Only show parts actually produced in this color": "이 색상으로 실제 생산된 부품만 표시",
   "Open": "열기",
   "Open a brick model or saved project.": "브릭 모델이나 저장된 프로젝트를 엽니다.",
   "Open App": "앱 열기",

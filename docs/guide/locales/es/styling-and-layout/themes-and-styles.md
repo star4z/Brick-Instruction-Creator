@@ -14,7 +14,7 @@ Haz clic en **Estilo** en la barra superior derecha (o en **Estilo** en el menú
 
 ### Preajustes integrados
 
-- **Azul clásico** *(predeterminado)* — Clásicas páginas oficiales de LEGO con degradado azul claro.
+- **Azul clásico** *(predeterminado)* — Clásicas páginas oficiales de con degradado azul claro.
 - **Blanco limpio** — Páginas blanco estudio luminosas para una impresión doméstica nítida.
 - **Editorial oscuro** — Páginas editoriales en carbón con acentos de alto contraste.
 - **Plano técnico** — Azul de plano técnico con superposición de cuadrícula opcional.
@@ -44,13 +44,13 @@ Usa **Contraer todo / Expandir todo** en la cabecera para revisar secciones ráp
 - **Texto, recuadros y acentos** — Personaliza colores de texto, números de paso, rellenos y bordes de cajas de piezas, resaltados de recuadros y colores de acento.
 - **Tipografía** — Elige fuentes independientes para **Encabezados** y **Cuerpo** entre 18 fuentes integradas en cuatro categorías (Sans & Geometric, Technical & Sci-Fi, Editorial & Slab, Display & Playful), o sube tus propias fuentes `.ttf` / `.otf` / `.woff2` / `.woff`.
 - **Estilo de renderizado**:
-  - **Iluminación** — `Plano` (colores uniformes oficiales, predeterminado), `Estándar` o `Studio`.
-  - **Contorno en todas las piezas** y **Contorno en piezas nuevas** — Controla el grosor de aristas y el contorno resaltado de piezas nuevas.
-  - **Atenuar piezas anteriores** — `No`, `Sutil`, `Suave` o `Tenue` sobre piezas ya colocadas (con opción *Omitir desplazamientos del mismo color*).
-  - **Estilo de flechas de colocación** — `2D plano` (predeterminado), `3D` (con contornos/iluminación opcionales) o `No`.
-  - **Grosor del número de paso** — `Claro`, `Medio` o `Negrita`.
-  - **Lista de piezas proporcional** y **Destello de unión** — Activa miniaturas escaladas oficiales y destellos de unión.
-  - **Divisores de pasos** (`Líneas`, `Recuadros`, `No`) y **Barra de progreso de montaje** (`Una página`, `Doble página`, `No`).
+ - **Iluminación** — `Plano` (colores uniformes oficiales, predeterminado), `Estándar` o `Studio`.
+ - **Contorno en todas las piezas** y **Contorno en piezas nuevas** — Controla el grosor de aristas y el contorno resaltado de piezas nuevas.
+ - **Atenuar piezas anteriores** — `No`, `Sutil`, `Suave` o `Tenue` sobre piezas ya colocadas (con opción *Omitir desplazamientos del mismo color*).
+ - **Estilo de flechas de colocación** — `2D plano` (predeterminado), `3D` (con contornos/iluminación opcionales) o `No`.
+ - **Grosor del número de paso** — `Claro`, `Medio` o `Negrita`.
+ - **Lista de piezas proporcional** y **Destello de unión** — Activa miniaturas escaladas oficiales y destellos de unión.
+ - **Divisores de pasos** (`Líneas`, `Recuadros`, `No`) y **Barra de progreso de montaje** (`Una página`, `Doble página`, `No`).
 
 ---
 

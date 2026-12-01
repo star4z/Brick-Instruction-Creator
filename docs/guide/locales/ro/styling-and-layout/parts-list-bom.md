@@ -20,7 +20,7 @@ O **Previzualizare live aranjare** rămâne fixată în partea de sus a ferestre
 
 ## Format Grilă vs. Tabel
 
-- **Grilă** *(implicit)* — Aranjare vizuală oficială de plăcuțe care afișează randarea 3D a fiecărei piese unice, cantitatea (`4×`) și opțional ID-ul piesei LEGO / informațiile de culoare.
+- **Grilă** *(implicit)* — Aranjare vizuală oficială de plăcuțe care afișează randarea 3D a fiecărei piese unice, cantitatea (`4×`) și opțional ID-ul piesei / informațiile de culoare.
 - **Tabel** — Inventar structurat pe rânduri și coloane, ideal pentru liste tipărite de verificare și achiziție de piese.
 
 ---
@@ -28,11 +28,11 @@ O **Previzualizare live aranjare** rămâne fixată în partea de sus a ferestre
 ## Opțiuni de dimensionare, scară și flux
 
 - **Dimensionare grilă**:
-  - **Automat** — Extinde automat plăcuțele pentru a umple curat paginile folosind **Dimensiunea minimă per piesă** aleasă (`Dens 0,5″`, `Compact 0,75″`, `Mediu 1,0″` sau `Mare 1,4″`).
-  - **Grilă personalizată** — Alege exact **Coloane × Rânduri** per pagină a Listei de piese.
+ - **Automat** — Extinde automat plăcuțele pentru a umple curat paginile folosind **Dimensiunea minimă per piesă** aleasă (`Dens 0,5″`, `Compact 0,75″`, `Mediu 1,0″` sau `Mare 1,4″`).
+ - **Grilă personalizată** — Alege exact **Coloane × Rânduri** per pagină a Listei de piese.
 - **Direcția grilei** — Alege oricare dintre cele 8 direcții de flux (`Rânduri` sau `Coloane` × `Stânga → Dreapta` / `Dreapta → Stânga` × `Sus → Jos` / `Jos → Sus`).
 - **Scară relativă și coloane cu lățime variabilă** — Randează piesele mari proporțional mai late decât plăcuțele mici (la fel ca paginile oficiale BOM) și afișează etichete de lungime specifice formei pe grinzi Technic, axe și plăci.
-- **Câmpuri și sortare** — Trage pentru a reordona coloanele/câmpurile vizibile (cum ar fi **Imagine piesă**, **Cantitate**, **ID piesă LEGO**, **Nume piesă** și **Mostră culoare**), comută **Împachetează numele pieselor** și sortează după **Culoare**, **Categorie**, **Mărime**, **Cantitate** sau **ID piesă**.
+- **Câmpuri și sortare** — Trage pentru a reordona coloanele/câmpurile vizibile (cum ar fi **Imagine piesă**, **Cantitate**, **ID piesă **, **Nume piesă** și **Mostră culoare**), comută **Împachetează numele pieselor** și sortează după **Culoare**, **Categorie**, **Mărime**, **Cantitate** sau **ID piesă**.
 
 ---
 

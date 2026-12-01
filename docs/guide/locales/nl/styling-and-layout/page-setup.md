@@ -36,7 +36,7 @@ Klik op **Pagina-instelling** in het linker zijmenu (of druk op `P`):
 
 ## Tekst en labels (Woordloze modus)
 
-- **Woordloos** *(standaard ingeschakeld)* — Gebruikt universele LEGO-pictogrammen zonder tekstlabels in Live-voorbeeld, PDF-export en Interactieve 3D HTML-export.
+- **Woordloos** *(standaard ingeschakeld)* — Gebruikt universele pictogrammen zonder tekstlabels in Live-voorbeeld, PDF-export en Interactieve 3D HTML-export.
 - **Met tekstlabels** — Toont hoofdstuktitels, staplabels en onderdeelnamen/-kleuren. Je kunt de tekstzichtbaarheid ook afzonderlijk schakelen voor de Voorkaft, Bouw voltooid en de Onderdelenlijst.
 
 ---
@@ -46,14 +46,14 @@ Klik op **Pagina-instelling** in het linker zijmenu (of druk op `P`):
 - **Opmaak en positie paginanummer** — Toon of verberg paginanummers en kies **Rechtsonder** of **Buitenrand (boekje)** (plaatst even/linker paginanummers op de linkerrand en oneven/rechter nummers op de rechterrand voor geniete boekjes).
 - **Voortgangsbalk** — Kies Uit, Enkele pagina of Dubbele pagina.
 - **Opgenomen pagina's** — Schakel optionele boekjespagina's in of uit:
-  - **Voorkaft**
-  - **Specificatieblad**
-  - **Steentjeswipper-gids**
-  - **Visueel bouwoverzicht**
-  - **Speelfuncties**
-  - **Bouw voltooid**
-  - **Onderdelenlijst (BOM)**
-  - **Achterkaft**
+ - **Voorkaft**
+ - **Specificatieblad**
+ - **Steentjeswipper-gids**
+ - **Visueel bouwoverzicht**
+ - **Speelfuncties**
+ - **Bouw voltooid**
+ - **Onderdelenlijst (BOM)**
+ - **Achterkaft**
 
 ---
 

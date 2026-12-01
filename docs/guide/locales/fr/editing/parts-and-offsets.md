@@ -28,7 +28,7 @@ Sélectionnez des pièces individuelles dans une étape pour ajuster les décala
 
 ### 2. Activer/masquer les flèches de placement (`A`)
 
-- Brick Instruction Works ajoute automatiquement des flèches de placement fidèles aux manuels LEGO pour les assemblages de l'Étape 1, les insertions latérales, les connexions masquées, le camouflage de même couleur et les petits détails.
+- Brick Instruction Works ajoute automatiquement des flèches de placement fidèles aux manuels pour les assemblages de l'Étape 1, les insertions latérales, les connexions masquées, le camouflage de même couleur et les petits détails.
 - Appuyez sur **`A`** (ou utilisez le bouton du mode Pièces) pour forcer ou masquer explicitement une flèche de placement sur les pièces sélectionnées.
 
 ### 3. Articuler les charnières et inclinaisons

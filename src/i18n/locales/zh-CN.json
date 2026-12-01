@@ -636,7 +636,7 @@
   "on a step to drag it or pick": "在步骤上拖动，或选择",
   "On iOS in-app previews, long-press the preview image to save or print if downloads are restricted by the app sandbox.": "在 iOS 应用内预览中，若下载受应用沙盒限制，请长按预览图片以保存或打印。",
   "Online fetch is blocked or offline. Use Import .zip / .dat for offline libraries.": "在线获取被阻止或处于离线状态。请使用“导入 .zip / .dat”加载离线库。",
-  "Only show parts actually produced in this LEGO color": "仅显示实际生产过此 LEGO 颜色的零件",
+  "Only show parts actually produced in this color": "仅显示实际生产过此颜色的零件",
   "Open": "打开",
   "Open a brick model or saved project.": "打开积木模型或已保存的项目。",
   "Open App": "打开应用",

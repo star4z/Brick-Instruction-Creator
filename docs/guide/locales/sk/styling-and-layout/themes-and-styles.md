@@ -14,7 +14,7 @@ Kliknite na **Štýl** v pravej hornej lište (alebo **Štýl** v bočnom menu, 
 
 ### Vstavané predvoľby
 
-- **Klasická modrá** *(predvolené)* — Klasické oficiálne LEGO stránky so svetlomodrým prechodom.
+- **Klasická modrá** *(predvolené)* — Klasické oficiálne stránky so svetlomodrým prechodom.
 - **Čistá biela** — Jasné štúdiové biele stránky pre ostrú domácu tlač.
 - **Redakčná tmavá** — Antracitové redakčné stránky s vysoko kontrastnými akcentmi.
 - **Výkres** — Technická modrá farba výkresu s voliteľným prekrytím mriežkou.
@@ -44,13 +44,13 @@ Pomocou **Zbaliť všetko / Rozbaliť všetko** v hlavičke môžete rýchlo pre
 - **Text, rámčeky a akcenty** — Prispôsobte farby textu, čísel krokov, výplne a okraje rámčekov PLI, zvýraznenia výrezov a akcentové farby.
 - **Typografia** — Vyberte samostatné písmo pre **Nadpisy** a **Text** z 18 vstavaných písiem v štyroch kategóriách (Bezpatkové a geometrické, Technické a Sci-Fi, Redakčné a pätkové, Dekoratívne a hravé) alebo nahrajte vlastné písma `.ttf` / `.otf` / `.woff2` / `.woff`.
 - **Štýl vykresľovania**:
-  - **Osvetlenie** — `Ploché` (oficiálne jednotné farby, predvolené), `Štandardné` alebo `Štúdio`.
-  - **Obrys všetkých dielikov** a **Obrys nových dielikov** — Ovládajte hrúbku hrán a zvýrazňovacie obrysy nových dielikov.
-  - **Stlmiť predchádzajúce dieliky** — `Vyp.`, `Jemné`, `Tlmené` alebo `Slabé` stmavenie už položených dielikov (s voliteľným *Preskočiť odsadenie rovnakej farby*).
-  - **Štýl šípok umiestnenia** — `Ploché 2D` (predvolené), `3D` (s voliteľnými obrysmi/osvetlením) alebo `Vyp.`.
-  - **Hrúbka čísla kroku** — `Svetlé`, `Stredné` alebo `Tučné`.
-  - **Proporcionálny zoznam dielikov** a **Hviezdička pripojenia** — Prepínajte oficiálne škálované miniatúry PLI a hviezdičky pripojenia.
-  - **Oddeľovače krokov** (`Čiary`, `Rámčeky`, `Vyp.`) a **Ukazovateľ priebehu stavby** (`Jedna stránka`, `Dvojstránka`, `Vyp.`).
+ - **Osvetlenie** — `Ploché` (oficiálne jednotné farby, predvolené), `Štandardné` alebo `Štúdio`.
+ - **Obrys všetkých dielikov** a **Obrys nových dielikov** — Ovládajte hrúbku hrán a zvýrazňovacie obrysy nových dielikov.
+ - **Stlmiť predchádzajúce dieliky** — `Vyp.`, `Jemné`, `Tlmené` alebo `Slabé` stmavenie už položených dielikov (s voliteľným *Preskočiť odsadenie rovnakej farby*).
+ - **Štýl šípok umiestnenia** — `Ploché 2D` (predvolené), `3D` (s voliteľnými obrysmi/osvetlením) alebo `Vyp.`.
+ - **Hrúbka čísla kroku** — `Svetlé`, `Stredné` alebo `Tučné`.
+ - **Proporcionálny zoznam dielikov** a **Hviezdička pripojenia** — Prepínajte oficiálne škálované miniatúry PLI a hviezdičky pripojenia.
+ - **Oddeľovače krokov** (`Čiary`, `Rámčeky`, `Vyp.`) a **Ukazovateľ priebehu stavby** (`Jedna stránka`, `Dvojstránka`, `Vyp.`).
 
 ---
 

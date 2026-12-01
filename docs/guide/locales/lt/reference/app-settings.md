@@ -37,7 +37,7 @@ Kairiajame šoniniame meniu spustelėkite **Nustatymai** (pasiekiama tiek pradin
 
 ### Redaktorius ir darbo sritis
 
-- **Kalba** — Rinkitės iš visų 29 LEGO palaikomų kalbų (įskaitant iš dešinės į kairę rašomą arabų kalbą). Pirmojo apsilankymo metu arba atstačius nustatymus, kalba automatiškai pritaikoma pagal jūsų naršyklės kalbą ir regioną. Šoninio meniu nuoroda **Naudotojo vadovas** taip pat atidaro vadovą jūsų pasirinkta kalba.
+- **Kalba** — Rinkitės iš visų 29 palaikomų kalbų (įskaitant iš dešinės į kairę rašomą arabų kalbą). Pirmojo apsilankymo metu arba atstačius nustatymus, kalba automatiškai pritaikoma pagal jūsų naršyklės kalbą ir regioną. Šoninio meniu nuoroda **Naudotojo vadovas** taip pat atidaro vadovą jūsų pasirinkta kalba.
 - **Išvaizda** — Perjunkite redaktoriaus sąsają tarp **Sistemos**, **Šviesi** ir **Tamsi** (nepriklausomai nuo instrukcijos puslapių temos).
 - **Matavimo vienetai** — Pasirinkite **Coliai (`in`)** arba **Centimetrai (`cm`)** popieriaus dydžių rodymui ir pasirinktiniams matmenims. Pirmojo apsilankymo metu tai automatiškai nustatoma kaip **Coliai (`in`)** imperiniuose regionuose (pvz., JAV) ir **Centimetrai (`cm`)** metriniuose regionuose.
 - **Darbalaukio šoninis meniu paleidžiant** — Pasirinkite **Išskleistas**, **Sutrauktas** arba **Prisiminti**.

@@ -14,7 +14,7 @@ Kattints a **Stílus** gombra a jobb felső sávban (vagy az oldalsó menüben, 
 
 ### Beépített előbeállítások
 
-- **Klasszikus kék** *(alapértelmezett)* — Hagyományos hivatalos LEGO világoskék színátmenetes oldalak.
+- **Klasszikus kék** *(alapértelmezett)* — Hagyományos hivatalos világoskék színátmenetes oldalak.
 - **Tiszta fehér** — Világos stúdiófehér oldalak az éles otthoni nyomtatáshoz.
 - **Szerkesztőségi sötét** — Antracit szerkesztőségi oldalak kontrasztos kiemelésekkel.
 - **Tervrajz** — Műszaki tervrajzkék opcionális rácsátfedéssel.
@@ -44,13 +44,13 @@ A fejlécben lévő **Összes összecsukása / kibontása** gombbal gyorsan átt
 - **Szöveg, dobozok és kiemelések** — Szabd testre a szövegszíneket, lépésszámokat, PLI dobozok kitöltését és szegélyét, a kiemeléseket és a hangsúlyszíneket.
 - **Tipográfia** — Válassz külön **Címsor** és **Szöveg** betűtípust 18 beépített betűtípus közül négy kategóriában (Talpatlan és geometrikus, Műszaki és Sci-Fi, Szerkesztőségi és talpas, Dekoratív és játékos), vagy tölts fel saját `.ttf` / `.otf` / `.woff2` / `.woff` betűtípusokat.
 - **Renderelési stílus**:
-  - **Megvilágítás** — `Lapos` (hivatalos egységes színek, alapértelmezett), `Normál` vagy `Stúdió`.
-  - **Minden elem körvonala** és **Új elemek körvonala** — Az élvonalak vastagságának és az új elemek kiemelő körvonalainak szabályozása.
-  - **Korábbi elemek halványítása** — `Ki`, `Finom`, `Tompított` vagy `Halvány` elhalványítás a korábban elhelyezett elemeken (opcionális *Azonos színű eltolások kihagyása* beállítással).
-  - **Elhelyezési nyíl stílusa** — `Lapos 2D` (alapértelmezett), `3D` (opcionális körvonalakkal/megvilágítással) vagy `Ki`.
-  - **Lépésszám vastagsága** — `Vékony`, `Közepes` vagy `Félkövér`.
-  - **Arányos alkatrészlista** és **Csatlakozási csillag** — Hivatalos arányos PLI bélyegképek és csatlakozási csillagjelölők kapcsolása.
-  - **Lépéselválasztók** (`Vonalak`, `Keretek`, `Ki`) és **Építési folyamatjelző** (`Egy oldal`, `Két oldal`, `Ki`).
+ - **Megvilágítás** — `Lapos` (hivatalos egységes színek, alapértelmezett), `Normál` vagy `Stúdió`.
+ - **Minden elem körvonala** és **Új elemek körvonala** — Az élvonalak vastagságának és az új elemek kiemelő körvonalainak szabályozása.
+ - **Korábbi elemek halványítása** — `Ki`, `Finom`, `Tompított` vagy `Halvány` elhalványítás a korábban elhelyezett elemeken (opcionális *Azonos színű eltolások kihagyása* beállítással).
+ - **Elhelyezési nyíl stílusa** — `Lapos 2D` (alapértelmezett), `3D` (opcionális körvonalakkal/megvilágítással) vagy `Ki`.
+ - **Lépésszám vastagsága** — `Vékony`, `Közepes` vagy `Félkövér`.
+ - **Arányos alkatrészlista** és **Csatlakozási csillag** — Hivatalos arányos PLI bélyegképek és csatlakozási csillagjelölők kapcsolása.
+ - **Lépéselválasztók** (`Vonalak`, `Keretek`, `Ki`) és **Építési folyamatjelző** (`Egy oldal`, `Két oldal`, `Ki`).
 
 ---
 

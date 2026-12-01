@@ -14,7 +14,7 @@ Klicka på **Stil** i övre högra listen (eller **Stil** i sidomenyn, eller try
 
 ### Inbyggda förval
 
-- **Klassisk blå** *(standard)* — Klassiska officiella ljusblå LEGO-toningssidor.
+- **Klassisk blå** *(standard)* — Klassiska officiella ljusblå toningssidor.
 - **Rent vitt** — Ljusa studiovita sidor för skarp hemmutskrift.
 - **Redaktionell mörk** — Kolgrå redaktionella sidor med kontrasterande accenter.
 - **Blåkopia** — Teknisk ritningsblå med valfritt rutnät.
@@ -44,13 +44,13 @@ Använd **Fäll ihop alla / Fäll ut alla** i rubriken för att snabbt överblic
 - **Text, rutor och accenter** — Anpassa textfärger, stegnummer, fyllningar och ramar för delrutor (PLI), delruteaccenter och accentfärger.
 - **Typografi** — Välj separata typsnitt för **Rubriker** och **Brödtext** bland 18 inbyggda typsnitt i fyra kategorier (Sans och geometriska, Tekniska och sci-fi, Redaktionella och slab, Display och lekfulla), eller ladda upp egna `.ttf`- / `.otf`- / `.woff2`- / `.woff`-typsnitt.
 - **Renderingsstil**:
-  - **Belysning** — `Platt` (officiella enhetliga färger, standard), `Standard` eller `Studio`.
-  - **Kontur på alla delar** och **Kontur på nya delar** — Styr linjetjocklek och markeringskonturer för nya delar.
-  - **Tona tidigare delar** — `Av`, `Subtil`, `Dämpad` eller `Svag` toning på tidigare placerade delar (med valfritt *Hoppa över samma-färg-förskjutningar*).
-  - **Stil på placeringspilar** — `Platt 2D` (standard), `3D` (med valfria konturer/belysning) eller `Av`.
-  - **Tjocklek på stegnummer** — `Tunn`, `Medel` eller `Fet`.
-  - **Proportionell dellista** och **Fäststjärna** — Växla officiellt skalade PLI-miniatyrer och fäststjärnor.
-  - **Stegavdelare** (`Av`, `Linjer`, `Rutor`) och **Förloppsindikator** (`Av`, `Enkel sida`, `Uppslag`).
+ - **Belysning** — `Platt` (officiella enhetliga färger, standard), `Standard` eller `Studio`.
+ - **Kontur på alla delar** och **Kontur på nya delar** — Styr linjetjocklek och markeringskonturer för nya delar.
+ - **Tona tidigare delar** — `Av`, `Subtil`, `Dämpad` eller `Svag` toning på tidigare placerade delar (med valfritt *Hoppa över samma-färg-förskjutningar*).
+ - **Stil på placeringspilar** — `Platt 2D` (standard), `3D` (med valfria konturer/belysning) eller `Av`.
+ - **Tjocklek på stegnummer** — `Tunn`, `Medel` eller `Fet`.
+ - **Proportionell dellista** och **Fäststjärna** — Växla officiellt skalade PLI-miniatyrer och fäststjärnor.
+ - **Stegavdelare** (`Av`, `Linjer`, `Rutor`) och **Förloppsindikator** (`Av`, `Enkel sida`, `Uppslag`).
 
 ---
 

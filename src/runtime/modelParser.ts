@@ -427,7 +427,7 @@ function parseImportedModel(m1Text: any, m2Text: any, fileName: any) {
   } else {
     rawParts = f2.parts.map((p2: any) => ({ ...p2, c: mapBrickLinkColorToLDraw(p2.c) }));
   }
-  if (rawParts.length === 0) throw new Error('No LEGO part placements found inside this file.');
+  if (rawParts.length === 0) throw new Error('No part placements found inside this file.');
   const parts = fuseAssemblies(rawParts);
   return {
     title: cleanSubName(fileName),

@@ -37,7 +37,7 @@ Kliknij **Ustawienia** w lewym menu bocznym (dostępne zarówno na ekranie powit
 
 ### Edytor i obszar roboczy
 
-- **Język** — Wybierz spośród wszystkich 29 języków obsługiwanych przez LEGO (w tym arabski pisany od prawej do lewej). Przy pierwszej wizycie lub po resecie ustawień język dopasowuje się automatycznie do języka i regionu przeglądarki. Link **Podręcznik użytkownika** w menu bocznym również otwiera podręcznik w wybranym języku.
+- **Język** — Wybierz spośród wszystkich 29 języków obsługiwanych przez (w tym arabski pisany od prawej do lewej). Przy pierwszej wizycie lub po resecie ustawień język dopasowuje się automatycznie do języka i regionu przeglądarki. Link **Podręcznik użytkownika** w menu bocznym również otwiera podręcznik w wybranym języku.
 - **Wygląd** — Przełączaj interfejs edytora między trybem **Systemowy**, **Jasny** i **Ciemny** (niezależnie od motywu stron instrukcji).
 - **Jednostki miary** — Wybierz **Cale (`in`)** lub **Centymetry (`cm`)** dla rozmiarów papieru i własnych wymiarów. Przy pierwszej wizycie automatycznie wybierane są **Cale (`in`)** w regionach imperialnych (np. USA) oraz **Centymetry (`cm`)** w regionach metrycznych.
 - **Menu boczne przy starcie na komputerze** — Wybierz **Rozwinięte**, **Zwinięte** lub **Zapamiętaj**.

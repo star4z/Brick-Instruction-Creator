@@ -28,7 +28,7 @@ Selecteer afzonderlijke onderdelen in een stap om uitgeklapte plaatsingsverschui
 
 ### 2. Plaatsingspijlen schakelen (`A`)
 
-- Brick Instruction Works voegt automatisch LEGO-authentieke plaatsingspijlen toe voor bevestigingen in Stap 1, zijdelingse plaatsingen, verborgen verbindingen, camouflage van dezelfde kleur en kleine details.
+- Brick Instruction Works voegt automatisch authentieke plaatsingspijlen toe voor bevestigingen in Stap 1, zijdelingse plaatsingen, verborgen verbindingen, camouflage van dezelfde kleur en kleine details.
 - Druk op **`A`** (of gebruik de schakelaar in de modus Onderdelen) om een plaatsingspijl op geselecteerde onderdelen expliciet te tonen of te verbergen.
 
 ### 3. Scharnieren en kantelingen instellen

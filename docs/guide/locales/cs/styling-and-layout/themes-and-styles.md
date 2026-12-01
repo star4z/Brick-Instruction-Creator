@@ -14,7 +14,7 @@ Klikněte na **Styl** v horní pravé liště (nebo na **Styl** v boční nabíd
 
 ### Vestavěné předvolby
 
-- **Klasická modrá** *(výchozí)* — Klasické oficiální stránky LEGO se světle modrým přechodem.
+- **Klasická modrá** *(výchozí)* — Klasické oficiální stránky se světle modrým přechodem.
 - **Clean White** — Jasné studiově bílé stránky pro ostrý domácí tisk.
 - **Editorial Dark** — Antracitové redakční stránky s vysoce kontrastními akcenty.
 - **Blueprint** — Technická výkresová modrá s volitelným překrytím mřížkou.
@@ -44,13 +44,13 @@ Pomocí **Sbalit vše / Rozbalit vše** v záhlaví rychle projdete jednotlivé 
 - **Text, rámečky a akcenty** — Upravte barvy textu, čísel kroků, výplní a ohraničení rámečků dílků (PLI), zvýraznění výřezů a akcentových barev.
 - **Typografie** — Vyberte samostatná písma pro **Nadpisy** a **Text** z 18 vestavěných písem ve čtyřech kategoriích (Bezpatková a geometrická, Technická a sci-fi, Redakční a slab, Dekorativní a hravá) nebo nahrajte vlastní písma `.ttf` / `.otf` / `.woff2` / `.woff`.
 - **Styl vykreslování**:
-  - **Osvětlení** — `Plochý` (oficiální jednotné barvy, výchozí), `Standardní` nebo `Studio`.
-  - **Obrysy všech dílků** a **Obrysy nových dílků** — Ovládejte tloušťku hran a zvýrazňovací obrysy nových dílků.
-  - **Ztlumit dřívější dílky** — `Vyp.`, `Jemné`, `Tlumené` nebo `Slabé` zeslabení dříve umístěných dílků (s volitelnou možností *Přeskočit odsazení stejné barvy*).
-  - **Styl šipek umístění** — `Ploché 2D` (výchozí), `3D` (s volitelnými obrysy/osvětlením) nebo `Vyp.`.
-  - **Tloušťka čísla kroku** — `Světlý`, `Střední` nebo `Tučné`.
-  - **Proporcionální seznam dílků** a **Hvězdice napojení** — Přepínejte oficiální škálované miniatury dílků a značky napojení.
-  - **Oddělovače kroků** (`Čáry`, `Rámečky`, `Vyp.`) a **Ukazatel průběhu** (`Jedna stránka`, `Dvoustránkový`, `Vyp.`).
+ - **Osvětlení** — `Plochý` (oficiální jednotné barvy, výchozí), `Standardní` nebo `Studio`.
+ - **Obrysy všech dílků** a **Obrysy nových dílků** — Ovládejte tloušťku hran a zvýrazňovací obrysy nových dílků.
+ - **Ztlumit dřívější dílky** — `Vyp.`, `Jemné`, `Tlumené` nebo `Slabé` zeslabení dříve umístěných dílků (s volitelnou možností *Přeskočit odsazení stejné barvy*).
+ - **Styl šipek umístění** — `Ploché 2D` (výchozí), `3D` (s volitelnými obrysy/osvětlením) nebo `Vyp.`.
+ - **Tloušťka čísla kroku** — `Světlý`, `Střední` nebo `Tučné`.
+ - **Proporcionální seznam dílků** a **Hvězdice napojení** — Přepínejte oficiální škálované miniatury dílků a značky napojení.
+ - **Oddělovače kroků** (`Čáry`, `Rámečky`, `Vyp.`) a **Ukazatel průběhu** (`Jedna stránka`, `Dvoustránkový`, `Vyp.`).
 
 ---
 

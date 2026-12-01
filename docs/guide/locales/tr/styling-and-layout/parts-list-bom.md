@@ -20,7 +20,7 @@ Ayarları değiştirdikçe tam ızgara akışını, hücre biçimini ve toplam P
 
 ## Izgara ve Tablo Biçimi
 
-- **Izgara** *(varsayılan)* — Her benzersiz parçanın 3D görselini, miktarını (`4×`) ve isteğe bağlı LEGO Parça Kimliği / renk bilgisini gösteren resmi görsel karo düzeni.
+- **Izgara** *(varsayılan)* — Her benzersiz parçanın 3D görselini, miktarını (`4×`) ve isteğe bağlı Parça Kimliği / renk bilgisini gösteren resmi görsel karo düzeni.
 - **Tablo** — Baskı kontrol listeleri ve parça tedariki için ideal, satır ve sütunlardan oluşan yapılandırılmış envanter.
 
 ---
@@ -28,11 +28,11 @@ Ayarları değiştirdikçe tam ızgara akışını, hücre biçimini ve toplam P
 ## Boyutlandırma, Ölçek ve Akış Seçenekleri
 
 - **Izgara Boyutlandırma**:
-  - **Otomatik** — Seçtiğiniz **Parça Başına En Küçük Boyut** (`Yoğun 0.5″`, `Kompakt 0.75″`, `Orta 1.0″` veya `Büyük 1.4″`) değerini kullanarak sayfaları temiz biçimde doldurmak için karoları otomatik olarak genişletir.
-  - **Özel Izgara** — Parça Listesi sayfası başına kesin **Sütun × Satır** sayısı seçin.
+ - **Otomatik** — Seçtiğiniz **Parça Başına En Küçük Boyut** (`Yoğun 0.5″`, `Kompakt 0.75″`, `Orta 1.0″` veya `Büyük 1.4″`) değerini kullanarak sayfaları temiz biçimde doldurmak için karoları otomatik olarak genişletir.
+ - **Özel Izgara** — Parça Listesi sayfası başına kesin **Sütun × Satır** sayısı seçin.
 - **Izgara Yönü** — 8 yönlü akıştan herhangi birini seçin (`Satırlar` veya `Sütunlar` × `Sol → Sağ` / `Sağ → Sol` × `Üst → Alt` / `Alt → Üst`).
 - **Göreli Ölçek ve Değişken Genişlikli Sütunlar** — Büyük parçaları küçük karolardan orantılı olarak daha geniş çizin (tıpkı resmi BOM sayfaları gibi) ve Technic kirişleri, aksları ile plakalarında şekle özgü uzunluk rozetleri gösterin.
-- **Öğe Alanları ve Sıralama** — Görünür sütunları/alanları (**Parça Görseli**, **Miktar**, **LEGO Parça Kimliği**, **Parça Adı** ve **Renk Örneği** gibi) sürükleyerek yeniden sıralayın, **Parça Adlarını Kaydır** seçeneğini açıp kapatın ve **Renk**, **Kategori**, **Boyut**, **Miktar** veya **Parça Kimliği** ölçütüne göre sıralayın.
+- **Öğe Alanları ve Sıralama** — Görünür sütunları/alanları (**Parça Görseli**, **Miktar**, **Parça Kimliği**, **Parça Adı** ve **Renk Örneği** gibi) sürükleyerek yeniden sıralayın, **Parça Adlarını Kaydır** seçeneğini açıp kapatın ve **Renk**, **Kategori**, **Boyut**, **Miktar** veya **Parça Kimliği** ölçütüne göre sıralayın.
 
 ---
 

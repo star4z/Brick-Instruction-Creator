@@ -28,7 +28,7 @@ Velg enkeltvise deler i et trinn for å justere eksploderte plasseringsforskyvni
 
 ### 2. Veksle plasseringspiler (`A`)
 
-- Brick Instruction Works legger automatisk til LEGO-autentiske plasseringspiler for koblinger i Trinn 1, sideinnsettinger, skjulte fester, kamuflasje med lik farge og små detaljer.
+- Brick Instruction Works legger automatisk til autentiske plasseringspiler for koblinger i Trinn 1, sideinnsettinger, skjulte fester, kamuflasje med lik farge og små detaljer.
 - Trykk **`A`** (eller bruk bryteren i Deler-modus) for å tvinge frem eller skjule en plasseringspil på valgte deler.
 
 ### 3. Bevege hengsler og vinkler

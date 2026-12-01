@@ -28,7 +28,7 @@ A **Live Layout Preview** stays pinned at the top of the modal so you can immedi
 
 ## Grid vs. Table Format
 
-- **Grid** *(default)* — Official visual tile layout showing each unique part's 3D render, quantity (`4×`), and optional LEGO Part ID / color info.
+- **Grid** *(default)* — Visual tile layout showing each unique part's 3D render, quantity (`4×`), and optional Part ID / color info.
 - **Table** — Structured rows-and-columns inventory ideal for print checklists and sourcing.
 
 ---
@@ -39,8 +39,8 @@ A **Live Layout Preview** stays pinned at the top of the modal so you can immedi
   - **Automatic** — Automatically expands tiles to fill pages cleanly using your chosen **Minimum Size per Part** (`Dense 0.5″`, `Compact 0.75″`, `Medium 1.0″`, or `Large 1.4″`).
   - **Custom Grid** — Pick exact **Columns × Rows** per Parts List page.
 - **Grid Direction** — Choose any of the 8 directional flows (`Rows` or `Columns` × `Left → Right` / `Right → Left` × `Top → Bottom` / `Bottom → Top`).
-- **Relative Scale & Variable-Width Columns** — Render larger parts proportionally wider than tiny tiles (just like official masonry BOM pages) and display shape-specific length badges on Technic beams, axles, and plates.
-- **Item Fields & Sorting** — Drag to reorder visible columns/fields (such as **Part Image**, **Quantity**, **LEGO Part ID**, **Part Name**, and **Color Swatch**), toggle **Wrap Part Names**, and sort by **Color**, **Category**, **Size**, **Quantity**, or **Part ID**.
+- **Relative Scale & Variable-Width Columns** — Render larger parts proportionally wider than tiny tiles (just like masonry BOM pages) and display shape-specific length badges on Technic beams, axles, and plates.
+- **Item Fields & Sorting** — Drag to reorder visible columns/fields (such as **Part Image**, **Quantity**, **Part ID**, **Part Name**, and **Color Swatch**), toggle **Wrap Part Names**, and sort by **Color**, **Category**, **Size**, **Quantity**, or **Part ID**.
 
 ---
 

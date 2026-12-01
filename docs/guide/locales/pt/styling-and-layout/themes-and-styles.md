@@ -14,7 +14,7 @@ Clique em **Estilo** na barra superior direita (ou em **Estilo** no menu lateral
 
 ### Predefinições integradas
 
-- **Azul clássico** *(predefinido)* — Clássicas páginas oficiais LEGO com gradiente azul-claro.
+- **Azul clássico** *(predefinido)* — Clássicas páginas oficiais com gradiente azul-claro.
 - **Branco limpo** — Páginas branco estúdio luminosas para impressão doméstica nítida.
 - **Editorial escuro** — Páginas antracite editoriais com destaques de alto contraste.
 - **Planta técnica** — Azul de desenho técnico com grelha opcional sobreposta.
@@ -44,13 +44,13 @@ Use **Recolher tudo / Expandir tudo** no cabeçalho para percorrer rapidamente a
 - **Texto, caixas e destaques** — Personalize cores de texto, números de passos, preenchimentos e contornos das caixas PLI, caixas de destaque e cores de realce.
 - **Tipografia** — Escolha tipos de letra distintos para **Títulos** e **Corpo** entre 18 tipos de letra incluídos em quatro categorias (Sans e geométricos, Técnicos e ficção científica, Editoriais e serifados, Display e criativos), ou carregue os seus `.ttf` / `.otf` / `.woff2` / `.woff`.
 - **Estilo de renderização**:
-  - **Iluminação** — `Plano` (cores uniformes oficiais, predefinido), `Padrão` ou `Studio`.
-  - **Contornar todas as peças** e **Contornar peças novas** — Controle a espessura das linhas de contorno e os realces de peças novas.
-  - **Esbater peças anteriores** — `Off`, `Subtil`, `Atenuado` ou `Suave` nas peças já colocadas (com opção *Ignorar deslocamentos mesma cor*).
-  - **Estilo das setas de colocação** — `2D plano` (predefinido), `3D` (com contornos/iluminação opcionais) ou `Off`.
-  - **Espessura do número do passo** — `Fino`, `Médio` ou `Negrito`.
-  - **Lista de peças proporcional** e **Estrela de encaixe** — Alterne miniaturas PLI escaladas oficiais e marcas em estrela.
-  - **Divisores de passos** (`Off`, `Linhas`, `Caixas`) e **Barra de progresso** (`Off`, `Página única`, `Duas páginas`).
+ - **Iluminação** — `Plano` (cores uniformes oficiais, predefinido), `Padrão` ou `Studio`.
+ - **Contornar todas as peças** e **Contornar peças novas** — Controle a espessura das linhas de contorno e os realces de peças novas.
+ - **Esbater peças anteriores** — `Off`, `Subtil`, `Atenuado` ou `Suave` nas peças já colocadas (com opção *Ignorar deslocamentos mesma cor*).
+ - **Estilo das setas de colocação** — `2D plano` (predefinido), `3D` (com contornos/iluminação opcionais) ou `Off`.
+ - **Espessura do número do passo** — `Fino`, `Médio` ou `Negrito`.
+ - **Lista de peças proporcional** e **Estrela de encaixe** — Alterne miniaturas PLI escaladas oficiais e marcas em estrela.
+ - **Divisores de passos** (`Off`, `Linhas`, `Caixas`) e **Barra de progresso** (`Off`, `Página única`, `Duas páginas`).
 
 ---
 

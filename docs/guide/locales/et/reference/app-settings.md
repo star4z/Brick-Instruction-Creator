@@ -37,7 +37,7 @@ Klõpsa vasakus külgmenüüs **Seaded** (saadaval nii tervitusekraanil kui ka m
 
 ### Redaktor ja tööruum
 
-- **Keel** — Vali kõigi 29 LEGO toetatud keele hulgast (sh paremalt vasakule araabia keel). Esimesel külastusel või pärast seadete lähtestamist valitakse keel automaatselt brauseri keele ja piirkonna järgi. Külgmenüü link **Kasutusjuhend** avab juhendi samuti sinu valitud keeles.
+- **Keel** — Vali kõigi 29 toetatud keele hulgast (sh paremalt vasakule araabia keel). Esimesel külastusel või pärast seadete lähtestamist valitakse keel automaatselt brauseri keele ja piirkonna järgi. Külgmenüü link **Kasutusjuhend** avab juhendi samuti sinu valitud keeles.
 - **Välimus** — Lülita redaktori liides režiimide **Süsteem**, **Hele** ja **Tume** vahel (sõltumatult juhendi leheteemast).
 - **Mõõtühikud** — Vali paberi suuruste ja kohandatud mõõtude jaoks **Tollid (`in`)** või **Sentimeetrid (`cm`)**. Esimesel külastusel valitakse imperiaalsetes piirkondades (nt USA) automaatselt **Tollid (`in`)** ja meetermõõdustiku piirkondades **Sentimeetrid (`cm`)**.
 - **Töölaua külgmenüü käivitamisel** — Vali **Laiendatud**, **Ahendatud** või **Jäta meelde**.

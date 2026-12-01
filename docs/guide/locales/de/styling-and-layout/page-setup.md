@@ -36,7 +36,7 @@ Klicke im linken Seitenmenü auf **Seiteneinrichtung** (oder drücke `P`):
 
 ## Text & Beschriftungen (Wortloser Modus)
 
-- **Wortlos** *(standardmäßig aktiviert)* — Verwendet universelle LEGO-Symbolik ohne Textbeschriftungen in Live-Vorschau, PDF-Export und interaktivem 3D-HTML-Export.
+- **Wortlos** *(standardmäßig aktiviert)* — Verwendet universelle Symbolik ohne Textbeschriftungen in Live-Vorschau, PDF-Export und interaktivem 3D-HTML-Export.
 - **Mit Textbeschriftungen** — Zeigt Kapiteltitel, Schrittbeschriftungen sowie Teilenamen/-farben. Text lässt sich außerdem separat für Titelblatt, Abschlussseite und Teileliste umschalten.
 
 ---
@@ -46,14 +46,14 @@ Klicke im linken Seitenmenü auf **Seiteneinrichtung** (oder drücke `P`):
 - **Seitenzahlformat & Position** — Seitenzahlen ein- oder ausblenden und zwischen **Unten rechts** oder **Außenkante (Heft)** wählen (platziert gerade/linke Seitenzahlen links und ungerade/rechte Seitenzahlen rechts für gedruckte Broschüren).
 - **Baufortschrittsbalken** — Einzelseite, Doppelseite oder Aus wählen.
 - **Enthaltene Seiten** — Optionale Heftseiten ein- oder ausschalten:
-  - **Titelblatt**
-  - **Datenblatt**
-  - **Teiletrenner-Hinweis**
-  - **Visuelle Bauübersicht**
-  - **Spielfunktionen**
-  - **Bau abgeschlossen**
-  - **Teileliste (BOM)**
-  - **Rückseite**
+ - **Titelblatt**
+ - **Datenblatt**
+ - **Teiletrenner-Hinweis**
+ - **Visuelle Bauübersicht**
+ - **Spielfunktionen**
+ - **Bau abgeschlossen**
+ - **Teileliste (BOM)**
+ - **Rückseite**
 
 ---
 

@@ -14,7 +14,7 @@ Klicke oben rechts auf **Stil** (oder im Seitenmenü auf **Stil**, oder drücke 
 
 ### Integrierte Vorlagen
 
-- **Klassisches Blau** *(Standard)* — Klassische offizielle LEGO-Seiten mit hellblauem Verlauf.
+- **Klassisches Blau** *(Standard)* — Klassische offizielle Seiten mit hellblauem Verlauf.
 - **Reines Weiß** — Helle Studio-Weiß-Seiten für gestochen scharfen Heimdruck.
 - **Editorial Dunkel** — Anthrazitfarbene Editorial-Seiten mit kontrastreichen Akzenten.
 - **Blaupause** — Technisches Blaupausen-Blau mit optionalem Raster.
@@ -44,13 +44,13 @@ Nutze **Alle einklappen / Alle ausklappen** in der Kopfzeile für schnellen Übe
 - **Text, Kästen & Akzente** — Passe Textfarben, Schrittnummern, Füllungen und Rahmen von Teilekästen, Detailhervorhebungen und Akzentfarben an.
 - **Typografie** — Wähle getrennte Schriftarten für **Überschriften** und **Fließtext** aus 18 integrierten Schriftarten in vier Kategorien (Sans & Geometric, Technical & Sci-Fi, Editorial & Slab, Display & Playful) oder lade eigene `.ttf`- / `.otf`- / `.woff2`- / `.woff`-Dateien hoch.
 - **Darstellungsstil**:
-  - **Beleuchtung** — `Flach` (offizielle einheitliche Farben, Standard), `Standard` oder `Studio`.
-  - **Konturen für alle Teile** & **Konturen für neue Teile** — Steuere Kantenstärke und Hervorhebung neuer Teile.
-  - **Vorherige Teile verblassen** — `Aus`, `Dezent`, `Gedämpft` oder `Blass` für zuvor verbaute Teile (optional mit *Gleichfarbige Absetzungen überspringen*).
-  - **Platzierungspfeile** — `Flach 2D` (Standard), `3D` (optional mit Konturen/Beleuchtung) oder `Aus`.
-  - **Schriftstärke der Schrittnummer** — `Hell`, `Mittel` oder `Fett`.
-  - **Proportionale Teileliste** & **Verbindungsstern** — Offizielle skalierte Teilevorschauen und Verbindungssterne umschalten.
-  - **Schritttrennlinien** (`Linien`, `Kästen`, `Aus`) & **Baufortschrittsbalken** (`Einzelseite`, `Doppelseite`, `Aus`).
+ - **Beleuchtung** — `Flach` (offizielle einheitliche Farben, Standard), `Standard` oder `Studio`.
+ - **Konturen für alle Teile** & **Konturen für neue Teile** — Steuere Kantenstärke und Hervorhebung neuer Teile.
+ - **Vorherige Teile verblassen** — `Aus`, `Dezent`, `Gedämpft` oder `Blass` für zuvor verbaute Teile (optional mit *Gleichfarbige Absetzungen überspringen*).
+ - **Platzierungspfeile** — `Flach 2D` (Standard), `3D` (optional mit Konturen/Beleuchtung) oder `Aus`.
+ - **Schriftstärke der Schrittnummer** — `Hell`, `Mittel` oder `Fett`.
+ - **Proportionale Teileliste** & **Verbindungsstern** — Offizielle skalierte Teilevorschauen und Verbindungssterne umschalten.
+ - **Schritttrennlinien** (`Linien`, `Kästen`, `Aus`) & **Baufortschrittsbalken** (`Einzelseite`, `Doppelseite`, `Aus`).
 
 ---
 

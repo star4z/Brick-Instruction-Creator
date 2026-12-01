@@ -37,7 +37,7 @@ Klicke im linken Seitenmenü auf **Einstellungen** (sowohl auf dem Startbildschi
 
 ### Editor & Arbeitsbereich
 
-- **Sprache** — Wähle aus allen 29 von LEGO unterstützten Sprachen (einschließlich rechtsläufigem Arabisch). Beim ersten Besuch oder nach dem Zurücksetzen richtet sich die Sprache automatisch nach deinem Browser. Der Link **Benutzerhandbuch** im Seitenmenü öffnet das Handbuch ebenfalls in deiner gewählten Sprache.
+- **Sprache** — Wähle aus allen 29 integrierten Sprachen (einschließlich rechtsläufigem Arabisch). Beim ersten Besuch oder nach dem Zurücksetzen richtet sich die Sprache automatisch nach deinem Browser. Der Link **Benutzerhandbuch** im Seitenmenü öffnet das Handbuch ebenfalls in deiner gewählten Sprache.
 - **Darstellung** — Wechselt die Editor-Oberfläche zwischen **System**, **Hell** und **Dunkel** (unabhängig vom Seitenthema deiner Anleitung).
 - **Maßeinheiten** — Wähle **Zoll (`in`)** oder **Zentimeter (`cm`)** für Papierformate und eigene Abmessungen. Beim ersten Besuch wird automatisch **Zoll (`in`)** in imperialen Regionen (z. B. USA) und **Zentimeter (`cm`)** in metrischen Regionen gewählt.
 - **Desktop-Seitenmenü beim Start** — Wähle **Ausgeklappt**, **Eingeklappt** oder **Merken**.

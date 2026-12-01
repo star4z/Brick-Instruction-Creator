@@ -36,7 +36,7 @@ Klik **Pengaturan Halaman** di Menu Samping kiri (atau tekan `P`):
 
 ## Teks & Label (Mode Tanpa Teks)
 
-- **Tanpa Teks** *(aktif secara bawaan)* — Menggunakan ikonografi universal bergaya LEGO tanpa label prosa di seluruh Pratinjau Langsung, ekspor PDF, dan ekspor HTML 3D Interaktif.
+- **Tanpa Teks** *(aktif secara bawaan)* — Menggunakan ikonografi universal bergaya tanpa label prosa di seluruh Pratinjau Langsung, ekspor PDF, dan ekspor HTML 3D Interaktif.
 - **Dengan Label Teks** — Menampilkan judul bab, label langkah, serta nama/warna komponen. Anda juga dapat mengalihkan visibilitas teks secara terpisah untuk Sampul Depan, halaman Rakitan Selesai, dan Daftar Komponen.
 
 ---
@@ -46,14 +46,14 @@ Klik **Pengaturan Halaman** di Menu Samping kiri (atau tekan `P`):
 - **Format & Posisi Nomor Halaman** — Tampilkan atau sembunyikan nomor halaman, lalu pilih **Kanan Bawah** atau **Tepi Luar (Buklet)** (menempatkan nomor halaman genap/verso di tepi kiri dan halaman ganjil/recto di tepi kanan untuk buklet cetak jahit kawat).
 - **Bilah Progres Rakitan** — Pilih per halaman, rentangan 2 halaman, atau disembunyikan.
 - **Halaman yang Disertakan** — Aktifkan atau nonaktifkan halaman buklet opsional:
-  - **Sampul Depan**
-  - **Lembar Spesifikasi**
-  - **Panduan Pemisah Bata**
-  - **Peta Rakitan Visual**
-  - **Fitur Main**
-  - **Rakitan Selesai**
-  - **Daftar Komponen (BOM)**
-  - **Sampul Belakang**
+ - **Sampul Depan**
+ - **Lembar Spesifikasi**
+ - **Panduan Pemisah Bata**
+ - **Peta Rakitan Visual**
+ - **Fitur Main**
+ - **Rakitan Selesai**
+ - **Daftar Komponen (BOM)**
+ - **Sampul Belakang**
 
 ---
 

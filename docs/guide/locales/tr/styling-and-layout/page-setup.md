@@ -36,7 +36,7 @@ Sol Yan Menü'de **Sayfa Ayarları** seçeneğine tıklayın (veya `P` tuşuna b
 
 ## Metin ve Etiketler (Sözsüz Mod)
 
-- **Sözsüz** *(varsayılan olarak etkin)* — Canlı Önizleme, PDF dışa aktarımı ve Etkileşimli 3D HTML dışa aktarımı genelinde düz metin etiketleri olmadan evrensel LEGO tarzı simge dili kullanır.
+- **Sözsüz** *(varsayılan olarak etkin)* — Canlı Önizleme, PDF dışa aktarımı ve Etkileşimli 3D HTML dışa aktarımı genelinde düz metin etiketleri olmadan evrensel tarzı simge dili kullanır.
 - **Metin Etiketli** — Bölüm başlıklarını, adım etiketlerini ve parça adlarını/renklerini gösterir. Ayrıca Ön Kapak, Yapım Tamamlandı sayfası ve Parça Listesi için metin görünürlüğünü ayrı ayrı açıp kapatabilirsiniz.
 
 ---
@@ -46,14 +46,14 @@ Sol Yan Menü'de **Sayfa Ayarları** seçeneğine tıklayın (veya `P` tuşuna b
 - **Sayfa Numarası Biçimi ve Konumu** — Sayfa numaralarını gösterin veya gizleyin ve **Sağ Alt** ya da **Dış Kenar (Kitapçık)** seçin (basılı tel dikişli kitapçıklar için çift/sol sayfa numaralarını sol kenara, tek/sağ sayfa numaralarını sağ kenara yerleştirir).
 - **Yapım İlerleme Çubuğu** — Tek sayfa, iki sayfalık yayılım veya kapalı olarak seçin.
 - **Dahil Edilen Sayfalar** — İsteğe bağlı kitapçık sayfalarını açın veya kapatın:
-  - **Ön Kapak**
-  - **Teknik Bilgi Sayfası**
-  - **Parça Ayırıcı** kılavuzu
-  - **Görsel Yapım Yol Haritası**
-  - **Oyun Özellikleri**
-  - **Yapım Tamamlandı**
-  - **Parça Listesi (BOM)**
-  - **Arka Kapak**
+ - **Ön Kapak**
+ - **Teknik Bilgi Sayfası**
+ - **Parça Ayırıcı** kılavuzu
+ - **Görsel Yapım Yol Haritası**
+ - **Oyun Özellikleri**
+ - **Yapım Tamamlandı**
+ - **Parça Listesi (BOM)**
+ - **Arka Kapak**
 
 ---
 

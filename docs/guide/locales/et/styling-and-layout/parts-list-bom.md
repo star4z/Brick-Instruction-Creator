@@ -20,7 +20,7 @@ Akna ülaosas püsib **Paigutuse eelvaade**, et näeksid seadete muutmisel kohe 
 
 ## Ruudustiku ja tabeli vorming
 
-- **Ruudustik** *(vaikimisi)* — Ametlik visuaalne plaatide paigutus, mis näitab iga unikaalse osa 3D-renderdust, kogust (`4×`) ning valikulist LEGO osa ID / värvi infot.
+- **Ruudustik** *(vaikimisi)* — Ametlik visuaalne plaatide paigutus, mis näitab iga unikaalse osa 3D-renderdust, kogust (`4×`) ning valikulist osa ID / värvi infot.
 - **Tabel** — Struktureeritud ridade ja veergudega loend, mis sobib suurepäraselt prinditavate kontrollnimekirjade ja osade hankimise jaoks.
 
 ---
@@ -28,11 +28,11 @@ Akna ülaosas püsib **Paigutuse eelvaade**, et näeksid seadete muutmisel kohe 
 ## Suuruse, mõõtkava ja suuna valikud
 
 - **Ruudustiku suurus**:
-  - **Automaatne** — Laiendab plaate automaatselt, et lehed täituksid puhtalt vastavalt valitud **Vähimale suurusele osa kohta** (`Tihe 0.5″`, `Kompaktne 0.75″`, `Keskmine 1.0″` või `Suur 1.4″`).
-  - **Kohandatud ruudustik** — Vali täpne **Veerud × Read** arv osade loendi lehe kohta.
+ - **Automaatne** — Laiendab plaate automaatselt, et lehed täituksid puhtalt vastavalt valitud **Vähimale suurusele osa kohta** (`Tihe 0.5″`, `Kompaktne 0.75″`, `Keskmine 1.0″` või `Suur 1.4″`).
+ - **Kohandatud ruudustik** — Vali täpne **Veerud × Read** arv osade loendi lehe kohta.
 - **Ruudustiku suund** — Vali ükskõik milline 8 suunavoost (`Read` või `Veerud` × `Vasakult → paremale` / `Paremalt → vasakule` × `Ülevalt → alla` / `Alt → üles`).
 - **Suhteline mõõtkava ja muutuva laiusega veerud** — Renderda suuremad osad proportsionaalselt laiemana kui pisikesed plaadid (nagu ametlikel BOM-lehtedel) ning kuva pikkuse märgid Technic taladel, telgedel ja plaatidel.
-- **Kirje väljad ja sortimine** — Lohista nähtavate veergude/väljade järjekorra muutmiseks (nt **Osa pilt**, **Kogus**, **LEGO osa ID**, **Osa nimi** ja **Värvinäidis**), lülita valikut **Murra osade nimesid** ning sordi **Värvi**, **Kategooria**, **Suuruse**, **Koguse** või **Osa ID** järgi.
+- **Kirje väljad ja sortimine** — Lohista nähtavate veergude/väljade järjekorra muutmiseks (nt **Osa pilt**, **Kogus**, **osa ID**, **Osa nimi** ja **Värvinäidis**), lülita valikut **Murra osade nimesid** ning sordi **Värvi**, **Kategooria**, **Suuruse**, **Koguse** või **Osa ID** järgi.
 
 ---
 

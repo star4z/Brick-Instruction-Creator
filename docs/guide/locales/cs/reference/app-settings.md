@@ -37,7 +37,7 @@ Klikněte na **Nastavení** v levé boční nabídce (dostupné jak na uvítací
 
 ### Editor a pracovní prostor
 
-- **Jazyk** — Vyberte z 29 jazyků podporovaných společností LEGO (včetně arabštiny zprava doleva). Při první návštěvě nebo po obnovení nastavení se jazyk automaticky nastaví podle jazyka a oblasti vašeho prohlížeče. Odkaz **Uživatelská příručka** v boční nabídce také otevírá příručku ve zvoleném jazyce.
+- **Jazyk** — Vyberte z 29 jazyků podporovaných společností (včetně arabštiny zprava doleva). Při první návštěvě nebo po obnovení nastavení se jazyk automaticky nastaví podle jazyka a oblasti vašeho prohlížeče. Odkaz **Uživatelská příručka** v boční nabídce také otevírá příručku ve zvoleném jazyce.
 - **Vzhled** — Přepínejte rozhraní editoru mezi **Systémový**, **Světlý** a **Tmavý** (nezávisle na motivu stránek návodu).
 - **Měrné jednotky** — Vyberte **Palce (`in`)** nebo **Centimetry (`cm`)** pro zobrazení velikostí papíru a vlastních rozměrů. Při první návštěvě se automaticky nastaví **Palce (`in`)** v imperiálních oblastech (např. USA) a **Centimetry (`cm`)** v metrických oblastech.
 - **Boční nabídka při spuštění na počítači** — Vyberte **Rozbaleno**, **Sbaleno** nebo **Zapamatovat**.
