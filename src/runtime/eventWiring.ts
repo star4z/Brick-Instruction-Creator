@@ -8834,9 +8834,13 @@ function start() {
   }
 
   // Automatically reload last opened model & session on start, then drain any OS-launched PWA files.
-  Promise.resolve(restoreLastSessionOnStart()).finally(() => {
-    void pwaController.markReady();
-  });
+  Promise.resolve(restoreLastSessionOnStart())
+    .catch(() => {
+      libStorage.hideStartupLoadingScreen();
+    })
+    .finally(() => {
+      void pwaController.markReady();
+    });
 }
 
   // Swipe-down-to-dismiss for mobile bottom sheet dialogs

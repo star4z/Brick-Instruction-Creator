@@ -146,20 +146,22 @@ export function createLibraryAndStorage(deps: Record<string, any>) {
 const DB_NAME = 'BrickInstructionCreatorDB', DB_STORE = 'session', LIB_STORE = 'partsLib';
 let cachedSessionDbPromise: any = null;
 let warnedIdbQuota = false;
-function openSessionDB() {
-  if (cachedSessionDbPromise) return cachedSessionDbPromise;
-  cachedSessionDbPromise = new Promise<any>((resolve: any, reject: any) => {
-    if (!('indexedDB' in window)) {
-      cachedSessionDbPromise = null;
+const IDB_OPEN_TIMEOUT_MS = 4000;
+const IDB_READ_TIMEOUT_MS = 10000;
+
+function openSessionDBOnce(timeoutMs = IDB_OPEN_TIMEOUT_MS): Promise<IDBDatabase> {
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    if (typeof window === 'undefined' || !('indexedDB' in window)) {
       return reject(new Error('No IndexedDB'));
     }
-    const req = indexedDB.open(DB_NAME, 2);
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains(DB_STORE)) req.result.createObjectStore(DB_STORE);
-      if (!req.result.objectStoreNames.contains(LIB_STORE)) req.result.createObjectStore(LIB_STORE);
-    };
-    req.onsuccess = () => {
-      const db = req.result;
+    let settled = false;
+    const finishOk = (db: IDBDatabase) => {
+      if (settled) {
+        try { db.close(); } catch (_: any) {}
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
       db.onversionchange = () => {
         try { db.close(); } catch (_: any) {}
         cachedSessionDbPromise = null;
@@ -169,15 +171,44 @@ function openSessionDB() {
       };
       resolve(db);
     };
-    req.onerror = () => {
-      cachedSessionDbPromise = null;
-      reject(req.error);
+    const finishErr = (err: any) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(err || new Error('IndexedDB open failed'));
     };
-    req.onblocked = () => {
-      cachedSessionDbPromise = null;
+    const timer = setTimeout(() => {
+      finishErr(new Error('IndexedDB open timed out'));
+    }, timeoutMs);
+    let req: IDBOpenDBRequest;
+    try {
+      req = indexedDB.open(DB_NAME, 2);
+    } catch (err: any) {
+      finishErr(err);
+      return;
+    }
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(DB_STORE)) req.result.createObjectStore(DB_STORE);
+      if (!req.result.objectStoreNames.contains(LIB_STORE)) req.result.createObjectStore(LIB_STORE);
     };
+    req.onsuccess = () => finishOk(req.result);
+    req.onerror = () => finishErr(req.error);
+    req.onblocked = () => finishErr(new Error('IndexedDB open blocked'));
   });
-  return cachedSessionDbPromise;
+}
+
+function openSessionDB() {
+  if (cachedSessionDbPromise) return cachedSessionDbPromise;
+  // WebKit/Safari occasionally stalls the first indexedDB.open() after reload/resume;
+  // retry once on timeout/block before failing cleanly so startup never hangs forever.
+  const p = openSessionDBOnce(IDB_OPEN_TIMEOUT_MS)
+    .catch(() => openSessionDBOnce(IDB_OPEN_TIMEOUT_MS))
+    .catch((err) => {
+      if (cachedSessionDbPromise === p) cachedSessionDbPromise = null;
+      throw err;
+    });
+  cachedSessionDbPromise = p;
+  return p;
 }
 async function dbPut(key: any, val: any, storeName = DB_STORE) {
   try {
@@ -196,16 +227,6 @@ async function dbPut(key: any, val: any, storeName = DB_STORE) {
     }
   }
 }
-async function dbGet(key: any, storeName = DB_STORE) {
-  try {
-    const db = await openSessionDB();
-    return await new Promise<any>((res: any, rej: any) => {
-      const tx = db.transaction(storeName, 'readonly');
-      const r = tx.objectStore(storeName).get(key);
-      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-    });
-  } catch (_: any) { return null; }
-}
 async function dbGetMany(keys: any, storeName = DB_STORE) {
   const uniqueKeys = Array.from(new Set<any>((keys || []).filter(Boolean)));
   const out = new Map<any, any>();
@@ -213,6 +234,14 @@ async function dbGetMany(keys: any, storeName = DB_STORE) {
   try {
     const db = await openSessionDB();
     await new Promise<any>((res: any) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        res();
+      };
+      const timer = setTimeout(done, IDB_READ_TIMEOUT_MS);
       const tx = db.transaction(storeName, 'readonly');
       const st = tx.objectStore(storeName);
       for (const k of uniqueKeys) {
@@ -221,9 +250,9 @@ async function dbGetMany(keys: any, storeName = DB_STORE) {
           if (req.result !== undefined) out.set(k, req.result);
         };
       }
-      tx.oncomplete = () => res();
-      tx.onerror = () => res();
-      tx.onabort = () => res();
+      tx.oncomplete = done;
+      tx.onerror = done;
+      tx.onabort = done;
     });
   } catch (_: any) {}
   return out;
@@ -3828,77 +3857,80 @@ function yieldToBrowserPaint() {
 }
 
 async function restoreLastSessionOnStart() {
-  const initialHint = readStartupModelHint();
-  const initialRoute = typeof window !== 'undefined' ? parseAppRoute(window.location.hash) : null;
-
-  // Read all independent session metadata records from IndexedDB in parallel!
-  const [rec, savedBiw, dbCustomFonts, dbThemes, dbPrefs] = await Promise.all([
-    dbGet('lastModel'),
-    dbGet('lastProject'),
-    dbGet('customUploadedFonts'),
-    dbGet('deps.getCustomThemes()'),
-    dbGet('prefs'),
-  ]);
-
-  const hasRestorableRaw = isRestorableModelRecord(rec);
-  const rawSignature = hasRestorableRaw ? computeSourceSignature(rec) : '';
-  const canUseBiwForRaw = hasRestorableRaw && matchesBiwSourceSignature(savedBiw, rawSignature);
-  const canUseStandaloneBiw = !hasRestorableRaw && isRestorableBiwProject(savedBiw);
-  const canUseSavedBiw = canUseBiwForRaw || canUseStandaloneBiw;
-  const hasAnyRestorableSession = hasRestorableRaw || canUseStandaloneBiw;
-
-  const loadingHint = hasRestorableRaw
-    ? {
-        fileName: rec.fileName || '',
-        kind: rec.kind,
-        title: (canUseBiwForRaw ? savedBiw.title : undefined)
-          || (initialHint && initialHint.fileName === (rec.fileName || '') ? initialHint.title : undefined),
-      }
-    : canUseStandaloneBiw
-      ? {
-          fileName: savedBiw._sessionMeta?.fileName || '',
-          kind: savedBiw._sessionMeta?.kind || 'project',
-          title: savedBiw.title,
-        }
-      : null;
-
-  if (hasAnyRestorableSession && loadingHint) {
-    writeStartupModelHint(loadingHint);
-    showStartupLoadingScreen(
-      canUseSavedBiw ? 'fetching_parts' : 'library',
-      loadingHint,
-      canUseSavedBiw ? { progressPct: 18 } : null,
-    );
-  } else {
-    writeStartupModelHint(null);
-    hideStartupLoadingScreen();
-  }
-
-  // Hydrate custom themes synchronously and start font hydration in parallel with model loading
-  if (Array.isArray(dbThemes) && dbThemes.length > 0 && deps.getCustomThemes().length === 0) {
-    const restored = dbThemes.map((t: any) => normalizeCustomTheme(t)).filter(Boolean);
-    if (restored.length > 0) {
-      deps.setCustomThemes(restored);
-      saveCustomThemesToStorage(deps.getCustomThemes());
-    }
-  } else if (deps.getCustomThemes().length > 0 && (!Array.isArray(dbThemes) || dbThemes.length === 0)) {
-    dbPut('deps.getCustomThemes()', deps.getCustomThemes());
-  }
-  const fontHydrationPromise = (Array.isArray(dbCustomFonts) && dbCustomFonts.length > 0)
-    ? hydrateCustomUploadedFonts(dbCustomFonts).catch(() => {})
-    : Promise.resolve();
-
-  if (!hasAnyRestorableSession) {
-    await fontHydrationPromise;
-    urlRoutingReady = true;
-    deps.getRenderAll()();
-    if (initialRoute) applyAppRoute(initialRoute);
-    scheduleIdleFullBricksLibraryLoad();
-    return;
-  }
-
-  const prefs = dbPrefs || {};
   try {
+    const initialHint = readStartupModelHint();
+    const initialRoute = typeof window !== 'undefined' ? parseAppRoute(window.location.hash) : null;
+
+    // Read all independent session metadata records in a single readonly IndexedDB transaction
+    // (avoids multi-transaction contention on Safari/iOS and enforces read timeouts).
+    const sessionMap = await dbGetMany(
+      ['lastModel', 'lastProject', 'customUploadedFonts', 'deps.getCustomThemes()', 'prefs'],
+      DB_STORE,
+    );
+    const rec = sessionMap.get('lastModel') ?? null;
+    const savedBiw = sessionMap.get('lastProject') ?? null;
+    const dbCustomFonts = sessionMap.get('customUploadedFonts') ?? null;
+    const dbThemes = sessionMap.get('deps.getCustomThemes()') ?? null;
+    const dbPrefs = sessionMap.get('prefs') ?? null;
+
+    const hasRestorableRaw = isRestorableModelRecord(rec);
+    const rawSignature = hasRestorableRaw ? computeSourceSignature(rec) : '';
+    const canUseBiwForRaw = hasRestorableRaw && matchesBiwSourceSignature(savedBiw, rawSignature);
+    const canUseStandaloneBiw = !hasRestorableRaw && isRestorableBiwProject(savedBiw);
+    const canUseSavedBiw = canUseBiwForRaw || canUseStandaloneBiw;
+    const hasAnyRestorableSession = hasRestorableRaw || canUseStandaloneBiw;
+
+    const loadingHint = hasRestorableRaw
+      ? {
+          fileName: rec.fileName || '',
+          kind: rec.kind,
+          title: (canUseBiwForRaw ? savedBiw.title : undefined)
+            || (initialHint && initialHint.fileName === (rec.fileName || '') ? initialHint.title : undefined),
+        }
+      : canUseStandaloneBiw
+        ? {
+            fileName: savedBiw._sessionMeta?.fileName || '',
+            kind: savedBiw._sessionMeta?.kind || 'project',
+            title: savedBiw.title,
+          }
+        : null;
+
+    if (hasAnyRestorableSession && loadingHint) {
+      writeStartupModelHint(loadingHint);
+      showStartupLoadingScreen(
+        canUseSavedBiw ? 'fetching_parts' : 'library',
+        loadingHint,
+        canUseSavedBiw ? { progressPct: 18 } : null,
+      );
+    } else {
+      writeStartupModelHint(null);
+      hideStartupLoadingScreen();
+    }
+
+    // Hydrate custom themes synchronously and start font hydration in parallel with model loading
+    if (Array.isArray(dbThemes) && dbThemes.length > 0 && deps.getCustomThemes().length === 0) {
+      const restored = dbThemes.map((t: any) => normalizeCustomTheme(t)).filter(Boolean);
+      if (restored.length > 0) {
+        deps.setCustomThemes(restored);
+        saveCustomThemesToStorage(deps.getCustomThemes());
+      }
+    } else if (deps.getCustomThemes().length > 0 && (!Array.isArray(dbThemes) || dbThemes.length === 0)) {
+      dbPut('deps.getCustomThemes()', deps.getCustomThemes());
+    }
+    const fontHydrationPromise = (Array.isArray(dbCustomFonts) && dbCustomFonts.length > 0)
+      ? hydrateCustomUploadedFonts(dbCustomFonts).catch(() => {})
+      : Promise.resolve();
+
+    if (!hasAnyRestorableSession) {
+      await fontHydrationPromise;
+      urlRoutingReady = true;
+      deps.getRenderAll()();
+      if (initialRoute) applyAppRoute(initialRoute);
+      scheduleIdleFullBricksLibraryLoad();
+      return;
+    }
+
+    const prefs = dbPrefs || {};
     if (prefs.themeId) state.themeId = resolveThemeById(prefs.themeId, deps.getCustomThemes()).id;
     if (prefs.paperFormat) state.paperFormat = prefs.paperFormat;
     if (prefs.orientation) state.orientation = prefs.orientation;

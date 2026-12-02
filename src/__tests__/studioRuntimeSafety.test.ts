@@ -1610,6 +1610,30 @@ describe('studioRuntime safety checks', () => {
     expect(pageRenderer).toContain('const effectiveFadePrev = isStepSelectedForFade ? true : state.fadePrev;');
     expect(pageRenderer).toContain("Math.min(typeof state.fadeOpacity === 'number' ? state.fadeOpacity : 1, 0.22)");
   });
+
+  it('guards IndexedDB open/read and startup session restore against indefinite hangs on Opening saved session', () => {
+    const libraryStorage = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/libraryAndStorage.ts'), 'utf8');
+    const eventWiring = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/eventWiring.ts'), 'utf8');
+
+    // openSessionDB retries once and settles on timeout or onblocked
+    expect(libraryStorage).toContain('req.onblocked = () => finishErr(');
+    expect(libraryStorage).toContain('IDB_OPEN_TIMEOUT_MS');
+    expect(libraryStorage).toContain('openSessionDBOnce(IDB_OPEN_TIMEOUT_MS)\n    .catch(() => openSessionDBOnce(IDB_OPEN_TIMEOUT_MS))');
+
+    // dbGetMany handles tx.onabort, tx.onerror, and read timeouts
+    expect(libraryStorage).toContain('IDB_READ_TIMEOUT_MS');
+    expect(libraryStorage).toContain('tx.onabort = done;');
+
+    // restoreLastSessionOnStart wraps its entire body in try/catch and batches reads in one transaction
+    const restoreIdx = libraryStorage.indexOf('async function restoreLastSessionOnStart()');
+    expect(restoreIdx).toBeGreaterThan(-1);
+    const restoreHead = libraryStorage.slice(restoreIdx, restoreIdx + 700);
+    expect(restoreHead).toContain('async function restoreLastSessionOnStart() {\n  try {');
+    expect(restoreHead).toContain("dbGetMany(\n      ['lastModel', 'lastProject', 'customUploadedFonts', 'deps.getCustomThemes()', 'prefs']");
+
+    // Bootstrap start() also clears the startup overlay on any unexpected rejection
+    expect(eventWiring).toContain('Promise.resolve(restoreLastSessionOnStart())\n    .catch(() => {\n      libStorage.hideStartupLoadingScreen();\n    })');
+  });
 });
 
 
