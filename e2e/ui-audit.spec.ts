@@ -399,6 +399,22 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       checkWorkspaceChrome: true,
       hasModel: true,
     });
+    await page.locator('#btnCameraSnap').click();
+    await expect(page.locator('#btnCameraSnap')).toHaveAttribute('aria-pressed', 'false');
+    if (testInfo.project.name === 'mobile') {
+      await expect(page.locator('#toast')).toBeVisible();
+      await expect(page.locator('#toast')).toHaveText('Snapping off.');
+    } else {
+      await expect(page.locator('#toast')).not.toHaveText('Snapping off.');
+    }
+    await page.locator('#btnCameraSnap').click();
+    await expect(page.locator('#btnCameraSnap')).toHaveAttribute('aria-pressed', 'true');
+    if (testInfo.project.name === 'mobile') {
+      await expect(page.locator('#toast')).toBeVisible();
+      await expect(page.locator('#toast')).toHaveText('Snapping on.');
+    } else {
+      await expect(page.locator('#toast')).not.toHaveText('Snapping on.');
+    }
     await page.locator('#btnClearSelection').click();
     await expect(page.locator('#selectionControls')).toBeHidden();
 

@@ -11,7 +11,11 @@ import {
 import { clearAllStepPageBreaks, computeHelpTooltipPosition, countStepPageBreaks, findPageIndexForStep, getPageBreakHelpExplanation, getStepBreakFeedbackMessage, hasStepPageBreak, isStepBreakContinuationSlice, toggleStepPageBreakOverride } from '../engine/pageBreaks';
 import { clearAllStepBagBreaks, countStepBagBreaks, getStepBagBreakFeedbackMessage, hasStepBagBreak, toggleStepBagBreakOverride } from '../engine/bags';
 import { FOCUS_MODE_OPTIONS, MINIFIG_STYLE_OPTIONS, clampStepModelScale, clearStepCameraOverride, resolveStepToolbarCapabilities } from '../engine/stepToolbar';
-import { CAMERA_SNAP_TOOLTIP } from '../engine/cameraSnap';
+import {
+  CAMERA_SNAP_TOOLTIP,
+  getCameraSnapToggleFeedbackMessage,
+  shouldShowCameraSnapToggleToast,
+} from '../engine/cameraSnap';
 import { getApplyCameraDestructiveNotice, getPartsMoveStepDestructiveNotice, hasCameraAngleOverride, hasCameraFramingOverride, hasCameraZoomOverride, summarizeManualEdits } from '../engine/destructiveActions';
 import { createDefaultCompleteMeta, createDefaultCoverMeta, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
 import { formatAbsRange, formatDualStepLabel, formatStepRangeSpans, getAbsStepNum, getChapterAbsRange, getSectionAbsRange, stepSetToRangeSpans } from '../engine/stepNumbering';
@@ -749,8 +753,13 @@ function renderSelectionBar(page: any) {
   });
   controlsEl.querySelector('#btnCameraSnap')?.addEventListener('click', (e: any) => {
     e.stopPropagation();
-    state.cameraSnapEnabled = !(state.cameraSnapEnabled !== false);
+    const nextEnabled = !(state.cameraSnapEnabled !== false);
+    state.cameraSnapEnabled = nextEnabled;
     renderSelectionBar(page);
+    const isCoarsePointer = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
+    if (typeof window !== 'undefined' && shouldShowCameraSnapToggleToast(window.innerWidth, isCoarsePointer)) {
+      showToast(getCameraSnapToggleFeedbackMessage(nextEnabled));
+    }
   });
   controlsEl.querySelector('#btnContextReset')?.addEventListener('click', (e: any) => {
     e.stopPropagation();

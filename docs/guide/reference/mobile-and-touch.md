@@ -13,7 +13,7 @@ On narrow screens, the Side Menu collapses into a slide-over drawer behind the t
 ![Mobile workspace showing Noe Valley Toilet 4 step page, compact header, and thumb page bar](../../images/guide/mobile/step-page.png)
 
 - **Top Bar** — Menu button, Undo/Redo, Style palette, and Export icon stay compact and reachable without crowding the page.
-- **Contextual Selection Row** — When you tap a step, part, Parts Box, or note, a compact pill in the top-left shows what is selected (e.g., `Step 1 selected`, `2 parts selected`) alongside **Snap** and an icon-only **Reset** button. On the top-right, the icon-only **`?`** button opens Navigation Help and **`⋯`** opens selected-part actions, Parts Box size, Page Breaks, Bags, Insert Blank / Divider Page, and Notes.
+- **Contextual Selection Row** — When you tap a step, part, Parts Box, or note, a compact pill in the top-left shows what is selected (e.g., `Step 1 selected`, `2 parts selected`) alongside icon-only **Snap** (which shows a brief on/off toast when toggled) and **Reset** buttons. On the top-right, the icon-only **`?`** button opens Navigation Help and **`⋯`** opens selected-part actions, Parts Box size, Page Breaks, Bags, Insert Blank / Divider Page, and Notes.
 - **Bottom Page Bar** — Step through pages with one thumb or swipe left/right directly on the Page Pill.
 
 ---

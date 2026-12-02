@@ -463,3 +463,17 @@ export function hasCustomStepCameraPan(
     (typeof ov.camPanY === 'number' && Math.abs(ov.camPanY) > 0.001)
   );
 }
+
+/** Builds a concise toast confirmation when toggling Snap on mobile/touch viewports. */
+export function getCameraSnapToggleFeedbackMessage(enabled: boolean): string {
+  return enabled ? 'Snapping on.' : 'Snapping off.';
+}
+
+/** Shows the Snap toggle toast when the Snap button is icon-only (< 640px) or on coarse-pointer touch devices without hover tooltips. */
+export function shouldShowCameraSnapToggleToast(
+  viewportWidth: number,
+  isCoarsePointer = false,
+): boolean {
+  return viewportWidth < 640 || isCoarsePointer;
+}
+

@@ -7,11 +7,13 @@ import {
   computeSnappedPartDragDelta,
   findCanonicalCornerForAzimuth,
   foldAzimuthToBaseQuadrant,
+  getCameraSnapToggleFeedbackMessage,
   hasCustomStepCameraPan,
   normalizeAzimuthDeg,
   resolveCanonicalHeroSnapTargets,
   resolveCanonicalStepSnapTargets,
   shortestAngleDeltaDeg,
+  shouldShowCameraSnapToggleToast,
   snapCameraAngles,
   snapPartOffsetLdu,
   snapPartTiltDeg,
@@ -291,5 +293,17 @@ describe('cameraSnap', () => {
     expect(hasCustomStepCameraPan({ camPanX: 0, camPanY: 0 })).toBe(false);
     expect(hasCustomStepCameraPan({ camPanX: 0.25 })).toBe(true);
     expect(hasCustomStepCameraPan({ camPanY: -0.15 })).toBe(true);
+  });
+
+  it('builds mobile snap toggle toast feedback and restricts it to mobile/touch viewports', () => {
+    expect(getCameraSnapToggleFeedbackMessage(true)).toBe('Snapping on.');
+    expect(getCameraSnapToggleFeedbackMessage(false)).toBe('Snapping off.');
+
+    expect(shouldShowCameraSnapToggleToast(390, true)).toBe(true);
+    expect(shouldShowCameraSnapToggleToast(390, false)).toBe(true);
+    expect(shouldShowCameraSnapToggleToast(639, false)).toBe(true);
+    expect(shouldShowCameraSnapToggleToast(844, true)).toBe(true);
+    expect(shouldShowCameraSnapToggleToast(640, false)).toBe(false);
+    expect(shouldShowCameraSnapToggleToast(1280, false)).toBe(false);
   });
 });
