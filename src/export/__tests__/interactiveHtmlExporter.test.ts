@@ -633,9 +633,11 @@ describe('interactiveHtmlExporter font stacks', () => {
       ],
     });
     expect(withPoseHtml).toContain('"poseRotation":{"pivot":[0,12,0],"axis":[0,0,1],"angleDeg":55}');
-    expect(withPoseHtml).toContain("poseReplayPhase = 'forward'");
-    expect(withPoseHtml).toContain("poseReplayPhase = 'backward'");
-    expect(withPoseHtml).toContain('Play rotation animation');
+    expect(withPoseHtml).toContain('POSE_REWIND_ICON_SVG');
+    expect(withPoseHtml).toContain('POSE_FORWARD_ICON_SVG');
+    expect(withPoseHtml).toContain('Rewind rotation animation');
+    expect(withPoseHtml).toContain('Play rotation animation forward');
+    expect(withPoseHtml).not.toContain('poseReplayPhase');
   });
 });
 

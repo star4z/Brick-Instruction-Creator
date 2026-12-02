@@ -1528,9 +1528,9 @@ ${staticFallbackHtml}
   let explodeActive = false;
   let explodeT = 0;
   let targetExplodeT = 0;
-  let poseReplayPhase = 'idle'; // 'idle' | 'backward' | 'forward'
   const EXPLODE_ICON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="m8 11 4 4 4-4"/><path d="M5 20h14"/></svg>';
-  const POSE_ROT_ICON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
+  const POSE_REWIND_ICON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></svg>';
+  const POSE_FORWARD_ICON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></svg>';
   const hlRgb = hexToRgb01(DATA.highlightColor || '#ff2d55');
   const arrowRgb01 = hexToRgb01(DATA.arrowColor || '#dc2626');
   const arrowColBytes = [Math.round(arrowRgb01[0] * 255), Math.round(arrowRgb01[1] * 255), Math.round(arrowRgb01[2] * 255), 255];
@@ -1773,19 +1773,6 @@ ${staticFallbackHtml}
         needsMore = true;
       } else if (explodeT !== targetExplodeT) {
         explodeT = targetExplodeT;
-        if (isPoseAnim && poseReplayPhase === 'backward') {
-          poseReplayPhase = 'forward';
-          targetExplodeT = 0;
-          needsMore = true;
-        } else if (isPoseAnim && poseReplayPhase === 'forward') {
-          poseReplayPhase = 'idle';
-          explodeActive = false;
-          const bEx = document.getElementById('btnToggleExplode');
-          if (bEx) {
-            bEx.classList.remove('active');
-            bEx.setAttribute('aria-pressed', 'false');
-          }
-        }
       }
       drawScene();
       if (needsMore) requestDraw();
@@ -2280,11 +2267,9 @@ ${staticFallbackHtml}
       if (hasPoseRotation) {
         explodeT = 1;
         targetExplodeT = 0;
-        poseReplayPhase = 'forward';
       } else {
         explodeT = 0;
         targetExplodeT = 0;
-        poseReplayPhase = 'idle';
       }
       const hasPrevAssembly = Boolean(step && prevList.length > 0);
       canvas.style.display = 'block';
@@ -2301,12 +2286,7 @@ ${staticFallbackHtml}
       const btnExplode = document.getElementById('btnToggleExplode');
       if (btnExplode) {
         btnExplode.style.display = (hasPrevAssembly || hasPoseRotation) ? 'flex' : 'none';
-        btnExplode.classList.remove('active');
-        btnExplode.setAttribute('aria-pressed', 'false');
-        btnExplode.innerHTML = hasPoseRotation ? POSE_ROT_ICON_SVG : EXPLODE_ICON_SVG;
-        const exLabel = hasPoseRotation ? 'Play rotation animation' : 'Toggle piece placement offset';
-        btnExplode.title = exLabel;
-        btnExplode.setAttribute('aria-label', exLabel);
+        syncExplodeButtonState(hasPoseRotation);
       }
       try { localStorage.setItem(STORAGE_KEY, String(curIdx)); } catch {}
     } else {
@@ -2697,22 +2677,28 @@ ${staticFallbackHtml}
   document.getElementById('btnTogglePli').onclick = () => { showPli = !showPli; renderView(); };
   const btnXrayEl = document.getElementById('btnXrayToggle');
   if (btnXrayEl) btnXrayEl.onclick = () => { emphasisActive = !emphasisActive; btnXrayEl.classList.toggle('active', emphasisActive); btnXrayEl.setAttribute('aria-pressed', emphasisActive ? 'true' : 'false'); requestDraw(); };
+  function syncExplodeButtonState(hasPoseRotation) {
+    const btnExplode = document.getElementById('btnToggleExplode');
+    if (!btnExplode) return;
+    btnExplode.classList.toggle('active', explodeActive);
+    btnExplode.setAttribute('aria-pressed', explodeActive ? 'true' : 'false');
+    if (hasPoseRotation) {
+      btnExplode.innerHTML = explodeActive ? POSE_FORWARD_ICON_SVG : POSE_REWIND_ICON_SVG;
+      const exLabel = explodeActive ? 'Play rotation animation forward' : 'Rewind rotation animation';
+      btnExplode.title = exLabel;
+      btnExplode.setAttribute('aria-label', exLabel);
+    } else {
+      btnExplode.innerHTML = EXPLODE_ICON_SVG;
+      btnExplode.title = 'Toggle piece placement offset';
+      btnExplode.setAttribute('aria-label', 'Toggle piece placement offset');
+    }
+  }
   const btnExplodeEl = document.getElementById('btnToggleExplode');
   if (btnExplodeEl) {
     btnExplodeEl.onclick = () => {
-      if (activeScene && activeScene.poseRotation) {
-        poseReplayPhase = 'backward';
-        explodeActive = true;
-        targetExplodeT = 1;
-        btnExplodeEl.classList.add('active');
-        btnExplodeEl.setAttribute('aria-pressed', 'true');
-        requestDraw();
-        return;
-      }
       explodeActive = !explodeActive;
-      btnExplodeEl.classList.toggle('active', explodeActive);
-      btnExplodeEl.setAttribute('aria-pressed', explodeActive ? 'true' : 'false');
       targetExplodeT = explodeActive ? 1 : 0;
+      syncExplodeButtonState(Boolean(activeScene && activeScene.poseRotation));
       requestDraw();
     };
   }
