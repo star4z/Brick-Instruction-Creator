@@ -22,7 +22,8 @@ Each log entry carries a 1-based sequential number (`seq`), UTC ISO 8601 + local
      - Included extra pages (Front Cover, Designer's Note, Brick Separator Guide, Build Roadmap, Play Features, Build Complete, Parts List, Back Cover)
      - App-level import settings (`defaultsMode`, `importWizardMode`, `missingPartsPolicy`, `measurementUnit`, `language`)
 2. **Project Load (`project_load`) & Session Restore (`session_restore`)**:
-   - Restores the persisted `debugLog` from `.biw` project files and IndexedDB (`lastProject`) and appends the load/restore event with file name, step count, and page count.
+   - Loading an exported `.biw` project file starts a fresh local log with a `project_load` entry (`#1`).
+   - Reloading the browser tab restores the local session's `debugLog` from IndexedDB (`lastProject._sessionMeta.debugLog`) and appends a `session_restore` entry with file name, step count, and page count.
 3. **Full Step Regeneration (`step_generation`)**:
    - Records generation kind (`Full Step Regeneration`), method, pacing, subdivision plan, minifigure settings, page break resolution, and before → after step and page counts.
 4. **Partial Step Regeneration (`partial_step_regeneration`)**:
@@ -40,9 +41,9 @@ Each log entry carries a 1-based sequential number (`seq`), UTC ISO 8601 + local
 
 ## 3. Persistence & Bounds
 
-- Stored on `state.debugLog` and serialized into `.biw` project payloads and IndexedDB `lastProject` so the full sequential history survives reloads and project saves.
+- Stored on `state.debugLog` and persisted **only** in local browser session storage (IndexedDB `lastProject._sessionMeta.debugLog`) so the sequential log survives page reloads on the user's device without ever being written into exported/shared `.biw` project files.
 - Bounded to `MAX_DEBUG_REPORT_ENTRIES = 500` entries while always preserving entry `#1` (`import` / `project_load`) so the original file name and import settings are never evicted.
-- Cleared when closing the current model (`closeCurrentModel`) or starting a fresh model import.
+- Cleared when closing the current model (`closeCurrentModel`) or starting a fresh model/project import.
 
 ## 4. Environment Metadata & GitHub Bug Report Integration
 

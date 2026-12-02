@@ -3527,7 +3527,6 @@ function buildBiwProjectPayload({ includeSessionMeta = false }: any = {}) {
     layout: state.layout,
     layoutConfig: state.layoutConfig,
     layoutGroups: state.layoutGroups,
-    debugLog: state.debugLog,
   };
   if (includeSessionMeta) {
     const kind = lastSourceRecord?.kind === 'io' || lastSourceRecord?.kind === 'ldr' || lastSourceRecord?.kind === 'project'
@@ -3545,6 +3544,7 @@ function buildBiwProjectPayload({ includeSessionMeta = false }: any = {}) {
       cameraLayoutAspect: state.model._cameraLayoutAspect,
       pageIdx: state.pageIdx,
       seenDiagnosticKeys: serializeSeenDiagnosticKeys(state.seenDiagnosticKeys),
+      debugLog: state.debugLog,
       savedAt: Date.now(),
     };
   }
@@ -4141,8 +4141,9 @@ async function restoreLastSessionOnStart() {
     await yieldToBrowserPaint();
     hideStartupLoadingScreen();
     urlRoutingReady = true;
-    state.debugLog = canUseSavedBiw && savedBiw?.debugLog
-      ? normalizeDebugReportLog(savedBiw.debugLog)
+    const savedSessionDebugLog = canUseSavedBiw ? (savedBiw?._sessionMeta?.debugLog ?? savedBiw?.debugLog) : null;
+    state.debugLog = savedSessionDebugLog
+      ? normalizeDebugReportLog(savedSessionDebugLog)
       : createEmptyDebugReportLog();
     deps.getRenderAll()(rebuiltForRoute ? { skipRebuildPages: true } : undefined);
     const restoredSteps = getAllSteps(state.model);

@@ -25,7 +25,6 @@ import {
   describePageObject,
   formatPageNumbers,
   formatStepNumbers,
-  normalizeDebugReportLog,
 } from '../engine/debugReport';
 import { readStartupModelHint, writeStartupModelHint } from '../engine/startupLoading';
 import { textureStore } from '../engine/textureStore';
@@ -5172,7 +5171,7 @@ async function handleIncomingProjectFile(f: any) {
     state.pageIdx = 0; state.undoStack = []; state.redoStack = [];
     state.seenDiagnosticKeys = new Set<any>();
     state.pageSizeWarning = null;
-    state.debugLog = data.debugLog ? normalizeDebugReportLog(data.debugLog) : createEmptyDebugReportLog();
+    state.debugLog = createEmptyDebugReportLog();
     libStorage.setErrFilter('all');
     libStorage.setLastSourceRecord({ kind: 'project', fileName: f.name });
     void dbDelete('lastModel');
