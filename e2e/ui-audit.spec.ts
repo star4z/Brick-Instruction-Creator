@@ -824,6 +824,9 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#toggleOutlineAllParts')).toBeChecked();
     await expect(page.locator('#toggleOutlineNewParts')).not.toBeChecked();
     await expect(page.locator('.outline-weight-chip[data-outline-weight="medium"]')).toHaveAttribute('aria-pressed', 'true');
+    const thicknessBox = await page.locator('#outlineThicknessRow').boundingBox();
+    const allPartsChkBox = await page.locator('#toggleOutlineAllParts').boundingBox();
+    expect(thicknessBox && allPartsChkBox && thicknessBox.y + thicknessBox.height <= allPartsChkBox.y).toBe(true);
     await expect(page.locator('#fadeVisibilityPreview')).toHaveCount(0);
     await expect(page.locator('.fade-chip[data-fade="1.0"]')).toHaveAttribute('aria-pressed', 'true');
 

@@ -273,6 +273,8 @@ describe('studioRuntime safety checks', () => {
     expect(renderStyleChunk).not.toContain('data-hl-weight=');
     expect(renderStyleChunk).toContain('data-outline-weight="light"');
     expect(renderStyleChunk).toContain('data-outline-weight="extra-heavy"');
+    expect(renderStyleChunk.indexOf('id="outlineThicknessRow"')).toBeGreaterThan(-1);
+    expect(renderStyleChunk.indexOf('id="outlineThicknessRow"')).toBeLessThan(renderStyleChunk.indexOf('id="toggleOutlineAllParts"'));
     expect(renderStyleChunk).toContain('Fade Earlier Parts');
 
     expect(runtime).toContain("querySelectorAll('.step-lighting-chip')");
