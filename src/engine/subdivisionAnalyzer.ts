@@ -3205,9 +3205,9 @@ export function buildStructuralModulesProposal(
       pMax.set(p.index, hi);
     }
     const typed = buildTypedConnectionGraph(allParts, adjacency);
-    const { groups, groupWeakAdj } = buildCohesiveStrongGroups(primaryParts, allParts, typed, pMin, pMax);
+    const { groups, partToGroup, groupWeakAdj } = buildCohesiveStrongGroups(primaryParts, allParts, typed, pMin, pMax);
 
-    // 1. Identify substantive non-cap strong groups first so we can recognize compact articulated joint hubs bridging >= 2 of them
+    // 1. Identify substantive non-cap strong groups first so we can recognize articulated pivot joints bridging >= 2 of them
     const substantiveBodyIds = new Set<number>();
     for (const g of groups) {
       if (!g.isTileSeamCap && g.indices.length >= 4 && isConnectedSubgraph(g.indices, adjacency)) {
@@ -3221,35 +3221,22 @@ export function buildStructuralModulesProposal(
       if (g.isTileSeamCap) continue;
       if (!isConnectedSubgraph(g.indices, adjacency)) continue;
       if (g.indices.length >= primaryParts.length * 0.35) continue;
-      // Physically, an articulated joint hub is a compact connector between larger/comparable
-      // body modules — never a major body spanning a large fraction of the model.
-      const gSpanP = g.maxP - g.minP;
-      if (pca.majorSpan > 0 && gSpanP > pca.majorSpan * 0.38) continue;
-      const jRods = g.indices.filter((i) => isVerticalPivotRod(allParts[i]));
-      if (jRods.length === 0) continue;
-      // At least one vertical pivot rod in the hub must physically interface with an external group
-      // (a vertical bar/axle buried strictly inside a large body is not an articulated joint).
-      const gSet = new Set(g.indices);
-      const rodTouchesExternal = jRods.some((rIdx) =>
-        (adjacency[rIdx] ?? []).some((nb) => !gSet.has(nb)),
-      );
-      if (!rodTouchesExternal) continue;
-      const bridgedBodySizes: number[] = [];
-      for (const nbGid of groupWeakAdj.get(g.id) ?? []) {
-        if (nbGid !== g.id && substantiveBodyIds.has(nbGid)) {
-          const nbG = groupById.get(nbGid);
-          if (nbG) bridgedBodySizes.push(nbG.indices.length);
+      // Physically, an articulated pivot joint is defined by a vertical pivot rod that
+      // itself passes through / pins together >= 2 distinct external body groups.
+      const rodBridgesTwoBodies = g.indices.some((idx) => {
+        if (!isVerticalPivotRod(allParts[idx])) return false;
+        const touchedBodies = new Set<number>();
+        for (const nb of adjacency[idx] ?? []) {
+          const nbGid = partToGroup.get(nb);
+          if (nbGid !== undefined && nbGid !== g.id && substantiveBodyIds.has(nbGid)) {
+            touchedBodies.add(nbGid);
+          }
         }
+        return touchedBodies.size >= 2;
+      });
+      if (rodBridgesTwoBodies) {
+        jointHubIds.add(g.id);
       }
-      if (bridgedBodySizes.length < 2) continue;
-      bridgedBodySizes.sort((a, b) => b - a);
-      const largestBridged = bridgedBodySizes[0];
-      const secondLargestBridged = bridgedBodySizes[1];
-      // A joint hub must bridge at least 2 bodies comparable to or larger than the hub itself;
-      // a large main body touching small peripheral attachments is a body module, not a joint hub.
-      if (g.indices.length > Math.max(secondLargestBridged * 1.5, 24)) continue;
-      if (g.indices.length >= largestBridged + secondLargestBridged) continue;
-      jointHubIds.add(g.id);
     }
 
     // Absorb compact end assemblies (e.g., wheel/bogie assemblies or pivot bases sitting at the bottom/top
@@ -3401,34 +3388,23 @@ export function buildStructuralModulesProposal(
         jointBuckets.every((j) => isConnectedSubgraph(j.indices, adjacency));
 
       if (allConnected) {
-        // Order body modules deterministically with physical gravity/support priority:
-        // Tier 0: grounded primary structural bodies (sorted along PC1 for elongated/articulated chains)
-        // Tier 1: small grounded peripheral attachments (e.g., end couplers/bumpers)
-        // Tier 2: elevated / upper-tier modules resting above the lower structure (e.g., roof panels)
+        // Order body modules deterministically by physical grounding:
+        // Grounded bodies resting on the base plane come first (ordered along PC1),
+        // followed by elevated bodies ordered bottom-up by minY (then PC1).
         let orderedBodies: number[][];
         if (jointBuckets.length > 0 || aspect >= 1.8) {
-          const upperTierMinY = bounds.min[1] + Math.max(24, bounds.spanY * 0.45);
           const bucketMeta = bodyBuckets.map((b) => {
             const bb = computeModelBounds(b.indices.map((i) => allParts[i]));
-            return { ...b, minY: bb.min[1], maxY: bb.max[1], count: b.indices.length };
+            return { ...b, minY: bb.min[1] };
           });
-          const hasGroundedBody = bucketMeta.some((b) => b.minY < upperTierMinY);
-          const maxGroundedCount = Math.max(
-            0,
-            ...bucketMeta.filter((b) => b.minY < upperTierMinY).map((b) => b.count),
-          );
-          const primaryCountFloor = Math.min(16, Math.max(6, Math.floor(maxGroundedCount * 0.15)));
-          const tierOf = (b: { minY: number; count: number }) => {
-            if (hasGroundedBody && b.minY >= upperTierMinY) return 2;
-            if (hasGroundedBody && maxGroundedCount >= 32 && b.count < primaryCountFloor) return 1;
-            return 0;
-          };
+          const minBaseY = Math.min(...bucketMeta.map((b) => b.minY));
+          const isGrounded = (b: { minY: number }) => b.minY <= minBaseY + 4;
           orderedBodies = [...bucketMeta]
             .sort((a, b) => {
-              const ta = tierOf(a);
-              const tb = tierOf(b);
-              if (ta !== tb) return ta - tb;
-              if (ta === 2 && Math.abs(a.minY - b.minY) > 12) return a.minY - b.minY;
+              const ga = isGrounded(a);
+              const gb = isGrounded(b);
+              if (ga !== gb) return ga ? -1 : 1;
+              if (!ga && Math.abs(a.minY - b.minY) > 12) return a.minY - b.minY;
               return a.centerP - b.centerP;
             })
             .map((b) => b.indices);
