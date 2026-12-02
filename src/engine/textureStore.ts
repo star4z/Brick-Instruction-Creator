@@ -103,6 +103,24 @@ export function extractTexmapTextureNamesFromLines(lines: string[]): string[] {
   return out;
 }
 
+/**
+ * Collects all normalized `!TEXMAP` texture paths and basenames referenced by
+ * one or more raw LDraw text blobs (`model.ldr`, `model2.ldr`, `.dat` files).
+ * Fast-paths texts containing no `!TEXMAP` directives without splitting lines.
+ */
+export function collectReferencedTexmapNames(texts: Iterable<string>): Set<string> {
+  const out = new Set<string>();
+  for (const text of texts) {
+    if (!text || !/!TEXMAP/i.test(text)) continue;
+    for (const norm of extractTexmapTextureNamesFromLines(text.split(/\r?\n/))) {
+      out.add(norm);
+      const base = norm.split('/').pop();
+      if (base) out.add(base);
+    }
+  }
+  return out;
+}
+
 class EmbeddedTextureStore {
   private byKey = new Map<string, TextureRecord>();
   private byName = new Map<string, string>();
@@ -256,6 +274,44 @@ class EmbeddedTextureStore {
       if (this.byKey.get(k)?.image) readyCount++;
     }
     return readyCount;
+  }
+
+  getEmbeddedKeys(): string[] {
+    const out: string[] = [];
+    for (const rec of this.byKey.values()) {
+      if (rec.source === 'embedded') out.push(rec.texKey);
+    }
+    return out;
+  }
+
+  getPendingKeys(texKeys: Iterable<string>): string[] {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    for (const rawKey of texKeys) {
+      if (!rawKey || seen.has(rawKey)) continue;
+      seen.add(rawKey);
+      const rec = this.byKey.get(rawKey);
+      if (rec && !rec.image && !rec.failed) {
+        out.push(rec.texKey);
+      }
+    }
+    return out;
+  }
+
+  getPendingEmbeddedKeys(): string[] {
+    const out: string[] = [];
+    for (const rec of this.byKey.values()) {
+      if (rec.source === 'embedded' && !rec.image && !rec.failed) {
+        out.push(rec.texKey);
+      }
+    }
+    return out;
+  }
+
+  async predecodeEmbedded(timeoutMs = 8000): Promise<number> {
+    const pendingKeys = this.getPendingEmbeddedKeys();
+    if (pendingKeys.length === 0) return 0;
+    return this.predecodeKeys(pendingKeys, timeoutMs);
   }
 
   exportEmbeddedTextures(): Array<{ names: string[]; base64Png: string }> {

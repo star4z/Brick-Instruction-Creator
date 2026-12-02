@@ -579,7 +579,10 @@ async function loadPartsFromLibraryForIds(
       for (const sub of deps.subfiles) enqueueRef(sub);
       for (const tex of deps.textures) {
         const tn = normalizeTextureName(tex);
-        if (tn && !textureStore.lookupByName(tn)) neededTextures.add(tn);
+        if (!tn) continue;
+        const existing = textureStore.lookupByName(tn);
+        if (existing) registeredTexKeys.add(existing.texKey);
+        else neededTextures.add(tn);
       }
       return;
     }
@@ -644,7 +647,10 @@ async function loadPartsFromLibraryForIds(
             for (const sub of deps.subfiles) enqueueRef(sub);
             for (const tex of deps.textures) {
               const tn = normalizeTextureName(tex);
-              if (tn && !textureStore.lookupByName(tn)) neededTextures.add(tn);
+              if (!tn) continue;
+              const existing = textureStore.lookupByName(tn);
+              if (existing) registeredTexKeys.add(existing.texKey);
+              else neededTextures.add(tn);
             }
           }
         }
@@ -1162,6 +1168,7 @@ async function fetchPartsOnline(opts: any = {}) {
   const db = await openSessionDB().catch(() => null);
   let fetchedParts = 0;
   let fetchedHelpers = 0;
+  const newlyFetchedTexKeys: string[] = [];
 
   try {
     const res: any = await fetchLDrawDependencyGraph({
@@ -1181,7 +1188,8 @@ async function fetchPartsOnline(opts: any = {}) {
       },
       onTextureLoaded: (texName: any, b64: any) => {
         const normName = normalizeTextureName(texName) || texName;
-        textureStore.registerBase64Texture(b64, { name: normName, source: 'library' });
+        const key = textureStore.registerBase64Texture(b64, { name: normName, source: 'library' });
+        if (key) newlyFetchedTexKeys.push(key);
       },
       onBatchComplete: (datBatch: any, texBatch: any) => persistLibraryBatchToDb(db, datBatch, texBatch),
       onProgress: ({ fetched, texturesFetched = 0, processed, total }: any) => {
@@ -1216,7 +1224,9 @@ async function fetchPartsOnline(opts: any = {}) {
       return { fetchedParts: 0, fetchedHelpers: 0, fetched: res.fetched, fetchedTex: res.texturesFetched || 0, processed: res.processed, total: res.total, networkBlocked: true, alreadyLoaded: false, canceled: false };
     }
 
-    await textureStore.predecodeAllPending();
+    if (newlyFetchedTexKeys.length > 0) {
+      await textureStore.predecodeKeys(newlyFetchedTexKeys);
+    }
     const totalDatFetched = fetchedParts + fetchedHelpers;
     const fetchedTex = res.texturesFetched || 0;
     if (totalDatFetched > 0 || fetchedTex > 0) {
@@ -3404,9 +3414,18 @@ function restoreEmbeddedModelAssets(rawAssets: any) {
   textureStore.clearEmbedded();
 
   const assets = deserializeEmbeddedModelAssets(rawAssets);
+  const texKeysToPredecode = new Set<string>();
+  const referencedTexNames = new Set<string>();
   for (const [k, lines] of assets.embeddedDat.entries()) {
     embeddedDatRaw.set(k, lines);
-    textureStore.scanDatLinesForTextures(lines, 'embedded');
+    for (const key of textureStore.scanDatLinesForTextures(lines, 'embedded')) {
+      texKeysToPredecode.add(key);
+    }
+    for (const norm of extractTexmapTextureNamesFromLines(lines)) {
+      referencedTexNames.add(norm);
+      const base = norm.split('/').pop();
+      if (base) referencedTexNames.add(base);
+    }
   }
   for (const [k, title] of assets.embeddedDatTitles.entries()) {
     embeddedDatTitles.set(k, title);
@@ -3414,12 +3433,37 @@ function restoreEmbeddedModelAssets(rawAssets: any) {
   for (const [k, def] of assets.compositePartDefs.entries()) {
     compositePartDefs.set(k, def);
   }
-  const texKeys = textureStore.importEmbeddedTextures(assets.embeddedTextures);
-  for (const t of textureStore.exportEmbeddedTextures()) {
-    const rec = textureStore.lookupByName(t.names[0] || '');
-    if (rec?.texKey && !texKeys.includes(rec.texKey)) texKeys.push(rec.texKey);
+  const texturesToImport: Array<{ names?: string[]; name?: string; base64Png: string }> = [];
+  const referencedImportEntries: Array<{ names?: string[]; name?: string; base64Png: string }> = [];
+  for (const entry of assets.embeddedTextures || []) {
+    if (!entry || typeof entry.base64Png !== 'string' || entry.base64Png.length < 16) continue;
+    const rawNames = Array.isArray(entry.names)
+      ? entry.names.filter((n: any): n is string => typeof n === 'string' && n.trim().length > 0)
+      : [];
+    if (rawNames.length === 0) {
+      referencedImportEntries.push(entry);
+      continue;
+    }
+    const normNames = rawNames.map((n: string) => normalizeTextureName(n)).filter(Boolean);
+    const isReferenced = normNames.some((n: string) => {
+      const base = n.split('/').pop() || '';
+      return referencedTexNames.has(n) || (base && referencedTexNames.has(base));
+    });
+    if (isReferenced) {
+      referencedImportEntries.push(entry);
+    } else if (!normNames.some((n: string) => n.startsWith('imageresource/'))) {
+      // Keep non-ImageResource named `!DATA` entries registered in case a library `.dat` references them,
+      // without eagerly predecoding unreferenced textures on startup.
+      texturesToImport.push(entry);
+    }
   }
-  return texKeys;
+  if (texturesToImport.length > 0) {
+    textureStore.importEmbeddedTextures(texturesToImport);
+  }
+  for (const key of textureStore.importEmbeddedTextures(referencedImportEntries)) {
+    texKeysToPredecode.add(key);
+  }
+  return Array.from(texKeysToPredecode);
 }
 
 function buildBiwProjectPayload({ includeSessionMeta = false }: any = {}) {
@@ -3896,6 +3940,10 @@ async function restoreLastSessionOnStart() {
     if (canUseSavedBiw) {
       // FAST PATH: restore the internally saved .biw project directly (skipping .io unzip, parsing, & buildManualFromParsed!)
       const embeddedTexKeys = restoreEmbeddedModelAssets(savedBiw);
+      // Kick off embedded decal decoding immediately so it overlaps with IndexedDB part loading & font hydration.
+      const embeddedDecodePromise = embeddedTexKeys.length > 0
+        ? textureStore.predecodeKeys(embeddedTexKeys)
+        : Promise.resolve(0);
       const leafIds = collectLeafPartIdsFromChapters(savedBiw.chapters);
       const [libTexKeys] = await Promise.all([
         loadPartsFromLibraryForIds(leafIds, ({ loaded, total }) => {
@@ -3908,11 +3956,13 @@ async function restoreLastSessionOnStart() {
         }),
         fontHydrationPromise,
       ]);
-      const texKeysToDecode = new Set<any>([...embeddedTexKeys, ...libTexKeys]);
-      if (texKeysToDecode.size > 0) {
+      const pendingTexKeys = textureStore.getPendingKeys([...embeddedTexKeys, ...libTexKeys]);
+      if (pendingTexKeys.length > 0) {
         showStartupLoadingScreen('textures', loadingHint, { progressPct: 84 });
         await yieldToBrowserPaint();
-        await textureStore.predecodeKeys(texKeysToDecode);
+        await Promise.all([embeddedDecodePromise, textureStore.predecodeKeys(pendingTexKeys)]);
+      } else {
+        await embeddedDecodePromise;
       }
       assignAutoPlacementOffsets(savedBiw.chapters);
       const meta = savedBiw._sessionMeta || {};
@@ -3931,6 +3981,7 @@ async function restoreLastSessionOnStart() {
       showStartupLoadingScreen('parsing', loadingHint);
       await yieldToBrowserPaint();
       const parsed = parseImportedModel(m1Text, m2Text, rec.fileName);
+      void textureStore.predecodeEmbedded();
       showStartupLoadingScreen('fetching_parts', loadingHint, { progressPct: 54 });
       const leafIds = collectLeafPartIdsFromParsed(parsed);
       const [libTexKeys] = await Promise.all([
@@ -3945,10 +3996,11 @@ async function restoreLastSessionOnStart() {
         fontHydrationPromise,
       ]);
       const fetchRes = await autoFetchMissingPartsForIds(leafIds, rec.fileName);
-      if (libTexKeys.size > 0) {
+      const pendingTexKeys = textureStore.getPendingKeys([...textureStore.getEmbeddedKeys(), ...libTexKeys]);
+      if (pendingTexKeys.length > 0) {
         showStartupLoadingScreen('textures', loadingHint);
         await yieldToBrowserPaint();
-        await textureStore.predecodeKeys(libTexKeys);
+        await textureStore.predecodeKeys(pendingTexKeys);
       }
       const subPlan = (fetchRes.fetched > 0 && rec.subdivisionPlan && rec.subdivisionPlan.strategy !== 'none')
         ? refreshSubdivisionPlanForParsed(parsed, rec.subdivisionPlan)
@@ -3965,6 +4017,7 @@ async function restoreLastSessionOnStart() {
       showStartupLoadingScreen('parsing', loadingHint);
       await yieldToBrowserPaint();
       const parsed = parseImportedModel(rec.data, '', rec.fileName);
+      void textureStore.predecodeEmbedded();
       showStartupLoadingScreen('fetching_parts', loadingHint, { progressPct: 54 });
       const leafIds = collectLeafPartIdsFromParsed(parsed);
       const [libTexKeys] = await Promise.all([
@@ -3979,10 +4032,11 @@ async function restoreLastSessionOnStart() {
         fontHydrationPromise,
       ]);
       const fetchRes = await autoFetchMissingPartsForIds(leafIds, rec.fileName);
-      if (libTexKeys.size > 0) {
+      const pendingTexKeys = textureStore.getPendingKeys([...textureStore.getEmbeddedKeys(), ...libTexKeys]);
+      if (pendingTexKeys.length > 0) {
         showStartupLoadingScreen('textures', loadingHint);
         await yieldToBrowserPaint();
-        await textureStore.predecodeKeys(libTexKeys);
+        await textureStore.predecodeKeys(pendingTexKeys);
       }
       const subPlan = (fetchRes.fetched > 0 && rec.subdivisionPlan && rec.subdivisionPlan.strategy !== 'none')
         ? refreshSubdivisionPlanForParsed(parsed, rec.subdivisionPlan)

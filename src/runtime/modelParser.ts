@@ -6,7 +6,7 @@ import { classifySubdivisionPartFlags, planFreestandingScenePlacements } from '.
 import {
   detectInlineSubassemblies,
 } from '../engine/inlineSubassemblies';
-import { textureStore } from '../engine/textureStore';
+import { collectReferencedTexmapNames, normalizeTextureName, textureStore } from '../engine/textureStore';
 import {
   convertStudioDatLinesToLDraw,
   mapBrickLinkColorToLDraw,
@@ -270,34 +270,44 @@ async function extractIoArchive(arrayBuffer: any, opts: { skipAssets?: boolean }
     return { m1Text, m2Text };
   }
 
-  const texEntries = entries.filter((ent: any) => {
-    const baseName = ent.name.toLowerCase().split('/').pop() || '';
-    return /\.(png|jpg|jpeg|webp)$/i.test(baseName) && baseName !== 'thumbnail.png' && !(ent.flags & 1);
-  });
-
-  const [m1Text, m2Text, decodedTexList] = await Promise.all([
+  const [m1Text, m2Text] = await Promise.all([
     m1Entry ? readZipEntryText(bytes, view, m1Entry) : Promise.resolve(''),
     m2Entry ? readZipEntryText(bytes, view, m2Entry) : Promise.resolve(''),
-    Promise.all(
-      texEntries.map(async (ent: any) => {
-        try {
-          const u8 = await readZipEntryBytes(bytes, view, ent);
-          return u8.length > 24 ? { name: ent.name, b64: bytesToBase64(u8) } : null;
-        } catch (_) {
-          return null;
-        }
-      }),
-    ),
   ]);
+
+  // Only decompress zip-level images actually referenced by LDraw `!TEXMAP` directives.
+  // Studio `.io` archives often embed multi-megabyte `model.ins` instruction-maker page
+  // photos under `ImageResource/*.png` that are never used as 3D part decals.
+  const referencedTexNames = collectReferencedTexmapNames([m1Text, m2Text]);
+  const texEntries = referencedTexNames.size > 0
+    ? entries.filter((ent: any) => {
+        if (ent.flags & 1) return false;
+        const norm = normalizeTextureName(ent.name);
+        const baseName = norm.split('/').pop() || '';
+        if (!/\.(png|jpg|jpeg|webp)$/i.test(baseName) || baseName === 'thumbnail.png') return false;
+        return referencedTexNames.has(norm) || referencedTexNames.has(baseName);
+      })
+    : [];
+
+  const decodedTexList = texEntries.length > 0
+    ? await Promise.all(
+        texEntries.map(async (ent: any) => {
+          try {
+            const u8 = await readZipEntryBytes(bytes, view, ent);
+            return u8.length > 24 ? { name: ent.name, b64: bytesToBase64(u8) } : null;
+          } catch (_) {
+            return null;
+          }
+        }),
+      )
+    : [];
 
   embeddedDatRaw.clear(); embeddedDatTitles.clear(); embeddedDatCompiled.clear(); compositePartDefs.clear(); pliThumbCache.clear(); deps.submodelThumbCache.clear(); clearMinifigDiagramCaches(); overviewThumbCache.bumpEpoch();
   textureStore.clearEmbedded();
 
-  const embeddedTexKeys: any[] = [];
   for (const item of decodedTexList) {
     if (!item) continue;
-    const key = textureStore.registerBase64Texture(item.b64, { name: item.name, source: 'embedded' });
-    if (key) embeddedTexKeys.push(key);
+    textureStore.registerBase64Texture(item.b64, { name: item.name, source: 'embedded' });
   }
 
   if (m2Text) {
@@ -309,12 +319,9 @@ async function extractIoArchive(arrayBuffer: any, opts: { skipAssets?: boolean }
       }
     }
   }
-  const allEmbeddedKeys = new Set<any>(embeddedTexKeys);
-  for (const t of textureStore.exportEmbeddedTextures()) {
-    const rec = textureStore.lookupByName(t.names[0] || '');
-    if (rec?.texKey) allEmbeddedKeys.add(rec.texKey);
-  }
-  await textureStore.predecodeKeys(allEmbeddedKeys);
+  // Start decoding embedded decals in the background immediately so decoding overlaps with
+  // model parsing and library loading instead of blocking extraction sequentially.
+  void textureStore.predecodeEmbedded();
   return { m1Text, m2Text };
 }
 

@@ -5014,6 +5014,9 @@ async function handleIncomingProjectFile(f: any) {
     const projLabel = data.title || f.name;
     coverHeroCache.clear();
     const embeddedTexKeys = restoreEmbeddedModelAssets(data.embeddedAssets ?? data);
+    const embeddedDecodePromise = embeddedTexKeys.length > 0
+      ? textureStore.predecodeKeys(embeddedTexKeys)
+      : Promise.resolve(0);
     state.model = { title: data.title || 'Loaded Manual', subtitle: '', chapters: data.chapters || [] };
     state.overrides = data.overrides || {};
     state.stepInserts = data.stepInserts || {};
@@ -5098,9 +5101,11 @@ async function handleIncomingProjectFile(f: any) {
     const leafIds = collectLeafPartIdsFromChapters(state.model.chapters);
     const libTexKeys = await loadPartsFromLibraryForIds(leafIds);
     await autoFetchMissingPartsForIds(leafIds, projLabel);
-    const texKeysToDecode = new Set<any>([...embeddedTexKeys, ...libTexKeys]);
-    if (texKeysToDecode.size > 0) {
-      await textureStore.predecodeKeys(texKeysToDecode);
+    const pendingTexKeys = textureStore.getPendingKeys([...embeddedTexKeys, ...libTexKeys]);
+    if (pendingTexKeys.length > 0) {
+      await Promise.all([embeddedDecodePromise, textureStore.predecodeKeys(pendingTexKeys)]);
+    } else {
+      await embeddedDecodePromise;
     }
     assignAutoPlacementOffsets(state.model.chapters);
 
@@ -7809,8 +7814,11 @@ async function handleIncomingModelFile(file: any) {
       showOperationLoadingOverlay('import_parsing', { label: file.name });
       await yieldToBrowserPaint();
       parsed = parseImportedModel(m1Text, m2Text, file.name);
-      showOperationLoadingOverlay('import_textures', { label: parsed?.title || file.name });
-      await textureStore.predecodeAllPending();
+      const pendingEmbeddedIo = textureStore.getPendingEmbeddedKeys();
+      if (pendingEmbeddedIo.length > 0) {
+        showOperationLoadingOverlay('import_textures', { label: parsed?.title || file.name });
+        await textureStore.predecodeKeys(pendingEmbeddedIo);
+      }
     } else {
       embeddedDatRaw.clear(); embeddedDatTitles.clear(); embeddedDatCompiled.clear(); compositePartDefs.clear(); pliThumbCache.clear(); submodelThumbCache.clear(); clearMinifigDiagramCaches(); overviewThumbCache.bumpEpoch();
       textureStore.clearEmbedded();
@@ -7819,8 +7827,11 @@ async function handleIncomingModelFile(file: any) {
       showOperationLoadingOverlay('import_parsing', { label: file.name });
       await yieldToBrowserPaint();
       parsed = parseImportedModel(txt, '', file.name);
-      showOperationLoadingOverlay('import_textures', { label: parsed?.title || file.name });
-      await textureStore.predecodeAllPending();
+      const pendingEmbeddedLdr = textureStore.getPendingEmbeddedKeys();
+      if (pendingEmbeddedLdr.length > 0) {
+        showOperationLoadingOverlay('import_textures', { label: parsed?.title || file.name });
+        await textureStore.predecodeKeys(pendingEmbeddedLdr);
+      }
     }
     showOperationLoadingOverlay('import_analyzing', { label: parsed?.title || file.name });
     await yieldToBrowserPaint();

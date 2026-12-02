@@ -9,6 +9,7 @@ import {
   type DatEntrySource,
 } from '../datCompiler';
 import {
+  collectReferencedTexmapNames,
   extractBase64FromPeTexInfoLine,
   extractTexmapTextureNamesFromLines,
   hashTextureBase64,
@@ -747,6 +748,38 @@ describe('textureStore — embedded PNG deduplication and scanning', () => {
       '0 !TEXMAP END',
     ]);
     expect(names).toEqual(['3626cpx0a.png', '3626cpx0b.png']);
+  });
+
+  it('collects only referenced !TEXMAP names across LDraw texts and ignores unreferenced zip images', () => {
+    const empty = collectReferencedTexmapNames([
+      '0 FILE model.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n',
+      '0 FILE model2.ldr\n0 PE_TEX_PATH 1\n',
+    ]);
+    expect(empty.size).toBe(0);
+
+    const refs = collectReferencedTexmapNames([
+      '0 FILE model.ldr\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 custom.dat\n',
+      '0 FILE custom.dat\n0 !TEXMAP START PLANAR 0 0 0 10 0 0 0 10 0 "sub/decal_sign.png"\n0 !TEXMAP END\n',
+    ]);
+    expect(refs.has('sub/decal_sign.png')).toBe(true);
+    expect(refs.has('decal_sign.png')).toBe(true);
+    expect(refs.has('imageresource/2.png')).toBe(false);
+    expect(refs.has('2.png')).toBe(false);
+  });
+
+  it('tracks pending embedded decal keys separately from unrelated library textures', () => {
+    textureStore.clearAll();
+    const embB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const libB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+    const embKey = textureStore.registerBase64Texture(embB64, { source: 'embedded' })!;
+    const libKey = textureStore.registerBase64Texture(libB64, { name: '3626cpx0a.png', source: 'library' })!;
+
+    expect(textureStore.getEmbeddedKeys()).toEqual([embKey]);
+    expect(textureStore.getPendingEmbeddedKeys()).toEqual([embKey]);
+    expect(textureStore.getPendingKeys([embKey, embKey, 'missing_key'])).toEqual([embKey]);
+    expect(textureStore.getPendingKeys([libKey])).toEqual([libKey]);
+    textureStore.clearAll();
   });
 });
 
