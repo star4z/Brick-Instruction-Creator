@@ -1211,15 +1211,12 @@
     <div id="importModal" role="dialog" aria-modal="true" aria-label="Step generation" class="no-print hidden fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div class="w-full sm:max-w-4xl max-h-[93vh] sm:max-h-[88vh] rounded-t-xl sm:rounded-xl studio-sheet flex flex-col overflow-hidden text-xs">
         <!-- Header -->
-        <div class="px-4 sm:px-5 py-4 border-b border-[var(--border)] bg-[var(--chrome)] flex items-start justify-between gap-2.5 shrink-0">
-          <div class="flex items-start gap-2 min-w-0">
-            <button id="btnBackStepGenWizard" type="button" title="Back to Import Wizard" aria-label="Back to Import Wizard" class="hidden w-9 h-9 -ml-1 -mt-0.5 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] shrink-0 transition-colors cursor-pointer">
+        <div class="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] bg-[var(--chrome)] flex items-center justify-between gap-2.5 shrink-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <button id="btnBackStepGenWizard" type="button" title="Back to Import Wizard" aria-label="Back to Import Wizard" class="hidden w-9 h-9 -ml-1 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] shrink-0 transition-colors cursor-pointer">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
             </button>
-            <div class="min-w-0">
-              <h2 id="impTitle" class="text-base font-bold tracking-tight truncate">Step Generation</h2>
-              <p id="impSummary" class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed"></p>
-            </div>
+            <h2 id="impTitle" class="text-base font-bold tracking-tight truncate">Step Generation</h2>
           </div>
           <button id="impBtnCloseX" type="button" aria-label="Close" class="w-9 h-9 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] shrink-0 transition-colors cursor-pointer">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -1281,23 +1278,20 @@
                 </div>
               </div>
             </div>
-            <div id="impStepGenSection" class="space-y-2 pb-3 border-b border-[var(--border)]">
-              <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Step Generation</div>
-              <div id="impMethodGroup" class="grid grid-cols-3 gap-1.5" role="group" aria-label="Step generation method">
-                <button type="button" data-step-method="auto" class="imp-method-btn py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer">Auto</button>
-                <button type="button" data-step-method="layer_by_layer" class="imp-method-btn py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer">Layer-by-Layer</button>
-                <button id="impMethodKeepBtn" type="button" data-step-method="keep" class="imp-method-btn py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer">File Steps</button>
-              </div>
-              <div id="impStepPacingWrap" class="grid grid-cols-3 gap-1.5" role="group" aria-label="Step pacing">
-                <button type="button" data-step-pacing="detailed" class="imp-pacing-btn py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer">Detailed</button>
-                <button type="button" data-step-pacing="standard" class="imp-pacing-btn py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer">Standard</button>
-                <button type="button" data-step-pacing="compact" class="imp-pacing-btn py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer">Compact</button>
-              </div>
-            </div>
-            <div id="impSectionOrgWrap" class="space-y-2.5">
-              <div id="impProposalLabel" class="block text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Section Organization</div>
+            <div id="impSectionOrgWrap" class="space-y-2.5 pb-3 border-b border-[var(--border)]">
+              <div id="impProposalLabel" class="block text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Section Generation</div>
               <!-- Inline selectable options list (rendered by renderImportProposalPicker) -->
               <div id="impProposalPicker" class="relative"></div>
+            </div>
+            <div id="impStepGenSection" class="space-y-3">
+              <div class="space-y-2">
+                <div id="impMethodLabel" class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Step Method</div>
+                <div id="impMethodGroup" role="radiogroup" aria-labelledby="impMethodLabel" class="space-y-2"></div>
+              </div>
+              <div id="impStepPacingWrap" class="space-y-2">
+                <div id="impPacingLabel" class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Step Pacing</div>
+                <div id="impPacingGroup" role="radiogroup" aria-labelledby="impPacingLabel" class="space-y-2"></div>
+              </div>
             </div>
             <div id="impMinifigStepsSection" class="space-y-2 pt-3 border-t border-[var(--border)]">
               <div class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">

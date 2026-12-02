@@ -6345,45 +6345,132 @@ function renderImportProposalPicker() {
   });
 }
 
+const STEP_METHOD_OPTIONS: Array<{ id: StepGenMethod; title: string; description: string }> = [
+  {
+    id: 'auto',
+    title: 'Auto',
+    description: 'Balances structural stability, local grouping, and camera visibility for natural build steps.',
+  },
+  {
+    id: 'layer_by_layer',
+    title: 'Layer-by-Layer',
+    description: 'Builds strictly from bottom to top in horizontal passes across each layer.',
+  },
+  {
+    id: 'keep',
+    title: 'File Steps',
+    description: 'Preserves the exact STEP markers saved in your file without regenerating.',
+  },
+];
+
+const STEP_PACING_OPTIONS: Array<{ id: StepGenPacing; title: string; description: string }> = [
+  {
+    id: 'detailed',
+    title: 'Detailed',
+    description: 'Fewer parts per step for an easier, more gradual build.',
+  },
+  {
+    id: 'standard',
+    title: 'Standard',
+    description: 'Balanced parts per step matching classic instruction pacing.',
+  },
+  {
+    id: 'compact',
+    title: 'Compact',
+    description: 'More parts per step for a denser, faster build.',
+  },
+];
+
 function renderImportStepGenControlsUI() {
   const hasFileSteps = Boolean(impState.parsed?.hasSteps);
-  const keepBtn: any = document.getElementById('impMethodKeepBtn');
   const methodGroup: any = document.getElementById('impMethodGroup');
+  const pacingGroup: any = document.getElementById('impPacingGroup');
   const pacingWrap: any = document.getElementById('impStepPacingWrap');
   const sectionOrgWrap: any = document.getElementById('impSectionOrgWrap');
+  const check = `<svg class="w-4 h-4 shrink-0 mt-0.5 text-[var(--primary-foreground)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
 
   if (!hasFileSteps && impState.stepMethod === 'keep') {
     impState.stepMethod = 'auto';
   }
-  if (keepBtn) keepBtn.classList.toggle('hidden', !hasFileSteps);
-  if (methodGroup) {
-    methodGroup.classList.toggle('grid-cols-3', hasFileSteps);
-    methodGroup.classList.toggle('grid-cols-2', !hasFileSteps);
-  }
 
-  document.querySelectorAll('.imp-method-btn').forEach((btn: any) => {
-    const val = btn.getAttribute('data-step-method');
-    const active = val === impState.stepMethod;
-    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    btn.className = `${val === 'keep' && !hasFileSteps ? 'hidden ' : ''}imp-method-btn py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer ${
-      active
-        ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
-        : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)]'
-    }`;
-  });
+  if (methodGroup) {
+    const visibleMethods = STEP_METHOD_OPTIONS.filter((o) => o.id !== 'keep' || hasFileSteps);
+    methodGroup.innerHTML = visibleMethods.map((o) => {
+      const isSel = o.id === impState.stepMethod;
+      const idAttr = o.id === 'keep' ? ' id="impMethodKeepBtn"' : '';
+      return `
+        <button${idAttr} type="button" role="radio" aria-checked="${isSel ? 'true' : 'false'}" data-step-method="${escHtml(o.id)}"
+          class="imp-method-btn w-full text-left p-3 rounded-lg border transition-colors cursor-pointer flex items-start gap-2.5 ${
+            isSel
+              ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
+              : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)]'
+          }">
+          <div class="min-w-0 flex-1 space-y-0.5">
+            <div class="text-[13px] font-bold ${isSel ? 'text-[var(--primary-foreground)]' : 'text-[var(--foreground)]'}">${escHtml(o.title)}</div>
+            <p class="text-xs leading-snug ${isSel ? 'text-[var(--primary-foreground)]/90' : 'text-[var(--muted-foreground)]'}">${escHtml(o.description)}</p>
+          </div>
+          ${isSel ? check : '<span class="w-4 shrink-0" aria-hidden="true"></span>'}
+        </button>`;
+    }).join('');
+
+    methodGroup.querySelectorAll('.imp-method-btn').forEach((btn: any) => {
+      btn.addEventListener('click', () => {
+        const nextMethod = normalizeStepGenMethod(btn.getAttribute('data-step-method'));
+        if (nextMethod === 'keep' && !impState.parsed?.hasSteps) return;
+        if (nextMethod === impState.stepMethod) return;
+        impState.stepMethod = nextMethod;
+        if (nextMethod === 'keep') {
+          impState.activeProposal = null;
+        } else if (impState.selectedId && impState.selectedId !== 'none' && impState.selectedId !== 'keep') {
+          const pool = impState.isPostImport && impState.scope === 'selected'
+            ? (impState.subsetProposals || [])
+            : (impState.proposals || []);
+          const found = pool.find((p: any) => p.id === impState.selectedId);
+          impState.activeProposal = found ? JSON.parse(JSON.stringify(found)) : null;
+        }
+        if (impState.isWizardSubpage && importWizardState.active) {
+          importWizardState.importMode = nextMethod === 'keep' ? 'keep' : 'auto';
+          importWizardState.stepGenMethod = impState.stepMethod;
+          importWizardState.activeProposal = impState.activeProposal;
+        }
+        renderImportAssistantUI();
+        rebuildAndDrawImportPreview();
+      });
+    });
+  }
 
   const isKeep = impState.stepMethod === 'keep';
   if (pacingWrap) pacingWrap.classList.toggle('hidden', isKeep);
-  document.querySelectorAll('.imp-pacing-btn').forEach((btn: any) => {
-    const val = btn.getAttribute('data-step-pacing');
-    const active = val === impState.stepPacing;
-    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    btn.className = `imp-pacing-btn py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer ${
-      active
-        ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
-        : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)]'
-    }`;
-  });
+  if (pacingGroup) {
+    pacingGroup.innerHTML = STEP_PACING_OPTIONS.map((o) => {
+      const isSel = o.id === impState.stepPacing;
+      return `
+        <button type="button" role="radio" aria-checked="${isSel ? 'true' : 'false'}" data-step-pacing="${escHtml(o.id)}"
+          class="imp-pacing-btn w-full text-left p-3 rounded-lg border transition-colors cursor-pointer flex items-start gap-2.5 ${
+            isSel
+              ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
+              : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)]'
+          }">
+          <div class="min-w-0 flex-1 space-y-0.5">
+            <div class="text-[13px] font-bold ${isSel ? 'text-[var(--primary-foreground)]' : 'text-[var(--foreground)]'}">${escHtml(o.title)}</div>
+            <p class="text-xs leading-snug ${isSel ? 'text-[var(--primary-foreground)]/90' : 'text-[var(--muted-foreground)]'}">${escHtml(o.description)}</p>
+          </div>
+          ${isSel ? check : '<span class="w-4 shrink-0" aria-hidden="true"></span>'}
+        </button>`;
+    }).join('');
+
+    pacingGroup.querySelectorAll('.imp-pacing-btn').forEach((btn: any) => {
+      btn.addEventListener('click', () => {
+        const nextPacing = normalizeStepGenPacing(btn.getAttribute('data-step-pacing'));
+        if (nextPacing === impState.stepPacing) return;
+        impState.stepPacing = nextPacing;
+        if (impState.isWizardSubpage && importWizardState.active) {
+          importWizardState.stepGenPacing = impState.stepPacing;
+        }
+        renderImportAssistantUI();
+      });
+    });
+  }
 
   const isSelectedScope = Boolean(impState.isPostImport && !impState.isWizardSubpage && impState.scope === 'selected');
   const activeProposals = isSelectedScope ? (impState.subsetProposals || []) : (impState.proposals || []);
@@ -7320,43 +7407,6 @@ async function applyPartialStepRegeneration() {
     hideOperationLoadingOverlay();
   }
 }
-
-document.querySelectorAll('.imp-method-btn').forEach((btn: any) => {
-  btn.addEventListener('click', () => {
-    const nextMethod = normalizeStepGenMethod(btn.getAttribute('data-step-method'));
-    if (nextMethod === 'keep' && !impState.parsed?.hasSteps) return;
-    if (nextMethod === impState.stepMethod) return;
-    impState.stepMethod = nextMethod;
-    if (nextMethod === 'keep') {
-      impState.activeProposal = null;
-    } else if (impState.selectedId && impState.selectedId !== 'none' && impState.selectedId !== 'keep') {
-      const pool = impState.isPostImport && impState.scope === 'selected'
-        ? (impState.subsetProposals || [])
-        : (impState.proposals || []);
-      const found = pool.find((p: any) => p.id === impState.selectedId);
-      impState.activeProposal = found ? JSON.parse(JSON.stringify(found)) : null;
-    }
-    if (impState.isWizardSubpage && importWizardState.active) {
-      importWizardState.importMode = nextMethod === 'keep' ? 'keep' : 'auto';
-      importWizardState.stepGenMethod = impState.stepMethod;
-      importWizardState.activeProposal = impState.activeProposal;
-    }
-    renderImportAssistantUI();
-    rebuildAndDrawImportPreview();
-  });
-});
-
-document.querySelectorAll('.imp-pacing-btn').forEach((btn: any) => {
-  btn.addEventListener('click', () => {
-    const nextPacing = normalizeStepGenPacing(btn.getAttribute('data-step-pacing'));
-    if (nextPacing === impState.stepPacing) return;
-    impState.stepPacing = nextPacing;
-    if (impState.isWizardSubpage && importWizardState.active) {
-      importWizardState.stepGenPacing = impState.stepPacing;
-    }
-    renderImportAssistantUI();
-  });
-});
 
 const impScopeAllBtn: any = document.getElementById('impScopeAllBtn');
 if (impScopeAllBtn) {

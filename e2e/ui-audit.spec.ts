@@ -2175,13 +2175,13 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#impScopeSection')).toBeVisible();
     await expect(page.locator('#impScopeSelectedBtn')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#impStepGenSection')).toBeVisible();
-    await expect(page.locator('#impStepGenSection button[data-step-method="auto"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#impStepGenSection button[data-step-pacing="standard"]')).toHaveAttribute('aria-pressed', 'true');
-    // Switching to Layer-by-Layer and Detailed keeps pacing visible; switching to File Steps hides pacing & Section Organization
+    await expect(page.locator('#impStepGenSection button[data-step-method="auto"]')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#impStepGenSection button[data-step-pacing="standard"]')).toHaveAttribute('aria-checked', 'true');
+    // Switching to Layer-by-Layer and Detailed keeps pacing visible; switching to File Steps hides pacing & Section Generation
     await page.locator('#impStepGenSection button[data-step-method="layer_by_layer"]').click();
-    await expect(page.locator('#impStepGenSection button[data-step-method="layer_by_layer"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#impStepGenSection button[data-step-method="layer_by_layer"]')).toHaveAttribute('aria-checked', 'true');
     await page.locator('#impStepGenSection button[data-step-pacing="detailed"]').click();
-    await expect(page.locator('#impStepGenSection button[data-step-pacing="detailed"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#impStepGenSection button[data-step-pacing="detailed"]')).toHaveAttribute('aria-checked', 'true');
     await page.locator('#impStepGenSection button[data-step-method="keep"]').click();
     await expect(page.locator('#impStepPacingWrap')).toBeHidden();
     await expect(page.locator('#impSectionOrgWrap')).toBeHidden();
