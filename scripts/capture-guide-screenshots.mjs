@@ -321,7 +321,9 @@ async function capturePlatform(browser, platform) {
   }
 
   // 10. Front Cover Customization Menu (⋯)
-  await page.locator('#btnContextMenu').click();
+  if (!(await page.locator('#contextOverflowMenu').isVisible())) {
+    await page.locator('#btnContextMenu').click();
+  }
   await page.locator('#contextOverflowMenu').waitFor({ state: 'visible' });
   await page.waitForTimeout(250);
   await shoot(page, outDir, 'cover-page-mode.png');
@@ -364,7 +366,9 @@ async function capturePlatform(browser, platform) {
   }
 
   // 13. Step Contextual Overflow Menu (⋯)
-  await page.locator('#btnContextMenu').click();
+  if (!(await page.locator('#contextOverflowMenu').isVisible())) {
+    await page.locator('#btnContextMenu').click();
+  }
   await page.locator('#contextOverflowMenu').waitFor({ state: 'visible' });
   await page.waitForTimeout(250);
   await shoot(page, outDir, 'step-mode-layout.png');

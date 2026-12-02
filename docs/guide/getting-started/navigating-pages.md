@@ -31,7 +31,7 @@ Whole-page pan and zoom are always active by default—no mode switcher required
 
 ## Selecting Steps, Parts, Parts Boxes & Notes
 
-Click or tap directly on any element on the page to interact with it. The top-left pill shows what is selected alongside **Snap** and **Reset** (icon-only on mobile), while the top-right **`?`** button opens Navigation Help and **`⋯`** opens contextual options.
+Click or tap directly on any element on the page to interact with it. The top-left pill shows what is selected alongside **Snap** and **Reset** (icon-only on mobile), while the top-right **`?`** button opens Navigation Help and **`⋯`** toggles contextual options (open by default on desktop so options update live as you click items or change pages).
 
 <!-- platform:desktop -->
 #### Desktop

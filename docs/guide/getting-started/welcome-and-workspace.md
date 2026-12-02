@@ -45,7 +45,7 @@ Once a model is generated, your instruction manual page fills the center of the 
 
 1. **Docked Side Menu (`M`)** — Shows the active model summary (**parts**, **steps**, **pages**, and **Close Model**), file actions, **Page & Export** links, **Step Generation**, **Settings** (including **Bricks Library** and **Keyboard Shortcuts**), and **User Guide**.
 2. **Top-Right Action Bar** — Quick access to **Undo / Redo** (`Ctrl+Z` / `Ctrl+Shift+Z`, or `⌘Z` / `⇧⌘Z`), **Style** (`T`), and **Export** (`Ctrl/⌘+P`).
-3. **Contextual Selection Row** — Appears cleanly beneath the top bar. On the left, selecting a step, part, Parts Box, note, or cover model shows a selection pill with **Snap** and **Reset**. On the right, **`?` Help** opens Navigation & Controls and **`⋯`** opens contextual editing actions for the active page or selection.
+3. **Contextual Selection Row** — Appears cleanly beneath the top bar. On the left, selecting a step, part, Parts Box, note, or cover model shows a selection pill with **Snap** and **Reset**. On the right, **`?` Help** opens Navigation & Controls and **`⋯`** toggles the contextual options panel—open by default on desktop so it stays docked on the right and updates live as you select items or change pages.
 4. **Bottom Navigation & Zoom Bar** — Turn pages (`←` / `→`, `Home` / `End`), swipe or click the center **Page Pill** (`G`), and adjust zoom (`−`, `100%`, `+`).
 <!-- platform:mobile -->
 #### Mobile

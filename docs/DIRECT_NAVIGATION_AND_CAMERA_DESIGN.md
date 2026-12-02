@@ -45,13 +45,16 @@ Positioned cleanly below the main header row so it never collides with the Menu 
   - **Reset** pill button right next to Snap — **icon-only on mobile**, icon + `Reset` on desktop (`sm:+`) — context-dependent (resets step camera, selected part offsets, Parts Box size, note position/scale, or cover hero camera).
 - **Right**:
   - **`?` Navigation Help button (`#btnNavHelp`)** — icon-only on mobile, icon + `Help` on desktop; opens `#navHelpModal` explaining page, 3D camera, parts, parts box, and note navigation, with a link to `./guide/getting-started/navigating-pages.html`.
-  - **`⋯` Overflow Menu button (`#btnContextMenu`)** — opens `#contextOverflowMenu` with selected-part controls (when parts are selected), Page Breaks (no on-page Page Break badge), Bags, Insert Blank / Divider Page After Current, Notes (`Edit Note…` / `Add Note / Image…`), step framing (`Auto`/`Close-up`/`Full`), `Apply Camera to Steps…`, merge/subassembly/minifigure actions, and Cover/Divider/BOM page editors. Button-based camera angle controls (`Top`/`Bottom`/`±90°`) are removed in favor of direct 3D manipulation.
+  - **`⋯` Overflow Menu button (`#btnContextMenu`)** — toggles `#contextOverflowMenu` with selected-part controls (when parts are selected), Page Breaks (no on-page Page Break badge), Bags, Insert Blank / Divider Page After Current, Notes (`Edit Note…` / `Add Note / Image…`), step framing (`Auto`/`Close-up`/`Full`), `Apply Camera to Steps…`, merge/subassembly/minifigure actions, and Cover/Divider/BOM page editors. Button-based camera angle controls (`Top`/`Bottom`/`±90°`) are removed in favor of direct 3D manipulation.
+    - **Desktop (`>= 1024px`)**: Starts **open by default** whenever a model is loaded, staying docked on the right side of the workspace (reserving right stage padding so it does not cover the manual page) and live-updating as the user selects parts, steps, notes, or navigates pages, until explicitly toggled closed via `⋯`.
+    - **Tablet / Mobile (`< 1024px`)**: Starts **collapsed** and opens as a dismissible overlay popover that closes on outside tap, `Escape`, page navigation, selection change, or menu actions.
 
 ## Multi-Surface Parity
 - Custom 3D step camera pan (`camPanX`, `camPanY`) is stored on `StepOverride` and applied consistently across Live DOM preview, page render caching, PDF export, and overview thumbnails, and cleared by `clearStepCameraOverride(..., true)`.
 
 ## Implementation Files
 - Pure camera snapping & pan helpers: [`src/engine/cameraSnap.ts`](../src/engine/cameraSnap.ts)
-- Unit tests: [`src/engine/__tests__/cameraSnap.test.ts`](../src/engine/__tests__/cameraSnap.test.ts)
+- Pure responsive three-dot menu state machine: [`src/engine/contextMenuState.ts`](../src/engine/contextMenuState.ts)
+- Unit tests: [`src/engine/__tests__/cameraSnap.test.ts`](../src/engine/__tests__/cameraSnap.test.ts), [`src/engine/__tests__/contextMenuState.test.ts`](../src/engine/__tests__/contextMenuState.test.ts)
 - Direct canvas & gesture handlers: [`src/runtime/canvasInteractions.ts`](../src/runtime/canvasInteractions.ts), [`src/runtime/stageGestures.ts`](../src/runtime/stageGestures.ts)
 - Contextual top bar, `⋯` menu & dialogs: [`src/runtime/contextCards.ts`](../src/runtime/contextCards.ts), [`src/runtime/eventWiring.ts`](../src/runtime/eventWiring.ts)

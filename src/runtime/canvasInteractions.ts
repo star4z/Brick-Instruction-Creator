@@ -52,6 +52,7 @@ export interface CanvasInteractionsDeps {
   renderAll: (...args: any[]) => void;
   renderContextOverlay: (...args: any[]) => void;
   renderRotationCueBadgeHtml: (...args: any[]) => any;
+  closeContextMenuOverlay?: () => void;
   showToast: (msg: string) => void;
   snapshotCanvas: HTMLCanvasElement;
   snapshotEngine: any;
@@ -277,7 +278,7 @@ function bindHeroCameraInteractions(page: any) {
       e.stopPropagation();
       state.selectionKind = 'hero';
       state.mode = 'camera';
-      state.contextMenuOpen = false;
+      deps.closeContextMenuOverlay?.();
       renderAll({ pageNavigationOnly: true });
     });
     return;
@@ -545,7 +546,7 @@ function bindStepPageInteractions(page: any) {
         state.selectedStepId = sid;
         state.selectedInsertId = insId;
         state.selectedPartIds.clear();
-        state.contextMenuOpen = false;
+        deps.closeContextMenuOverlay?.();
         renderAll({ pageNavigationOnly: true });
       });
       return;
@@ -609,7 +610,7 @@ function bindStepPageInteractions(page: any) {
       const allSelected = ids.every((id: any) => state.selectedPartIds.has(id));
       ids.forEach((id: any) => allSelected ? state.selectedPartIds.delete(id) : state.selectedPartIds.add(id));
       state.selectedInsertId = null;
-      state.contextMenuOpen = false;
+      deps.closeContextMenuOverlay?.();
       if (state.selectedPartIds.size > 0) {
         state.selectionKind = 'parts';
         state.mode = 'parts';
@@ -633,7 +634,7 @@ function bindStepPageInteractions(page: any) {
       state.selectedInsertId = null;
       state.selectionKind = 'partsBox';
       state.mode = 'step';
-      state.contextMenuOpen = false;
+      deps.closeContextMenuOverlay?.();
       renderAll({ pageNavigationOnly: true });
     });
   });
@@ -658,7 +659,7 @@ function bindStepPageInteractions(page: any) {
           if (state.selectedPartIds.has(hitPartId)) state.selectedPartIds.delete(hitPartId);
           else state.selectedPartIds.add(hitPartId);
           state.selectedInsertId = null;
-          state.contextMenuOpen = false;
+          deps.closeContextMenuOverlay?.();
           if (state.selectedPartIds.size > 0) {
             state.selectionKind = 'parts';
             state.mode = 'parts';
@@ -679,7 +680,7 @@ function bindStepPageInteractions(page: any) {
       state.selectionKind = 'step';
       state.mode = 'step';
       state.stepSubTab = 'camera';
-      state.contextMenuOpen = false;
+      deps.closeContextMenuOverlay?.();
       renderAll({ pageNavigationOnly: true });
     });
   });
@@ -1175,7 +1176,7 @@ function bindStepPageInteractions(page: any) {
                   state.selectionKind = 'none';
                   state.mode = 'pan';
                 }
-                state.contextMenuOpen = false;
+                deps.closeContextMenuOverlay?.();
                 renderAll({ pageNavigationOnly: true });
               } else {
                 // Tapped inside step away from parts -> select Step camera
@@ -1183,7 +1184,7 @@ function bindStepPageInteractions(page: any) {
                 state.selectionKind = 'step';
                 state.mode = 'step';
                 state.stepSubTab = 'camera';
-                state.contextMenuOpen = false;
+                deps.closeContextMenuOverlay?.();
                 renderAll({ pageNavigationOnly: true });
               }
             }
@@ -1216,7 +1217,7 @@ function bindStepPageInteractions(page: any) {
               state.selectedInsertId = null;
               state.selectionKind = 'parts';
               state.mode = 'parts';
-              state.contextMenuOpen = false;
+              deps.closeContextMenuOverlay?.();
               renderAll({ pageNavigationOnly: true });
             }
           }

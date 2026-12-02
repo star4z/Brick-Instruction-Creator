@@ -229,7 +229,10 @@ export function createEventWiring(deps: Record<string, any>) {
     openNavHelpModal,
     openPageEditDialog,
     openPageSetupModal,
-    setContextMenuOpen,
+    toggleContextMenu,
+    closeContextMenuOverlay,
+    syncContextMenuLayout,
+    isContextMenuOverlayOpen,
     syncStepNoteDialogUI,
     overviewRangeState,
     overviewThumbCache,
@@ -1760,7 +1763,7 @@ function openOverviewModal() {
 function switchStudioMode(nextMode: any) {
   if (!state.model || !nextMode) return;
   const curPage = state.pages[state.pageIdx];
-  setContextMenuOpen(false);
+  closeContextMenuOverlay();
   if (nextMode === 'pan') {
     clearSelection();
     return;
@@ -2465,8 +2468,8 @@ function handleGlobalEscapeKey() {
     closeNavHelpModal();
     return true;
   }
-  if (state.contextMenuOpen) {
-    setContextMenuOpen(false);
+  if (isContextMenuOverlayOpen()) {
+    closeContextMenuOverlay();
     return true;
   }
   if (isMenuOpen()) {
@@ -3053,13 +3056,13 @@ if (btnConfirmApplyAngle) {
 
 (document.getElementById('btnContextMenu') as any)?.addEventListener('click', (e: any) => {
   e.stopPropagation();
-  setContextMenuOpen(!state.contextMenuOpen);
+  toggleContextMenu();
 });
 document.addEventListener('pointerdown', (e: any) => {
-  if (!state.contextMenuOpen) return;
+  if (!isContextMenuOverlayOpen()) return;
   const target = e.target;
   if (target instanceof Element && (target.closest('#contextOverflowMenu') || target.closest('#btnContextMenu'))) return;
-  setContextMenuOpen(false);
+  closeContextMenuOverlay();
 }, true);
 
 // Edit / Add Step Note Dialog
@@ -3122,7 +3125,7 @@ function navigatePage(action: any) {
     state.mode = 'pan';
     state.selectedPartIds.clear();
     state.selectedInsertId = null;
-    setContextMenuOpen(false);
+    closeContextMenuOverlay();
     resetZoom();
     renderAll({ pageNavigationOnly: true });
   }
@@ -8765,6 +8768,7 @@ if (isAppleTouchDevice) {
 
 window.addEventListener('resize', () => {
   const layout = syncSideMenuLayout({ animate: false });
+  syncContextMenuLayout();
   if (layout.isExpanded) syncMenuControls();
   if (state.model) renderAll();
   if (impState.parsed && !(document.getElementById('importModal') as any).classList.contains('hidden')) {

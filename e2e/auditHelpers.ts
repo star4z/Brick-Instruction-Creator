@@ -330,6 +330,30 @@ export async function closeMenuOnMobile(page: Page): Promise<void> {
 }
 
 /**
+ * Ensures the contextual three-dot menu is open on both desktop (open by default) and mobile (overlay).
+ */
+export async function ensureContextMenuOpen(page: Page): Promise<void> {
+  const isOpen = await page.locator('#contextOverflowMenu').getAttribute('data-open');
+  if (isOpen !== 'true') {
+    await page.locator('#btnContextMenu').click();
+    await expect(page.locator('#contextOverflowMenu')).toBeVisible();
+  }
+}
+
+/**
+ * Ensures the contextual three-dot menu is closed on mobile so it does not cover the stage.
+ */
+export async function closeContextMenuOnMobile(page: Page): Promise<void> {
+  const vw = page.viewportSize()?.width ?? 1280;
+  if (vw >= 1024) return;
+  const isOpen = await page.locator('#contextOverflowMenu').getAttribute('data-open');
+  if (isOpen === 'true') {
+    await page.locator('#btnContextMenu').click();
+    await expect(page.locator('#contextOverflowMenu')).toBeHidden();
+  }
+}
+
+/**
  * Uploads an in-memory .ldr file through the hidden #fileInput.
  */
 export async function uploadLdrFile(page: Page, filename: string, content: string): Promise<void> {

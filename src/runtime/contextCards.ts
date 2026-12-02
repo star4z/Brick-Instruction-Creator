@@ -21,6 +21,11 @@ import { createDefaultCompleteMeta, createDefaultCoverMeta, normalizeBackMeta, n
 import { formatAbsRange, formatDualStepLabel, formatStepRangeSpans, getAbsStepNum, getChapterAbsRange, getSectionAbsRange, stepSetToRangeSpans } from '../engine/stepNumbering';
 import { clickStepInSelection, computeDragRangeSelection, createStepRangeSelection, resolveDragRangeAction, setStepRangeSelectionSpan } from '../engine/stepRangeSelection';
 import { formatDesktopGestureModifierLabel } from '../engine/appSettings';
+import {
+  closeContextMenuOverlayState,
+  setContextMenuOpenState,
+  toggleContextMenuState,
+} from '../engine/contextMenuState';
 
 
 export function createContextCards(deps: Record<string, any>) {
@@ -227,7 +232,7 @@ function clearSelection() {
   state.mode = 'pan';
   state.selectedPartIds.clear();
   state.selectedInsertId = null;
-  state.contextMenuOpen = false;
+  closeContextMenuOverlay();
   hidePageBreakHelpTooltip();
   renderAll({ pageNavigationOnly: true });
 }
@@ -244,27 +249,85 @@ function updateContextOverflowPopoverTail() {
   menuEl.style.setProperty('--popover-tail-right', `${tailRight.toFixed(1)}px`);
 }
 
-function setContextMenuOpen(open: boolean) {
-  state.contextMenuOpen = Boolean(open);
+function isContextMenuOverlayOpen() {
+  return Boolean(deps.getContextMenuLayout?.().isOverlay);
+}
+
+function syncContextMenuLayout(page: any = null) {
+  const layout = deps.getContextMenuLayout
+    ? deps.getContextMenuLayout()
+    : { isDesktop: false, isOpen: Boolean(state.contextMenuOpen), isDocked: false, isOverlay: Boolean(state.contextMenuOpen), mode: state.contextMenuOpen ? 'overlay' : 'collapsed', workspaceRightInsetPx: 0 };
+  state.contextMenuOpen = Boolean(layout.isOpen);
+
   const menuEl: any = document.getElementById('contextOverflowMenu');
   const btnEl: any = document.getElementById('btnContextMenu');
+  const stageEl: any = document.getElementById('stageViewport');
+
   if (btnEl) {
-    btnEl.setAttribute('aria-expanded', state.contextMenuOpen ? 'true' : 'false');
-    btnEl.classList.toggle('style-chip-open', state.contextMenuOpen);
+    btnEl.setAttribute('aria-expanded', layout.isOpen ? 'true' : 'false');
+    btnEl.classList.toggle('style-chip-open', layout.isOpen);
   }
-  if (!menuEl) return;
-  if (!state.contextMenuOpen) {
-    menuEl.classList.add('hidden');
+  if (stageEl) {
+    stageEl.dataset.contextMenuDocked = layout.isDocked ? 'true' : 'false';
+  }
+  if (menuEl) {
+    menuEl.dataset.open = layout.isOpen ? 'true' : 'false';
+    menuEl.dataset.mode = layout.mode;
+    if (!layout.isOpen) {
+      menuEl.classList.add('hidden');
+    } else {
+      const targetPage = page || state.pages[state.pageIdx];
+      if (targetPage) renderContextOverflowMenu(targetPage);
+      menuEl.classList.remove('hidden');
+      updateContextOverflowPopoverTail();
+    }
+  }
+  return layout;
+}
+
+function applyContextMenuTransition(nextState: any, page: any = null) {
+  const prevInset = deps.getContextMenuLayout?.().workspaceRightInsetPx ?? 0;
+  deps.setContextMenuState?.(nextState);
+  const nextLayout = syncContextMenuLayout(page);
+  if (prevInset !== nextLayout.workspaceRightInsetPx && state.model) {
+    renderAll();
+  }
+  return nextLayout;
+}
+
+function setContextMenuOpen(open: boolean) {
+  const cur = deps.getContextMenuState?.();
+  if (cur) {
+    applyContextMenuTransition(setContextMenuOpenState(cur, Boolean(open), window.innerWidth));
     return;
   }
-  const page = state.pages[state.pageIdx];
-  if (page) renderContextOverflowMenu(page);
-  menuEl.classList.remove('hidden');
-  updateContextOverflowPopoverTail();
+  state.contextMenuOpen = Boolean(open);
+  syncContextMenuLayout();
+}
+
+function toggleContextMenu() {
+  const cur = deps.getContextMenuState?.();
+  if (cur) {
+    applyContextMenuTransition(toggleContextMenuState(cur, window.innerWidth));
+    return;
+  }
+  setContextMenuOpen(!state.contextMenuOpen);
+}
+
+function closeContextMenuOverlay() {
+  const cur = deps.getContextMenuState?.();
+  if (cur) {
+    const next = closeContextMenuOverlayState(cur, window.innerWidth);
+    if (next !== cur) {
+      applyContextMenuTransition(next);
+    }
+    return;
+  }
+  setContextMenuOpen(false);
 }
 
 function openNavHelpModal() {
-  setContextMenuOpen(false);
+  closeContextMenuOverlay();
   const modal: any = document.getElementById('navHelpModal');
   if (modal) {
     const settings = deps.getAppSettings?.();
@@ -318,7 +381,7 @@ function syncStepNoteDialogUI() {
 
 function openStepNoteDialog(step: any, existingInsertId: any = null) {
   if (!step) return;
-  setContextMenuOpen(false);
+  closeContextMenuOverlay();
   const existing = existingInsertId
     ? (state.stepInserts[step.id] || []).find((x: any) => x.id === existingInsertId)
     : null;
@@ -446,7 +509,7 @@ function closePageEditDialog() {
 
 function openPageEditDialog(page: any) {
   if (!page) return;
-  setContextMenuOpen(false);
+  closeContextMenuOverlay();
   const modal: any = document.getElementById('pageEditDialogModal');
   const titleEl: any = document.getElementById('pageEditDialogTitle');
   const bodyEl: any = document.getElementById('pageEditDialogBody');
@@ -793,7 +856,7 @@ function renderContextOverflowMenu(page: any) {
         <span>Customize Parts List…</span>
       </button>`;
     menuEl.querySelector('#menuBomCustomize').onclick = () => {
-      setContextMenuOpen(false);
+      closeContextMenuOverlay();
       deps.openBomSetupModal?.();
     };
     return;
@@ -819,8 +882,8 @@ function renderContextOverflowMenu(page: any) {
         <button type="button" id="menuOpenStyle" role="menuitem" class="w-full px-3 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">Style…</button>
       </div>`;
     menuEl.querySelector('#menuEditPageBtn').onclick = () => openPageEditDialog(page);
-    menuEl.querySelector('#menuOpenPageSetup').onclick = () => { setContextMenuOpen(false); openPageSetupModal(); };
-    menuEl.querySelector('#menuOpenStyle').onclick = () => { setContextMenuOpen(false); setStylePopoverOpen(true); };
+    menuEl.querySelector('#menuOpenPageSetup').onclick = () => { closeContextMenuOverlay(); openPageSetupModal(); };
+    menuEl.querySelector('#menuOpenStyle').onclick = () => { closeContextMenuOverlay(); setStylePopoverOpen(true); };
     return;
   }
 
@@ -852,7 +915,7 @@ function renderContextOverflowMenu(page: any) {
           if (anchorIdx >= 0) state.pageIdx = anchorIdx;
           if (hasStepSelection) state.selectedStepId = anchorStepId;
         }
-        setContextMenuOpen(false);
+        closeContextMenuOverlay();
         renderAll({ skipRebuildPages: true });
         showToast('Cleared all page breaks.');
       };
@@ -869,7 +932,7 @@ function renderContextOverflowMenu(page: any) {
           if (anchorIdx >= 0) state.pageIdx = anchorIdx;
           if (hasStepSelection) state.selectedStepId = anchorStepId;
         }
-        setContextMenuOpen(false);
+        closeContextMenuOverlay();
         renderAll({ skipRebuildPages: true });
         const ovModal: any = document.getElementById('overviewModal');
         if (ovModal && !ovModal.classList.contains('hidden')) {
@@ -879,11 +942,11 @@ function renderContextOverflowMenu(page: any) {
       };
     }
     const insDivBtn: any = menuEl.querySelector('#menuInsertDividerBtn');
-    if (insDivBtn) insDivBtn.onclick = () => { setContextMenuOpen(false); insertDividerAfterCurrentPage(page); };
+    if (insDivBtn) insDivBtn.onclick = () => { closeContextMenuOverlay(); insertDividerAfterCurrentPage(page); };
     const gotoDivBtn: any = menuEl.querySelector('#menuGotoDividerBtn');
     if (gotoDivBtn) {
       gotoDivBtn.onclick = () => {
-        setContextMenuOpen(false);
+        closeContextMenuOverlay();
         const divIdx = state.pages.findIndex((p: any) => p.id === 'div_' + page.id);
         if (divIdx >= 0) {
           deps.setLastPageNavDirection(divIdx < state.pageIdx ? -1 : 1);
@@ -1111,7 +1174,7 @@ function renderContextOverflowMenu(page: any) {
       state.selectedPartIds.clear();
       state.selectionKind = 'none';
       state.mode = 'pan';
-      setContextMenuOpen(false);
+      closeContextMenuOverlay();
       showToast(`Moved ${formatPartCount(moved.length)} into a new step.`);
       renderAll();
     };
@@ -1176,7 +1239,7 @@ function renderContextOverflowMenu(page: any) {
     });
 
     menuEl.querySelector('#actMoveStep')?.addEventListener('click', async () => {
-      setContextMenuOpen(false);
+      closeContextMenuOverlay();
       const totalSteps = getAllSteps(state.model).length;
       const rawTarget = await openStudioInputPrompt({
         title: 'Move Parts to Step',
@@ -1212,7 +1275,7 @@ function renderContextOverflowMenu(page: any) {
     });
 
     menuEl.querySelector('#actMakeSub')?.addEventListener('click', async () => {
-      setContextMenuOpen(false);
+      closeContextMenuOverlay();
       const picked = step.parts.filter((p: any) => state.selectedPartIds.has(p.id));
       if (picked.length === 0) return;
       const rawName = await openStudioInputPrompt({
@@ -1243,9 +1306,9 @@ function renderContextOverflowMenu(page: any) {
   }
 
   const pbBtn: any = menuEl.querySelector('#menuPageBreakBtn');
-  if (pbBtn) pbBtn.onchange = () => { toggleStepPageBreak(step, { ch, followToggledStep: true }); setContextMenuOpen(false); };
+  if (pbBtn) pbBtn.onchange = () => { toggleStepPageBreak(step, { ch, followToggledStep: true }); closeContextMenuOverlay(); };
   const bagBtn: any = menuEl.querySelector('#menuBagBreakBtn');
-  if (bagBtn) bagBtn.onchange = () => { toggleStepBagBreak(step, { ch, followToggledStep: true }); setContextMenuOpen(false); };
+  if (bagBtn) bagBtn.onchange = () => { toggleStepBagBreak(step, { ch, followToggledStep: true }); closeContextMenuOverlay(); };
   wirePageLevelMenuActions(step.id);
   menuEl.querySelector('#menuAddNoteBtn')?.addEventListener('click', () => openStepNoteDialog(step, null));
 
@@ -1258,7 +1321,7 @@ function renderContextOverflowMenu(page: any) {
     };
   });
   menuEl.querySelector('#menuApplyAngleBtn')?.addEventListener('click', () => {
-    setContextMenuOpen(false);
+    closeContextMenuOverlay();
     openApplyAngleModal(step, ch);
   });
   menuEl.querySelector('#menuMergePrevBtn')?.addEventListener('click', () => {
@@ -1271,7 +1334,7 @@ function renderContextOverflowMenu(page: any) {
     delete state.overrides[step.id];
     state.selectedStepId = ch.steps[idx - 1].id;
     state.selectedPartIds.clear();
-    setContextMenuOpen(false);
+    closeContextMenuOverlay();
     showToast(`Merged into Step ${ch.steps[idx - 1].num}.`);
     renderAll();
   });
@@ -1288,9 +1351,7 @@ function renderContextOverflowMenu(page: any) {
 
 function renderContextOverlay(page: any) {
   renderSelectionBar(page);
-  if (state.contextMenuOpen && page) {
-    renderContextOverflowMenu(page);
-  }
+  syncContextMenuLayout(page);
 
   // Bottom sheet removed: all part & step options live in the top contextual bar and ⋯ dropdown menu.
   const box: any = document.getElementById('contextOverlay');
@@ -2034,6 +2095,10 @@ function syncMinifigPlacementButtonsUI(rawMode = state.minifigPlacement) {
     openChoiceActionDialog,
     clearSelection,
     setContextMenuOpen,
+    toggleContextMenu,
+    closeContextMenuOverlay,
+    syncContextMenuLayout,
+    isContextMenuOverlayOpen,
     openNavHelpModal,
     closeNavHelpModal,
     openStepNoteDialog,

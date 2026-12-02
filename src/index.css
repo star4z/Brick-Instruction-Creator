@@ -614,6 +614,10 @@ body {
   margin-left: calc(340px + var(--safe-left));
 }
 
+#stageViewport[data-context-menu-docked="true"] {
+  padding-right: calc(312px + var(--safe-right));
+}
+
 /* ==========================================================================
    iOS Installed PWA & Viewport Safe-Area Clearance
    ========================================================================== */

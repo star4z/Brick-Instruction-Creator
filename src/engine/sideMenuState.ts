@@ -152,13 +152,14 @@ export function closeSideMenuOverlayState(current: SideMenuState, viewportWidth:
 export function computeWorkspaceViewportSize(
   windowWidth: number,
   windowHeight: number,
-  layout: Pick<SideMenuLayout, 'workspaceLeftInsetPx'>,
+  layout: Pick<SideMenuLayout, 'workspaceLeftInsetPx'> & { workspaceRightInsetPx?: number },
 ): { width: number; height: number } {
   const safeW = Number.isFinite(windowWidth) && windowWidth > 0 ? windowWidth : 1024;
   const safeH = Number.isFinite(windowHeight) && windowHeight > 0 ? windowHeight : 768;
-  const inset = Math.max(0, Number(layout.workspaceLeftInsetPx) || 0);
+  const leftInset = Math.max(0, Number(layout.workspaceLeftInsetPx) || 0);
+  const rightInset = Math.max(0, Number(layout.workspaceRightInsetPx) || 0);
   return {
-    width: Math.max(280, safeW - inset),
+    width: Math.max(280, safeW - leftInset - rightInset),
     height: Math.max(300, safeH),
   };
 }

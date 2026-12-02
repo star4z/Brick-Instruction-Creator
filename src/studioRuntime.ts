@@ -26,6 +26,7 @@ import { compileDatEntry as compileLDrawDatEntry } from './engine/datCompiler';
 import { textureStore } from './engine/textureStore';
 import { getMenuIconErrorBadgeCount } from './engine/diagnosticsBadge';
 import { computeSideMenuLayout, computeWorkspaceViewportSize, createInitialSideMenuState } from './engine/sideMenuState';
+import { computeContextMenuLayout, createInitialContextMenuState } from './engine/contextMenuState';
 import { MINIFIG_BUILD_CAMERA, classifyMinifigGroupKind, computeMinifigOneToOneLayout, normalizeCompositeThumbPart } from './engine/minifigPose';
 import { STEP_CAMERA_FRAMING_MARGIN, computeProjectedBoxesExtents, computeStepCameraFraming, computeStepOrthoFrustum, resolveEffectiveStudioStepCue, resolveStudioStepCamera } from './engine/stepCamera';
 import { DEFAULT_ARROW_COLOR, filterAutoPartOffsets } from './engine/placementArrows';
@@ -1971,8 +1972,19 @@ function getSideMenuLayout() {
     errorBadgeCount: badgeCount,
   });
 }
+let contextMenuState = createInitialContextMenuState();
+function getContextMenuLayout() {
+  return computeContextMenuLayout({
+    state: contextMenuState,
+    viewportWidth: window.innerWidth,
+    hasModel: Boolean(state.model),
+  });
+}
 function getWorkspaceViewportSize() {
-  return computeWorkspaceViewportSize(window.innerWidth, window.innerHeight, getSideMenuLayout());
+  return computeWorkspaceViewportSize(window.innerWidth, window.innerHeight, {
+    workspaceLeftInsetPx: getSideMenuLayout().workspaceLeftInsetPx,
+    workspaceRightInsetPx: getContextMenuLayout().workspaceRightInsetPx,
+  });
 }
 
 // Keep hit-test projection metadata for active rendered step slots
@@ -3447,6 +3459,7 @@ const {
   renderContextOverlay: (...a: any[]) => (renderContextOverlay as any)(...a),
   renderRotationCueBadgeHtml,
   showToast,
+  closeContextMenuOverlay: (...a: any[]) => (closeContextMenuOverlay as any)(...a),
   snapshotCanvas,
   snapshotEngine,
   state,
@@ -3465,6 +3478,10 @@ const {
   openChoiceActionDialog,
   clearSelection,
   setContextMenuOpen,
+  toggleContextMenu,
+  closeContextMenuOverlay,
+  syncContextMenuLayout,
+  isContextMenuOverlayOpen,
   openNavHelpModal,
   closeNavHelpModal,
   openStepNoteDialog,
@@ -3501,12 +3518,15 @@ const {
   getAllSteps,
   getAppSettings: () => appSettings,
   getBaseDefaultPartOffsets,
+  getContextMenuLayout,
+  getContextMenuState: () => contextMenuState,
   getEffectiveMinifigStyle,
   getPoseOverlayOptsForStep,
   getPreviousPartsForStep,
   getRenderNewPartsForStep,
   getStepCamera,
   isMacPlatform: isMacShortcutsPlatform,
+  setContextMenuState: (v: any) => { contextMenuState = v; },
   setLastPageNavDirection: (v: any) => { lastPageNavDirection = v; },
   openBomSetupModal: (...a: any[]) => (openBomSetupModal as any)(...a),
   openCoverImagePicker: (...a: any[]) => (openCoverImagePicker as any)(...a),
@@ -4053,6 +4073,11 @@ const {
   openPageSetupModal,
   openStepNoteDialog,
   setContextMenuOpen,
+  toggleContextMenu,
+  closeContextMenuOverlay,
+  syncContextMenuLayout,
+  isContextMenuOverlayOpen,
+  getContextMenuLayout,
   syncStepNoteDialogUI,
   overviewRangeState,
   overviewThumbCache,
