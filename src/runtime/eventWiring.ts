@@ -1862,6 +1862,7 @@ function flipActiveCameraSide() {
     const defaults = isCover ? createDefaultCoverMeta() : createDefaultCompleteMeta();
     const heroTargets = resolveCanonicalHeroSnapTargets(defaults.az, defaults.el);
     pushUndo();
+    meta.az = rotateCameraAzimuth(meta.az, 180);
     meta.el = clampCoverElevation(
       meta.el < 0
         ? (Math.abs(meta.el) || heroTargets.topElevation)
@@ -1879,13 +1880,14 @@ function flipActiveCameraSide() {
   const curCam = getStepCamera(step);
   const stepTargets = resolveCanonicalStepSnapTargets(step);
   const nextSide = curCam.side === 'bottom' ? 'top' : 'bottom';
+  const nextAz = rotateCameraAzimuth(curCam.az, 180);
   const nextEl = nextSide === 'bottom' ? stepTargets.bottomElevation : stepTargets.topElevation;
-  const matched = findCanonicalCornerForAzimuth(curCam.az, stepTargets.snapAzimuths);
+  const matched = findCanonicalCornerForAzimuth(nextAz, stepTargets.snapAzimuths);
   pushUndo();
   const nextOv = {
     ...cur,
     side: nextSide,
-    az: curCam.az,
+    az: nextAz,
     el: nextEl,
   };
   if (matched) nextOv.corner = matched;

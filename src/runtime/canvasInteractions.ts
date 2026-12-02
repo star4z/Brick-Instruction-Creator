@@ -6,11 +6,11 @@ import { textureStore } from '../engine/textureStore';
 import { computeAttachmentStarburstPlacement } from '../engine/calloutCraft';
 import { clampStepModelScale } from '../engine/stepToolbar';
 import {
+  applyOrbitDragDelta,
   clampStepCameraPan,
   computeSnappedPartDepthDelta,
   computeSnappedPartDragDelta,
   findCanonicalCornerForAzimuth,
-  normalizeAzimuthDeg,
   resolveCanonicalHeroSnapTargets,
   resolveCanonicalStepSnapTargets,
   snapCameraAngles,
@@ -20,7 +20,6 @@ import {
 import { computeLiveOrbitRenderSize } from '../engine/stepRenderResolution';
 import { isDarkHexColor, sanitizePlacementArrowStyle, toHexColor } from '../themes/customThemes';
 import {
-  clampCoverElevation,
   clampCoverZoom,
   computeCameraBasis,
   createDefaultCompleteMeta,
@@ -440,10 +439,16 @@ function bindHeroCameraInteractions(page: any) {
     moved = true;
     orbited = true;
 
-    rawAz = normalizeAzimuthDeg(rawAz - dx * 0.7);
-    rawEl = clampCoverElevation(rawEl + dy * 0.5);
-    az = Math.round(rawAz);
-    el = Math.round(rawEl);
+    const nextOrbit = applyOrbitDragDelta(rawAz, rawEl, dx, dy, {
+      azSensitivity: 0.7,
+      elSensitivity: 0.5,
+      minElevation: -75,
+      maxElevation: 75,
+    });
+    rawAz = nextOrbit.rawAz;
+    rawEl = nextOrbit.rawEl;
+    az = nextOrbit.az;
+    el = nextOrbit.el;
     const curMeta = getHeroMeta();
     if (curMeta) {
       curMeta.az = az;
@@ -1132,10 +1137,16 @@ function bindStepPageInteractions(page: any) {
           camPanY = clampStepCameraPan(camPanY + (dy / cssH) * (2.0 / Math.max(0.4, modelScale)));
         } else {
           orbited = true;
-          rawAz = normalizeAzimuthDeg(rawAz - dx * 0.7);
-          rawEl = Math.max(-75, Math.min(75, rawEl + dy * 0.5));
-          az = Math.round(rawAz);
-          el = Math.round(rawEl);
+          const nextOrbit = applyOrbitDragDelta(rawAz, rawEl, dx, dy, {
+            azSensitivity: 0.7,
+            elSensitivity: 0.5,
+            minElevation: -75,
+            maxElevation: 75,
+          });
+          rawAz = nextOrbit.rawAz;
+          rawEl = nextOrbit.rawEl;
+          az = nextOrbit.az;
+          el = nextOrbit.el;
         }
         persistStepCameraState();
         syncVisibleStepRotationBadges();

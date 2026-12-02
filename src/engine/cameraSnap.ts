@@ -241,6 +241,72 @@ export function clampOrbitElevation(
   return clamped;
 }
 
+export interface OrbitDragDeltaOptions {
+  azSensitivity?: number;
+  elSensitivity?: number;
+  minElevation?: number;
+  maxElevation?: number;
+  /**
+   * True (default) for manual step & hero views where `el < 0` flips
+   * `worldUp` to `[0, -1, 0]` (model flipped upside down on the table).
+   * Crossing `el = 0°` shifts azimuth by +180° so the camera's screen-right
+   * vector stays continuous (pure up-down flip with no 180° left-right swap),
+   * and horizontal drag follows `upSign` so dragging right rotates the model
+   * right on both top and underside views.
+   */
+  flipWorldUpOnUnderside?: boolean;
+}
+
+export interface OrbitDragDeltaResult {
+  rawAz: number;
+  rawEl: number;
+  az: number;
+  el: number;
+}
+
+/**
+ * Applies a pointer drag delta `(dx, dy)` in CSS pixels to an orbit camera's
+ * `(rawAz, rawEl)` angles while preserving left-right continuity across the
+ * `el = 0°` top/underside flip boundary.
+ */
+export function applyOrbitDragDelta(
+  rawAz: number,
+  rawEl: number,
+  dx: number,
+  dy: number,
+  opts: OrbitDragDeltaOptions = {},
+): OrbitDragDeltaResult {
+  const azSens = opts.azSensitivity ?? 0.7;
+  const elSens = opts.elSensitivity ?? 0.5;
+  const minEl = opts.minElevation ?? -75;
+  const maxEl = opts.maxElevation ?? 75;
+  const flipOnUnderside = opts.flipWorldUpOnUnderside !== false;
+
+  const safeAz = Number.isFinite(rawAz) ? rawAz : 38;
+  const safeEl = Number.isFinite(rawEl) ? rawEl : STEP_TOP_ELEVATION;
+  const safeDx = Number.isFinite(dx) ? dx : 0;
+  const safeDy = Number.isFinite(dy) ? dy : 0;
+
+  const prevIsBottom = flipOnUnderside && safeEl < 0;
+  const nextRawEl = Math.max(minEl, Math.min(maxEl, safeEl + safeDy * elSens));
+  const nextIsBottom = flipOnUnderside && nextRawEl < 0;
+
+  const upSign = prevIsBottom ? -1 : 1;
+  const crossedHorizon = flipOnUnderside && prevIsBottom !== nextIsBottom;
+  const nextRawAz = normalizeAzimuthDeg(
+    safeAz - upSign * safeDx * azSens + (crossedHorizon ? 180 : 0),
+  );
+  const az = ((Math.round(nextRawAz) % 360) + 360) % 360;
+  // Keep integer `el < 0` strictly synchronized with `nextRawEl < 0` so
+  // `worldUp` never disagrees with the +180° azimuth compensation near 0°
+  // (e.g. `Math.round(-0.3)` is `-0`, for which `-0 < 0` is false).
+  const el = flipOnUnderside
+    ? (nextIsBottom ? Math.min(-1, Math.round(nextRawEl)) : Math.max(0, Math.round(nextRawEl)))
+    : Math.round(nextRawEl);
+
+  return { rawAz: nextRawAz, rawEl: nextRawEl, az, el };
+}
+
 /**
  * Snaps `(rawAz, rawEl)` to the nearest canonical Top/Bottom perspective and
  * nearest canonical 3/4 azimuth. Intended to be applied on pointer release

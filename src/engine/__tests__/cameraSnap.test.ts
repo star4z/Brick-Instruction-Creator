@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyOrbitDragDelta,
   buildSymmetricSnapAzimuths,
   clampOrbitElevation,
   clampStepCameraPan,
@@ -305,5 +306,77 @@ describe('cameraSnap', () => {
     expect(shouldShowCameraSnapToggleToast(844, true)).toBe(true);
     expect(shouldShowCameraSnapToggleToast(640, false)).toBe(false);
     expect(shouldShowCameraSnapToggleToast(1280, false)).toBe(false);
+  });
+
+  it('preserves screen-right orientation when orbiting vertically across el=0° between top and underside views', () => {
+    const startAz = 38;
+    const startEl = 30;
+    const startBasis = computeCameraBasis(startAz, startEl);
+
+    // Drag purely up-down (dx = 0) across el = 0° from +30° to -30° in small pointer steps
+    let rawAz = startAz;
+    let rawEl = startEl;
+    let az = startAz;
+    let el = startEl;
+    for (let i = 0; i < 12; i++) {
+      const next = applyOrbitDragDelta(rawAz, rawEl, 0, -10);
+      rawAz = next.rawAz;
+      rawEl = next.rawEl;
+      az = next.az;
+      el = next.el;
+    }
+
+    expect(el).toBe(-30);
+    expect(az).toBe(218); // 38 + 180° compensates for worldUp flipping to [0, -1, 0]
+
+    // Camera screen-right must remain identical (zero left-right flip),
+    // while screen-up flips 180° vertically!
+    const endBasis = computeCameraBasis(az, el);
+    expect(endBasis.right[0]).toBeCloseTo(startBasis.right[0], 5);
+    expect(endBasis.right[1]).toBeCloseTo(startBasis.right[1], 5);
+    expect(endBasis.right[2]).toBeCloseTo(startBasis.right[2], 5);
+    expect(endBasis.up[0]).toBeCloseTo(-startBasis.up[0], 5);
+    expect(endBasis.up[1]).toBeCloseTo(-startBasis.up[1], 5);
+    expect(endBasis.up[2]).toBeCloseTo(-startBasis.up[2], 5);
+
+    // Dragging back down across el = 0° round-trips to the exact starting camera
+    for (let i = 0; i < 12; i++) {
+      const next = applyOrbitDragDelta(rawAz, rawEl, 0, 10);
+      rawAz = next.rawAz;
+      rawEl = next.rawEl;
+      az = next.az;
+      el = next.el;
+    }
+    expect(az).toBe(startAz);
+    expect(el).toBe(startEl);
+  });
+
+  it('keeps integer el < 0 synchronized near 0° and keeps horizontal drag direction natural on underside views', () => {
+    // Crossing just below 0° (rawEl = -0.3) must never round to -0 (where -0 < 0 is false)
+    const crossed = applyOrbitDragDelta(45, 0.2, 0, -1);
+    expect(crossed.rawEl).toBeCloseTo(-0.3, 5);
+    expect(crossed.el).toBe(-1);
+    expect(crossed.az).toBe(225);
+
+    // Dragging finger right (dx > 0) must move a front-facing point rightward on screen
+    // on BOTH top (el > 0) and underside (el < 0) views
+    for (const [initAz, initEl] of [
+      [45, 30],
+      [225, -30],
+    ] as const) {
+      const before = computeCameraBasis(initAz, initEl);
+      const frontPt: [number, number, number] = [before.forward[0], 0, before.forward[2]];
+      const xBefore = frontPt[0] * before.right[0] + frontPt[2] * before.right[2];
+
+      const dragged = applyOrbitDragDelta(initAz, initEl, 15, 0);
+      const after = computeCameraBasis(dragged.az, dragged.el);
+      const xAfter = frontPt[0] * after.right[0] + frontPt[2] * after.right[2];
+      expect(xAfter).toBeGreaterThan(xBefore);
+    }
+
+    // Opting out (upright-only previews) preserves azimuth across el = 0°
+    const upright = applyOrbitDragDelta(45, 10, 0, -40, { flipWorldUpOnUnderside: false });
+    expect(upright.az).toBe(45);
+    expect(upright.el).toBe(-10);
   });
 });
