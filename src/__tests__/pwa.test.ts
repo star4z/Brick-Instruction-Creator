@@ -150,6 +150,12 @@ describe('shouldBypassServiceWorkerRequest', () => {
     expect(shouldBypassServiceWorkerRequest({ ...base, requestUrl: 'https://star4z.github.io/Brick-Instruction-Creator/assets/index-abc.js' })).toBe(false);
     expect(shouldBypassServiceWorkerRequest({ ...base, requestUrl: 'https://star4z.github.io/Brick-Instruction-Creator/parts-catalog/catalog.json' })).toBe(false);
   });
+
+  it('bypasses online navigate requests so Safari preserves TLS CertificateInfo, but intercepts offline navigations', () => {
+    expect(shouldBypassServiceWorkerRequest({ ...base, mode: 'navigate', isOnline: true, requestUrl: 'https://star4z.github.io/Brick-Instruction-Creator/' })).toBe(true);
+    expect(shouldBypassServiceWorkerRequest({ ...base, mode: 'navigate', requestUrl: 'https://star4z.github.io/Brick-Instruction-Creator/' })).toBe(true);
+    expect(shouldBypassServiceWorkerRequest({ ...base, mode: 'navigate', isOnline: false, requestUrl: 'https://star4z.github.io/Brick-Instruction-Creator/' })).toBe(false);
+  });
 });
 
 describe('initPwaSupport', () => {
@@ -275,6 +281,7 @@ function loadGeneratedServiceWorker(options: {
   scope: string;
   fetchImpl: (input: RequestInfo | URL) => Promise<Response>;
   precacheUrls?: string[];
+  onLine?: boolean;
 }) {
   const listeners = new Map<string, (event: unknown) => void>();
   const cacheStore = new Map<string, Response>();
@@ -301,6 +308,7 @@ function loadGeneratedServiceWorker(options: {
   };
   const fakeSelf = {
     registration: { scope: options.scope },
+    navigator: { onLine: options.onLine ?? true },
     skipWaiting: vi.fn().mockResolvedValue(undefined),
     clients: { claim: vi.fn().mockResolvedValue(undefined) },
     addEventListener(type: string, fn: (event: unknown) => void) {
@@ -315,12 +323,14 @@ function loadGeneratedServiceWorker(options: {
   return { listeners, cacheStore, fakeSelf };
 }
 
-describe('Service Worker Safari redirect safety', () => {
-  it('unwraps redirected navigation responses (e.g. Neocities /index.html -> /) so redirected is false', async () => {
+describe('Service Worker Safari compatibility', () => {
+  it('bypasses online navigation requests so Safari preserves TLS CertificateInfo (WebKit bug 322485)', async () => {
     const scope = 'https://cindercube.net/brickworks/';
-    const { listeners, cacheStore } = loadGeneratedServiceWorker({
+    const fetchImpl = vi.fn(async () => createRedirectedResponse('<!doctype html><title>BIW</title>'));
+    const { listeners } = loadGeneratedServiceWorker({
       scope,
-      fetchImpl: async () => createRedirectedResponse('<!doctype html><title>BIW</title>'),
+      fetchImpl,
+      onLine: true,
     });
 
     const fetchHandler = listeners.get('fetch');
@@ -331,7 +341,7 @@ describe('Service Worker Safari redirect safety', () => {
       request: {
         method: 'GET',
         mode: 'navigate',
-        url: 'https://cindercube.net/brickworks/index.html',
+        url: 'https://cindercube.net/brickworks/',
         headers: new Headers(),
       },
       respondWith(p: Promise<Response>) {
@@ -339,25 +349,16 @@ describe('Service Worker Safari redirect safety', () => {
       },
     });
 
-    expect(responsePromise).not.toBeNull();
-    const served = await responsePromise!;
-    expect(served.redirected).toBe(false);
-    expect(served.status).toBe(200);
-    expect(served.headers.get('content-type')).toBe('text/html; charset=utf-8');
-    expect(await served.text()).toBe('<!doctype html><title>BIW</title>');
-
-    // Allow background cache.put promise to settle
-    await new Promise((r) => setTimeout(r, 0));
-    const cached = cacheStore.get('https://cindercube.net/brickworks/index.html');
-    expect(cached).toBeDefined();
-    expect(cached!.redirected).toBe(false);
+    expect(responsePromise).toBeNull();
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it('unwraps redirected precache responses during install and offline navigation fallback', async () => {
+  it('unwraps redirected precache responses during install and serves unwrapped cached fallback when offline', async () => {
     const scope = 'https://cindercube.net/brickworks/';
     let failNetwork = false;
-    const { listeners, cacheStore } = loadGeneratedServiceWorker({
+    const { listeners, cacheStore, fakeSelf } = loadGeneratedServiceWorker({
       scope,
+      onLine: true,
       fetchImpl: async () => {
         if (failNetwork) throw new Error('offline');
         return createRedirectedResponse('<html>offline-shell</html>');
@@ -379,6 +380,7 @@ describe('Service Worker Safari redirect safety', () => {
 
     // Now simulate offline navigation with a redirected response somehow in cache
     failNetwork = true;
+    fakeSelf.navigator.onLine = false;
     cacheStore.set(
       'https://cindercube.net/brickworks/index.html',
       createRedirectedResponse('<html>cached-redirected</html>'),
@@ -398,8 +400,10 @@ describe('Service Worker Safari redirect safety', () => {
       },
     });
 
+    expect(offlinePromise).not.toBeNull();
     const offlineResp = await offlinePromise!;
     expect(offlineResp.redirected).toBe(false);
+    expect(offlineResp.status).toBe(200);
     expect(await offlineResp.text()).toBe('<html>cached-redirected</html>');
   });
 });

@@ -89,25 +89,20 @@ self.addEventListener('fetch', (event) => {
   const scopePath = scopeUrl.pathname.endsWith('/') ? scopeUrl.pathname : scopeUrl.pathname + '/';
   const rel = parsed.pathname.slice(scopePath.length);
 
-  // Navigation requests: network-first with offline fallback to cached index.html.
+  // Navigation requests: let online navigations use the browser's native HTTPS
+  // loader so Safari/WebKit preserves TLS CertificateInfo (WebKit bug 322485).
+  // Intercept only when offline to fall back to the precached index.html.
   if (request.mode === 'navigate') {
+    if (typeof self.navigator === 'undefined' || self.navigator.onLine !== false) {
+      return;
+    }
     const indexUrl = new URL('./index.html', self.registration.scope).href;
     event.respondWith(
-      fetch(new Request(request.url, { cache: 'no-cache' }))
-        .then(async (response) => {
-          const safeResponse = await cleanResponse(response);
-          if (safeResponse && safeResponse.ok && safeResponse.status === 200) {
-            const copy = safeResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(indexUrl, copy)).catch(() => {});
-          }
-          return safeResponse;
-        })
-        .catch(async () => {
-          const cache = await caches.open(CACHE_NAME);
-          const cached = (await cache.match(indexUrl)) || (await cache.match(self.registration.scope));
-          if (cached) return cleanResponse(cached);
-          return new Response('Offline', { status: 503, statusText: 'Offline' });
-        })
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = (await cache.match(indexUrl)) || (await cache.match(self.registration.scope));
+        if (cached) return cleanResponse(cached);
+        return new Response('Offline', { status: 503, statusText: 'Offline' });
+      })
     );
     return;
   }

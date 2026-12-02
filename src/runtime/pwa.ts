@@ -59,9 +59,12 @@ export function shouldBypassServiceWorkerRequest(params: {
   scopeOrigin: string;
   scopePathname: string;
   hasRangeHeader: boolean;
+  mode?: string;
+  isOnline?: boolean;
 }): boolean {
   if (params.method.toUpperCase() !== 'GET') return true;
   if (params.hasRangeHeader) return true;
+  if (params.mode === 'navigate' && params.isOnline !== false) return true;
   let parsed: URL;
   try {
     parsed = new URL(params.requestUrl);
