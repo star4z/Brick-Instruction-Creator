@@ -220,11 +220,12 @@ export interface ExtractedDatDependencies {
  * Extracts nested subfile/primitive references (including `0 !: 1 ...` lines inside `!TEXMAP` blocks)
  * and external `!TEXMAP` texture filenames from raw `.dat` text.
  */
-export function extractDatDependencies(datText: string): ExtractedDatDependencies {
+export function extractDatDependencies(datText: string | readonly string[]): ExtractedDatDependencies {
   const subfileSet = new Set<string>();
   const textureSet = new Set<string>();
+  const lines = typeof datText === 'string' ? datText.split(/\r?\n/) : datText;
 
-  for (const rawLine of datText.split(/\r?\n/)) {
+  for (const rawLine of lines) {
     let tr = rawLine.trim();
     if (!tr) continue;
 

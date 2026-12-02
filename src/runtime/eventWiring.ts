@@ -21,7 +21,7 @@ import {
 import { readStartupModelHint, writeStartupModelHint } from '../engine/startupLoading';
 import { textureStore } from '../engine/textureStore';
 import { analyzeMissingParts } from '../engine/missingParts';
-import { collectLeafPartIdsFromChapters } from '../engine/sessionCache';
+import { collectLeafPartIdsFromChapters, hasComputedAutoPlacementOffsets } from '../engine/sessionCache';
 import { formatMenuIconErrorBadge, getMenuIconErrorBadgeCount } from '../engine/diagnosticsBadge';
 import { closeSideMenuOverlayState, toggleSideMenuState } from '../engine/sideMenuState';
 import { detectDefaultPaperFormat, isSupportedLanguage, t } from '../i18n/index';
@@ -5116,7 +5116,9 @@ async function handleIncomingProjectFile(f: any) {
     } else {
       await embeddedDecodePromise;
     }
-    assignAutoPlacementOffsets(state.model.chapters);
+    if (!hasComputedAutoPlacementOffsets(state.model.chapters, data.autoPlacementVersion ?? data._sessionMeta?.autoPlacementVersion)) {
+      assignAutoPlacementOffsets(state.model.chapters);
+    }
 
     state.pageIdx = 0; state.undoStack = []; state.redoStack = [];
     state.seenDiagnosticKeys = new Set<any>();

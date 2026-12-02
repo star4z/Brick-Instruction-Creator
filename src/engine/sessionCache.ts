@@ -325,3 +325,42 @@ export function buildLibraryCandidateKeys(normKey: string): string[] {
   }
   return keys;
 }
+
+export const AUTO_PLACEMENT_CACHE_VERSION = 1;
+
+/**
+ * Returns true when a restored `.biw` project / cached session already carries
+ * computed `autoPartOffsets` (either tagged with the current cache version or
+ * containing persisted `autoPartOffsets` on at least one step), allowing startup
+ * restore to skip eagerly compiling every part shape in the model.
+ */
+export function hasComputedAutoPlacementOffsets(
+  chapters: unknown,
+  savedVersion?: unknown,
+): boolean {
+  if (savedVersion === AUTO_PLACEMENT_CACHE_VERSION) return true;
+  if (!Array.isArray(chapters)) return false;
+  for (const ch of chapters) {
+    if (!ch || typeof ch !== 'object') continue;
+    const steps = (ch as { steps?: unknown }).steps;
+    if (!Array.isArray(steps)) continue;
+    for (const step of steps) {
+      if (!step || typeof step !== 'object') continue;
+      const s = step as {
+        autoPartOffsets?: Record<string, unknown> | null;
+        subassembly?: { autoPartOffsets?: Record<string, unknown> | null } | null;
+      };
+      if (s.autoPartOffsets && typeof s.autoPartOffsets === 'object' && Object.keys(s.autoPartOffsets).length > 0) {
+        return true;
+      }
+      if (
+        s.subassembly?.autoPartOffsets &&
+        typeof s.subassembly.autoPartOffsets === 'object' &&
+        Object.keys(s.subassembly.autoPartOffsets).length > 0
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}

@@ -4,14 +4,17 @@ import {
   PROJECT_FILE_STUDIO_VERSION,
 } from '../../storage/fileFormats';
 import {
+  AUTO_PLACEMENT_CACHE_VERSION,
   buildLibraryCandidateKeys,
   collectLeafPartIdsFromChapters,
   computeSourceSignature,
   deserializeEmbeddedModelAssets,
+  hasComputedAutoPlacementOffsets,
   isRestorableBiwProject,
   matchesBiwSourceSignature,
   serializeEmbeddedModelAssets,
 } from '../sessionCache';
+import { extractDatDependencies } from '../ldrLibrary';
 import { textureStore } from '../textureStore';
 
 describe('sessionCache', () => {
@@ -116,5 +119,31 @@ describe('sessionCache', () => {
     expect(buildLibraryCandidateKeys('3001')).toEqual(['3001', 'bl_3001', '3001-bl']);
     expect(buildLibraryCandidateKeys('bl_973c01')).toEqual(['bl_973c01', 'bl_973c01-bl', '973c01']);
     expect(buildLibraryCandidateKeys('s/3001s01')).toEqual(['s/3001s01']);
+  });
+
+  it('detects cached auto-placement offsets by version stamp or persisted step offsets', () => {
+    const emptyChapters = [{ steps: [{ id: 's1', parts: [] }] }];
+    expect(hasComputedAutoPlacementOffsets(emptyChapters)).toBe(false);
+    expect(hasComputedAutoPlacementOffsets(emptyChapters, AUTO_PLACEMENT_CACHE_VERSION)).toBe(true);
+    expect(
+      hasComputedAutoPlacementOffsets([
+        { steps: [{ id: 's1', parts: [], autoPartOffsets: { p1: { x: 0, y: -24, z: 0 } } }] },
+      ]),
+    ).toBe(true);
+    expect(
+      hasComputedAutoPlacementOffsets([
+        { steps: [{ id: 's1', parts: [], subassembly: { autoPartOffsets: { p2: { x: 0, y: -16, z: 0 } } } }] },
+      ]),
+    ).toBe(true);
+  });
+
+  it('extracts .dat subfile and texture dependencies directly from pre-split line arrays', () => {
+    const lines = [
+      '0 !TEXMAP START PLANAR 0 0 0 10 0 0 0 10 0 "textures/face.png"',
+      '0 !: 1 16 0 0 0 1 0 0 0 1 0 0 0 1 s/3626s01.dat',
+      '0 !TEXMAP END',
+      '1 16 0 0 0 1 0 0 0 1 0 0 0 1 stud.dat',
+    ];
+    expect(extractDatDependencies(lines)).toEqual(extractDatDependencies(lines.join('\n')));
   });
 });

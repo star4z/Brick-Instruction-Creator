@@ -16,10 +16,12 @@ import {
   textureStore,
 } from '../engine/textureStore';
 import {
+  AUTO_PLACEMENT_CACHE_VERSION,
   buildLibraryCandidateKeys,
   collectLeafPartIdsFromChapters,
   computeSourceSignature,
   deserializeEmbeddedModelAssets,
+  hasComputedAutoPlacementOffsets,
   isRestorableBiwProject,
   matchesBiwSourceSignature,
   serializeEmbeddedModelAssets,
@@ -575,7 +577,7 @@ async function loadPartsFromLibraryForIds(
     const alreadyLoaded = getDirectLoadedDatLines(k);
     if (alreadyLoaded) {
       resolvedCount++;
-      const deps = extractDatDependencies(alreadyLoaded.join('\n'));
+      const deps = extractDatDependencies(alreadyLoaded);
       for (const sub of deps.subfiles) enqueueRef(sub);
       for (const tex of deps.textures) {
         const tn = normalizeTextureName(tex);
@@ -594,79 +596,60 @@ async function loadPartsFromLibraryForIds(
     for (const fb of getPartIdFallbacks(id)) enqueueRef(fb);
   }
 
-  let lastPaintTs = typeof performance !== 'undefined' ? performance.now() : 0;
-  const emitProgress = async (forceYield = false) => {
+  const emitProgress = () => {
     if (!onProgress) return;
     const total = visitedIds.size;
     onProgress({ loaded: Math.min(resolvedCount, total), total });
-    const now = typeof performance !== 'undefined' ? performance.now() : 0;
-    if (forceYield || now - lastPaintTs >= 24) {
-      lastPaintTs = now;
-      await yieldToBrowserPaint();
-    }
   };
 
   if (onProgress && visitedIds.size > 0) {
-    await emitProgress(true);
+    emitProgress();
   }
 
   let wave = 0;
-  const CHUNK_SIZE = 32;
   while (pendingIds.size > 0 && wave < 12) {
     wave++;
     const currentBatch = Array.from(pendingIds);
     pendingIds.clear();
 
-    const chunks: any[][] = [];
-    if (onProgress && currentBatch.length > CHUNK_SIZE) {
-      for (let i = 0; i < currentBatch.length; i += CHUNK_SIZE) {
-        chunks.push(currentBatch.slice(i, i + CHUNK_SIZE));
+    const candidateKeys: any[] = [];
+    for (const k of currentBatch) {
+      for (const cand of buildLibraryCandidateKeys(k)) {
+        if (!userLibRaw.has(cand)) candidateKeys.push(cand);
       }
-    } else {
-      chunks.push(currentBatch);
     }
 
     let waveFetchedAny = false;
-    for (const chunk of chunks) {
-      const candidateKeys: any[] = [];
-      for (const k of chunk) {
-        for (const cand of buildLibraryCandidateKeys(k)) {
-          if (!userLibRaw.has(cand)) candidateKeys.push(cand);
-        }
-      }
-      if (candidateKeys.length > 0) {
-        const fetchedMap = await dbGetMany(candidateKeys, LIB_STORE);
-        if (fetchedMap.size > 0) {
-          waveFetchedAny = true;
-          for (const [k, text] of fetchedMap.entries()) {
-            if (typeof text !== 'string' || !text) continue;
-            registerUserLibDat(k, text);
-            const lines = userLibRaw.get(k);
-            if (!lines) continue;
-            const deps = extractDatDependencies(lines.join('\n'));
-            for (const sub of deps.subfiles) enqueueRef(sub);
-            for (const tex of deps.textures) {
-              const tn = normalizeTextureName(tex);
-              if (!tn) continue;
-              const existing = textureStore.lookupByName(tn);
-              if (existing) registeredTexKeys.add(existing.texKey);
-              else neededTextures.add(tn);
-            }
+    if (candidateKeys.length > 0) {
+      const fetchedMap = await dbGetMany(candidateKeys, LIB_STORE);
+      if (fetchedMap.size > 0) {
+        waveFetchedAny = true;
+        for (const [k, text] of fetchedMap.entries()) {
+          if (typeof text !== 'string' || !text) continue;
+          registerUserLibDat(k, text);
+          const lines = userLibRaw.get(k);
+          if (!lines) continue;
+          const deps = extractDatDependencies(lines);
+          for (const sub of deps.subfiles) enqueueRef(sub);
+          for (const tex of deps.textures) {
+            const tn = normalizeTextureName(tex);
+            if (!tn) continue;
+            const existing = textureStore.lookupByName(tn);
+            if (existing) registeredTexKeys.add(existing.texKey);
+            else neededTextures.add(tn);
           }
         }
       }
-      resolvedCount += chunk.length;
-      if (onProgress) {
-        await emitProgress(false);
-      }
     }
+    resolvedCount += currentBatch.length;
+    emitProgress();
 
     if (!waveFetchedAny) break;
   }
 
   if (onProgress && visitedIds.size > 0) {
     resolvedCount = visitedIds.size;
-    await emitProgress(false);
+    emitProgress();
   }
 
   if (neededTextures.size > 0) {
@@ -3480,6 +3463,7 @@ function buildBiwProjectPayload({ includeSessionMeta = false }: any = {}) {
   const payload: any = {
     format: PROJECT_FILE_FORMAT,
     version: PROJECT_FILE_STUDIO_VERSION,
+    autoPlacementVersion: AUTO_PLACEMENT_CACHE_VERSION,
     title: state.model.title || 'Untitled Manual',
     chapters: state.model.chapters,
     ...embeddedAssets,
@@ -3964,8 +3948,12 @@ async function restoreLastSessionOnStart() {
       } else {
         await embeddedDecodePromise;
       }
-      assignAutoPlacementOffsets(savedBiw.chapters);
       const meta = savedBiw._sessionMeta || {};
+      if (!hasComputedAutoPlacementOffsets(savedBiw.chapters, savedBiw.autoPlacementVersion ?? meta.autoPlacementVersion)) {
+        showStartupLoadingScreen('building', loadingHint, { progressPct: 88 });
+        await yieldToBrowserPaint();
+        assignAutoPlacementOffsets(savedBiw.chapters);
+      }
       state.model = {
         title: savedBiw.title || 'Untitled Manual',
         subtitle: '',
