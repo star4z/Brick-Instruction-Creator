@@ -1177,16 +1177,21 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
   for (const [capIdx, supIdx] of snotAppendages.overheadCapPrereqPairs) {
     if (!belowMap[capIdx].includes(supIdx)) belowMap[capIdx].push(supIdx);
   }
-  const subDescriptors = canonicalParts.map((p: any, i: any) => ({
-    index: i,
-    partId: normId(p.p),
-    colorId: p.c,
-    sku: `${normId(p.p)}|${p.c}`,
-    role: roles[i],
-    box: boxes[i],
-    layerY: layerY[i],
-    isCladding: claddingFlags[i],
-  }));
+  const subDescriptors = canonicalParts.map((p: any, i: any) => {
+    const def = resolvePart(p.p);
+    return {
+      index: i,
+      partId: normId(p.p),
+      colorId: p.c,
+      sku: `${normId(p.p)}|${p.c}`,
+      role: roles[i],
+      box: boxes[i],
+      layerY: layerY[i],
+      isCladding: claddingFlags[i],
+      partName: def?.name || '',
+      shape: def?.shape,
+    };
+  });
   const subModelBounds = computeBoundsFromBoxes(boxes);
   let builtBounds: any = null;
   const builtBoxes: any[] = [];
@@ -3175,17 +3180,22 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
   const roles = parts.map((p: any) => classifyPartRole(p));
   const claddingFlags = parts.map((p: any, i: any) => isSidewaysCladdingPart(p, boxes[i]));
   const layerY = parts.map((p: any, i: any) => computeBuildLayerY(p, boxes[i]));
-  const allPartDescriptors = parts.map((p: any, i: any) => ({
-    index: i,
-    partId: normId(p.p),
-    colorId: p.c,
-    sku: `${normId(p.p)}|${p.c}`,
-    role: roles[i],
-    box: boxes[i],
-    layerY: layerY[i],
-    isCladding: claddingFlags[i],
-    m: p.m || R_ID,
-  }));
+  const allPartDescriptors = parts.map((p: any, i: any) => {
+    const def = resolvePart(p.p);
+    return {
+      index: i,
+      partId: normId(p.p),
+      colorId: p.c,
+      sku: `${normId(p.p)}|${p.c}`,
+      role: roles[i],
+      box: boxes[i],
+      layerY: layerY[i],
+      isCladding: claddingFlags[i],
+      m: p.m || R_ID,
+      partName: def?.name || '',
+      shape: def?.shape,
+    };
+  });
 
   if (!partialSpec && (mode === 'keep' || effectiveMethod === 'keep') && parsed.hasSteps) {
     for (const p of parts) { p._detachedGap = 0; p._floatHeight = 0; }

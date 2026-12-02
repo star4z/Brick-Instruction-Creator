@@ -5,6 +5,7 @@ import {
 } from '../minifigCamera';
 import type { WorldBox } from '../minifigPose';
 import {
+  areAmbiguousSameColorCounterparts,
   areOnOppositeWalls,
   cameraCornerBucket,
   chooseStickyStepCamera,
@@ -1308,6 +1309,134 @@ describe('dynamicStepSizer', () => {
     expect(picked).toContain(2);
     expect(picked).not.toContain(1);
   });
+
+  it('detects ambiguous same-color perforated vs solid counterparts across plates, round studs, bricks, and round tiles', () => {
+    // 2x6 Technic plate vs 2x6 regular plate
+    expect(areAmbiguousSameColorCounterparts(
+      { partId: '32001', colorId: 4 },
+      { partId: '3795', colorId: 4 },
+    )).toBe(true);
+    // Different colors are unambiguous
+    expect(areAmbiguousSameColorCounterparts(
+      { partId: '32001', colorId: 4 },
+      { partId: '3795', colorId: 0 },
+    )).toBe(false);
+    // Different dimensions (2x6 Technic plate vs 1x6 regular plate) are unambiguous
+    expect(areAmbiguousSameColorCounterparts(
+      { partId: '32001', colorId: 4 },
+      { partId: '3666', colorId: 4 },
+    )).toBe(false);
+    // Identical parts are unambiguous (placed as 2x)
+    expect(areAmbiguousSameColorCounterparts(
+      { partId: '32001', colorId: 4 },
+      { partId: '32001.dat', colorId: 4 },
+    )).toBe(false);
+
+    // Other Technic plate sizes
+    expect(areAmbiguousSameColorCounterparts(
+      { partId: '3709b', colorId: 0 },
+      { partId: '3020', colorId: 0 },
+    )).toBe(true);
+    expect(areAmbiguousSameColorCounterparts(
+      { partId: '4262', colorId: 71 },
+      { partId: '3666', colorId: 71 },
+    )).toBe(true);
+
+    // 1x1 round plate with open stud (hole in top) vs solid stud (no hole)
+    expect(areAmbiguousSameColorCounterparts(
+      { partId: '85861', colorId: 71 },
+      { partId: '4073', colorId: 71 },
+    )).toBe(true);
+    expect(areAmbiguousSameColorCounterparts(
+      { partId: '85861', colorId: 71 },
+      { partId: '4073', colorId: 0 },
+    )).toBe(false);
+
+    // 1x4 Technic brick vs 1x4 regular brick
+    expect(areAmbiguousSameColorCounterparts(
+      { partId: '3701', colorId: 72 },
+      { partId: '3010', colorId: 72 },
+    )).toBe(true);
+
+    // 2x2 round tile with hole vs 2x2 solid round tile
+    expect(areAmbiguousSameColorCounterparts(
+      { partId: '15535', colorId: 15 },
+      { partId: '14769', colorId: 15 },
+    )).toBe(true);
+
+    // Generalized fallback via shape/name + matching AABB envelope for custom/unofficial parts
+    const box2x6 = makeBox(0, 4, 0, 120, 8, 40);
+    expect(areAmbiguousSameColorCounterparts(
+      { partId: 'custom_tp', colorId: 4, shape: 'technic_plate', box: box2x6 },
+      { partId: '3795', colorId: 4, box: box2x6 },
+    )).toBe(true);
+    expect(areAmbiguousSameColorCounterparts(
+      { partId: 'custom_open_stud', colorId: 4, partName: 'Plate 1 x 1 Round with Hollow Stud' },
+      { partId: 'custom_solid_stud', colorId: 4, partName: 'Plate 1 x 1 Round' },
+    )).toBe(true);
+  });
+
+  it('never combines a Technic plate and its same-color non-Technic plate counterpart in the same step (IMG_0601)', () => {
+    const modelBounds = makeBox(0, 20, 0, 260, 40, 120);
+    const redPlate2x6 = makePart(0, '3795', 4, makeBox(-40, 4, 0, 120, 8, 40));
+    const redPlate1x6 = makePart(1, '3666', 4, makeBox(0, 4, 30, 120, 8, 20));
+    const redTechnic2x6 = makePart(2, '32001', 4, makeBox(40, 4, 0, 120, 8, 40));
+    const blackTechnic2x6 = makePart(3, '32001', 0, makeBox(0, 4, -40, 120, 8, 40));
+
+    const picked = selectDynamicStepIndices({
+      anchor: 0,
+      parts: [redPlate2x6, redPlate1x6, redTechnic2x6, blackTechnic2x6],
+      getEligibleCandidates: (placed) => [0, 1, 2, 3].filter((i) => !placed.has(i)),
+      modelBounds,
+      builtBounds: modelBounds,
+      activeCam: { ...DEFAULT_STUDIO_CAMERA, side: 'bottom', el: -30 },
+      isFirstStep: false,
+      totalPartsInScope: 40,
+    });
+
+    expect(picked).toContain(0);
+    expect(picked).toContain(1); // 1x6 red plate is distinct from 2x6
+    expect(picked).toContain(3); // black 2x6 Technic plate is a different color
+    expect(picked).not.toContain(2); // red 2x6 Technic plate MUST be separated from red 2x6 plate
+  });
+
+  it('never combines 1x1 round plates with open studs and 1x1 round plates with solid studs of the same color in the same step', () => {
+    const modelBounds = makeBox(0, 20, 0, 120, 40, 120);
+    const openStud = makePart(0, '85861', 14, makeBox(0, 4, 0, 20, 8, 20));
+    const solidStudSameColor = makePart(1, '4073', 14, makeBox(20, 4, 0, 20, 8, 20));
+    const solidStudOtherColor = makePart(2, '4073', 4, makeBox(-20, 4, 0, 20, 8, 20));
+
+    const picked = selectDynamicStepIndices({
+      anchor: 0,
+      parts: [openStud, solidStudSameColor, solidStudOtherColor],
+      getEligibleCandidates: (placed) => [0, 1, 2].filter((i) => !placed.has(i)),
+      modelBounds,
+      builtBounds: modelBounds,
+      activeCam: DEFAULT_STUDIO_CAMERA,
+      isFirstStep: false,
+      totalPartsInScope: 20,
+    });
+
+    expect(picked).toContain(0);
+    expect(picked).toContain(2); // different color is fine
+    expect(picked).not.toContain(1); // same-color 1x1 round stud without hole MUST be separated
+  });
+
+  it('prevents mergeSinglePartFirstStep from combining ambiguous same-color counterparts into Step 1', () => {
+    const unmerged = mergeSinglePartFirstStep([
+      { id: 's1', num: 1, parts: [{ p: '3795.dat', c: 4 }] },
+      { id: 's2', num: 2, parts: [{ p: '32001.dat', c: 4 }, { p: '3020.dat', c: 0 }] },
+    ]);
+    expect(unmerged).toHaveLength(2);
+
+    const mergedDiffColor = mergeSinglePartFirstStep([
+      { id: 's1', num: 1, parts: [{ p: '3795.dat', c: 4 }] },
+      { id: 's2', num: 2, parts: [{ p: '32001.dat', c: 0 }] },
+    ]);
+    expect(mergedDiffColor).toHaveLength(1);
+    expect(mergedDiffColor[0].parts).toHaveLength(2);
+  });
 });
+
 
 

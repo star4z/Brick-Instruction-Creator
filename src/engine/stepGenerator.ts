@@ -19,7 +19,10 @@ import {
   scoreStepVisibility,
 } from './cameraOptimizer';
 import { computePartWorldAabb } from './connectivity';
-import { resolveStepPacingBudget } from './dynamicStepSizer';
+import {
+  areAmbiguousSameColorCounterparts,
+  resolveStepPacingBudget,
+} from './dynamicStepSizer';
 import {
   IDENTITY_MAT3,
   mat3AlignVectors,
@@ -387,6 +390,25 @@ function generateTopologicalSteps(
         const candPart = partsById[candId];
         const typeKey = `${candPart.partId}:${candPart.colorId}`;
         if (!stepTypes.has(typeKey) && stepTypes.size >= limits.maxUniqueTypes) continue;
+
+        const candDef = resolvePartDefinition(candPart.partId);
+        const candInfo = {
+          partId: candPart.partId,
+          colorId: candPart.colorId,
+          partName: candDef.name,
+          shape: candDef.shape,
+        };
+        const conflictsWithStep = stepParts.some((sId) => {
+          const sp = partsById[sId];
+          const sDef = resolvePartDefinition(sp.partId);
+          return areAmbiguousSameColorCounterparts(candInfo, {
+            partId: sp.partId,
+            colorId: sp.colorId,
+            partName: sDef.name,
+            shape: sDef.shape,
+          });
+        });
+        if (conflictsWithStep) continue;
 
         // Visibility Guard: ensure at least one canonical viewpoint sees all parts in this step clearly
         const trialParts = [...stepParts, candId].map((id) => partsById[id]);
