@@ -36,5 +36,9 @@ The **App Settings** modal (`#settingsModal`), accessible from the Side Menu (`#
   - **Fetch Automatically**: Automatically start fetching missing fetchable parts online during import, then advance to the wizard.
   - **Never Fetch**: Skip the Missing Parts prompt and disable background online part fetching on import.
 
-### 2.5 Reset
+### 2.5 Debug Report
+- **View Debug Report** (`#btnSettingsDebugReport`): Opens `#debugReportModal` with Back-to-Settings navigation (`#btnBackDebugReportSettings`) showing a chronological, sequential log of all transformations (imported file name & full import settings snapshot, manual modifications with timestamps & affected pages, full/partial step regenerations, Undo/Redo, and session restores), plus **Copy**, **Download (.txt)**, and **Download (.json)** actions.
+- **Copy Report** (`#btnSettingsCopyDebugReport`) & **Download (.txt)** (`#btnSettingsDownloadDebugReport`): One-click actions to copy or download the formatted sequential debug report directly from Settings.
+
+### 2.6 Reset
 - **Reset Settings** (`#btnSettingsReset`): Opens `#confirmActionModal` and resets all app settings back to built-in defaults without affecting saved Bricks Library shapes, custom themes, or keyboard shortcuts.

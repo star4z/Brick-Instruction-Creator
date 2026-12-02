@@ -3,6 +3,17 @@
 
 import { loadAppSettings, resolveInitialDesktopSideMenuExpanded } from './engine/appSettings';
 import {
+  appendDebugReportEntry,
+  buildDebugReportFilename,
+  captureDebugStateSnapshot,
+  createEmptyDebugReportLog,
+  describePageObject,
+  diffDebugStateSnapshots,
+  formatDebugReportJson,
+  formatDebugReportText,
+  type DebugStateSnapshot,
+} from './engine/debugReport';
+import {
   detectDefaultPaperFormat,
   getGuideUrlForLanguage,
   setAppLanguage,
@@ -1754,6 +1765,7 @@ const state: any = {
   pendingImport: null,
   undoStack: [],
   redoStack: [],
+  debugLog: createEmptyDebugReportLog(),
 };
 
 function shouldSkipColorCamoOffsets(opts = state) {
@@ -1928,6 +1940,94 @@ function applyHistorySnap(json: any) {
   if (ovModal && !ovModal.classList.contains('hidden')) {
     renderOverviewModal();
   }
+}
+
+let lastDebugDiffSnap: DebugStateSnapshot | null = null;
+let debugDiffTimer: any = null;
+
+function syncDebugDiffBaseline() {
+  clearTimeout(debugDiffTimer);
+  debugDiffTimer = null;
+  if (!state.model) {
+    lastDebugDiffSnap = null;
+    return;
+  }
+  const theme = getActiveTheme();
+  lastDebugDiffSnap = captureDebugStateSnapshot({ state, themeName: theme?.name });
+}
+
+function flushDebugModificationCheck() {
+  clearTimeout(debugDiffTimer);
+  debugDiffTimer = null;
+  if (!state.model || importWizardState.active) return;
+  const theme = getActiveTheme();
+  const nextSnap = captureDebugStateSnapshot({ state, themeName: theme?.name });
+  if (!lastDebugDiffSnap) {
+    lastDebugDiffSnap = nextSnap;
+    return;
+  }
+  const diffs = diffDebugStateSnapshots(lastDebugDiffSnap, nextSnap);
+  lastDebugDiffSnap = nextSnap;
+  if (diffs.length > 0) {
+    for (const d of diffs) {
+      state.debugLog = appendDebugReportEntry(state.debugLog, d);
+    }
+    if (typeof persistInternalBiwProject === 'function') {
+      persistInternalBiwProject(false);
+    }
+  }
+}
+
+function scheduleDebugModificationCheck() {
+  if (!state.model || importWizardState.active) return;
+  clearTimeout(debugDiffTimer);
+  debugDiffTimer = setTimeout(() => {
+    debugDiffTimer = null;
+    flushDebugModificationCheck();
+  }, 400);
+}
+
+function recordDebugEvent(entryInput: any, opts: { syncBaseline?: boolean; flushPending?: boolean } = {}) {
+  if (opts.flushPending) {
+    flushDebugModificationCheck();
+  }
+  state.debugLog = appendDebugReportEntry(state.debugLog, entryInput);
+  if (opts.syncBaseline) {
+    syncDebugDiffBaseline();
+  }
+}
+
+function buildDebugReportPayload() {
+  flushDebugModificationCheck();
+  const now = new Date();
+  const rec = typeof libStorage?.getLastSourceRecord === 'function' ? libStorage.getLastSourceRecord() : null;
+  const steps = state.model ? getAllSteps(state.model) : [];
+  const parts = state.model ? getAllParts(state.model) : [];
+  const activePage = Array.isArray(state.pages) ? state.pages[state.pageIdx] : null;
+  const dpr = typeof window !== 'undefined' && typeof window.devicePixelRatio === 'number'
+    ? Number(window.devicePixelRatio.toFixed(2))
+    : 1;
+  const viewport = typeof window !== 'undefined'
+    ? `${window.innerWidth}×${window.innerHeight} (DPR ${dpr})`
+    : undefined;
+  const context = {
+    appVersion: '0.1.0',
+    modelTitle: state.model?.title || undefined,
+    fileName: rec?.fileName || undefined,
+    fileKind: rec?.kind || undefined,
+    totalSteps: state.model ? steps.length : undefined,
+    totalPages: state.model && Array.isArray(state.pages) ? state.pages.length : undefined,
+    totalParts: state.model ? parts.length : undefined,
+    activePageLabel: activePage ? describePageObject(activePage) : undefined,
+    viewport,
+    now,
+  };
+  return {
+    text: formatDebugReportText(state.debugLog, context),
+    json: formatDebugReportJson(state.debugLog, context),
+    fileNameTxt: buildDebugReportFilename(state.model?.title, 'txt', now),
+    fileNameJson: buildDebugReportFilename(state.model?.title, 'json', now),
+  };
 }
 
 let toastTimer: any = null;
@@ -3119,7 +3219,13 @@ const {
   drawRotationCueBadgeCanvasAt,
   getThemeForPage,
 } = pageRenderer;
-let renderAll = pageRenderer.renderAll;
+let renderAll: any = (renderOpts: any = {}) => {
+  const res = pageRenderer.renderAll(renderOpts);
+  if (!renderOpts?.pageNavigationOnly && state.model && !importWizardState.active) {
+    scheduleDebugModificationCheck();
+  }
+  return res;
+};
 
 // =========================================================================
 // 7. DIRECT CANVAS INTERACTIONS (Delegated to src/runtime/canvasInteractions.ts)
@@ -3378,6 +3484,9 @@ const libStorage = createLibraryAndStorage({
   closeOverviewModal,
   closeSettingsModal: (...a: any[]) => (closeSettingsModal as any)(...a),
   closeShortcutsModal: (...a: any[]) => (closeShortcutsModal as any)(...a),
+  closeDebugReportModal: (...a: any[]) => (closeDebugReportModal as any)(...a),
+  syncDebugDiffBaseline,
+  recordDebugEvent,
   compositePartDefs, computeWorldBox,
   coverHeroCache,
   getCustomThemes: () => customThemes,
@@ -3639,6 +3748,7 @@ const {
   renderSettingsModalUI,
   openSettingsModal,
   closeSettingsModal,
+  closeDebugReportModal,
   patchCustomDefaults,
 } = createEventWiring({
   LIB_PAGE_BATCH_SIZE,
@@ -3845,6 +3955,10 @@ const {
   updateLibraryStatusUI,
   userLibRaw,
   userLibTitles,
+  syncDebugDiffBaseline,
+  flushDebugModificationCheck,
+  recordDebugEvent,
+  buildDebugReportPayload,
   yieldToBrowserPaint,
   getCustomThemes: () => customThemes,
   setCustomThemes: (v: any) => { customThemes = v; },

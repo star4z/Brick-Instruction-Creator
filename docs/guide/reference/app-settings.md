@@ -58,6 +58,13 @@ Open **Settings** from the Side Menu (available both on the Welcome screen and w
 - **Bricks Library** — Opens the local [Bricks Library](../library-and-export/bricks-library.md) to browse, preview, fetch, or import LDraw parts.
 - **Missing Parts on Import** — Choose **Ask First** *(default)*, **Fetch Automatically**, or **Never Fetch** when an imported model references parts not yet cached locally.
 
+### Debug Report
+
+At the bottom of Settings, **Debug Report** outputs a sequential log of every transformation applied to the active manual:
+
+- **View Debug Report** — Opens a scrollable monospace report listing the imported file name, all settings used on import, every subsequent manual modification (with timestamps and affected pages), full and partial step regenerations (method, pacing, subdivision, conflict policy, and before/after pages), Undo/Redo actions, and session restores.
+- **Copy Report** / **Download (.txt)** / **Download (.json)** — Copy the formatted report to your clipboard or download it as plain text or JSON to attach to a bug report.
+
 ### Reset Settings
 
 Select **Reset Settings** in the bottom-left corner to restore all app preferences to factory defaults. Your saved Bricks Library shapes, custom themes, and custom keyboard shortcuts are preserved.

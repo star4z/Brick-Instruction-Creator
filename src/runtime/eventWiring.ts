@@ -18,6 +18,15 @@ import {
   shouldOpenImportWizard,
   updateDesktopGestureModifier,
 } from '../engine/appSettings';
+import {
+  buildImportSettingsSnapshot,
+  collectPagesForStepIds,
+  createEmptyDebugReportLog,
+  describePageObject,
+  formatPageNumbers,
+  formatStepNumbers,
+  normalizeDebugReportLog,
+} from '../engine/debugReport';
 import { readStartupModelHint, writeStartupModelHint } from '../engine/startupLoading';
 import { textureStore } from '../engine/textureStore';
 import { analyzeMissingParts } from '../engine/missingParts';
@@ -293,6 +302,10 @@ export function createEventWiring(deps: Record<string, any>) {
     syncOverviewScrollButtons,
     syncProgressBarUI,
     syncStepBorderStyleUI,
+    syncDebugDiffBaseline,
+    flushDebugModificationCheck,
+    recordDebugEvent,
+    buildDebugReportPayload,
     syncStepLightingUI,
     toggleStepPageBreak,
     updateLibraryStatusUI,
@@ -1696,16 +1709,40 @@ async function handleIncomingThemeFile(f: File) {
  * ------------------------------------------------------------------ */
 function performUndo({ announce = false }: any = {}) {
   if (!state.model || !state.undoStack.length) return false;
+  flushDebugModificationCheck();
   state.redoStack.push(captureHistorySnap());
   applyHistorySnap(state.undoStack.pop());
+  const activePg = Array.isArray(state.pages) ? state.pages[state.pageIdx] : null;
+  const stepsCount = getAllSteps(state.model).length;
+  recordDebugEvent(
+    {
+      kind: 'undo',
+      page: activePg ? describePageObject(activePg) : undefined,
+      stepsAfter: `${stepsCount} steps`,
+      summary: `Undid last change (${stepsCount} steps, ${state.pages.length} pages)`,
+    },
+    { syncBaseline: true },
+  );
   if (announce) showToast('Undid last change.');
   return true;
 }
 
 function performRedo({ announce = false }: any = {}) {
   if (!state.model || !state.redoStack.length) return false;
+  flushDebugModificationCheck();
   state.undoStack.push(captureHistorySnap());
   applyHistorySnap(state.redoStack.pop());
+  const activePg = Array.isArray(state.pages) ? state.pages[state.pageIdx] : null;
+  const stepsCount = getAllSteps(state.model).length;
+  recordDebugEvent(
+    {
+      kind: 'redo',
+      page: activePg ? describePageObject(activePg) : undefined,
+      stepsAfter: `${stepsCount} steps`,
+      summary: `Redid change (${stepsCount} steps, ${state.pages.length} pages)`,
+    },
+    { syncBaseline: true },
+  );
   if (announce) showToast('Redid change.');
   return true;
 }
@@ -2297,6 +2334,7 @@ function getActiveShortcutBlockingSurface() {
   };
   if (isConfirmActionDialogOpen()) return 'confirmAction';
   if (isInteractiveHtmlPreviewOpen()) return 'export';
+  if (isOpen('debugReportModal')) return 'shortcuts';
   if (isOpen('settingsModal')) return 'shortcuts';
   if (isShortcutsModalOpen()) return 'shortcuts';
   if (isBricksLibraryModalOpen()) return 'bricksLibrary';
@@ -2326,6 +2364,10 @@ function handleGlobalEscapeKey() {
   }
   if (isInteractiveHtmlPreviewOpen()) {
     closeInteractiveHtmlPreview();
+    return true;
+  }
+  if (isOpen('debugReportModal')) {
+    closeDebugReportModal();
     return true;
   }
   if (isOpen('settingsModal')) {
@@ -5130,10 +5172,10 @@ async function handleIncomingProjectFile(f: any) {
     state.pageIdx = 0; state.undoStack = []; state.redoStack = [];
     state.seenDiagnosticKeys = new Set<any>();
     state.pageSizeWarning = null;
+    state.debugLog = data.debugLog ? normalizeDebugReportLog(data.debugLog) : createEmptyDebugReportLog();
     libStorage.setErrFilter('all');
     libStorage.setLastSourceRecord({ kind: 'project', fileName: f.name });
     void dbDelete('lastModel');
-    persistInternalBiwProject(true);
     writeStartupModelHint({
       fileName: f.name,
       kind: 'project',
@@ -5143,6 +5185,27 @@ async function handleIncomingProjectFile(f: any) {
     await yieldToBrowserPaint();
     computeModelDiagnostics();
     closeMenu(); closeOpenModelModal(); renderAll();
+    const loadedSteps = getAllSteps(state.model);
+    recordDebugEvent(
+      {
+        kind: 'project_load',
+        fileName: f.name,
+        fileKind: 'biw',
+        modelTitle: state.model.title,
+        stepsAfter: `${loadedSteps.length} steps`,
+        page: state.pages.length > 0 ? `Pages 1–${state.pages.length}` : undefined,
+        importSettings: buildImportSettingsSnapshot({
+          state,
+          theme: getActiveTheme(),
+          appSettings: deps.getAppSettings(),
+          importMode: state.model?._mode || 'auto',
+          subdivisionPlan: state.model?._subdivisionPlan || null,
+        }),
+        summary: `Loaded project ${f.name} (${loadedSteps.length} steps, ${state.pages.length} pages)`,
+      },
+      { syncBaseline: true },
+    );
+    persistInternalBiwProject(true);
     hideOperationLoadingOverlay();
     showToast(`Imported ${state.model.title}.`);
   } catch (err: any) {
@@ -7222,6 +7285,14 @@ if (impColorModeToggleBtn) {
 }
 
 async function finishImport(parsed: any, mode: any, subdivisionPlan: any = null, isPostImport: any = false, importOpts: any = {}) {
+  const sourceRecBefore = pendingRawFile || libStorage.getLastSourceRecord() || null;
+  const sourceFileName = sourceRecBefore?.fileName || parsed?.fileName || '';
+  const sourceFileKind = sourceRecBefore?.kind || '';
+  const prevStepCount = isPostImport && state.model ? getAllSteps(state.model).length : 0;
+  const prevPageCount = isPostImport && Array.isArray(state.pages) ? state.pages.length : 0;
+  if (isPostImport) {
+    flushDebugModificationCheck();
+  }
   const opLabel = parsed?.title || pendingRawFile?.fileName || libStorage.getLastSourceRecord()?.fileName || '';
   if (!isPostImport) closeImportAssistant(true);
   showOperationLoadingOverlay('generate_building', { label: opLabel, isUpdate: isPostImport });
@@ -7306,7 +7377,6 @@ async function finishImport(parsed: any, mode: any, subdivisionPlan: any = null,
     if (!isPostImport && pendingRawFile) {
       libStorage.setLastSourceRecord({ ...pendingRawFile, importMode: mode, subdivisionPlan: subdivisionPlan || null });
       dbPut('lastModel', libStorage.getLastSourceRecord());
-      persistInternalBiwProject(true);
       if (libStorage.getLastSourceRecord().kind === 'io' || libStorage.getLastSourceRecord().kind === 'ldr') {
         writeStartupModelHint({
           fileName: libStorage.getLastSourceRecord().fileName || '',
@@ -7318,7 +7388,6 @@ async function finishImport(parsed: any, mode: any, subdivisionPlan: any = null,
     } else if (isPostImport && libStorage.getLastSourceRecord() && (libStorage.getLastSourceRecord().kind === 'io' || libStorage.getLastSourceRecord().kind === 'ldr')) {
       libStorage.setLastSourceRecord({ ...libStorage.getLastSourceRecord(), importMode: mode, subdivisionPlan: subdivisionPlan || null });
       dbPut('lastModel', libStorage.getLastSourceRecord());
-      persistInternalBiwProject(true);
       writeStartupModelHint({
         fileName: libStorage.getLastSourceRecord().fileName || '',
         kind: libStorage.getLastSourceRecord().kind,
@@ -7333,12 +7402,71 @@ async function finishImport(parsed: any, mode: any, subdivisionPlan: any = null,
     await yieldToBrowserPaint();
     resetZoom(); renderAll();
     const steps = getAllSteps(state.model);
+    const stepMethod = normalizeStepGenMethod(importOpts?.stepGenOpts?.method || (mode === 'keep' ? 'keep' : 'auto'));
+    const stepPacing = normalizeStepGenPacing(importOpts?.stepGenOpts?.pacing);
+    const subDesc = subdivisionPlan && subdivisionPlan.strategy && subdivisionPlan.strategy !== 'none'
+      ? `${subdivisionPlan.title || subdivisionPlan.strategy}${Array.isArray(subdivisionPlan.sections) ? ` (${subdivisionPlan.sections.length} sections)` : ''}`
+      : 'None';
     const subSummary = subdivisionPlan && subdivisionPlan.strategy !== 'none'
       ? ` · ${subdivisionPlan.title}`
       : '';
     const pbSummary = removedPageBreakCount > 0
       ? ` · removed ${removedPageBreakCount} page break${removedPageBreakCount === 1 ? '' : 's'}`
       : '';
+    if (!isPostImport) {
+      state.debugLog = createEmptyDebugReportLog();
+      recordDebugEvent(
+        {
+          kind: 'import',
+          fileName: sourceFileName || undefined,
+          fileKind: sourceFileKind || undefined,
+          modelTitle: state.model?.title || parsed?.title || undefined,
+          generationKind: 'Initial Import',
+          method: stepMethod,
+          pacing: stepPacing,
+          subdivision: subDesc,
+          stepsAfter: `${steps.length} steps`,
+          page: state.pages.length > 0 ? `Pages 1–${state.pages.length}` : undefined,
+          importSettings: buildImportSettingsSnapshot({
+            state,
+            theme: getActiveTheme(),
+            appSettings: deps.getAppSettings(),
+            importMode: mode,
+            stepMethod,
+            stepPacing,
+            subdivisionPlan,
+          }),
+          summary: `Imported ${sourceFileName || parsed.title} (${formatPartCount(parsed.parts.length)}, ${steps.length} steps, ${state.pages.length} pages${subSummary})`,
+        },
+        { syncBaseline: true },
+      );
+    } else {
+      const regenDetails: string[] = [
+        `Minifigures: style=${state.minifigStyle}, placement=${state.minifigPlacement}`,
+      ];
+      if (removedPageBreakCount > 0) {
+        regenDetails.push(`Removed ${removedPageBreakCount} page break${removedPageBreakCount === 1 ? '' : 's'}`);
+      }
+      recordDebugEvent(
+        {
+          kind: 'step_generation',
+          fileName: sourceFileName || undefined,
+          fileKind: sourceFileKind || undefined,
+          modelTitle: state.model?.title || parsed?.title || undefined,
+          generationKind: 'Full Step Regeneration',
+          method: stepMethod,
+          pacing: stepPacing,
+          subdivision: subDesc,
+          stepsBefore: `${prevStepCount} steps`,
+          stepsAfter: `${steps.length} steps`,
+          page: `Pages 1–${prevPageCount} → Pages 1–${state.pages.length}`,
+          details: regenDetails,
+          summary: `Regenerated entire manual (${prevStepCount} → ${steps.length} steps, ${prevPageCount} → ${state.pages.length} pages${subSummary}${pbSummary})`,
+        },
+        { syncBaseline: true },
+      );
+    }
+    persistInternalBiwProject(true);
     showToast(`${isPostImport ? 'Updated' : 'Imported'} ${parsed.title} (${formatPartCount(parsed.parts.length)}, ${steps.length} steps${subSummary}${pbSummary}).`);
     if (!isPostImport && state.diagnostics.length > 0) showImportErrorBanner();
     if (!isPostImport && !skipAutoFetch && libStorage.getLastSourceRecord()?.kind === 'ldr') {
@@ -7356,12 +7484,34 @@ async function applyPartialStepRegeneration() {
     showToast('Select at least one step to regenerate.');
     return;
   }
+  flushDebugModificationCheck();
   const isKeep = impState.stepMethod === 'keep';
   const mode: 'auto' | 'keep' = isKeep ? 'keep' : 'auto';
   const subdivisionPlan = isKeep ? null : impState.activeProposal;
   const stepGenOpts = { method: impState.stepMethod, pacing: impState.stepPacing };
+  const conflictPolicy = impState.editedPolicy || undefined;
   const parsed = impState.parsed;
   const opLabel = state.model.title || parsed?.title || '';
+
+  const prevAllSteps = getAllSteps(state.model);
+  const prevStepIdsSet = new Set<string>(prevAllSteps.map((s: any) => s.step?.id).filter(Boolean));
+  const prevTotalSteps = prevAllSteps.length;
+  const prevTotalPages = Array.isArray(state.pages) ? state.pages.length : 0;
+  const selectedAbsNums: number[] = [];
+  const selectedStepIds: string[] = [];
+  for (const sp of effectiveSpans) {
+    for (let n = sp.start; n <= sp.end; n++) {
+      selectedAbsNums.push(n);
+    }
+  }
+  const selectedAbsSet = new Set(selectedAbsNums);
+  for (const item of prevAllSteps) {
+    const absN = item.step?.absNum ?? item.step?.num;
+    if (selectedAbsSet.has(absN) && item.step?.id) {
+      selectedStepIds.push(item.step.id);
+    }
+  }
+  const pagesBefore = collectPagesForStepIds(state.pages, selectedStepIds);
 
   closeImportAssistant(true);
   showOperationLoadingOverlay('generate_building', { label: opLabel, isUpdate: true });
@@ -7419,12 +7569,46 @@ async function applyPartialStepRegeneration() {
       }
     }
 
-    persistInternalBiwProject(true);
+    const nextAllSteps = getAllSteps(state.model);
+    const nextTotalSteps = nextAllSteps.length;
+    const nextTotalPages = Array.isArray(state.pages) ? state.pages.length : 0;
+    const newStepIds = nextAllSteps
+      .map((s: any) => s.step?.id)
+      .filter((id: any): id is string => Boolean(id) && !prevStepIdsSet.has(id));
+    const pagesAfter = collectPagesForStepIds(state.pages, newStepIds);
+    const subDesc = subdivisionPlan && subdivisionPlan.strategy && subdivisionPlan.strategy !== 'none'
+      ? `${subdivisionPlan.title || subdivisionPlan.strategy}${Array.isArray(subdivisionPlan.sections) ? ` (${subdivisionPlan.sections.length} sections)` : ''}`
+      : 'None';
     const methodSuffix = isKeep
       ? ' · File Steps'
       : subdivisionPlan && subdivisionPlan.strategy !== 'none'
         ? ` · ${subdivisionPlan.title}`
         : '';
+    const pbStr = formatPageNumbers(pagesBefore);
+    const paStr = formatPageNumbers(pagesAfter);
+    const pageSummary = pbStr && paStr
+      ? `${pbStr} → ${paStr} (Total: ${prevTotalPages} → ${nextTotalPages} pages)`
+      : `Total: ${prevTotalPages} → ${nextTotalPages} pages`;
+
+    recordDebugEvent(
+      {
+        kind: 'partial_step_regeneration',
+        generationKind: 'Partial Step Regeneration',
+        method: stepGenOpts.method,
+        pacing: stepGenOpts.pacing,
+        subdivision: subDesc,
+        conflictPolicy,
+        stepsBefore: `${formatStepNumbers(selectedAbsNums)} (${res.regeneratedStepCount} step${res.regeneratedStepCount === 1 ? '' : 's'})`,
+        stepsAfter: `${res.newStepCount} step${res.newStepCount === 1 ? '' : 's'} (Total: ${prevTotalSteps} → ${nextTotalSteps} steps)`,
+        pagesBefore: pagesBefore.length > 0 ? pagesBefore : undefined,
+        pagesAfter: pagesAfter.length > 0 ? pagesAfter : undefined,
+        page: pageSummary,
+        summary: `Regenerated ${res.regeneratedStepCount} step${res.regeneratedStepCount === 1 ? '' : 's'} into ${res.newStepCount} step${res.newStepCount === 1 ? '' : 's'} (${stepGenOpts.method}, ${stepGenOpts.pacing} pacing${methodSuffix})`,
+      },
+      { syncBaseline: true },
+    );
+
+    persistInternalBiwProject(true);
     showToast(`Regenerated ${res.regeneratedStepCount} step${res.regeneratedStepCount === 1 ? '' : 's'} into ${res.newStepCount} step${res.newStepCount === 1 ? '' : 's'}${methodSuffix}.`);
   } finally {
     hideOperationLoadingOverlay();
@@ -8291,6 +8475,115 @@ if (btnSettingsResetEl) {
   };
 }
 
+let debugReportReturnToSettings = false;
+
+async function copyDebugReportToClipboard() {
+  const payload = buildDebugReportPayload();
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(payload.text);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = payload.text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    showToast(t('Debug report copied to clipboard.'));
+  } catch (_: any) {
+    showToast(t('Could not copy debug report to clipboard.'));
+  }
+}
+
+function downloadDebugReportFile(format: 'txt' | 'json') {
+  const payload = buildDebugReportPayload();
+  const content = format === 'json' ? payload.json : payload.text;
+  const fileName = format === 'json' ? payload.fileNameJson : payload.fileNameTxt;
+  const mime = format === 'json' ? 'application/json;charset=utf-8' : 'text/plain;charset=utf-8';
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast(`Downloaded ${fileName}.`);
+}
+
+function openDebugReportModal({ fromSettings = false }: any = {}) {
+  debugReportReturnToSettings = Boolean(fromSettings);
+  if (fromSettings) {
+    closeSettingsModal();
+  } else {
+    closeMenu();
+  }
+  const modal: any = document.getElementById('debugReportModal');
+  if (!modal) return;
+  const backBtn: any = document.getElementById('btnBackDebugReportSettings');
+  if (backBtn) backBtn.classList.toggle('hidden', !debugReportReturnToSettings);
+  const outputEl: any = document.getElementById('debugReportOutput');
+  if (outputEl) {
+    outputEl.textContent = buildDebugReportPayload().text;
+  }
+  modal.classList.remove('hidden');
+  const scrollEl: any = document.getElementById('debugReportScrollBody');
+  if (scrollEl) scrollEl.scrollTop = 0;
+}
+
+function closeDebugReportModal({ skipReturnToSettings = false }: any = {}) {
+  const modal: any = document.getElementById('debugReportModal');
+  if (modal) modal.classList.add('hidden');
+  const shouldReturn = debugReportReturnToSettings && !skipReturnToSettings;
+  debugReportReturnToSettings = false;
+  if (shouldReturn) {
+    openSettingsModal();
+  }
+}
+
+const btnSettingsDebugReportEl: any = document.getElementById('btnSettingsDebugReport');
+if (btnSettingsDebugReportEl) {
+  btnSettingsDebugReportEl.onclick = () => openDebugReportModal({ fromSettings: true });
+}
+const btnSettingsCopyDebugReportEl: any = document.getElementById('btnSettingsCopyDebugReport');
+if (btnSettingsCopyDebugReportEl) {
+  btnSettingsCopyDebugReportEl.onclick = () => { void copyDebugReportToClipboard(); };
+}
+const btnSettingsDownloadDebugReportEl: any = document.getElementById('btnSettingsDownloadDebugReport');
+if (btnSettingsDownloadDebugReportEl) {
+  btnSettingsDownloadDebugReportEl.onclick = () => downloadDebugReportFile('txt');
+}
+const btnBackDebugReportSettingsEl: any = document.getElementById('btnBackDebugReportSettings');
+if (btnBackDebugReportSettingsEl) {
+  btnBackDebugReportSettingsEl.onclick = () => closeDebugReportModal();
+}
+const btnCloseDebugReportEl: any = document.getElementById('btnCloseDebugReport');
+if (btnCloseDebugReportEl) {
+  btnCloseDebugReportEl.onclick = () => closeDebugReportModal();
+}
+const debugReportModalEl: any = document.getElementById('debugReportModal');
+if (debugReportModalEl) {
+  debugReportModalEl.onclick = (e: any) => {
+    if (e.target.id === 'debugReportModal') closeDebugReportModal();
+  };
+}
+const btnDebugReportCopyEl: any = document.getElementById('btnDebugReportCopy');
+if (btnDebugReportCopyEl) {
+  btnDebugReportCopyEl.onclick = () => { void copyDebugReportToClipboard(); };
+}
+const btnDebugReportDownloadTxtEl: any = document.getElementById('btnDebugReportDownloadTxt');
+if (btnDebugReportDownloadTxtEl) {
+  btnDebugReportDownloadTxtEl.onclick = () => downloadDebugReportFile('txt');
+}
+const btnDebugReportDownloadJsonEl: any = document.getElementById('btnDebugReportDownloadJson');
+if (btnDebugReportDownloadJsonEl) {
+  btnDebugReportDownloadJsonEl.onclick = () => downloadDebugReportFile('json');
+}
+
 async function closeCurrentModel() {
   if (!state.model) {
     closeMenu();
@@ -8379,6 +8672,8 @@ async function closeCurrentModel() {
   state.pendingImport = null;
   state.undoStack = [];
   state.redoStack = [];
+  state.debugLog = createEmptyDebugReportLog();
+  syncDebugDiffBaseline();
   state.diagnostics = [];
   state.seenDiagnosticKeys = new Set<any>();
 
@@ -8606,6 +8901,7 @@ function start() {
   enableBottomSheetSwipeDismiss('importWizardModal', cancelImportWizard);
   enableBottomSheetSwipeDismiss('shortcutsModal', closeShortcutsModal);
   enableBottomSheetSwipeDismiss('settingsModal', closeSettingsModal);
+  enableBottomSheetSwipeDismiss('debugReportModal', closeDebugReportModal);
   enableBottomSheetSwipeDismiss('errorsModal', () => document.getElementById('errorsModal')?.classList.add('hidden'));
   enableBottomSheetSwipeDismiss('libModal', () => document.getElementById('libModal')?.classList.add('hidden'));
   enableBottomSheetSwipeDismiss('openModelModal', closeOpenModelModal);
@@ -8640,6 +8936,7 @@ function start() {
     renderSettingsModalUI,
     openSettingsModal,
     closeSettingsModal,
+    closeDebugReportModal,
     patchCustomDefaults,
   };
 }

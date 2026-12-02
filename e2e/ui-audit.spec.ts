@@ -249,7 +249,21 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('[data-settings-unit="in"]')).toHaveText('Inches (in)');
     await expect(page.locator('[data-settings-unit="cm"]')).toHaveText('Centimeters (cm)');
     await expect(page.locator('#settingsDefCoverSubtitle')).toHaveAttribute('placeholder', 'e.g. Designed by Your Studio');
+    await page.locator('#menuUserGuideLink').waitFor({ state: 'attached' });
     await expect(page.locator('#menuUserGuideLink')).toHaveAttribute('href', /\.\/guide\/$/);
+
+    // 5. Debug Report Modal (opened from bottom of Settings)
+    await page.locator('#btnSettingsDebugReport').scrollIntoViewIfNeeded();
+    await page.locator('#btnSettingsDebugReport').click();
+    await expect(page.locator('#settingsModal')).toBeHidden();
+    await expect(page.locator('#debugReportModal')).toBeVisible();
+    await expect(page.locator('#debugReportOutput')).toContainText('BRICK INSTRUCTION WORKS — DEBUG REPORT');
+    await auditSurface(page, `${testInfo.project.name}: Debug Report Modal`, {
+      activeContainerSelector: '#debugReportModal',
+    });
+    await page.locator('#btnBackDebugReportSettings').click();
+    await expect(page.locator('#debugReportModal')).toBeHidden();
+    await expect(page.locator('#settingsModal')).toBeVisible();
 
     await page.locator('#btnCloseSettings').click();
     await expect(page.locator('#settingsModal')).toBeHidden();
@@ -2269,6 +2283,29 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#overviewList')).toContainText('Edited');
     await page.locator('#btnCloseOverview').click();
     await expect(page.locator('#overviewModal')).toBeHidden();
+
+    // 7) Open Settings -> Debug Report and verify sequential log contains import, modification, and partial step regeneration
+    await ensureMenuOpen(page);
+    await page.locator('#menuSettingsBtn').click();
+    await expect(page.locator('#settingsModal')).toBeVisible();
+    await page.locator('#btnSettingsDebugReport').scrollIntoViewIfNeeded();
+    await page.locator('#btnSettingsDebugReport').click();
+    await expect(page.locator('#debugReportModal')).toBeVisible();
+    const reportText = await page.locator('#debugReportOutput').innerText();
+    expect(reportText).toContain('IMPORT');
+    expect(reportText).toContain('Import Settings:');
+    expect(reportText).toContain('MODIFICATION');
+    expect(reportText).toContain('PARTIAL STEP REGENERATION');
+    expect(reportText).toContain('Pages:');
+    expect(reportText.indexOf('IMPORT')).toBeLessThan(reportText.indexOf('PARTIAL STEP REGENERATION'));
+    await auditSurface(page, `${testInfo.project.name}: Debug Report Modal (Post-Import)`, {
+      activeContainerSelector: '#debugReportModal',
+    });
+    await page.locator('#btnBackDebugReportSettings').click();
+    await expect(page.locator('#debugReportModal')).toBeHidden();
+    await expect(page.locator('#settingsModal')).toBeVisible();
+    await page.locator('#btnCloseSettings').click();
+    await expect(page.locator('#settingsModal')).toBeHidden();
 
     runtime.assertClean(`${testInfo.project.name}: Partial Step Regeneration`);
   });

@@ -751,6 +751,7 @@ body {
   #bricksLibraryModal > .studio-sheet > :last-child,
   #shortcutsModal > .studio-sheet > :last-child,
   #settingsModal > .studio-sheet > :last-child,
+  #debugReportModal > .studio-sheet > :last-child,
   #stylePopover.style-popover-modal-mode #styleWizardFooter:not(.hidden),
   #stylePopover.style-popover-wizard-mode #styleWizardFooter:not(.hidden) {
     padding-bottom: calc(0.875rem + var(--safe-bottom));
@@ -804,6 +805,7 @@ body {
   #bricksLibraryModal,
   #shortcutsModal,
   #settingsModal,
+  #debugReportModal,
   #stylePopover.style-popover-modal-mode,
   #stylePopover.style-popover-wizard-mode {
     padding-top: max(1rem, var(--safe-top));
@@ -892,6 +894,7 @@ body {
 #importWizardModal:not(.hidden) .studio-sheet,
 #importModal:not(.hidden) .studio-sheet,
 #settingsModal:not(.hidden) .studio-sheet,
+#debugReportModal:not(.hidden) .studio-sheet,
 #pageSetupModal:not(.hidden) .studio-sheet,
 #bomSetupModal:not(.hidden) .studio-sheet,
 #applyAngleModal:not(.hidden) .studio-sheet,

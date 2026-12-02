@@ -54,6 +54,7 @@ import { getLibraryRemovePartConfirmDialog } from '../engine/destructiveActions'
 import { clampRenderDimensions } from '../engine/stepRenderResolution';
 import { BUILT_IN_THEME_IDS, MAX_PLI_SCALE, MIN_PLI_SCALE, collectReferencedCustomFonts, getCustomUploadedFonts, hydrateCustomUploadedFonts, normalizeCustomTheme, resolveThemeById, saveCustomThemesToStorage, sanitizeLineWeight, sanitizePliScale, sanitizeStepLightingMode } from '../themes/customThemes';
 import { PROJECT_FILE_FORMAT, PROJECT_FILE_STUDIO_VERSION } from '../storage/fileFormats';
+import { createEmptyDebugReportLog, normalizeDebugReportLog } from '../engine/debugReport';
 import { normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
 import { ONLINE_STARTER_PACKS, buildLibraryColorPalette, buildLibraryIndex, classifyDatEntryKind, computeStarterPackProgress, computeViewportPopoverPlacement, extractFetchablePartIdFromQuery, filterLibraryItems, getAllStarterPackPartIds, getModelFetchCopy, isOnlineOnlyItem, sortLDrawColorIdsPerceptually } from '../engine/bricksLibrary';
 import { loadPartsCatalog } from '../engine/partsCatalog';
@@ -83,6 +84,8 @@ export function createLibraryAndStorage(deps: Record<string, any>) {
     closeOverviewModal,
     closeSettingsModal,
     closeShortcutsModal,
+    closeDebugReportModal,
+    recordDebugEvent,
     compositePartDefs,
     computeWorldBox,
     coverHeroCache,
@@ -3524,6 +3527,7 @@ function buildBiwProjectPayload({ includeSessionMeta = false }: any = {}) {
     layout: state.layout,
     layoutConfig: state.layoutConfig,
     layoutGroups: state.layoutGroups,
+    debugLog: state.debugLog,
   };
   if (includeSessionMeta) {
     const kind = lastSourceRecord?.kind === 'io' || lastSourceRecord?.kind === 'ldr' || lastSourceRecord?.kind === 'project'
@@ -3649,6 +3653,7 @@ function closeAllRoutableModals(exceptModal: any = null) {
     document.getElementById('errorsModal')?.classList.add('hidden');
   }
   if (exceptModal !== 'shortcuts' && isModalVisibleById('shortcutsModal')) closeShortcutsModal({ skipReturnToSettings: true });
+  if (isModalVisibleById('debugReportModal')) closeDebugReportModal({ skipReturnToSettings: true });
   if (exceptModal !== 'open' && isModalVisibleById('openModelModal')) closeOpenModelModal();
 }
 
@@ -4136,7 +4141,23 @@ async function restoreLastSessionOnStart() {
     await yieldToBrowserPaint();
     hideStartupLoadingScreen();
     urlRoutingReady = true;
+    state.debugLog = canUseSavedBiw && savedBiw?.debugLog
+      ? normalizeDebugReportLog(savedBiw.debugLog)
+      : createEmptyDebugReportLog();
     deps.getRenderAll()(rebuiltForRoute ? { skipRebuildPages: true } : undefined);
+    const restoredSteps = getAllSteps(state.model);
+    recordDebugEvent(
+      {
+        kind: 'session_restore',
+        fileName: effectiveRec.fileName || undefined,
+        fileKind: effectiveRec.kind || undefined,
+        modelTitle: state.model?.title || undefined,
+        stepsAfter: `${restoredSteps.length} steps`,
+        page: state.pages.length > 0 ? `Pages 1–${state.pages.length}` : undefined,
+        summary: `Restored session for ${effectiveRec.fileName || state.model?.title || 'manual'} (${restoredSteps.length} steps, ${state.pages.length} pages)`,
+      },
+      { syncBaseline: true },
+    );
     if (initialRoute?.modal) {
       applyAppRoute({ page: null, modal: initialRoute.modal });
     }

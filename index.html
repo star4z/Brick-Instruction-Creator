@@ -3308,12 +3308,63 @@
               </div>
             </div>
           </div>
+
+          <!-- 5. Debug Report -->
+          <div class="space-y-2.5 pt-4 border-t border-[var(--border)]">
+            <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Debug Report</div>
+            <button id="btnSettingsDebugReport" type="button" class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
+              <span class="flex items-center gap-2 min-w-0">
+                <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <line x1="16" y1="13" x2="8" y2="13"/>
+                  <line x1="16" y1="17" x2="8" y2="17"/>
+                  <line x1="10" y1="9" x2="8" y2="9"/>
+                </svg>
+                <span>View Debug Report</span>
+              </span>
+              <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="btnSettingsCopyDebugReport" type="button" class="py-2 px-3 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-xs transition-colors cursor-pointer">Copy Report</button>
+              <button id="btnSettingsDownloadDebugReport" type="button" class="py-2 px-3 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-xs transition-colors cursor-pointer">Download (.txt)</button>
+            </div>
+          </div>
         </div>
 
         <!-- Sticky Footer -->
         <div class="px-5 py-3.5 border-t border-[var(--border)] bg-[var(--chrome)] flex items-center justify-between gap-2.5 shrink-0">
           <button id="btnSettingsReset" type="button" class="px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-xs font-semibold transition-colors cursor-pointer">Reset Settings</button>
           <button id="settingsDoneBtn" type="button" class="px-5 py-2.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold transition-colors cursor-pointer">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- DEBUG REPORT MODAL                                               -->
+    <!-- ================================================================ -->
+    <div id="debugReportModal" role="dialog" aria-modal="true" aria-labelledby="debugReportModalTitle" class="no-print hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="studio-sheet rounded-t-2xl sm:rounded-lg w-full max-w-[760px] h-[92dvh] sm:h-auto sm:max-h-[88dvh] flex flex-col overflow-hidden text-xs">
+        <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-3 shrink-0 bg-[var(--chrome)]">
+          <div class="flex items-center gap-2 min-w-0">
+            <button id="btnBackDebugReportSettings" type="button" title="Back to Settings" aria-label="Back to Settings" class="hidden w-9 h-9 -ml-1 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] shrink-0 transition-colors cursor-pointer">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <h2 id="debugReportModalTitle" class="text-base font-bold tracking-tight truncate">Debug Report</h2>
+          </div>
+          <button id="btnCloseDebugReport" type="button" title="Close" aria-label="Close Debug Report" class="w-9 h-9 rounded-md hover:bg-[var(--surface-hover)] flex items-center justify-center text-lg shrink-0 transition-colors cursor-pointer">&times;</button>
+        </div>
+
+        <div id="debugReportScrollBody" class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 bg-[var(--card)]">
+          <pre id="debugReportOutput" class="w-full p-3.5 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] text-[var(--foreground)] font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words select-text overflow-x-auto"></pre>
+        </div>
+
+        <div class="px-5 py-3.5 border-t border-[var(--border)] bg-[var(--chrome)] flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-1.5">
+            <button id="btnDebugReportDownloadTxt" type="button" class="px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-xs font-semibold transition-colors cursor-pointer">Download (.txt)</button>
+            <button id="btnDebugReportDownloadJson" type="button" class="px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-xs font-semibold transition-colors cursor-pointer">Download (.json)</button>
+          </div>
+          <button id="btnDebugReportCopy" type="button" class="px-4 py-2 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-xs font-semibold transition-colors cursor-pointer">Copy</button>
         </div>
       </div>
     </div>
