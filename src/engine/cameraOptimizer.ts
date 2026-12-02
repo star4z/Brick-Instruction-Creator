@@ -8,8 +8,12 @@ import type {
 } from '../types/manual';
 import { computePartWorldAabb, type WorldAabb } from './connectivity';
 import { vec3Dot, vec3Normalize } from './math';
-import { computeStudioRotationCue } from './minifigCamera';
-import { stepVisibilityPenalty } from './stepCamera';
+import { computeStudioRotationCue, type StudioCornerId } from './minifigCamera';
+import {
+  evaluateStepOcclusionVisibility,
+  stepCameraTransitionCost,
+  stepVisibilityPenalty,
+} from './stepCamera';
 
 export interface CanonicalViewSpec {
   id: CanonicalViewId;
@@ -58,35 +62,12 @@ export const CANONICAL_VIEW_MAP: Record<CanonicalViewId, CanonicalViewSpec> = Ob
   CANONICAL_VIEWS.map((v) => [v.id, v]),
 ) as Record<CanonicalViewId, CanonicalViewSpec>;
 
-function rayIntersectsAabb(
-  origin: Vec3,
-  dir: Vec3,
-  min: Vec3,
-  max: Vec3,
-  minT = 2.0,
-): boolean {
-  let tmin = -Infinity;
-  let tmax = Infinity;
-
-  for (let i = 0; i < 3; i++) {
-    if (Math.abs(dir[i]) < 1e-6) {
-      if (origin[i] < min[i] || origin[i] > max[i]) return false;
-    } else {
-      const invD = 1 / dir[i];
-      let t1 = (min[i] - origin[i]) * invD;
-      let t2 = (max[i] - origin[i]) * invD;
-      if (t1 > t2) [t1, t2] = [t2, t1];
-      tmin = Math.max(tmin, t1);
-      tmax = Math.min(tmax, t2);
-      if (tmin > tmax) return false;
-    }
-  }
-  return tmax >= minT;
-}
+const YAW_TO_CORNER: readonly StudioCornerId[] = ['front_right', 'back_right', 'back_left', 'front_left'];
 
 /**
  * Evaluates visibility [0..1] of newly added parts in a step from a canonical viewpoint,
- * accounting for ray-box occlusion against previously placed parts and attachment normal alignment.
+ * delegating exact orthographic ray-AABB + intra-step occlusion to `stepCamera.ts`
+ * so the modular and runtime pipelines share a single visibility engine.
  */
 export function scoreStepVisibility(
   newParts: PartInstance[],
@@ -98,52 +79,30 @@ export function scoreStepVisibility(
   if (newParts.length === 0) return view.isBottom ? 0.4 : 0.9;
 
   const getBox = (p: PartInstance): WorldAabb => aabbsById?.get(p.id) ?? computePartWorldAabb(p);
+  const stepBoxes = newParts.map(getBox);
   const prevBoxes = previousParts.map(getBox);
-  const dir = view.viewDir;
-  let totalScore = 0;
 
-  for (const part of newParts) {
-    const box = getBox(part);
-    const samplePoints: Vec3[] = [
-      box.center,
-      [box.center[0], box.max[1] - 1, box.center[2]],
-      [box.center[0], box.min[1] + 1, box.center[2]],
-      [box.max[0] - 1, box.center[1], box.center[2]],
-      [box.min[0] + 1, box.center[1], box.center[2]],
-    ];
+  const occlusionScore = evaluateStepOcclusionVisibility(
+    stepBoxes,
+    prevBoxes,
+    view.azimuthDeg,
+    view.elevationDeg,
+  ).visibility;
 
-    let visibleSamples = 0;
-    for (const pt of samplePoints) {
-      let occluded = false;
-      for (const prev of prevBoxes) {
-        if (rayIntersectsAabb(pt, dir, prev.min, prev.max, 2.5)) {
-          occluded = true;
-          break;
-        }
-      }
-      if (!occluded) visibleSamples += 1;
-    }
+  // Reward seeing the side the piece is being attached from (e.g., underside parts prefer underside view)
+  const normalAlignment = (vec3Dot(vec3Normalize(insertionDir), view.viewDir) + 1) * 0.5;
+  // Gentle preference for upright views unless underside visibility actually demands flipping
+  const uprightBonus = view.isBottom ? (insertionDir[1] < -0.5 ? 0.14 : -0.18) : 0.08;
 
-    const occlusionScore = visibleSamples / samplePoints.length;
-
-    // Reward seeing the side the piece is being attached from (e.g., underside parts prefer underside view)
-    const normalAlignment = (vec3Dot(vec3Normalize(insertionDir), dir) + 1) * 0.5;
-    // Gentle preference for upright views unless underside visibility actually demands flipping
-    const uprightBonus = view.isBottom ? (insertionDir[1] < -0.5 ? 0.14 : -0.18) : 0.08;
-
-    totalScore += Math.max(0, Math.min(1, occlusionScore * 0.72 + normalAlignment * 0.28 + uprightBonus));
-  }
-
-  return totalScore / newParts.length;
+  return Math.max(0, Math.min(1, occlusionScore * 0.72 + normalAlignment * 0.28 + uprightBonus));
 }
 
 export function transitionCost(from: CanonicalViewSpec, to: CanonicalViewSpec): number {
   if (from.id === to.id) return 0;
-  const flipCost = from.isBottom !== to.isBottom ? 1.35 : 0;
-  const yawDiff = Math.abs(from.yawIndex - to.yawIndex);
-  const minYawSteps = Math.min(yawDiff, 4 - yawDiff);
-  const yawCost = minYawSteps === 0 ? 0 : minYawSteps === 1 ? 0.68 : 0.95;
-  return flipCost + yawCost;
+  return stepCameraTransitionCost(
+    { side: from.isBottom ? 'bottom' : 'top', corner: YAW_TO_CORNER[from.yawIndex] ?? 'front_right' },
+    { side: to.isBottom ? 'bottom' : 'top', corner: YAW_TO_CORNER[to.yawIndex] ?? 'front_right' },
+  );
 }
 
 export function computeRotationCue(

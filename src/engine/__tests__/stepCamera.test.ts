@@ -655,7 +655,7 @@ describe('Step Camera Stability & Steady Framing', () => {
     expect(Math.abs(frustum.centerOffsetU)).toBeGreaterThan(5);
   });
 
-  it('aligns elongated models with Landscape and Portrait layouts identically regardless of X vs Z orientation', () => {
+  it('keeps elongated models within the true 3/4 isometric band [34°, 46°] without flattening perpendicular to the page', () => {
     // Cube stays cleanly at classic 38°
     const cube = [makeBox(-80, 0, -80, 80, 120, 80)];
     expect(computeLayoutAlignedCanonicalAzimuth(cube, 1.45)).toBe(38);
@@ -665,21 +665,20 @@ describe('Step Camera Stability & Steady Framing', () => {
     const longZ = [makeBox(-60, 0, -320, 60, 110, 320)];
     const longX = [makeBox(-320, 0, -60, 320, 110, 60)];
 
-    // Landscape (1.45): Z-elongated turns toward broadside (> 38°) so its projected aspect matches 1.45 and scale matches X-elongated!
+    // Both Landscape and Portrait stay strictly within [34°, 46°] (never perpendicular/face-on)
     const azZLand = computeLayoutAlignedCanonicalAzimuth(longZ, 1.45);
     const azXLand = computeLayoutAlignedCanonicalAzimuth(longX, 1.45);
-    expect(azZLand).toBeGreaterThan(38);
-    const extZ = computeProjectedBoxesExtents(longZ, [], [0, 55, 0], azZLand, 30)!;
-    const extX = computeProjectedBoxesExtents(longX, [], [0, 55, 0], azXLand, 30)!;
-    const scaleZ = Math.min(1.45 / extZ.halfW, 1 / extZ.halfH);
-    const scaleX = Math.min(1.45 / extX.halfW, 1 / extX.halfH);
-    expect(Math.abs(scaleZ - scaleX) / Math.max(scaleZ, scaleX)).toBeLessThan(0.06);
+    expect(azZLand).toBeGreaterThanOrEqual(34);
+    expect(azZLand).toBeLessThanOrEqual(46);
+    expect(azXLand).toBeGreaterThanOrEqual(34);
+    expect(azXLand).toBeLessThanOrEqual(46);
 
-    // Portrait (0.72): Z-elongated turns toward a steeper angle (< 32°) while X-elongated turns toward > 56°
     const azZPort = computeLayoutAlignedCanonicalAzimuth(longZ, 0.72);
     const azXPort = computeLayoutAlignedCanonicalAzimuth(longX, 0.72);
-    expect(azZPort).toBeLessThanOrEqual(32);
-    expect(azXPort).toBeGreaterThanOrEqual(56);
+    expect(azZPort).toBeGreaterThanOrEqual(34);
+    expect(azZPort).toBeLessThanOrEqual(46);
+    expect(azXPort).toBeGreaterThanOrEqual(34);
+    expect(azXPort).toBeLessThanOrEqual(46);
 
     // optimizeStudioStepCameraSequence adopts the layout-aligned azimuth when targetAspect is supplied
     const seq = optimizeStudioStepCameraSequence(

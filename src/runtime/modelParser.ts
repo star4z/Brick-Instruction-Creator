@@ -28,6 +28,7 @@ import {
   compareFrontierCandidates,
   computeBoundsFromBoxes,
   computeEvenRunTarget,
+  computePrincipalAxes2D,
   computeTallPartDeferredLayerY,
   createGroundedPrereqChecker,
   expandBoundsWithBox,
@@ -48,13 +49,18 @@ import { computeAutoPlacementOffsetsForSequence, computeSubassemblyAttachmentOff
 import {
   buildPhysicalVerticalPrereqMap,
   classifySidewaysCapability,
+  countTrueMechanicalMates,
   createHorizontalFastenerGuards,
+  createSweptInsertionGuards,
   createVerticalRodHostGuards,
   createVerticalSandwichGuards,
   minSubBoxGap,
   partsPhysicallyTouch,
   transformLocalBox6ToWorld,
+  transformLocalConnectorsToWorld,
 } from '../engine/partContact';
+import { edgeMateKey, findUnstableFrontierParts } from '../engine/structuralStability';
+import { detectGeometricFeatureCommunities } from '../engine/featureCommunities';
 import {
   analyzeUndersideAssembly,
   buildInvertedVerticalPrereqMap,
@@ -2470,16 +2476,20 @@ function appendOccluderBoxes(partsList: any, out: any) {
     if (p.children && p.children.length > 0) {
       for (const ch of p.children) {
         const col = resolveColorInfo(ch.c);
+        const subBoxes = computeWorldSubBoxes(ch);
         out.push({
           box: computeLeafWorldBox(ch),
           transparent: Boolean(col && typeof col.alpha === 'number' && col.alpha < 0.99),
+          ...(subBoxes && subBoxes.length > 1 ? { subBoxes } : {}),
         });
       }
     } else {
       const col = resolveColorInfo(p.c);
+      const subBoxes = computeWorldSubBoxes(p);
       out.push({
         box: computeLeafWorldBox(p),
         transparent: Boolean(col && typeof col.alpha === 'number' && col.alpha < 0.99),
+        ...(subBoxes && subBoxes.length > 1 ? { subBoxes } : {}),
       });
     }
   }
@@ -3154,6 +3164,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
     box: boxes[i],
     layerY: layerY[i],
     isCladding: claddingFlags[i],
+    m: p.m || R_ID,
   }));
 
   if (!partialSpec && (mode === 'keep' || effectiveMethod === 'keep') && parsed.hasSteps) {
@@ -3188,6 +3199,45 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
   const sideCaps = parts.map((p: any, i: any) => canConnectSideways(p, roles[i]));
   const smoothTopFlags = parts.map((p: any, i: any) => isSmoothStudlessTopPart(p, boxes[i], roles[i], sideCaps[i]));
   const adj = buildSpatialAdjacency(parts, boxes, roles, sideCaps, subBoxes, smoothTopFlags);
+
+  // 1.1 Extract compiled LDraw mechanical connectors (studs, anti-studs, Technic holes, clips),
+  //     score exact mate counts per edge, and prune flush-only non-mating side edges.
+  const partConnectors = parts.map((p: any) => {
+    if (p.children && p.children.length > 0) return null;
+    const compiled = compileEmbeddedDat(p.p);
+    if (!compiled) return null;
+    return transformLocalConnectorsToWorld(compiled, [p.x, p.y, p.z], p.m || R_ID);
+  });
+  const edgeMateCounts = new Map<string, number>();
+  for (let u = 0; u < adj.length; u++) {
+    const nbs = adj[u];
+    const kept: number[] = [];
+    for (let k = 0; k < nbs.length; k++) {
+      const v = nbs[k];
+      const key = edgeMateKey(u, v);
+      let mates = edgeMateCounts.get(key);
+      if (mates === undefined) {
+        const res = countTrueMechanicalMates(
+          partConnectors[u],
+          partConnectors[v],
+          boxes[u],
+          boxes[v],
+          roles[u],
+          roles[v],
+        );
+        if (res.isFlushNonMating) {
+          edgeMateCounts.set(key, 0);
+          continue;
+        }
+        mates = Math.max(1, res.mates);
+        edgeMateCounts.set(key, mates);
+      } else if (mates === 0) {
+        continue;
+      }
+      kept.push(v);
+    }
+    if (kept.length !== nbs.length) adj[u] = kept;
+  }
 
   // 1a. Whole-Minifigure Assembly Grouping (NEVER build just a head — and NEVER sweep chairs/seats or furniture into figures!)
   const {
@@ -3412,7 +3462,8 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
   const allArticulatedInputs = buildArticulatedPartInputs(parts, boxes, roles);
 
   // Helper: zero-floating chassis-first step generation for any subset of world part indices
-  const buildStepsForIndexList = (idxList: any, idPrefix: any, prePlacedSet = new Set<any>(), _maxSpread = adaptiveMaxSpread, initialCam = DEFAULT_STUDIO_CAMERA) => {
+  const buildStepsForIndexList = (idxList: any, idPrefix: any, prePlacedSet = new Set<any>(), _maxSpread = adaptiveMaxSpread, initialCam = DEFAULT_STUDIO_CAMERA, bandCameraHints?: Map<number, any>): any => {
+    const startGlobalStep = globalStep;
     const placed = new Set<any>(prePlacedSet);
     const remaining = new Set<any>(idxList);
     const outSteps: any[] = [];
@@ -3421,6 +3472,9 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
     const fastenerGuards = createHorizontalFastenerGuards(boxes, adj, roles, belowMap, scopeIndices);
     const verticalRodGuards = createVerticalRodHostGuards(boxes, adj, roles, belowMap, scopeIndices, claddingFlags);
     const verticalSandwichGuards = createVerticalSandwichGuards(boxes, adj, roles, claddingFlags, scopeIndices, subBoxes, smoothTopFlags);
+    const sweptInsertionGuards = createSweptInsertionGuards(boxes, adj, roles, belowMap, scopeIndices, subBoxes, partConnectors);
+    const scopePrincipalAxes = computePrincipalAxes2D(scopeIndices.map((i: any) => boxes[i]));
+    const scopeFeatureMap = detectGeometricFeatureCommunities(scopeIndices, adj, boxes, edgeMateCounts);
     const snotInputs = new Map<number, any>();
     for (const gi of scopeIndices) {
       const p = parts[gi];
@@ -3441,11 +3495,17 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
     const tallDeferredY = computeTallPartDeferredLayerY(boxes, adj, belowMap, claddingFlags, layerY, scopeIndices);
     const hasDeferredLayer = snotAppendages.deferredLayerY.size > 0 || tallDeferredY.size > 0;
     const scopeLayerY = hasDeferredLayer ? layerY.slice() : layerY;
-    const scopeDescriptors = hasDeferredLayer ? allPartDescriptors.slice() : allPartDescriptors;
+    const scopeDescriptors = allPartDescriptors.slice();
+    for (const gi of scopeIndices) {
+      const fid = scopeFeatureMap.get(gi);
+      if (fid !== undefined) {
+        scopeDescriptors[gi] = { ...scopeDescriptors[gi], featureId: fid };
+      }
+    }
     for (const [gi, effY] of snotAppendages.deferredLayerY.entries()) {
       if (effY > scopeLayerY[gi]) {
         scopeLayerY[gi] = effY;
-        scopeDescriptors[gi] = { ...allPartDescriptors[gi], layerY: effY };
+        scopeDescriptors[gi] = { ...scopeDescriptors[gi], layerY: effY };
       }
     }
     for (const [gi, effY] of tallDeferredY.entries()) {
@@ -3463,6 +3523,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       : null;
     const builtBoxes = Array.from<any>(prePlacedSet).map((i: any) => boxes[i]);
     let activeCam = { ...(initialCam || DEFAULT_STUDIO_CAMERA) };
+    let activeFeatureId: number | null = null;
     let localStepCount = 0;
 
     // Detect compact self-contained inline micro-subassemblies (books, hinged containers/chests,
@@ -3534,6 +3595,11 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           if (inl) return verticalRodGuards.isGroupBlocked(inl.partIndices, placedBeforeStep, remaining);
           return verticalRodGuards.isBlocked(i, placedBeforeStep, remaining);
         };
+        const isScopeSweptBlocked = (i: any): boolean => {
+          const inl = scopePartToInlineSub.get(i);
+          if (inl) return sweptInsertionGuards.isGroupBlocked(inl.partIndices, placedBeforeStep, remaining);
+          return sweptInsertionGuards.isBlocked(i, placedBeforeStep, emptyStepSet, remaining);
+        };
         const baseUnblocked = rawFrontier.filter((i: any) => {
           if (isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, placedBeforeStep)) return false;
           if (snotAppendages.isWaitingForAnchors(i, placedBeforeStep, remaining)) return false;
@@ -3553,6 +3619,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           !fastenerGuards.isBlocked(i, placedBeforeStep, emptyStepSet, remaining)
           && !isScopeRodBlocked(i)
           && !isScopeSandwichBlocked(i)
+          && !isScopeSweptBlocked(i)
         );
         const sandwichUnblocked = physicalUnblocked.length > 0
           ? physicalUnblocked
@@ -3597,15 +3664,27 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             avoidableOverhangSet.add(idx);
           }
         }
+        if (bandCameraHints && frontier.length > 0) {
+          let minBandY = Infinity;
+          for (const fi of frontier) {
+            if (scopeLayerY[fi] < minBandY) minBandY = scopeLayerY[fi];
+          }
+          const hinted = bandCameraHints.get(Math.round(minBandY / 32));
+          if (hinted) {
+            activeCam = { side: hinted.side, corner: hinted.corner, az: hinted.az, el: hinted.el };
+          }
+        }
         const refBounds = builtBounds || scopeBounds;
         const frontierOccludedSet = builtBoxes.length >= 3
           ? findCameraOccludedBackSideParts(frontier, boxes, builtBoxes, activeCam)
           : undefined;
         const bridgingCandidatesSet = findComponentBridgingCandidates(frontier, placedBeforeStep, adj);
-        frontier.sort((a: any, b: any) => compareFrontierCandidates(scopeDescriptors[a], scopeDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet, frontierOccludedSet, bridgingCandidatesSet));
+        const unstableFrontierSet = findUnstableFrontierParts(frontier, placedBeforeStep, boxes, adj, edgeMateCounts, subBoxes);
+        frontier.sort((a: any, b: any) => compareFrontierCandidates(scopeDescriptors[a], scopeDescriptors[b], activeCam.corner, refBounds, skuCountsInBand, avoidableOverhangSet, frontierOccludedSet, bridgingCandidatesSet, unstableFrontierSet, activeFeatureId));
       }
 
       const anchor = frontier[0];
+      activeFeatureId = scopeFeatureMap.get(anchor) ?? activeFeatureId;
       const inlineCluster = scopePartToInlineSub.get(anchor);
       if (inlineCluster) {
         const inlineIndices = inlineCluster.partIndices.filter((pi: any) => remaining.has(pi));
@@ -3730,6 +3809,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
             if (verticalRodGuards.isBlocked(i, placedBeforeStep, remaining)) return false;
             if (verticalSandwichGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
+            if (sweptInsertionGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
             if (placedBeforeStep.size > 0) {
               if (isOverhangPartner) return true;
               if (isStrictDeckUndersidePart(i, boxes, adj, placedBeforeStep) !== anchorIsStrictUnderside) return false;
@@ -3756,6 +3836,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         cameraOccludedSet,
         pacing: effectivePacing,
         layerByLayer: isLayerByLayer,
+        principalAxes2D: scopePrincipalAxes,
       });
 
       for (const i of stepIndices) {
@@ -3785,6 +3866,55 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       });
     }
     const finalOutSteps = prePlacedSet.size === 0 ? mergeSinglePartFirstStep(outSteps) : outSteps;
+    // 2-Pass camera-aligned refinement (#10): if Pass 1's greedy activeCam diverged from
+    // the global Viterbi DP camera on >= 2 steps, re-run step grouping once with Viterbi's
+    // per-band camera hints so frontier ordering and visibility coherence match the final view.
+    if (!bandCameraHints && idxList.length >= 16 && finalOutSteps.length >= 4) {
+      const passOccs: any[] = Array.from<any>(prePlacedSet).map((gi: any) => ({
+        box: boxes[gi],
+        ...(subBoxes[gi] && subBoxes[gi].length > 1 ? { subBoxes: subBoxes[gi] } : {}),
+      }));
+      let passBuiltBounds = prePlacedSet.size > 0
+        ? computeBoundsFromBoxes(Array.from<any>(prePlacedSet).map((gi: any) => boxes[gi]))
+        : null;
+      const viterbiInputs: any[] = [];
+      const stepBands: number[] = [];
+      for (let si = 0; si < finalOutSteps.length; si++) {
+        const st = finalOutSteps[si];
+        const stBoxes = (st.parts || []).map((p: any) => computeWorldBox(p));
+        let sumY = 0;
+        for (let b = 0; b < stBoxes.length; b++) sumY += stBoxes[b].min[1];
+        stepBands.push(Math.round((stBoxes.length > 0 ? sumY / stBoxes.length : 0) / 32));
+        viterbiInputs.push({
+          stepBoxes: stBoxes,
+          occludersBefore: passOccs,
+          occluderCountBefore: passOccs.length,
+          builtBoundsBefore: passBuiltBounds,
+        });
+        for (let b = 0; b < stBoxes.length; b++) {
+          passOccs.push({ box: stBoxes[b] });
+          passBuiltBounds = expandBoundsWithBox(passBuiltBounds, stBoxes[b]);
+        }
+      }
+      const viterbiChosen = optimizeStudioStepCameraSequence(viterbiInputs, {
+        initialCamera: initialCam || DEFAULT_STUDIO_CAMERA,
+      });
+      let divergeCount = 0;
+      const hints = new Map<number, any>();
+      for (let si = 0; si < finalOutSteps.length; si++) {
+        const st = finalOutSteps[si];
+        const vc = viterbiChosen[si];
+        if (!vc) continue;
+        if (vc.corner !== st.corner || vc.side !== st.side) divergeCount++;
+        if (!hints.has(stepBands[si])) {
+          hints.set(stepBands[si], { side: vc.side, corner: vc.corner, az: vc.az, el: vc.el });
+        }
+      }
+      if (divergeCount >= 2 && hints.size > 0) {
+        globalStep = startGlobalStep;
+        return buildStepsForIndexList(idxList, idPrefix, prePlacedSet, _maxSpread, initialCam, hints);
+      }
+    }
     return { steps: finalOutSteps, placed, lastCam: activeCam };
   };
 

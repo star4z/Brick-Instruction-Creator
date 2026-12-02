@@ -24,6 +24,8 @@ export interface MinifigTargetBox {
 export interface OccluderBox {
   box: WorldBox;
   transparent?: boolean;
+  /** Optional tight concave sub-boxes (arches, frames, L-brackets) to prevent false AABB occlusion. */
+  subBoxes?: readonly WorldBox[] | null;
 }
 
 export interface CameraVisibilityMetrics {

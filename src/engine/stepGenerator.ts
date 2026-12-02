@@ -19,6 +19,7 @@ import {
   scoreStepVisibility,
 } from './cameraOptimizer';
 import { computePartWorldAabb } from './connectivity';
+import { resolveStepPacingBudget } from './dynamicStepSizer';
 import {
   IDENTITY_MAT3,
   mat3AlignVectors,
@@ -36,10 +37,19 @@ interface PacingLimits {
   maxUniqueTypes: number;
 }
 
+function makePacingLimits(minParts: number, pacing: 'detailed' | 'standard' | 'compact'): PacingLimits {
+  const b = resolveStepPacingBudget(pacing);
+  return {
+    minParts,
+    maxParts: Math.max(minParts, Math.round(b.cognitiveBudget * 0.75)),
+    maxUniqueTypes: Math.max(2, Math.round(b.maxUniqueSkus * 0.5)),
+  };
+}
+
 const PACING_CONFIG: Record<PacingPreset, PacingLimits> = {
-  kids: { minParts: 1, maxParts: 3, maxUniqueTypes: 2 },
-  standard: { minParts: 2, maxParts: 6, maxUniqueTypes: 4 },
-  adult: { minParts: 4, maxParts: 11, maxUniqueTypes: 7 },
+  kids: makePacingLimits(1, 'detailed'),
+  standard: makePacingLimits(2, 'standard'),
+  adult: makePacingLimits(4, 'compact'),
 };
 
 function isMinifigPart(partId: string): boolean {

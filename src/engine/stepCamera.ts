@@ -308,6 +308,8 @@ interface ViewOccluderProjections {
   maxU: Float64Array;
   transparent: Uint8Array;
   boxes: WorldBox[];
+  /** Maps original occluder count `k` -> expanded sub-box count in `boxes` (length = original.length + 1). */
+  prefixEnd: Int32Array;
 }
 
 export function buildViewOccluderProjections(
@@ -315,55 +317,75 @@ export function buildViewOccluderProjections(
   azDeg: number,
   elDeg: number,
 ): ViewOccluderProjections {
-  const n = occluders.length;
+  const origN = occluders.length;
+  const prefixEnd = new Int32Array(origN + 1);
+  let total = 0;
+  for (let i = 0; i < origN; i++) {
+    const item = occluders[i];
+    const subs = isOccluderWrapper(item) && item.subBoxes && item.subBoxes.length > 1 ? item.subBoxes : null;
+    total += subs ? subs.length : 1;
+    prefixEnd[i + 1] = total;
+  }
+
   const { viewDir, right, up } = cameraBasis(azDeg, elDeg);
-  const maxD = new Float64Array(n);
-  const minR = new Float64Array(n);
-  const maxR = new Float64Array(n);
-  const minU = new Float64Array(n);
-  const maxU = new Float64Array(n);
-  const transparent = new Uint8Array(n);
-  const boxes = new Array<WorldBox>(n);
+  const maxD = new Float64Array(total);
+  const minR = new Float64Array(total);
+  const maxR = new Float64Array(total);
+  const minU = new Float64Array(total);
+  const maxU = new Float64Array(total);
+  const transparent = new Uint8Array(total);
+  const boxes = new Array<WorldBox>(total);
 
   const dx = viewDir[0], dy = viewDir[1], dz = viewDir[2];
   const rx = right[0], ry = right[1], rz = right[2];
   const ux = up[0], uy = up[1], uz = up[2];
 
-  for (let i = 0; i < n; i++) {
-    const item = occluders[i];
-    const b = extractBox(item);
-    boxes[i] = b;
-    transparent[i] = isTransparentOccluder(item) ? 1 : 0;
+  let outIdx = 0;
+  const pushBox = (b: WorldBox, isTrans: number) => {
+    boxes[outIdx] = b;
+    transparent[outIdx] = isTrans;
 
     const bMinX = b.min[0], bMaxX = b.max[0];
     const bMinY = b.min[1], bMaxY = b.max[1];
     const bMinZ = b.min[2], bMaxZ = b.max[2];
 
-    maxD[i] =
+    maxD[outIdx] =
       (dx >= 0 ? bMaxX : bMinX) * dx +
       (dy >= 0 ? bMaxY : bMinY) * dy +
       (dz >= 0 ? bMaxZ : bMinZ) * dz;
 
-    minR[i] =
+    minR[outIdx] =
       (rx >= 0 ? bMinX : bMaxX) * rx +
       (ry >= 0 ? bMinY : bMaxY) * ry +
       (rz >= 0 ? bMinZ : bMaxZ) * rz;
-    maxR[i] =
+    maxR[outIdx] =
       (rx >= 0 ? bMaxX : bMinX) * rx +
       (ry >= 0 ? bMaxY : bMinY) * ry +
       (rz >= 0 ? bMaxZ : bMinZ) * rz;
 
-    minU[i] =
+    minU[outIdx] =
       (ux >= 0 ? bMinX : bMaxX) * ux +
       (uy >= 0 ? bMinY : bMaxY) * uy +
       (uz >= 0 ? bMinZ : bMaxZ) * uz;
-    maxU[i] =
+    maxU[outIdx] =
       (ux >= 0 ? bMaxX : bMinX) * ux +
       (uy >= 0 ? bMaxY : bMinY) * uy +
       (uz >= 0 ? bMaxZ : bMinZ) * uz;
+    outIdx++;
+  };
+
+  for (let i = 0; i < origN; i++) {
+    const item = occluders[i];
+    const isTrans = isTransparentOccluder(item) ? 1 : 0;
+    const subs = isOccluderWrapper(item) && item.subBoxes && item.subBoxes.length > 1 ? item.subBoxes : null;
+    if (subs) {
+      for (let s = 0; s < subs.length; s++) pushBox(subs[s], isTrans);
+    } else {
+      pushBox(extractBox(item), isTrans);
+    }
   }
 
-  return { maxD, minR, maxR, minU, maxU, transparent, boxes };
+  return { maxD, minR, maxR, minU, maxU, transparent, boxes, prefixEnd };
 }
 
 export function evaluateStepVisibilityWithProj(
@@ -373,7 +395,13 @@ export function evaluateStepVisibilityWithProj(
   azDeg: number,
   elDeg: number,
 ): StepOcclusionMetrics {
-  if (stepBoxes.length === 0 || occCount === 0) {
+  const expandedOccCount =
+    occCount <= 0
+      ? 0
+      : occCount < proj.prefixEnd.length
+        ? proj.prefixEnd[occCount]
+        : proj.boxes.length;
+  if (stepBoxes.length === 0 || (expandedOccCount === 0 && stepBoxes.length < 2)) {
     return { visibility: 1, meanVisibility: 1, minVisibility: 1 };
   }
 
@@ -398,14 +426,14 @@ export function evaluateStepVisibilityWithProj(
   const { maxD, minR, maxR, minU, maxU, transparent, boxes } = proj;
   const activeIndices: number[] = [];
 
-  for (let i = 0; i < occCount; i++) {
+  for (let i = 0; i < expandedOccCount; i++) {
     if (maxD[i] < stepMinD + 1.5) continue;
     if (maxR[i] < stepMinR - pad || minR[i] > stepMaxR + pad) continue;
     if (maxU[i] < stepMinU - pad || minU[i] > stepMaxU + pad) continue;
     activeIndices.push(i);
   }
 
-  if (activeIndices.length === 0) {
+  if (activeIndices.length === 0 && sampledBoxes.length < 2) {
     return { visibility: 1, meanVisibility: 1, minVisibility: 1 };
   }
 
@@ -431,6 +459,22 @@ export function evaluateStepVisibilityWithProj(
       if (boxOverlapRatioOfFirst(b, occ) > 0.35) continue;
       if (transparent[idx]) brickTrans.push(occ);
       else brickOpaque.push(occ);
+    }
+
+    // Intra-step occlusion: also check sibling bricks placed in the SAME step that sit
+    // strictly in front of `b` along `viewDir` (so a foreground wall placed in the same
+    // step as a detail behind it is properly accounted for).
+    for (let si = 0; si < sampledBoxes.length; si++) {
+      if (si === bi) continue;
+      const sib = sampledBoxes[si];
+      const [, sibMaxD] = boxProjectionInterval(sib, viewDir);
+      if (sibMaxD < bMinD + 2.0) continue;
+      const [sibMinR, sibMaxR] = boxProjectionInterval(sib, right);
+      if (sibMaxR < bMinR - 1.0 || sibMinR > bMaxR + 1.0) continue;
+      const [sibMinU, sibMaxU] = boxProjectionInterval(sib, up);
+      if (sibMaxU < bMinU - 1.0 || sibMinU > bMaxU + 1.0) continue;
+      if (boxOverlapRatioOfFirst(b, sib) > 0.35) continue;
+      brickOpaque.push(sib);
     }
 
     if (brickOpaque.length === 0 && brickTrans.length === 0) {
@@ -519,10 +563,10 @@ export function evaluateStepOcclusionVisibility(
   occluderCountLimit?: number,
 ): StepOcclusionMetrics {
   const occCount = Math.min(occluders.length, occluderCountLimit ?? occluders.length);
-  if (stepBoxes.length === 0 || occCount === 0) {
+  if (stepBoxes.length === 0 || (occCount === 0 && stepBoxes.length < 2)) {
     return { visibility: 1, meanVisibility: 1, minVisibility: 1 };
   }
-  const slice = occCount === occluders.length ? occluders : occluders.slice(0, occCount);
+  const slice = occCount === 0 ? [] : occCount === occluders.length ? occluders : occluders.slice(0, occCount);
   const proj = buildViewOccluderProjections(slice, azDeg, elDeg);
   return evaluateStepVisibilityWithProj(stepBoxes, proj, occCount, azDeg, elDeg);
 }
@@ -616,22 +660,26 @@ export function computeStep1ConnectionFacingCost(
       const ovZ = Math.min(lower.max[2], upper.max[2]) - Math.max(lower.min[2], upper.min[2]);
       if (ovX <= 2 || ovZ <= 2) continue;
 
-      // Only apply when the upper piece genuinely overhangs past the lower piece's edge
-      const overhangs =
-        upper.min[0] < lower.min[0] - 4 ||
-        upper.max[0] > lower.max[0] + 4 ||
-        upper.min[2] < lower.min[2] - 4 ||
-        upper.max[2] > lower.max[2] + 4;
-      if (!overhangs) continue;
-
       const dx = upper.center[0] - lower.center[0];
       const dz = upper.center[2] - lower.center[2];
       const shift = Math.hypot(dx, dz);
       if (shift < 6) continue;
 
+      // General directional overhang test (works identically at 0°, 45°, or any angle):
+      // check whether `upper` projects strictly past `lower` along the `lower -> upper` direction.
+      const dirX = dx / shift;
+      const dirZ = dz / shift;
+      const lowerMaxProj =
+        (dirX >= 0 ? lower.max[0] : lower.min[0]) * dirX +
+        (dirZ >= 0 ? lower.max[2] : lower.min[2]) * dirZ;
+      const upperMaxProj =
+        (dirX >= 0 ? upper.max[0] : upper.min[0]) * dirX +
+        (dirZ >= 0 ? upper.max[2] : upper.min[2]) * dirZ;
+      if (upperMaxProj <= lowerMaxProj + 4) continue;
+
       const w = ovX * ovZ;
-      sumDx += (dx / shift) * w;
-      sumDz += (dz / shift) * w;
+      sumDx += dirX * w;
+      sumDz += dirZ * w;
       totalWeight += w;
     }
   }
@@ -820,7 +868,9 @@ export function computeLayoutAlignedCanonicalAzimuth(
   let bestTheta = 38;
   let bestScore = 1.0;
 
-  for (let theta = 24; theta <= 66; theta += 2) {
+  // Keep canonical azimuth strictly within a true 3/4 isometric band [34°, 46°]
+  // so elongated models never flatten into awkward perpendicular/face-on page views.
+  for (let theta = 34; theta <= 46; theta += 2) {
     const gain = evalScale(theta) / baseScale;
     const anchorPenalty = 0.045 * Math.pow((theta - 38) / 28, 2);
     const score = gain - anchorPenalty;
@@ -832,6 +882,17 @@ export function computeLayoutAlignedCanonicalAzimuth(
 
   // Only deviate from classic 38° when layout alignment gives a meaningful (>=3%) scale improvement
   return bestScore >= 1.03 ? bestTheta : 38;
+}
+
+/** Special-case steep top-down elevation (degrees) unlocked only for enclosed walled cavities. */
+export const HIGH_ANGLE_TOP_ELEVATION = 58;
+/** Maximum standard-30° top visibility below which High-Angle (58°) cavity views unlock. */
+export const HIGH_ANGLE_TOP_OCCLUSION_THRESHOLD = 0.45;
+/** Transition penalty for pitching into or out of a special-case High-Angle (58°) view. */
+export const STEP_CAMERA_HIGH_ANGLE_COST = 0.78;
+
+interface ExtendedCanonicalView extends CanonicalStudioView {
+  isHighAngle?: boolean;
 }
 
 export function optimizeStudioStepCameraSequence(
@@ -861,8 +922,17 @@ export function optimizeStudioStepCameraSequence(
     }
     baseTheta = computeLayoutAlignedCanonicalAzimuth(finalBoxes, options.targetAspect, 30);
   }
-  const canonicalViews =
+  const baseCanonicalViews =
     baseTheta === 38 ? CANONICAL_STUDIO_VIEWS : buildCanonicalViewsForBaseAzimuth(baseTheta);
+  // Append 4 gated High-Angle (58°) cavity states at the same symmetric 3/4 corners (indices 8..11)
+  const canonicalViews: readonly ExtendedCanonicalView[] = [
+    ...baseCanonicalViews,
+    ...baseCanonicalViews.slice(0, 4).map((v) => ({
+      ...v,
+      el: HIGH_ANGLE_TOP_ELEVATION,
+      isHighAngle: true,
+    })),
+  ];
   const V = canonicalViews.length;
   // 3-level cooldown state per canonical view (cd in 0..2 = steps remaining before re-entering bottom without rapid-reflip penalty)
   const CD_LEVELS = 3;
@@ -1090,11 +1160,37 @@ export function optimizeStudioStepCameraSequence(
         bestTopVis < UNDERSIDE_TOP_OCCLUSION_THRESHOLD &&
         isStrictUndersidePlacement(step.stepBoxes, step.occludersBefore, builtBounds, occCount));
 
-    for (let v = 4; v < V; v++) {
+    for (let v = 4; v < 8; v++) {
       if (!allowBottom) {
         visTable[t][v] = -1;
       } else if (step.stepBoxes.length === 0 || occCount === 0) {
         visTable[t][v] = 1;
+      } else {
+        const view = canonicalViews[v];
+        visTable[t][v] = evaluateStepVisibilityWithProj(
+          step.stepBoxes,
+          getProj(step.occludersBefore, v),
+          occCount,
+          view.az,
+          view.el,
+        ).visibility;
+      }
+    }
+
+    // Unlock special-case High-Angle (58°) views ONLY when all 4 standard 30° top views
+    // are severely occluded inside an enclosed cavity (e.g. walled room / interior courtyard).
+    const allowHighAngle =
+      !forceBottom &&
+      !allowBottom &&
+      !isTinyEarlyBase &&
+      !step.isSectionAttach &&
+      occCount > 0 &&
+      step.stepBoxes.length > 0 &&
+      bestTopVis < HIGH_ANGLE_TOP_OCCLUSION_THRESHOLD;
+
+    for (let v = 8; v < V; v++) {
+      if (!allowHighAngle) {
+        visTable[t][v] = -1;
       } else {
         const view = canonicalViews[v];
         visTable[t][v] = evaluateStepVisibilityWithProj(
@@ -1142,15 +1238,16 @@ export function optimizeStudioStepCameraSequence(
       const view = canonicalViews[v];
       if (view.isBottom && !allowBottom) continue;
       if (!view.isBottom && forceBottom) continue;
+      if (view.isHighAngle && !allowHighAngle) continue;
 
       const vis = visTable[t][v];
-      const uprightBias = view.isBottom ? (forceBottom ? 0 : 0.12) : 0;
+      const uprightBias = view.isBottom ? (forceBottom ? 0 : 0.12) : view.isHighAngle ? 0.14 : 0;
       const startAnchorBias =
-        t === 0 && !initialCam && !view.isBottom && view.corner === DEFAULT_STUDIO_CAMERA.corner
+        t === 0 && !initialCam && !view.isBottom && !view.isHighAngle && view.corner === DEFAULT_STUDIO_CAMERA.corner
           ? -0.08
           : 0;
       const step1FacingCost =
-        occCount === 0 && !view.isBottom && step.stepBoxes.length >= 2
+        occCount === 0 && !view.isBottom && !view.isHighAngle && step.stepBoxes.length >= 2
           ? computeStep1ConnectionFacingCost(step.stepBoxes, view.az, view.isBottom)
           : 0;
       let subAttachCost = 0;
@@ -1207,7 +1304,10 @@ export function optimizeStudioStepCameraSequence(
       const view = canonicalViews[v];
 
       if (t === 0) {
-        const initTransCost = initialCam ? stepCameraTransitionCost(initialCam, view) : 0;
+        const initTransCost = initialCam
+          ? stepCameraTransitionCost(initialCam, view) +
+            (Boolean(view.isHighAngle) !== (initialCam.el > 45) ? STEP_CAMERA_HIGH_ANGLE_COST : 0)
+          : 0;
         const initTieBreak =
           initTransCost > 0 && builtBounds
             ? -0.01 * clamp(cornerDot(stepUnionBoxes[t], view.corner, builtBounds), -1, 1)
@@ -1219,7 +1319,11 @@ export function optimizeStudioStepCameraSequence(
       } else {
         for (let u = 0; u < V; u++) {
           const prevView = canonicalViews[u];
-          const baseTrans = stepCameraTransitionCost(prevView, view);
+          const pitchChangeCost =
+            Boolean(prevView.isHighAngle) !== Boolean(view.isHighAngle)
+              ? STEP_CAMERA_HIGH_ANGLE_COST
+              : 0;
+          const baseTrans = stepCameraTransitionCost(prevView, view) + pitchChangeCost;
           // Only award the corner-facing tie-break on turns that actually improve this step's
           // emission (or on vertical flips); defer zero-benefit same-side turns to the step that
           // actually needs the new viewpoint so a turn is never pulled early onto an unrelated step.
@@ -1631,6 +1735,136 @@ export function computeStepCameraFraming(input: StepFramingInput): StepFramingRe
   };
 }
 
+/**
+ * Sequence-level framing smoother for consecutive steps in a continuous section/chapter.
+ * Eliminates step-to-step scale flicker and pan jitter via:
+ * 1. Readability hysteresis (enter regional zoom when full/max > 1.04, exit only when < 0.92).
+ * 2. Discrete scale quantization (20 LDU / 1-stud buckets) across consecutive zoomed steps.
+ * 3. Pan deadzone (70% inner frame): keeps the previous zoomed center steady whenever the
+ *    next step's new parts stay comfortably inside the active viewport.
+ */
+export function smoothStepFramingSequence(
+  inputs: readonly StepFramingInput[],
+): StepFramingResult[] {
+  const n = inputs.length;
+  if (n === 0) return [];
+  const results: StepFramingResult[] = new Array(n);
+
+  let prevZoomed = false;
+  let prevCenter: Vec3 | null = null;
+  let prevRadius = 0;
+  let prevTargetW: number | undefined;
+  let prevTargetH: number | undefined;
+
+  for (let i = 0; i < n; i++) {
+    const inp = inputs[i];
+    const mode = inp.focusMode || 'auto';
+    const raw = computeStepCameraFraming(inp);
+
+    if (mode !== 'auto' || !inp.hasPrevParts || !inp.newCenter) {
+      results[i] = raw;
+      prevZoomed = raw.isZoomedIn;
+      prevCenter = raw.isZoomedIn ? raw.center : null;
+      prevRadius = raw.radius;
+      prevTargetW = raw.targetHalfW;
+      prevTargetH = raw.targetHalfH;
+      continue;
+    }
+
+    const rt = inp.readableTarget;
+    if (rt && rt.maxHalfW > 12 && rt.maxHalfH > 12) {
+      const overflowRatio = Math.max(rt.fullHalfW / rt.maxHalfW, rt.fullHalfH / rt.maxHalfH);
+      // Hysteresis: don't flicker into zoom for marginal <4% overflow, and stay zoomed until <0.92
+      const shouldZoom = prevZoomed ? overflowRatio >= 0.92 && raw.isZoomedIn : overflowRatio > 1.04 && raw.isZoomedIn;
+      if (!shouldZoom) {
+        results[i] = {
+          center: [inp.fullCenter[0], inp.fullCenter[1], inp.fullCenter[2]],
+          radius: inp.fullRadius,
+          isZoomedIn: false,
+        };
+        prevZoomed = false;
+        prevCenter = null;
+        prevRadius = inp.fullRadius;
+        prevTargetW = undefined;
+        prevTargetH = undefined;
+        continue;
+      }
+
+      // Quantize target half-extents to 20 LDU (1-stud) tiers and prefer holding previous scale if it still fits
+      const quantize = (v: number) => Math.ceil(v / 20) * 20;
+      let tw = quantize(raw.targetHalfW ?? raw.radius);
+      let th = quantize(raw.targetHalfH ?? raw.radius);
+      if (prevZoomed && prevTargetW !== undefined && prevTargetH !== undefined) {
+        const minNewW = Math.max(rt.newHalfW * 1.12, rt.newHalfW + 10);
+        const minNewH = Math.max(rt.newHalfH * 1.12, rt.newHalfH + 10);
+        if (prevTargetW >= minNewW && prevTargetH >= minNewH && Math.abs(prevTargetW - tw) <= 40 && Math.abs(prevTargetH - th) <= 40) {
+          tw = prevTargetW;
+          th = prevTargetH;
+        }
+      }
+
+      // Pan deadzone: keep previous center if new parts fit within inner 70% of active zoomed radius
+      let center: Vec3 = [raw.center[0], raw.center[1], raw.center[2]];
+      const effRadius = Math.min(inp.fullRadius, Math.max(tw, th));
+      if (prevZoomed && prevCenter) {
+        const shift = Math.hypot(
+          inp.newCenter[0] - prevCenter[0],
+          inp.newCenter[1] - prevCenter[1],
+          inp.newCenter[2] - prevCenter[2],
+        );
+        if (shift + inp.newRadius <= effRadius * 0.7) {
+          center = [prevCenter[0], prevCenter[1], prevCenter[2]];
+        }
+      }
+
+      const invSpan = 1 / Math.max(1, inp.fullRadius * 2);
+      const res: StepFramingResult = {
+        center,
+        radius: effRadius,
+        isZoomedIn: true,
+        targetHalfW: Math.min(rt.fullHalfW, tw),
+        targetHalfH: Math.min(rt.fullHalfH, th),
+        locator: {
+          cxNorm: clamp(0.5 + (center[0] - inp.fullCenter[0]) * invSpan, 0.08, 0.92),
+          czNorm: clamp(0.5 + (center[2] - inp.fullCenter[2]) * invSpan, 0.08, 0.92),
+          radiusNorm: clamp(effRadius / Math.max(1, inp.fullRadius), 0.18, 0.95),
+        },
+      };
+      results[i] = res;
+      prevZoomed = true;
+      prevCenter = center;
+      prevRadius = effRadius;
+      prevTargetW = tw;
+      prevTargetH = th;
+      continue;
+    }
+
+    // Screen Fit auto-framing deadzone & scale stability
+    let out = raw;
+    if (prevZoomed && raw.isZoomedIn && prevCenter) {
+      const shift = Math.hypot(
+        inp.newCenter[0] - prevCenter[0],
+        inp.newCenter[1] - prevCenter[1],
+        inp.newCenter[2] - prevCenter[2],
+      );
+      const steadyRadius = Math.abs(raw.radius - prevRadius) <= 24 ? prevRadius : raw.radius;
+      if (shift + inp.newRadius <= steadyRadius * 0.7) {
+        out = { ...raw, center: [prevCenter[0], prevCenter[1], prevCenter[2]], radius: steadyRadius };
+      } else if (steadyRadius !== raw.radius) {
+        out = { ...raw, radius: steadyRadius };
+      }
+    }
+    results[i] = out;
+    prevZoomed = out.isZoomedIn;
+    prevCenter = out.isZoomedIn ? out.center : null;
+    prevRadius = out.radius;
+    prevTargetW = out.targetHalfW;
+    prevTargetH = out.targetHalfH;
+  }
+
+  return results;
+}
+
 export interface WorldBounds3D {
   minX: number;
   minY: number;
@@ -1991,8 +2225,6 @@ export function computeStepOrthoFrustum(
     obs.heightFrac > 0 &&
     obs.heightFrac < 0.9
   ) {
-    const padClearR = orthoHalfW * 0.015;
-    const padClearU = orthoHalfH * 0.015;
     const boxLists: Array<ReadonlyArray<WorldBox | OccluderBox>> = [];
     if (options?.partBoxes && options.partBoxes.length > 0) boxLists.push(options.partBoxes);
     if (options?.secondPartBoxes && options.secondPartBoxes.length > 0) {
@@ -2002,13 +2234,18 @@ export function computeStepOrthoFrustum(
       boxLists.push(options.liftedPartBoxes);
     }
 
-    const measureObstacleOverlap = (testCamR: number, testCamU: number) => {
-      const viewMinR = testCamR - orthoHalfW;
-      const viewMaxR = testCamR + orthoHalfW;
-      const viewMinU = testCamU - orthoHalfH;
-      const viewMaxU = testCamU + orthoHalfH;
-      const obsMaxR = viewMinR + 2 * orthoHalfW * obs.widthFrac + padClearR;
-      const obsMinU = viewMaxU - 2 * orthoHalfH * obs.heightFrac - padClearU;
+    const measureObstacleOverlap = (
+      testCamR: number,
+      testCamU: number,
+      testHalfW = orthoHalfW,
+      testHalfH = orthoHalfH,
+    ) => {
+      const viewMinR = testCamR - testHalfW;
+      const viewMaxR = testCamR + testHalfW;
+      const viewMinU = testCamU - testHalfH;
+      const viewMaxU = testCamU + testHalfH;
+      const obsMaxR = viewMinR + 2 * testHalfW * obs.widthFrac + testHalfW * 0.015;
+      const obsMinU = viewMaxU - 2 * testHalfH * obs.heightFrac - testHalfH * 0.015;
 
       let hit = false;
       let maxNeedR = 0;
@@ -2049,39 +2286,37 @@ export function computeStepOrthoFrustum(
       return { hit, maxNeedR, maxNeedU };
     };
 
-    const baseOverlap = measureObstacleOverlap(camR, camU);
-    if (!baseOverlap.hit) {
-      pliCleared = true;
-    } else {
-      // Compute how far we can safely shift the model right (camR -= shiftR) or down (camU += shiftU)
-      // without clipping the model or pushing newly added parts near the frame edge.
+    const tryClearAtFrustum = (testHalfW: number, testHalfH: number): { sr: number; su: number } | null => {
+      const ov = measureObstacleOverlap(camR, camU, testHalfW, testHalfH);
+      if (!ov.hit) return { sr: 0, su: 0 };
+
       let freeRight = !isZoomedIn
-        ? Math.max(0, camR + orthoHalfW - boundMaxR)
-        : Math.max(0, camR - orthoHalfW - boundMinR);
+        ? Math.max(0, camR + testHalfW - boundMaxR)
+        : Math.max(0, camR - testHalfW - boundMinR);
       let freeBottom = !isZoomedIn
-        ? Math.max(0, boundMinU - (camU - orthoHalfH))
-        : Math.max(0, boundMaxU - (camU + orthoHalfH));
+        ? Math.max(0, boundMinU - (camU - testHalfH))
+        : Math.max(0, boundMaxU - (camU + testHalfH));
 
       if (isZoomedIn && newExt) {
-        freeRight = Math.min(freeRight, Math.max(0, camR + orthoHalfW * 0.9 - newExt.maxR));
-        freeBottom = Math.min(freeBottom, Math.max(0, newExt.minU - (camU - orthoHalfH * 0.9)));
+        freeRight = Math.min(freeRight, Math.max(0, camR + testHalfW * 0.9 - newExt.maxR));
+        freeBottom = Math.min(freeBottom, Math.max(0, newExt.minU - (camU - testHalfH * 0.9)));
       }
 
       const candidates: Array<{ sr: number; su: number }> = [];
-      if (baseOverlap.maxNeedR > 0 && baseOverlap.maxNeedR <= freeRight + 1e-3) {
-        candidates.push({ sr: Math.min(freeRight, baseOverlap.maxNeedR), su: 0 });
+      if (ov.maxNeedR > 0 && ov.maxNeedR <= freeRight + 1e-3) {
+        candidates.push({ sr: Math.min(freeRight, ov.maxNeedR), su: 0 });
       }
-      if (baseOverlap.maxNeedU > 0 && baseOverlap.maxNeedU <= freeBottom + 1e-3) {
-        candidates.push({ sr: 0, su: Math.min(freeBottom, baseOverlap.maxNeedU) });
+      if (ov.maxNeedU > 0 && ov.maxNeedU <= freeBottom + 1e-3) {
+        candidates.push({ sr: 0, su: Math.min(freeBottom, ov.maxNeedU) });
       }
       if (freeRight > 1 && freeBottom > 1) {
-        const afterRight = measureObstacleOverlap(camR - freeRight, camU);
+        const afterRight = measureObstacleOverlap(camR - freeRight, camU, testHalfW, testHalfH);
         if (!afterRight.hit) {
           candidates.push({ sr: freeRight, su: 0 });
         } else if (afterRight.maxNeedU <= freeBottom + 1e-3) {
           candidates.push({ sr: freeRight, su: Math.min(freeBottom, afterRight.maxNeedU) });
         }
-        const afterDown = measureObstacleOverlap(camR, camU + freeBottom);
+        const afterDown = measureObstacleOverlap(camR, camU + freeBottom, testHalfW, testHalfH);
         if (!afterDown.hit) {
           candidates.push({ sr: 0, su: freeBottom });
         } else if (afterDown.maxNeedR <= freeRight + 1e-3) {
@@ -2091,17 +2326,36 @@ export function computeStepOrthoFrustum(
 
       let bestShift: { sr: number; su: number; dist: number } | null = null;
       for (const c of candidates) {
-        const check = measureObstacleOverlap(camR - c.sr, camU + c.su);
+        const check = measureObstacleOverlap(camR - c.sr, camU + c.su, testHalfW, testHalfH);
         if (check.hit) continue;
-        const dist = Math.hypot(c.sr / orthoHalfW, c.su / orthoHalfH);
+        const dist = Math.hypot(c.sr / testHalfW, c.su / testHalfH);
         if (!bestShift || dist < bestShift.dist) {
           bestShift = { sr: c.sr, su: c.su, dist };
         }
       }
-      if (bestShift) {
-        camR -= bestShift.sr;
-        camU += bestShift.su;
-        pliCleared = true;
+      return bestShift ? { sr: bestShift.sr, su: bestShift.su } : null;
+    };
+
+    const directShift = tryClearAtFrustum(orthoHalfW, orthoHalfH);
+    if (directShift) {
+      camR -= directShift.sr;
+      camU += directShift.su;
+      pliCleared = true;
+    } else if (!isZoomedIn) {
+      // Bounded zoom-out fallback (up to 12%) when shifting within existing headroom
+      // cannot clear a compact top-left PLI without clipping the model.
+      for (const zoomOutScale of [1.06, 1.12]) {
+        const zW = orthoHalfW * zoomOutScale;
+        const zH = orthoHalfH * zoomOutScale;
+        const shifted = tryClearAtFrustum(zW, zH);
+        if (shifted) {
+          orthoHalfW = zW;
+          orthoHalfH = zH;
+          camR -= shifted.sr;
+          camU += shifted.su;
+          pliCleared = true;
+          break;
+        }
       }
     }
   }

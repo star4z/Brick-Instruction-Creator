@@ -1646,4 +1646,542 @@ export function createVerticalRodHostGuards(
   return { isBlocked, isGroupBlocked };
 }
 
+/** World-space mechanical connector point transformed from compiled LDraw primitives. */
+export interface WorldConnector {
+  pos: Vec3;
+  dir: Vec3;
+  kind: 'stud' | 'anti_stud' | 'pin_hole' | 'axle_hole' | 'clip';
+}
+
+export interface PartWorldConnectors {
+  studs: WorldConnector[];
+  antiStuds: WorldConnector[];
+  technicHoles: WorldConnector[];
+  clips: WorldConnector[];
+}
+
+export interface LocalConnectorSource {
+  studs?: readonly (readonly [number, number, number, number, number, number])[] | null;
+  antiStuds?: readonly (readonly [number, number, number, number, number, number])[] | null;
+  technicHoles?: readonly (readonly [number, number, number, number, number, number, 0 | 1])[] | null;
+  clips?: readonly (readonly [number, number, number, number, number, number])[] | null;
+}
+
+/**
+ * Transforms a compiled part's local-space LDraw connectors (studs, anti-studs,
+ * Technic pin/axle holes, clips) into world coordinates using `(pos, m)`.
+ */
+export function transformLocalConnectorsToWorld(
+  source: LocalConnectorSource | null | undefined,
+  pos: Vec3,
+  m: Mat3,
+): PartWorldConnectors | null {
+  if (!source) return null;
+  const hasAny =
+    (source.studs && source.studs.length > 0) ||
+    (source.antiStuds && source.antiStuds.length > 0) ||
+    (source.technicHoles && source.technicHoles.length > 0) ||
+    (source.clips && source.clips.length > 0);
+  if (!hasAny) return null;
+
+  const xformPt = (x: number, y: number, z: number): Vec3 => [
+    pos[0] + m[0] * x + m[1] * y + m[2] * z,
+    pos[1] + m[3] * x + m[4] * y + m[5] * z,
+    pos[2] + m[6] * x + m[7] * y + m[8] * z,
+  ];
+  const xformDir = (x: number, y: number, z: number): Vec3 => {
+    const dx = m[0] * x + m[1] * y + m[2] * z;
+    const dy = m[3] * x + m[4] * y + m[5] * z;
+    const dz = m[6] * x + m[7] * y + m[8] * z;
+    const len = Math.hypot(dx, dy, dz) || 1;
+    return [dx / len, dy / len, dz / len];
+  };
+
+  const studs: WorldConnector[] = [];
+  if (source.studs) {
+    for (let i = 0; i < source.studs.length; i++) {
+      const s = source.studs[i];
+      studs.push({ pos: xformPt(s[0], s[1], s[2]), dir: xformDir(s[3], s[4], s[5]), kind: 'stud' });
+    }
+  }
+  const antiStuds: WorldConnector[] = [];
+  if (source.antiStuds) {
+    for (let i = 0; i < source.antiStuds.length; i++) {
+      const a = source.antiStuds[i];
+      antiStuds.push({ pos: xformPt(a[0], a[1], a[2]), dir: xformDir(a[3], a[4], a[5]), kind: 'anti_stud' });
+    }
+  }
+  const technicHoles: WorldConnector[] = [];
+  if (source.technicHoles) {
+    for (let i = 0; i < source.technicHoles.length; i++) {
+      const h = source.technicHoles[i];
+      technicHoles.push({
+        pos: xformPt(h[0], h[1], h[2]),
+        dir: xformDir(h[3], h[4], h[5]),
+        kind: h[6] === 1 ? 'axle_hole' : 'pin_hole',
+      });
+    }
+  }
+  const clips: WorldConnector[] = [];
+  if (source.clips) {
+    for (let i = 0; i < source.clips.length; i++) {
+      const c = source.clips[i];
+      clips.push({ pos: xformPt(c[0], c[1], c[2]), dir: xformDir(c[3], c[4], c[5]), kind: 'clip' });
+    }
+  }
+
+  return { studs, antiStuds, technicHoles, clips };
+}
+
+function pointInsideOrNearBox(pt: Vec3, box: WorldBox, tol: number): boolean {
+  return (
+    pt[0] >= box.min[0] - tol && pt[0] <= box.max[0] + tol &&
+    pt[1] >= box.min[1] - tol && pt[1] <= box.max[1] + tol &&
+    pt[2] >= box.min[2] - tol && pt[2] <= box.max[2] + tol
+  );
+}
+
+/**
+ * Counts true mechanical mates between two touching parts using compiled LDraw
+ * connectors (stud ↔ anti-stud/underside, Technic pin/axle ↔ hole, clip ↔ bar).
+ *
+ * Returns:
+ * - `mates`: exact count of aligned mechanical connection points (`0` when two
+ *   compiled parts merely sit flush side-by-side without engaging any stud, hole, or clip).
+ * - `hasConnectorData`: true if at least one part supplied compiled LDraw connectors.
+ * - `isFlushNonMating`: true when BOTH parts have compiled connector metadata, only
+ *   touch flush on a smooth side seam (no deep interlock), and have `0` mechanical mates.
+ */
+export function countTrueMechanicalMates(
+  connA: PartWorldConnectors | null | undefined,
+  connB: PartWorldConnectors | null | undefined,
+  boxA: WorldBox,
+  boxB: WorldBox,
+  roleA = 'brick',
+  roleB = 'brick',
+): { mates: number; hasConnectorData: boolean; isFlushNonMating: boolean } {
+  const hasA = Boolean(connA);
+  const hasB = Boolean(connB);
+  if (!hasA && !hasB) {
+    // Fallback estimate from horizontal contact area in stud units (20x20 LDU = 1 stud)
+    const ovX = Math.max(0, Math.min(boxA.max[0], boxB.max[0]) - Math.max(boxA.min[0], boxB.min[0]));
+    const ovZ = Math.max(0, Math.min(boxA.max[2], boxB.max[2]) - Math.max(boxA.min[2], boxB.min[2]));
+    const est = ovX >= 6 && ovZ >= 6 ? Math.max(1, Math.round((ovX * ovZ) / 400)) : 1;
+    return { mates: est, hasConnectorData: false, isFlushNonMating: false };
+  }
+
+  let mates = 0;
+
+  // 1. Studs on `src` engaging anti-studs (or receiving underside face) on `dst`
+  const countStudMates = (
+    srcStuds: readonly WorldConnector[],
+    dstConn: PartWorldConnectors | null | undefined,
+    dstBox: WorldBox,
+  ): number => {
+    let c = 0;
+    const dstAnti = dstConn?.antiStuds ?? [];
+    for (let i = 0; i < srcStuds.length; i++) {
+      const st = srcStuds[i];
+      // Check if stud tip (shifted +2 LDU along outward dir) enters dstBox
+      const tip: Vec3 = [
+        st.pos[0] + st.dir[0] * 2.0,
+        st.pos[1] + st.dir[1] * 2.0,
+        st.pos[2] + st.dir[2] * 2.0,
+      ];
+      if (!pointInsideOrNearBox(tip, dstBox, 3.5)) continue;
+
+      if (dstAnti.length > 0) {
+        let matched = false;
+        for (let j = 0; j < dstAnti.length; j++) {
+          const an = dstAnti[j];
+          const dot = st.dir[0] * an.dir[0] + st.dir[1] * an.dir[1] + st.dir[2] * an.dir[2];
+          if (dot > -0.7) continue;
+          const dx = st.pos[0] - an.pos[0];
+          const dy = st.pos[1] - an.pos[1];
+          const dz = st.pos[2] - an.pos[2];
+          const axial = Math.abs(dx * st.dir[0] + dy * st.dir[1] + dz * st.dir[2]);
+          const radialSq = Math.max(0, dx * dx + dy * dy + dz * dz - axial * axial);
+          // Standard stud-to-tube (center-to-tube corner offset is ~14.1 LDU on 2x2) or direct 1x1 pin (0 LDU)
+          if (axial <= 7.0 && radialSq <= 15.0 * 15.0) {
+            matched = true;
+            break;
+          }
+        }
+        if (matched) c++;
+      } else {
+        // Dst has no explicit stud3/stud4 anti-studs (e.g. 1x1 plate hollow underside or procedural brick):
+        // verify the stud direction points INTO dstBox from its face
+        const toDstX = dstBox.center[0] - st.pos[0];
+        const toDstY = dstBox.center[1] - st.pos[1];
+        const toDstZ = dstBox.center[2] - st.pos[2];
+        const toLen = Math.hypot(toDstX, toDstY, toDstZ) || 1;
+        const intoDot = (toDstX * st.dir[0] + toDstY * st.dir[1] + toDstZ * st.dir[2]) / toLen;
+        if (intoDot > 0.15) c++;
+      }
+    }
+    return c;
+  };
+
+  if (connA) mates += countStudMates(connA.studs, connB, boxB);
+  if (connB) mates += countStudMates(connB.studs, connA, boxA);
+
+  // 2. Technic hole ↔ Technic hole / pin / axle coaxial alignment
+  const holesA = connA?.technicHoles ?? [];
+  const holesB = connB?.technicHoles ?? [];
+  if (holesA.length > 0 && holesB.length > 0) {
+    for (let i = 0; i < holesA.length; i++) {
+      const ha = holesA[i];
+      for (let j = 0; j < holesB.length; j++) {
+        const hb = holesB[j];
+        const dot = Math.abs(ha.dir[0] * hb.dir[0] + ha.dir[1] * hb.dir[1] + ha.dir[2] * hb.dir[2]);
+        if (dot < 0.85) continue;
+        const dx = ha.pos[0] - hb.pos[0];
+        const dy = ha.pos[1] - hb.pos[1];
+        const dz = ha.pos[2] - hb.pos[2];
+        const axial = Math.abs(dx * ha.dir[0] + dy * ha.dir[1] + dz * ha.dir[2]);
+        const radialSq = Math.max(0, dx * dx + dy * dy + dz * dz - axial * axial);
+        if (radialSq <= 5.5 * 5.5 && axial <= 24.0) {
+          mates++;
+          break;
+        }
+      }
+    }
+  } else if ((holesA.length > 0 && (roleB === 'pin' || roleB === 'axle')) ||
+             (holesB.length > 0 && (roleA === 'pin' || roleA === 'axle'))) {
+    const holes = holesA.length > 0 ? holesA : holesB;
+    const fastenerBox = holesA.length > 0 ? boxB : boxA;
+    for (let i = 0; i < holes.length; i++) {
+      if (pointInsideOrNearBox(holes[i].pos, fastenerBox, 6.0)) mates++;
+    }
+  }
+
+  // 3. Clip ↔ bar / receiver engagement
+  const clipsA = connA?.clips ?? [];
+  const clipsB = connB?.clips ?? [];
+  for (let i = 0; i < clipsA.length; i++) {
+    if (pointInsideOrNearBox(clipsA[i].pos, boxB, 6.5)) mates++;
+  }
+  for (let i = 0; i < clipsB.length; i++) {
+    if (pointInsideOrNearBox(clipsB[i].pos, boxA, 6.5)) mates++;
+  }
+
+  // Detect flush-but-unconnected side contacts when both parts have compiled connector metadata
+  const ovX = Math.min(boxA.max[0], boxB.max[0]) - Math.max(boxA.min[0], boxB.min[0]);
+  const ovY = Math.min(boxA.max[1], boxB.max[1]) - Math.max(boxA.min[1], boxB.min[1]);
+  const ovZ = Math.min(boxA.max[2], boxB.max[2]) - Math.max(boxA.min[2], boxB.min[2]);
+  const isDeepInterlock = ovX >= 3.5 && ovY >= 3.5 && ovZ >= 3.5;
+  const isSpecialRole =
+    roleA === 'wheel' || roleB === 'wheel' ||
+    roleA === 'figure' || roleB === 'figure' ||
+    roleA === 'axle' || roleB === 'axle' ||
+    roleA === 'pin' || roleB === 'pin';
+  const isFlushSideOnly = !isDeepInterlock && ovY >= 4.0 && Math.min(ovX, ovZ) < 3.0;
+  const isFlushNonMating = hasA && hasB && mates === 0 && !isSpecialRole && isFlushSideOnly;
+
+  return { mates, hasConnectorData: true, isFlushNonMating };
+}
+
+export interface SweptInsertionGuards {
+  /**
+   * Returns true when placing `idx` now would physically block the swept insertion
+   * path of an unplaced, grounded remaining part that must slide through `idx`'s
+   * occupied volume along its insertion axis.
+   */
+  isBlocked: (
+    idx: number,
+    placedBeforeStep: ReadonlySet<number>,
+    placedInStep: ReadonlySet<number>,
+    remaining: ReadonlySet<number>,
+  ) => boolean;
+  /**
+   * Returns true when placing `groupIndices` would trap an unplaced external part
+   * whose swept insertion path passes through the group.
+   */
+  isGroupBlocked: (
+    groupIndices: readonly number[],
+    placedBeforeStep: ReadonlySet<number>,
+    remaining: ReadonlySet<number>,
+  ) => boolean;
+  /** Diagnostic/test access: map from blocker part index -> list of parts whose insertion it blocks. */
+  blocksInsertionOf: ReadonlyMap<number, readonly number[]>;
+}
+
+/**
+ * Spatial-hashed swept-volume insertion collision analyzer.
+ *
+ * For each part `i` in `activeIndices`, sweeps `i`'s tight sub-boxes outward along
+ * its natural insertion direction (`+Y` top-down by default, or horizontal outward
+ * SNOT normal when sideways-mounted without bottom support) up to `maxSweepLdu`.
+ * Any other part `b` whose solid sub-boxes strictly obstruct that swept corridor
+ * (and is not itself a prerequisite of `i`) is recorded in `blocksInsertionOf[b]`,
+ * ensuring `i` is placed before `b` closes off the cavity.
+ *
+ * Uses a flat 3D spatial hash grid (40 LDU cells) so complexity is O(N) average
+ * with minimal memory overhead (safe on mobile/iOS Safari).
+ */
+export function createSweptInsertionGuards(
+  boxes: readonly WorldBox[],
+  adj: readonly (readonly number[])[],
+  roles: readonly string[],
+  belowMap: readonly (readonly number[])[],
+  activeIndices: readonly number[],
+  subBoxes?: readonly (readonly WorldBox[] | null)[] | null,
+  connectors?: readonly (PartWorldConnectors | null | undefined)[] | null,
+  maxSweepLdu = 48,
+): SweptInsertionGuards {
+  const blocksInsertionOf = new Map<number, number[]>();
+  if (activeIndices.length < 2) {
+    return {
+      isBlocked: () => false,
+      isGroupBlocked: () => false,
+      blocksInsertionOf,
+    };
+  }
+
+  const activeSet = new Set<number>(activeIndices);
+  const CELL = 40;
+  const grid = new Map<string, number[]>();
+
+  const addToGrid = (idx: number, b: WorldBox) => {
+    const x0 = Math.floor(b.min[0] / CELL);
+    const x1 = Math.floor(b.max[0] / CELL);
+    const y0 = Math.floor(b.min[1] / CELL);
+    const y1 = Math.floor(b.max[1] / CELL);
+    const z0 = Math.floor(b.min[2] / CELL);
+    const z1 = Math.floor(b.max[2] / CELL);
+    for (let gx = x0; gx <= x1; gx++) {
+      for (let gy = y0; gy <= y1; gy++) {
+        for (let gz = z0; gz <= z1; gz++) {
+          const key = `${gx},${gy},${gz}`;
+          let cell = grid.get(key);
+          if (!cell) {
+            cell = [];
+            grid.set(key, cell);
+          }
+          cell.push(idx);
+        }
+      }
+    }
+  };
+
+  for (let k = 0; k < activeIndices.length; k++) {
+    const idx = activeIndices[k];
+    const b = boxes[idx];
+    if (b) addToGrid(idx, b);
+  }
+
+  // Helper: check if `u` is already a transitive prerequisite of `i` in belowMap (depth-bounded)
+  const isBelowPrereq = (partIdx: number, candPrereq: number): boolean => {
+    const direct = belowMap[partIdx];
+    if (!direct || direct.length === 0) return false;
+    if (direct.includes(candPrereq)) return true;
+    for (let d = 0; d < direct.length; d++) {
+      if ((belowMap[direct[d]] ?? []).includes(candPrereq)) return true;
+    }
+    return false;
+  };
+
+  const SHRINK = 1.8; // Transverse shrink so flush side-by-side walls never false-collide
+
+  for (let k = 0; k < activeIndices.length; k++) {
+    const i = activeIndices[k];
+    const bi = boxes[i];
+    if (!bi) continue;
+    const role = roles[i];
+    if (role === 'wheel' || role === 'figure') continue;
+
+    // Determine primary insertion axis: default top-down (+Y withdrawal).
+    // If the part has no vertical belowMap support and all its studs point sideways, use horizontal normal.
+    let sweepDir: Vec3 = [0, 1, 0];
+    const conn = connectors?.[i];
+    if ((belowMap[i]?.length ?? 0) === 0 && conn && conn.studs.length > 0) {
+      let sx = 0, sy = 0, sz = 0;
+      for (let s = 0; s < conn.studs.length; s++) {
+        sx += conn.studs[s].dir[0];
+        sy += conn.studs[s].dir[1];
+        sz += conn.studs[s].dir[2];
+      }
+      const hLen = Math.hypot(sx, sz);
+      if (hLen > Math.abs(sy) * 1.5 && hLen > 0.3) {
+        sweepDir = [sx / hLen, 0, sz / hLen];
+      }
+    }
+
+    const iSubs = subBoxes?.[i] && subBoxes[i]!.length > 1 ? subBoxes[i]! : [bi];
+
+    // Build outer swept AABB for spatial-hash broad phase
+    const sMin: Vec3 = [
+      bi.min[0] + Math.min(0, sweepDir[0] * maxSweepLdu),
+      bi.min[1] + Math.min(0, sweepDir[1] * maxSweepLdu),
+      bi.min[2] + Math.min(0, sweepDir[2] * maxSweepLdu),
+    ];
+    const sMax: Vec3 = [
+      bi.max[0] + Math.max(0, sweepDir[0] * maxSweepLdu),
+      bi.max[1] + Math.max(0, sweepDir[1] * maxSweepLdu),
+      bi.max[2] + Math.max(0, sweepDir[2] * maxSweepLdu),
+    ];
+
+    const gx0 = Math.floor(sMin[0] / CELL);
+    const gx1 = Math.floor(sMax[0] / CELL);
+    const gy0 = Math.floor(sMin[1] / CELL);
+    const gy1 = Math.floor(sMax[1] / CELL);
+    const gz0 = Math.floor(sMin[2] / CELL);
+    const gz1 = Math.floor(sMax[2] / CELL);
+
+    const seen = new Set<number>();
+    for (let gx = gx0; gx <= gx1; gx++) {
+      for (let gy = gy0; gy <= gy1; gy++) {
+        for (let gz = gz0; gz <= gz1; gz++) {
+          const cell = grid.get(`${gx},${gy},${gz}`);
+          if (!cell) continue;
+          for (let ci = 0; ci < cell.length; ci++) {
+            const bIdx = cell[ci];
+            if (bIdx === i || seen.has(bIdx) || !activeSet.has(bIdx)) continue;
+            seen.add(bIdx);
+            if (roles[bIdx] === 'wheel' || roles[bIdx] === 'figure') continue;
+            // Never create a cycle if bIdx is already below i or i is already below bIdx
+            if (isBelowPrereq(i, bIdx)) continue;
+            if ((belowMap[bIdx] ?? []).includes(i)) continue;
+
+            const bb = boxes[bIdx];
+            if (!bb) continue;
+            const bSubs = subBoxes?.[bIdx] && subBoxes[bIdx]!.length > 1 ? subBoxes[bIdx]! : [bb];
+
+            // Check if any sub-box of bIdx strictly blocks any sub-box of i along sweepDir
+            let blocked = false;
+            for (let si = 0; si < iSubs.length && !blocked; si++) {
+              const sa = iSubs[si];
+              if (sweepDir[1] > 0.9) {
+                // Vertical +Y sweep: bIdx must sit strictly above sa.max[1] within maxSweepLdu
+                // and overlap sa's shrunk XZ footprint by >= 3 LDU
+                const ax0 = sa.min[0] + SHRINK, ax1 = sa.max[0] - SHRINK;
+                const az0 = sa.min[2] + SHRINK, az1 = sa.max[2] - SHRINK;
+                if (ax1 <= ax0 || az1 <= az0) continue;
+                for (let sj = 0; sj < bSubs.length; sj++) {
+                  const sb = bSubs[sj];
+                  if (sb.min[1] < sa.max[1] - 1.5 || sb.min[1] > sa.max[1] + maxSweepLdu) continue;
+                  const ovX = Math.min(ax1, sb.max[0]) - Math.max(ax0, sb.min[0]);
+                  const ovZ = Math.min(az1, sb.max[2]) - Math.max(az0, sb.min[2]);
+                  if (ovX >= 3.0 && ovZ >= 3.0) {
+                    blocked = true;
+                    break;
+                  }
+                }
+              } else {
+                // Horizontal SNOT sweep along (sweepDir[0], 0, sweepDir[2])
+                const ay0 = sa.min[1] + SHRINK, ay1 = sa.max[1] - SHRINK;
+                if (ay1 <= ay0) continue;
+                const px = -sweepDir[2];
+                const pz = sweepDir[0];
+                const saForwardMax =
+                  (sweepDir[0] >= 0 ? sa.max[0] : sa.min[0]) * sweepDir[0] +
+                  (sweepDir[2] >= 0 ? sa.max[2] : sa.min[2]) * sweepDir[2];
+                const saPerpMin =
+                  (px >= 0 ? sa.min[0] : sa.max[0]) * px +
+                  (pz >= 0 ? sa.min[2] : sa.max[2]) * pz + SHRINK;
+                const saPerpMax =
+                  (px >= 0 ? sa.max[0] : sa.min[0]) * px +
+                  (pz >= 0 ? sa.max[2] : sa.min[2]) * pz - SHRINK;
+                if (saPerpMax <= saPerpMin) continue;
+
+                for (let sj = 0; sj < bSubs.length; sj++) {
+                  const sb = bSubs[sj];
+                  const ovY = Math.min(ay1, sb.max[1]) - Math.max(ay0, sb.min[1]);
+                  if (ovY < 3.0) continue;
+                  const sbForwardMin =
+                    (sweepDir[0] >= 0 ? sb.min[0] : sb.max[0]) * sweepDir[0] +
+                    (sweepDir[2] >= 0 ? sb.min[2] : sb.max[2]) * sweepDir[2];
+                  if (sbForwardMin < saForwardMax - 1.5 || sbForwardMin > saForwardMax + maxSweepLdu) continue;
+                  const sbPerpMin =
+                    (px >= 0 ? sb.min[0] : sb.max[0]) * px +
+                    (pz >= 0 ? sb.min[2] : sb.max[2]) * pz;
+                  const sbPerpMax =
+                    (px >= 0 ? sb.max[0] : sb.min[0]) * px +
+                    (pz >= 0 ? sb.max[2] : sb.min[2]) * pz;
+                  if (Math.min(saPerpMax, sbPerpMax) - Math.max(saPerpMin, sbPerpMin) >= 3.0) {
+                    blocked = true;
+                    break;
+                  }
+                }
+              }
+            }
+
+            if (blocked) {
+              // Only record if `i` has some physical support other than `bIdx` so `i` can
+              // actually be placed before `bIdx` without floating!
+              const hasOtherSupport = (adj[i] ?? []).some((nb) => nb !== bIdx && activeSet.has(nb));
+              if (hasOtherSupport) {
+                let list = blocksInsertionOf.get(bIdx);
+                if (!list) {
+                  list = [];
+                  blocksInsertionOf.set(bIdx, list);
+                }
+                list.push(i);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const isTrappedPartReachable = (
+    trapped: number,
+    blocker: number,
+    placedBeforeStep: ReadonlySet<number>,
+    placedInStep: ReadonlySet<number>,
+  ): boolean => {
+    // Only defer `blocker` if `trapped` is already touching placed parts (not via `blocker`),
+    // so we never deadlock on a top-hung part that requires `blocker` first.
+    const nbs = adj[trapped] ?? [];
+    for (let k = 0; k < nbs.length; k++) {
+      const nb = nbs[k];
+      if (nb !== blocker && (placedBeforeStep.has(nb) || placedInStep.has(nb))) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const isBlocked = (
+    idx: number,
+    placedBeforeStep: ReadonlySet<number>,
+    placedInStep: ReadonlySet<number>,
+    remaining: ReadonlySet<number>,
+  ): boolean => {
+    const trappedList = blocksInsertionOf.get(idx);
+    if (!trappedList) return false;
+    for (let k = 0; k < trappedList.length; k++) {
+      const t = trappedList[k];
+      if (remaining.has(t) && !placedInStep.has(t) && isTrappedPartReachable(t, idx, placedBeforeStep, placedInStep)) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const isGroupBlocked = (
+    groupIndices: readonly number[],
+    placedBeforeStep: ReadonlySet<number>,
+    remaining: ReadonlySet<number>,
+  ): boolean => {
+    const groupSet = new Set<number>(groupIndices);
+    for (let g = 0; g < groupIndices.length; g++) {
+      const idx = groupIndices[g];
+      const trappedList = blocksInsertionOf.get(idx);
+      if (!trappedList) continue;
+      for (let k = 0; k < trappedList.length; k++) {
+        const t = trappedList[k];
+        if (!groupSet.has(t) && remaining.has(t) && isTrappedPartReachable(t, idx, placedBeforeStep, groupSet)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  return { isBlocked, isGroupBlocked, blocksInsertionOf };
+}
+
+
 

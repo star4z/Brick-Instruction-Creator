@@ -26,6 +26,10 @@ export interface DynamicPartDescriptor {
   box: WorldBox;
   layerY: number;
   isCladding: boolean;
+  /** Optional 3x3 world rotation matrix for non-axis-aligned / diagonal pattern detection. */
+  m?: readonly number[];
+  /** Optional geometric feature community ID for soft build continuity. */
+  featureId?: number;
 }
 
 export type RepeatPatternKind = 'structured' | 'scattered';
@@ -73,6 +77,8 @@ export interface DynamicStepSelectionOptions {
   pacing?: StepGenPacing;
   /** When true, widens horizontal spread within the active layer for layer-by-layer building. */
   layerByLayer?: boolean;
+  /** Optional 2D principal axes (OBB) of the reference bounds for non-axis-aligned builds. */
+  principalAxes2D?: PrincipalAxes2D | null;
 }
 
 export type StepGenMethod = 'auto' | 'layer_by_layer' | 'keep';
@@ -252,17 +258,115 @@ export function computeEvenRunTarget(
  */
 export const COMPACT_PAIR_MAX_DIST_LDU = 180;
 
+export interface PrincipalAxes2D {
+  /** Primary unit eigenvector in XZ plane. */
+  e1x: number;
+  e1z: number;
+  /** Half-extent along primary axis (LDU). */
+  half1: number;
+  /** Secondary orthogonal unit eigenvector in XZ plane. */
+  e2x: number;
+  e2z: number;
+  /** Half-extent along secondary axis (LDU). */
+  half2: number;
+  /** Center along world X and Z. */
+  cx: number;
+  cz: number;
+}
+
+/**
+ * Computes 2D PCA principal axes (oriented bounding frame in XZ) for a set of
+ * part boxes so diagonal/45° models are analyzed along their true length/width
+ * axes instead of inflated world X/Z AABBs.
+ */
+export function computePrincipalAxes2D(boxes: readonly WorldBox[]): PrincipalAxes2D | null {
+  if (boxes.length < 3) return null;
+  let meanX = 0, meanZ = 0;
+  for (let i = 0; i < boxes.length; i++) {
+    meanX += boxes[i].center[0];
+    meanZ += boxes[i].center[2];
+  }
+  meanX /= boxes.length;
+  meanZ /= boxes.length;
+
+  let cxx = 0, czz = 0, cxz = 0;
+  for (let i = 0; i < boxes.length; i++) {
+    const dx = boxes[i].center[0] - meanX;
+    const dz = boxes[i].center[2] - meanZ;
+    cxx += dx * dx;
+    czz += dz * dz;
+    cxz += dx * dz;
+  }
+
+  let e1x = 1, e1z = 0;
+  if (Math.abs(cxz) > 1e-4 || Math.abs(cxx - czz) > 1e-4) {
+    const theta = 0.5 * Math.atan2(2 * cxz, cxx - czz);
+    e1x = Math.cos(theta);
+    e1z = Math.sin(theta);
+  }
+  const e2x = -e1z;
+  const e2z = e1x;
+
+  let min1 = Infinity, max1 = -Infinity;
+  let min2 = Infinity, max2 = -Infinity;
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    const lo1 = (e1x >= 0 ? b.min[0] : b.max[0]) * e1x + (e1z >= 0 ? b.min[2] : b.max[2]) * e1z;
+    const hi1 = (e1x >= 0 ? b.max[0] : b.min[0]) * e1x + (e1z >= 0 ? b.max[2] : b.min[2]) * e1z;
+    const lo2 = (e2x >= 0 ? b.min[0] : b.max[0]) * e2x + (e2z >= 0 ? b.min[2] : b.max[2]) * e2z;
+    const hi2 = (e2x >= 0 ? b.max[0] : b.min[0]) * e2x + (e2z >= 0 ? b.max[2] : b.min[2]) * e2z;
+    if (lo1 < min1) min1 = lo1;
+    if (hi1 > max1) max1 = hi1;
+    if (lo2 < min2) min2 = lo2;
+    if (hi2 > max2) max2 = hi2;
+  }
+
+  const mid1 = (min1 + max1) * 0.5;
+  const mid2 = (min2 + max2) * 0.5;
+  return {
+    e1x,
+    e1z,
+    half1: Math.max(10, (max1 - min1) * 0.5),
+    e2x,
+    e2z,
+    half2: Math.max(10, (max2 - min2) * 0.5),
+    cx: mid1 * e1x + mid2 * e2x,
+    cz: mid1 * e1z + mid2 * e2z,
+  };
+}
+
 /**
  * Prevents a single step from mixing opposite exterior walls of a sizeable build,
  * unless the pair is a compact structured same-SKU pair (separation <= COMPACT_PAIR_MAX_DIST_LDU)
  * where both sides remain easy to read in a single frame.
+ *
+ * When `principalAxes` is supplied, tests along the build's true 2D PCA principal
+ * axes so diagonal/45° models are handled identically to axis-aligned builds.
  */
 export function areOnOppositeWalls(
   anchorBox: WorldBox,
   candBox: WorldBox,
   refBounds: WorldBox,
   allowCompactPair = false,
+  principalAxes?: PrincipalAxes2D | null,
 ): boolean {
+  if (principalAxes) {
+    const checkAxis = (ex: number, ez: number, half: number): boolean => {
+      if (half * 2 < 80 || half <= 0) return false;
+      const aProj = ((anchorBox.center[0] - principalAxes.cx) * ex + (anchorBox.center[2] - principalAxes.cz) * ez) / half;
+      const bProj = ((candBox.center[0] - principalAxes.cx) * ex + (candBox.center[2] - principalAxes.cz) * ez) / half;
+      if (Math.abs(aProj) >= 0.45 && Math.abs(bProj) >= 0.45 && aProj * bProj < -0.25) {
+        const pairDist = Math.abs(aProj - bProj) * half;
+        if (!(allowCompactPair && pairDist <= COMPACT_PAIR_MAX_DIST_LDU)) return true;
+      }
+      return false;
+    };
+    return (
+      checkAxis(principalAxes.e1x, principalAxes.e1z, principalAxes.half1) ||
+      checkAxis(principalAxes.e2x, principalAxes.e2z, principalAxes.half2)
+    );
+  }
+
   const spanX = refBounds.max[0] - refBounds.min[0];
   const spanZ = refBounds.max[2] - refBounds.min[2];
   const halfX = spanX * 0.5;
@@ -292,7 +396,10 @@ function hasMatchingFootprint(a: WorldBox, b: WorldBox): boolean {
   const dA = a.max[2] - a.min[2];
   const wB = b.max[0] - b.min[0];
   const dB = b.max[2] - b.min[2];
-  return Math.abs(wA - wB) <= 2.5 && Math.abs(dA - dB) <= 2.5;
+  return (
+    (Math.abs(wA - wB) <= 2.5 && Math.abs(dA - dB) <= 2.5) ||
+    (Math.abs(wA - dB) <= 2.5 && Math.abs(dA - wB) <= 2.5)
+  );
 }
 
 function axisGap(minA: number, maxA: number, minB: number, maxB: number): number {
@@ -301,13 +408,14 @@ function axisGap(minA: number, maxA: number, minB: number, maxB: number): number
 
 /**
  * Determines whether adding `candBox` of the same SKU to `existingBoxes` extends
- * a structured/repeatable pattern (linear row, uniform grid, or mirror pair) vs.
- * a scattered/irregular placement (e.g. castle-wall texture/greebling).
+ * a structured/repeatable pattern (linear row at any angle, uniform grid, circular
+ * arc chord, or aligned pair) vs. a scattered/irregular placement.
  */
 export function classifySameSkuPattern(
   candBox: WorldBox,
   existingBoxes: readonly WorldBox[],
   _modelBounds: WorldBox,
+  candRotM?: readonly number[],
 ): RepeatPatternKind {
   if (existingBoxes.length === 0) return 'structured';
 
@@ -414,6 +522,77 @@ export function classifySameSkuPattern(
         hasMatchingFootprint(candBox, b)
       ) {
         return 'structured';
+      }
+    }
+  }
+
+  // 5. General non-axis-aligned / diagonal / rotated pattern detection:
+  //    Supports 45° walls, angled wings, and circular towers without assuming global X/Z alignment.
+  if (sameLevel.length >= 2) {
+    // 5a. Arbitrary-angle collinear row with adjacent spacing or uniform pitch
+    const p0 = sameLevel[0].center;
+    let farIdx = 1;
+    let farDist = -1;
+    for (let i = 1; i < sameLevel.length; i++) {
+      const d = Math.hypot(sameLevel[i].center[0] - p0[0], sameLevel[i].center[2] - p0[2]);
+      if (d > farDist) {
+        farDist = d;
+        farIdx = i;
+      }
+    }
+    if (farDist > 4) {
+      const ux = (sameLevel[farIdx].center[0] - p0[0]) / farDist;
+      const uz = (sameLevel[farIdx].center[2] - p0[2]) / farDist;
+      const allCollinear = sameLevel.every((b) => {
+        const dx = b.center[0] - p0[0];
+        const dz = b.center[2] - p0[2];
+        return Math.abs(dx * -uz + dz * ux) <= 3.5;
+      });
+      if (allCollinear) {
+        const cdx = candBox.center[0] - p0[0];
+        const cdz = candBox.center[2] - p0[2];
+        const candPerp = Math.abs(cdx * -uz + cdz * ux);
+        if (candPerp <= 3.5) {
+          const projs = sameLevel.map((b) => (b.center[0] - p0[0]) * ux + (b.center[2] - p0[2]) * uz).sort((a, b) => a - b);
+          const candProj = cdx * ux + cdz * uz;
+          const pitches: number[] = [];
+          for (let i = 1; i < projs.length; i++) {
+            const d = projs[i] - projs[i - 1];
+            if (d > 4) pitches.push(d);
+          }
+          if (pitches.length > 0) {
+            const refPitch = pitches[0];
+            const isUniform = pitches.every((p) => Math.abs(p - refPitch) <= 3.5);
+            if (isUniform) {
+              const distLo = Math.abs(projs[0] - candProj - refPitch);
+              const distHi = Math.abs(candProj - projs[projs.length - 1] - refPitch);
+              if (distLo <= 4.0 || distHi <= 4.0) return 'structured';
+            }
+          }
+        }
+      }
+    }
+  } else if (sameLevel.length === 1 && candRotM && candRotM.length >= 9) {
+    // 5b. Rotated local-axis aligned pair (e.g. two 45°-rotated bricks along a diagonal wall)
+    const b = sameLevel[0];
+    const axX = candRotM[0], axZ = candRotM[6];
+    const azX = candRotM[2], azZ = candRotM[8];
+    const isRotated = Math.abs(axX) < 0.96 && Math.abs(axZ) < 0.96;
+    if (isRotated) {
+      const dx = candBox.center[0] - b.center[0];
+      const dz = candBox.center[2] - b.center[2];
+      const dist = Math.hypot(dx, dz);
+      const lenX = Math.hypot(axX, axZ);
+      const lenZ = Math.hypot(azX, azZ);
+      if (dist >= 12 && dist <= COMPACT_PAIR_MAX_DIST_LDU) {
+        if (lenX > 0.5) {
+          const perp = Math.abs((dx * -axZ + dz * axX) / lenX);
+          if (perp <= 2.5 && hasMatchingFootprint(candBox, b)) return 'structured';
+        }
+        if (lenZ > 0.5) {
+          const perp = Math.abs((dx * -azZ + dz * azX) / lenZ);
+          if (perp <= 2.5 && hasMatchingFootprint(candBox, b)) return 'structured';
+        }
       }
     }
   }
@@ -629,6 +808,8 @@ export function compareFrontierCandidates(
   avoidableOverhangSet?: ReadonlySet<number>,
   cameraOccludedSet?: ReadonlySet<number>,
   bridgingCandidatesSet?: ReadonlySet<number>,
+  unstableSet?: ReadonlySet<number>,
+  activeFeatureId?: number | null,
 ): number {
   const wa = a.role === 'wheel' ? 1 : 0;
   const wb = b.role === 'wheel' ? 1 : 0;
@@ -669,9 +850,24 @@ export function compareFrontierCandidates(
     if (ovA !== ovB) return ovA - ovB;
   }
 
+  // Prefer statically stable placements before heavy cantilevers or tip-over pieces.
+  if (unstableSet && unstableSet.size > 0) {
+    const unA = unstableSet.has(a.index) ? 1 : 0;
+    const unB = unstableSet.has(b.index) ? 1 : 0;
+    if (unA !== unB) return unA - unB;
+  }
+
   const bucketA = cameraCornerBucket(a.box, activeCorner, refBounds);
   const bucketB = cameraCornerBucket(b.box, activeCorner, refBounds);
   if (bucketA !== bucketB) return bucketA - bucketB;
+
+  // Soft geometric feature continuity: finish the active structural community in
+  // this layer band before jumping to an unrelated feature at the same elevation.
+  if (typeof activeFeatureId === 'number') {
+    const featA = a.featureId === activeFeatureId ? 1 : 0;
+    const featB = b.featureId === activeFeatureId ? 1 : 0;
+    if (featA !== featB) return featB - featA;
+  }
 
   if (a.isCladding !== b.isCladding) return a.isCladding ? 1 : -1;
 
@@ -1235,6 +1431,7 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
     cameraOccludedSet,
     pacing,
     layerByLayer = false,
+    principalAxes2D,
   } = options;
 
   const anchorPart = parts[anchor];
@@ -1244,11 +1441,15 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
     modelBounds.max[0] - modelBounds.min[0],
     modelBounds.max[2] - modelBounds.min[2],
   );
-  const baseMaxSpread = modelHorizSpan >= 400 ? 120 : (modelHorizSpan <= COMPACT_PAIR_MAX_DIST_LDU ? COMPACT_PAIR_MAX_DIST_LDU : 165);
-  const structuredMaxFootprint = clamp(Math.max(160, modelHorizSpan * 0.55), 160, 260);
-  const mixedMaxFootprint = modelHorizSpan <= COMPACT_PAIR_MAX_DIST_LDU
-    ? Math.max(120, modelHorizSpan)
-    : clamp(Math.max(120, modelHorizSpan * 0.42), 120, 185);
+  const pacingSpreadScale = pacing === 'detailed' ? 0.8 : pacing === 'compact' ? 1.35 : 1.0;
+  const rawBaseMaxSpread = modelHorizSpan >= 400 ? 120 : (modelHorizSpan <= COMPACT_PAIR_MAX_DIST_LDU ? COMPACT_PAIR_MAX_DIST_LDU : 165);
+  const baseMaxSpread = Math.round(rawBaseMaxSpread * pacingSpreadScale);
+  const structuredMaxFootprint = Math.round(clamp(Math.max(160, modelHorizSpan * 0.55), 160, 260) * pacingSpreadScale);
+  const mixedMaxFootprint = Math.round(
+    (modelHorizSpan <= COMPACT_PAIR_MAX_DIST_LDU
+      ? Math.max(120, modelHorizSpan)
+      : clamp(Math.max(120, modelHorizSpan * 0.42), 120, 185)) * pacingSpreadScale,
+  );
 
   const stepIndices: number[] = [anchor];
   const placedInStep = new Set<number>([anchor]);
@@ -1340,7 +1541,7 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
       const isSameSku = Boolean(existingOfSku && existingOfSku.length > 0);
       const alreadyScattered = (skuScatteredCounts.get(cand.sku) ?? 0) >= 1;
       const pattern: RepeatPatternKind | null = isSameSku
-        ? (alreadyScattered ? 'scattered' : classifySameSkuPattern(cand.box, existingOfSku!, modelBounds))
+        ? (alreadyScattered ? 'scattered' : classifySameSkuPattern(cand.box, existingOfSku!, modelBounds, cand.m))
         : null;
       const isCoPlanarPartner = Boolean(coPlanarFloorPartners && coPlanarFloorPartners.has(idx));
       const isOverhangPartner = Boolean(overhangSupportPartners && overhangSupportPartners.has(idx));
@@ -1383,8 +1584,8 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
         !anchorOccluded &&
         !(cameraOccludedSet && cameraOccludedSet.has(idx));
       const allowCompactPair = (isSameSku && pattern === 'structured') || isCompactUnobstructedWall;
-      const onStrictOppositeWall = areOnOppositeWalls(anchorPart.box, cand.box, refBounds, false);
-      if (!isStructuralPartner && areOnOppositeWalls(anchorPart.box, cand.box, refBounds, allowCompactPair)) {
+      const onStrictOppositeWall = areOnOppositeWalls(anchorPart.box, cand.box, refBounds, false, principalAxes2D);
+      if (!isStructuralPartner && areOnOppositeWalls(anchorPart.box, cand.box, refBounds, allowCompactPair, principalAxes2D)) {
         continue;
       }
 
@@ -1469,10 +1670,13 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
         score += 80;
       } else if (cand.partId === anchorPart.partId) {
         // Same part shape in another color (e.g. alternating stripe/checkerboard)
-        const sameShapePattern = classifySameSkuPattern(cand.box, [anchorPart.box], modelBounds);
+        const sameShapePattern = classifySameSkuPattern(cand.box, [anchorPart.box], modelBounds, cand.m);
         score += sameShapePattern === 'structured' ? 55 : 30;
       }
       if (cand.role === anchorPart.role) score += 15;
+      if (typeof anchorPart.featureId === 'number' && cand.featureId === anchorPart.featureId) {
+        score += 24;
+      }
       if (onStrictOppositeWall && !isStructuralPartner && !(isSameSku && pattern === 'structured')) {
         score -= 28;
       }

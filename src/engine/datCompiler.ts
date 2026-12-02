@@ -52,6 +52,9 @@ export type LocalStud = readonly [number, number, number, number, number, number
 /** Compact WebGL Y-up part-local clip / click-hinge-fork descriptor: [centerX, centerY, centerZ, gapDirX, gapDirY, gapDirZ] where gapDir points outward through the open clip mouth. */
 export type LocalClip = readonly [number, number, number, number, number, number];
 
+/** Compact WebGL Y-up part-local Technic bore descriptor: [cx, cy, cz, axisX, axisY, axisZ, kind] where kind 0 = pin/peghole, 1 = cross-axle hole. */
+export type LocalTechnicHole = readonly [number, number, number, number, number, number, 0 | 1];
+
 export interface CompiledDatMesh {
   tris: Float32Array;
   norms: Float32Array;
@@ -71,6 +74,10 @@ export interface CompiledDatMesh {
   bottomBox?: LocalBox6;
   /** Local-space outward external stud positions & unit normals (top & SNOT side studs). */
   studs?: LocalStud[];
+  /** Local-space underside anti-stud tube/pin positions & outward-opening unit normals. */
+  antiStuds?: LocalStud[];
+  /** Local-space Technic pin-hole (kind 0) and cross-axle hole (kind 1) centers & unit axes. */
+  technicHoles?: LocalTechnicHole[];
   /** Local-space clip / click-hinge-fork cavity centers & unit open-gap directions (pointing out through the open mouth). */
   clips?: LocalClip[];
   /** True when the part contains official LDraw click-lock hinge (`clh*`) geared-clip primitives. */
@@ -131,6 +138,8 @@ export function normalizeDatRef(raw: string): string {
 const FAST_ANTI_STUD_RE = /^(stud3|stud3a|stud4|stud4a)$/;
 const EXTRA_OUTER_STUD_RE = /^(stud10|stud15|stud20|studel|stud2el)$/;
 const CLH_PRIM_RE = /^clh(?:\d|[-a-z])/;
+const PEGHOL_PRIM_RE = /^(peghol|npeghol|beamhol|connect)/;
+const AXLEHOL_PRIM_RE = /^axlehol/;
 
 /**
  * Official LDraw clip primitive cavity centers and outward open-gap unit vectors
@@ -885,6 +894,8 @@ export function compileDatEntry(
   let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
   const undersideBoxes: LocalBox6[] = [];
   const localStuds: LocalStud[] = [];
+  const localAntiStuds: LocalStud[] = [];
+  const localTechnicHoles: LocalTechnicHole[] = [];
   const localClips: LocalClip[] = [];
   let hasClickHinge = false;
 
@@ -907,6 +918,42 @@ export function compileDatEntry(
     if (dLen > 0.5) {
       localStuds.push([baseGl[0], baseGl[1], baseGl[2], ddx / dLen, ddy / dLen, ddz / dLen]);
     }
+  };
+
+  const recordLocalAntiStud = (px: number, py: number, pz: number, pm: Mat3) => {
+    const baseGl = ld2gl([px, py, pz]);
+    // Anti-stud tubes/pins open downward along LDraw +Y (WebGL -Y)
+    const openV = mat3Vec(pm, 0, 4, 0);
+    const openGl = ld2gl([px + openV[0], py + openV[1], pz + openV[2]]);
+    const ddx = openGl[0] - baseGl[0];
+    const ddy = openGl[1] - baseGl[1];
+    const ddz = openGl[2] - baseGl[2];
+    const dLen = Math.hypot(ddx, ddy, ddz);
+    if (dLen > 0.5) {
+      localAntiStuds.push([baseGl[0], baseGl[1], baseGl[2], ddx / dLen, ddy / dLen, ddz / dLen]);
+    }
+  };
+
+  const recordLocalTechnicHole = (px: number, py: number, pz: number, pm: Mat3, kind: 0 | 1) => {
+    const baseGl = ld2gl([px, py, pz]);
+    const axisV = mat3Vec(pm, 0, 1, 0);
+    const tipGl = ld2gl([px + axisV[0], py + axisV[1], pz + axisV[2]]);
+    const ax = tipGl[0] - baseGl[0];
+    const ay = tipGl[1] - baseGl[1];
+    const az = tipGl[2] - baseGl[2];
+    const aLen = Math.hypot(ax, ay, az);
+    if (aLen <= 1e-4) return;
+    const ux = ax / aLen;
+    const uy = ay / aLen;
+    const uz = az / aLen;
+    for (let i = 0; i < localTechnicHoles.length; i++) {
+      const ex = localTechnicHoles[i];
+      if (ex[6] !== kind) continue;
+      const dist = Math.hypot(ex[0] - baseGl[0], ex[1] - baseGl[1], ex[2] - baseGl[2]);
+      const dot = Math.abs(ex[3] * ux + ex[4] * uy + ex[5] * uz);
+      if (dist <= 4.0 && dot >= 0.9) return;
+    }
+    localTechnicHoles.push([baseGl[0], baseGl[1], baseGl[2], ux, uy, uz, kind]);
   };
 
   const recordLocalClip = (
@@ -1871,7 +1918,13 @@ export function compileDatEntry(
             recordLocalClip(nx, ny, nz, nm, [0, 0.5, 0], [0.382683, 0, -0.92388]);
           }
         }
+        if (PEGHOL_PRIM_RE.test(base)) {
+          recordLocalTechnicHole(nx, ny, nz, nm, 0);
+        } else if (AXLEHOL_PRIM_RE.test(base)) {
+          recordLocalTechnicHole(nx, ny, nz, nm, 1);
+        }
         if (FAST_ANTI_STUD_RE.test(base)) {
+          recordLocalAntiStud(nx, ny, nz, nm);
           const isTube = base.startsWith('stud4');
           const hasBaseEdges = !base.endsWith('a');
           // Preserve anti-stud tube occupancy for physical clutch detection (official LDraw y = -4..0)
@@ -2394,6 +2447,8 @@ export function compileDatEntry(
     ...(subBoxes ? { subBoxes } : {}),
     ...(bottomBox ? { bottomBox } : {}),
     ...(localStuds.length > 0 ? { studs: localStuds } : {}),
+    ...(localAntiStuds.length > 0 ? { antiStuds: localAntiStuds } : {}),
+    ...(localTechnicHoles.length > 0 ? { technicHoles: localTechnicHoles } : {}),
     ...(localClips.length > 0 ? { clips: localClips } : {}),
     ...(hasClickHinge ? { hasClickHinge: true } : {}),
     ...(headedShaftDir ? { headedShaftDir } : {}),
