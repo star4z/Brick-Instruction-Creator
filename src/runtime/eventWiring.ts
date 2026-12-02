@@ -181,6 +181,7 @@ export function createEventWiring(deps: Record<string, any>) {
     getMinifigThumb,
     getPdfPaperPts,
     getActualSizeGuide,
+    attach1to1Ruler3dImages,
     getPliThumb,
     getPliThumbInfo,
     getPreviousPartsForStep,
@@ -4554,11 +4555,18 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
                   )
                 : null;
               const htmlRulerRows = collectStep1to1RulerRows(
-                rawPliList.map((e: any) => ({ badge: e.guide, colorHex: e.colorHex })),
+                rawPliList.map((e: any) => ({
+                  badge: e.guide,
+                  colorHex: e.colorHex,
+                  partId: e.part?.p,
+                  colorId: e.part?.c,
+                })),
                 htmlCoax,
               );
               if (htmlRulerRows.length > 0) {
-                htmlRulerCardSvg = build1to1RulerCardSvg(htmlRulerRows, 96 / 25.4, {
+                const htmlPxPerMm = 96 / 25.4;
+                attach1to1Ruler3dImages(htmlRulerRows, step.parts || [], prev || [], htmlPxPerMm);
+                htmlRulerCardSvg = build1to1RulerCardSvg(htmlRulerRows, htmlPxPerMm, {
                   bg: theme.calloutBg,
                   border: theme.calloutBorder,
                   text: theme.text,

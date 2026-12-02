@@ -89,6 +89,7 @@ export function createPageRenderer(deps: Record<string, any>) {
     renderCoverHeroSnapshot,
     renderMinifigExplodedDiagram,
     renderMinifigOneToOne,
+    attach1to1Ruler3dImages,
     renderMinifigSequentialStage,
     renderSnapshot,
     resolvePart,
@@ -2187,11 +2188,14 @@ function renderAll(renderOpts: any = {}) {
                       (Array.isArray(pli) ? pli : []).map((item: any) => ({
                         badge: item.guide || getActualSizeGuide(item.part.p),
                         colorHex: (resolveColorInfo(item.part.c) || COLORS[71]).hex,
+                        partId: item.part.p,
+                        colorId: item.part.c,
                       })),
                       coaxialCallout,
                     );
                     if (!rulerRows.length) return '';
                     const pxPerMm = dims.pxPerInch / 25.4;
+                    attach1to1Ruler3dImages(rulerRows, step.parts || [], prev || [], pxPerMm);
                     const maxCardW = Math.max(88, Math.round(estSlotW - slotPadPx * 2));
                     return `<div class="shrink-0 self-start pointer-events-none shadow-xs">${build1to1RulerCardSvg(rulerRows, pxPerMm, {
                       bg: theme.calloutBg,

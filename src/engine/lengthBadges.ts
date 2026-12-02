@@ -45,7 +45,7 @@ export interface CoaxialPositionCallout {
   axleKind: 'axle' | 'bar';
   axleColorHex: string;
   collarColorHex: string;
-  collarKind: 'gear' | 'bush' | 'collar';
+  collarKind: 'gear' | 'bush' | 'liftarm' | 'collar';
   /** Normalized 0..1 position of the collar center along the axle (from near end = 0 to far end = 1). */
   positionRatio: number;
   /** Physical distance from the near axle end to the collar center in mm. */
@@ -62,7 +62,7 @@ const MM_PER_STUD = 8.0;
  * Validates that a part's local 3D bounding-box extents (in LDU) are geometrically
  * consistent with a straight, uniform-cross-section 1D piece of length `lengthL` studs.
  * Rejects bent, curved, angled, branched, or multi-arm parts (e.g., handlebars, pantographs,
- * L-beams, frames) that are NOT uniform along their length.
+ * L-beams, frames, liftarms with perpendicular bosses/connectors) that are NOT uniform along their length.
  */
 function isGeometricallyUniformLengthPart(
   badge: PartLengthBadge,
@@ -85,9 +85,13 @@ function isGeometricallyUniformLengthPart(
     // are strictly slender along both transverse axes; bent/branched parts exceed 20 LDU.
     if (e1 > 20) return false;
     if (e2 < e1 * 2.2) return false;
+  } else if (badge.kind === 'liftarm') {
+    // Standard flat straight 1xN liftarms have cross-section <= 16x20 LDU (thick) or 8-10x20 LDU (thin).
+    // Liftarms with perpendicular stud connectors, bosses, pins, or flanges exceed this envelope.
+    if (e0 > 17.5 || e1 > 21.5) return false;
   } else {
-    // Straight 1xN liftarms (16x20 LDU) and 1xN Technic bricks (20x24 LDU)
-    if (e1 > 26 || e0 > 22) return false;
+    // Standard 1xN Technic bricks/plates (20 LDU wide x up to 24+4=28 LDU tall including studs)
+    if (e0 > 21.5 || e1 > 29.5) return false;
   }
   return true;
 }
@@ -149,8 +153,12 @@ export function classifyPartLengthBadge(
     }
   }
 
-  // 3. Technic Liftarms & Straight Beams (squared numeral `[N]`)
-  if (/\b(?:liftarm|technic\s+beam)\b/i.test(t) && !/bent|curved|angled|triangle|frame|l-shape|t-shape|h-shape|double|thin\s+1\s*x\s*2/i.test(t)) {
+  // 3. Standard straight Technic Liftarms & Beams (squared numeral `[N]`)
+  // Exclude modified / non-standard liftarms (stud connectors, perpendicular bosses, pins, cranks, etc.).
+  if (
+    /\b(?:liftarm|technic\s+beam)\b/i.test(t) &&
+    !/\bmodified\b|bent|curved|angled|triangle|frame|l-shape|t-shape|h-shape|double|thin\s+1\s*x\s*2|stud|connector|boss|\bpin\b|crank|\bcam\b|ball|towball|perpendicular|fork|hook|clip|socket|joint|holder|gear|rotor|blade|handle|lever|steering|suspension|panel|cross|offset|step|stop|notch|slot|cutout|tooth|teeth|wheel|hub/i.test(t)
+  ) {
     const m = t.match(/1\s*x\s*(\d+)/i);
     if (m) {
       const lengthL = parseInt(m[1], 10);
@@ -423,8 +431,14 @@ export function shouldShowCoaxialPositionCallout(
 
 /**
  * Pure geometric detector for 1:1 Coaxial Assembly-Position Callouts:
- * detects when a step mounts a gear, bush, or collar partway along a Technic axle or bar
- * (not flush at either end), so a 1:1 positional callout shows exact stop depth (like 31172 p. 29).
+ * detects when a step mounts a gear, bush, collar, liftarm, beam, or connector partway
+ * along a Technic axle or bar (with the axle protruding past BOTH faces of the part),
+ * and NO already-placed part in `prevParts` acts as a physical mechanical stop on that axle.
+ *
+ * When an already-placed part on the same axle directly abuts the newly added part along
+ * the axle's longitudinal axis (e.g., sliding a bush onto an axle until it seats flush
+ * against a liftarm placed in an earlier step), the placement is physically unambiguous
+ * and no coaxial position callout is emitted.
  */
 export function detectCoaxialPositionCallout(
   stepParts: ReadonlyArray<CoaxialPartSnapshot>,
@@ -433,10 +447,11 @@ export function detectCoaxialPositionCallout(
   if (stepParts.length === 0) return null;
   const allParts = [...stepParts, ...prevParts];
 
-  const isCollarLike = (t: string): 'gear' | 'bush' | 'collar' | null => {
+  const isCollarLike = (t: string): 'gear' | 'bush' | 'liftarm' | 'collar' | null => {
     if (/\bgear\b/i.test(t)) return 'gear';
     if (/\bbush\b/i.test(t)) return 'bush';
-    if (/\b(?:pulley|cam|collar|ring|disc|wheel\s+hub|steering\s+arm|connector)\b/i.test(t)) return 'collar';
+    if (/\b(?:liftarm|technic\s+beam|beam)\b/i.test(t)) return 'liftarm';
+    if (/\b(?:pulley|cam|collar|ring|disc|wheel\s+hub|steering\s+arm|connector|technic[,\s]+(?:brick|plate))\b/i.test(t)) return 'collar';
     return null;
   };
 
@@ -463,27 +478,64 @@ export function detectCoaxialPositionCallout(
       const axleSpan = s[axis];
       if (axleSpan < 48) continue; // at least ~2.5L
 
-      // Verify coaxial alignment on the two perpendicular axes
-      let coaxial = true;
+      // Verify the axle actually passes through the part on both perpendicular axes.
+      // For compact symmetric collars (gears/bushes/collars), allow center proximity <= 14 LDU
+      // or strict containment; for elongated parts (liftarms/beams/Technic bricks), require
+      // the axle's center to lie inside the part's perpendicular bounding span.
+      let pierced = true;
       for (let k = 0; k < 3; k++) {
         if (k === axis) continue;
-        if (Math.abs(part.box.center[k] - candidate.box.center[k]) > 14) {
-          coaxial = false;
-          break;
+        const axleC = candidate.box.center[k];
+        const insideSpan = axleC >= part.box.min[k] - 2 && axleC <= part.box.max[k] + 2;
+        if (collarKind === 'liftarm') {
+          if (!insideSpan) {
+            pierced = false;
+            break;
+          }
+        } else {
+          const nearCenter = Math.abs(part.box.center[k] - axleC) <= 14;
+          if (!insideSpan && !nearCenter) {
+            pierced = false;
+            break;
+          }
         }
       }
-      if (!coaxial) continue;
+      if (!pierced) continue;
 
-      // Verify collar sits along the interior of the axle (with at least 5 LDU margin from both ends)
-      const collarCenter = part.box.center[axis];
-      const collarSpan = Math.max(4, part.box.max[axis] - part.box.min[axis]);
-      const distFromMin = collarCenter - candidate.box.min[axis];
-      const distFromMax = candidate.box.max[axis] - collarCenter;
-      if (distFromMin < 6 || distFromMax < 6) continue;
+      // Verify the part sits strictly in the interior of the axle (axle protrudes past BOTH faces)
+      const axleMin = candidate.box.min[axis];
+      const axleMax = candidate.box.max[axis];
+      const partMin = part.box.min[axis];
+      const partMax = part.box.max[axis];
+      const collarSpan = Math.max(4, partMax - partMin);
+      const protrusionMin = partMin - axleMin;
+      const protrusionMax = axleMax - partMax;
+      if (protrusionMin < 4 || protrusionMax < 4) continue;
       if (collarSpan >= axleSpan * 0.72) continue;
 
+      // Mechanical-stop check: if an already-placed part in `prevParts` is also mounted on
+      // this axle and directly abuts `part` along `axis` (gap <= 3.5 LDU), that existing part
+      // serves as an unambiguous physical stop (e.g. a bush sliding flush against an earlier liftarm).
+      const hasMechanicalStop = prevParts.some((stop) => {
+        if (stop.id === candidate.id || stop.id === part.id) return false;
+        // Must overlap the axle longitudinally
+        if (stop.box.max[axis] <= axleMin + 1 || stop.box.min[axis] >= axleMax - 1) return false;
+        // Must intersect the axle's cross-section on both perpendicular axes
+        for (let k = 0; k < 3; k++) {
+          if (k === axis) continue;
+          const axleC = candidate.box.center[k];
+          if (axleC < stop.box.min[k] - 4 || axleC > stop.box.max[k] + 4) return false;
+        }
+        // Must directly abut `part` along the axle axis (touching or slight overlap)
+        const axialGap = Math.max(partMin - stop.box.max[axis], stop.box.min[axis] - partMax);
+        return axialGap <= 3.5;
+      });
+      if (hasMechanicalStop) continue;
+
+      const collarCenter = part.box.center[axis];
+      const distFromMin = collarCenter - axleMin;
+      const distFromMax = axleMax - collarCenter;
       const nearDist = Math.min(distFromMin, distFromMax);
-      // Skip exact center (50/50) only if trivial; keep any clear non-flush position
       const positionRatio = Math.max(0.12, Math.min(0.88, nearDist / axleSpan));
       const axleLengthMm = badge.mm;
       const offsetFromEndMm = positionRatio * axleLengthMm;
@@ -509,16 +561,31 @@ export function detectCoaxialPositionCallout(
   return null;
 }
 
+export interface RulerRow3dImage {
+  /** Transparent PNG data URL for SVG `<image>` embedding (Live DOM & Interactive 3D HTML export). */
+  dataUrl: string;
+  /** Offscreen canvas for direct high-DPI `ctx.drawImage` (PDF / Print export). */
+  canvas?: HTMLCanvasElement | null;
+  /** Physical width of the rendered 3D view in millimeters (exact 1:1 scale, including small outline margin). */
+  widthMm: number;
+  /** Physical height of the rendered 3D view in millimeters (exact 1:1 scale, including small outline margin). */
+  heightMm: number;
+}
+
 export interface PartRulerRow {
   kind: 'part';
   badge: PartLengthBadge;
   colorHex: string;
+  partId?: string;
+  colorId?: number;
+  render3d?: RulerRow3dImage | null;
 }
 
 export interface CoaxialRulerRow {
   kind: 'coaxial';
   callout: CoaxialPositionCallout;
   badge: PartLengthBadge;
+  render3d?: RulerRow3dImage | null;
 }
 
 export type RulerCardRow = PartRulerRow | CoaxialRulerRow;
@@ -590,7 +657,13 @@ export function computePliEqualScaleSizes(
  * row for the same axle/bar so the same element is never shown twice.
  */
 export function collectStep1to1RulerRows(
-  pliItems: ReadonlyArray<{ badge: PartLengthBadge | null; colorHex: string }>,
+  pliItems: ReadonlyArray<{
+    badge: PartLengthBadge | null;
+    colorHex: string;
+    partId?: string;
+    colorId?: number;
+    render3d?: RulerRow3dImage | null;
+  }>,
   coaxialCallout: CoaxialPositionCallout | null = null,
   maxRows = 4,
 ): RulerCardRow[] {
@@ -617,7 +690,14 @@ export function collectStep1to1RulerRows(
     const key = `${item.badge.kind}:${item.badge.lengthL}:${hex}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    rows.push({ kind: 'part', badge: item.badge, colorHex: item.colorHex || '#475569' });
+    rows.push({
+      kind: 'part',
+      badge: item.badge,
+      colorHex: item.colorHex || '#475569',
+      ...(item.partId !== undefined ? { partId: item.partId } : {}),
+      ...(item.colorId !== undefined ? { colorId: item.colorId } : {}),
+      ...(item.render3d !== undefined ? { render3d: item.render3d } : {}),
+    });
   }
 
   if (coaxRow) {
@@ -682,7 +762,10 @@ export function computeRulerCardLayout(
   const headerH = Math.max(15, Math.round(fontPx * 1.75));
   const radius = opts?.borderRadiusPx ?? Math.max(6, Math.round(safePxPerMm * 2.2));
 
-  const rawBars = rows.map((r) => Math.max(12, r.badge.mm * safePxPerMm));
+  const rawBars = rows.map((r) => {
+    const mmW = r.render3d && r.render3d.widthMm > 0 ? r.render3d.widthMm : r.badge.mm;
+    return Math.max(12, mmW * safePxPerMm);
+  });
   const maxRawBar = Math.max(12, ...rawBars);
 
   const chromeW = padX * 2 + badgeGap + Math.round(badgeSz * 1.38);
@@ -700,16 +783,21 @@ export function computeRulerCardLayout(
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
     const effPxPerMm = safePxPerMm * fitScale;
-    const barW = Math.max(12, Math.round(row.badge.mm * effPxPerMm));
+    const has3d = Boolean(row.render3d && row.render3d.widthMm > 0 && row.render3d.heightMm > 0);
+    const barW = has3d
+      ? Math.max(12, Math.round(row.render3d!.widthMm * effPxPerMm))
+      : Math.max(12, Math.round(row.badge.mm * effPxPerMm));
     const isBeam = row.badge.kind === 'liftarm' || row.badge.kind === 'technic_brick';
-    const barH = isBeam
-      ? Math.max(8, Math.min(18, Math.round(7.8 * effPxPerMm)))
-      : Math.max(6, Math.min(13, Math.round(4.8 * effPxPerMm)));
+    const barH = has3d
+      ? Math.max(8, Math.round(row.render3d!.heightMm * effPxPerMm))
+      : isBeam
+        ? Math.max(8, Math.min(18, Math.round(7.8 * effPxPerMm)))
+        : Math.max(6, Math.min(13, Math.round(4.8 * effPxPerMm)));
 
     let collarW = 0;
     let collarH = 0;
     let collarCenterOffsetX = 0;
-    if (row.kind === 'coaxial') {
+    if (row.kind === 'coaxial' && !has3d) {
       collarW = Math.max(5, Math.round(row.callout.collarThicknessMm * effPxPerMm));
       collarH = row.callout.collarKind === 'gear'
         ? Math.max(14, Math.min(28, Math.round(barH * 2.4)))
@@ -782,9 +870,9 @@ export function draw1to1RulerCardPillCanvas(
 }
 
 /**
- * Renders the unified `1:1` Ruler Card as inline SVG (Live DOM preview).
- * Handles single parts, multi-part comparison stacks, and coaxial assembly-position
- * rows using the exact same silhouettes, length badges, and true-scale `pxPerMm`.
+ * Renders the unified `1:1` Ruler Card as inline SVG (Live DOM preview & HTML export).
+ * Uses actual 3D-rendered orthographic part/assembly images (`row.render3d`) when
+ * available, falling back gracefully to vector silhouettes in headless environments.
  */
 export function build1to1RulerCardSvg(
   rows: ReadonlyArray<RulerCardRow>,
@@ -809,24 +897,30 @@ export function build1to1RulerCardSvg(
   const rowsSvg = layout.rows.map((r) => {
     const sx = layout.padX;
     const sy = Math.round(r.cy - r.barH / 2);
-    const colorHex = r.row.kind === 'coaxial' ? r.row.callout.axleColorHex : r.row.colorHex;
-    const silInner = build1to1SilhouetteSvg(r.row.badge, r.barW, r.barH, colorHex)
-      .replace(/^<svg[^>]*>/, '')
-      .replace(/<\/svg>$/, '');
-    let shapeSvg = `<g transform="translate(${sx},${sy})">${silInner}</g>`;
+    let shapeSvg = '';
 
-    if (r.row.kind === 'coaxial') {
-      const colHex = r.row.callout.collarColorHex;
-      const colStroke = hexLuminance255(colHex) < 62 ? '#cbd5e1' : '#1e293b';
-      const cx = sx + r.collarCenterOffsetX;
-      const colX = cx - r.collarW / 2;
-      const colY = r.cy - r.collarH / 2;
-      const teethSvg = r.row.callout.collarKind === 'gear'
-        ? `<line x1="${colX.toFixed(1)}" y1="${(colY + 3).toFixed(1)}" x2="${(colX + r.collarW).toFixed(1)}" y2="${(colY + 3).toFixed(1)}" stroke="${colStroke}" stroke-width="0.8"/>` +
-          `<line x1="${colX.toFixed(1)}" y1="${r.cy.toFixed(1)}" x2="${(colX + r.collarW).toFixed(1)}" y2="${r.cy.toFixed(1)}" stroke="${colStroke}" stroke-width="0.8"/>` +
-          `<line x1="${colX.toFixed(1)}" y1="${(colY + r.collarH - 3).toFixed(1)}" x2="${(colX + r.collarW).toFixed(1)}" y2="${(colY + r.collarH - 3).toFixed(1)}" stroke="${colStroke}" stroke-width="0.8"/>`
-        : '';
-      shapeSvg += `<rect x="${colX.toFixed(1)}" y="${colY.toFixed(1)}" width="${r.collarW}" height="${r.collarH}" rx="2" fill="${colHex}" stroke="${colStroke}" stroke-width="1.1"/>${teethSvg}`;
+    if (r.row.render3d?.dataUrl) {
+      shapeSvg = `<image href="${r.row.render3d.dataUrl}" x="${sx}" y="${sy}" width="${r.barW}" height="${r.barH}" preserveAspectRatio="xMidYMid meet"/>`;
+    } else {
+      const colorHex = r.row.kind === 'coaxial' ? r.row.callout.axleColorHex : r.row.colorHex;
+      const silInner = build1to1SilhouetteSvg(r.row.badge, r.barW, r.barH, colorHex)
+        .replace(/^<svg[^>]*>/, '')
+        .replace(/<\/svg>$/, '');
+      shapeSvg = `<g transform="translate(${sx},${sy})">${silInner}</g>`;
+
+      if (r.row.kind === 'coaxial') {
+        const colHex = r.row.callout.collarColorHex;
+        const colStroke = hexLuminance255(colHex) < 62 ? '#cbd5e1' : '#1e293b';
+        const cx = sx + r.collarCenterOffsetX;
+        const colX = cx - r.collarW / 2;
+        const colY = r.cy - r.collarH / 2;
+        const teethSvg = r.row.callout.collarKind === 'gear'
+          ? `<line x1="${colX.toFixed(1)}" y1="${(colY + 3).toFixed(1)}" x2="${(colX + r.collarW).toFixed(1)}" y2="${(colY + 3).toFixed(1)}" stroke="${colStroke}" stroke-width="0.8"/>` +
+            `<line x1="${colX.toFixed(1)}" y1="${r.cy.toFixed(1)}" x2="${(colX + r.collarW).toFixed(1)}" y2="${r.cy.toFixed(1)}" stroke="${colStroke}" stroke-width="0.8"/>` +
+            `<line x1="${colX.toFixed(1)}" y1="${(colY + r.collarH - 3).toFixed(1)}" x2="${(colX + r.collarW).toFixed(1)}" y2="${(colY + r.collarH - 3).toFixed(1)}" stroke="${colStroke}" stroke-width="0.8"/>`
+          : '';
+        shapeSvg += `<rect x="${colX.toFixed(1)}" y="${colY.toFixed(1)}" width="${r.collarW}" height="${r.collarH}" rx="2" fill="${colHex}" stroke="${colStroke}" stroke-width="1.1"/>${teethSvg}`;
+      }
     }
 
     const bx = sx + r.barW + layout.badgeGap;
@@ -884,32 +978,41 @@ export function draw1to1RulerCardCanvas(
   for (const r of layout.rows) {
     const sx = x + layout.padX;
     const sy = y + Math.round(r.cy - r.barH / 2);
-    const colorHex = r.row.kind === 'coaxial' ? r.row.callout.axleColorHex : r.row.colorHex;
-    draw1to1SilhouetteCanvas(ctx, r.row.badge, sx, sy, r.barW, r.barH, colorHex);
 
-    if (r.row.kind === 'coaxial') {
-      const colHex = r.row.callout.collarColorHex;
-      const colStroke = hexLuminance255(colHex) < 62 ? '#cbd5e1' : '#1e293b';
-      const cx = sx + r.collarCenterOffsetX;
-      const colX = cx - r.collarW / 2;
-      const colY = y + r.cy - r.collarH / 2;
+    if (r.row.render3d?.canvas && r.row.render3d.canvas.width > 0 && r.row.render3d.canvas.height > 0) {
       ctx.save();
-      ctx.fillStyle = colHex;
-      ctx.strokeStyle = colStroke;
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.roundRect(colX, colY, r.collarW, r.collarH, 2);
-      ctx.fill();
-      ctx.stroke();
-      if (r.row.callout.collarKind === 'gear') {
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.moveTo(colX, colY + 3); ctx.lineTo(colX + r.collarW, colY + 3);
-        ctx.moveTo(colX, y + r.cy); ctx.lineTo(colX + r.collarW, y + r.cy);
-        ctx.moveTo(colX, colY + r.collarH - 3); ctx.lineTo(colX + r.collarW, colY + r.collarH - 3);
-        ctx.stroke();
-      }
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(r.row.render3d.canvas, sx, sy, r.barW, r.barH);
       ctx.restore();
+    } else {
+      const colorHex = r.row.kind === 'coaxial' ? r.row.callout.axleColorHex : r.row.colorHex;
+      draw1to1SilhouetteCanvas(ctx, r.row.badge, sx, sy, r.barW, r.barH, colorHex);
+
+      if (r.row.kind === 'coaxial') {
+        const colHex = r.row.callout.collarColorHex;
+        const colStroke = hexLuminance255(colHex) < 62 ? '#cbd5e1' : '#1e293b';
+        const cx = sx + r.collarCenterOffsetX;
+        const colX = cx - r.collarW / 2;
+        const colY = y + r.cy - r.collarH / 2;
+        ctx.save();
+        ctx.fillStyle = colHex;
+        ctx.strokeStyle = colStroke;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.roundRect(colX, colY, r.collarW, r.collarH, 2);
+        ctx.fill();
+        ctx.stroke();
+        if (r.row.callout.collarKind === 'gear') {
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(colX, colY + 3); ctx.lineTo(colX + r.collarW, colY + 3);
+          ctx.moveTo(colX, y + r.cy); ctx.lineTo(colX + r.collarW, y + r.cy);
+          ctx.moveTo(colX, colY + r.collarH - 3); ctx.lineTo(colX + r.collarW, colY + r.collarH - 3);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
     }
 
     const badgeW = r.row.badge.label.length >= 3 ? layout.badgeSz * 1.38 : layout.badgeSz;

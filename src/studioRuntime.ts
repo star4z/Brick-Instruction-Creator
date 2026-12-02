@@ -75,6 +75,7 @@ import { createEventWiring } from './runtime/eventWiring';
 import { drawMinifigCelebrationStarburst, drawMinifigRoundedRect, drawProjectedMinifigArrows, drawVectorArrow2D, projectWorldToCanvasPt } from './runtime/canvasDrawHelpers';
 import { canEvictRenderEntry, captureOffscreenCanvas, createCanvasRenderResult, createManagedRenderCache, getRenderEntryPixels, isRenderEntryUsable, releaseRenderEntryCanvas } from './runtime/renderCache';
 import { computePliThumbCanvasSpec, estimateBoxProjectedExtents, PLI_THUMB_AZ, PLI_THUMB_EL, PLI_THUMB_MARGIN_FACTOR, resolvePartThumbCamera } from './engine/pliProportional';
+import { applyRigidTransformToPart, computeCoaxial1to1Transform, computePart1to1Transform } from './engine/oneToOneRender';
 import { initA11yManager } from './runtime/a11yManager';
 
 let initialized = false;
@@ -661,6 +662,14 @@ const minifigOneToOneCache = createManagedRenderCache({
   onEvict: releaseRenderEntryCanvas,
 });
 
+const oneToOneRowCache = createManagedRenderCache({
+  maxEntries: 64,
+  maxTotalPixels: 4_000_000,
+  getPixels: getRenderEntryPixels,
+  canEvict: canEvictRenderEntry,
+  onEvict: releaseRenderEntryCanvas,
+});
+
 const minifigSeqPlanCache = new Map<any, any>();
 const minifigExplodedPlanCache = new Map<any, any>();
 let stepPartSignaturesCache: any = null;
@@ -704,6 +713,7 @@ function clearMinifigDiagramCaches() {
   cancelAdjacentPagePrewarm();
   minifigDiagramCache.bumpEpoch();
   minifigOneToOneCache.bumpEpoch();
+  oneToOneRowCache.bumpEpoch();
   pageRenderCache.bumpEpoch();
   minifigSeqPlanCache.clear();
   minifigExplodedPlanCache.clear();
@@ -728,6 +738,7 @@ function releaseBackgroundMemoryForStepGen(): { hadLiveEngine: boolean } {
     pageRenderCache.clear();
     minifigDiagramCache.clear();
     minifigOneToOneCache.clear();
+    oneToOneRowCache.clear();
     overviewThumbCache.bumpEpoch();
     pliThumbCache.clear();
     minifigSeqPlanCache.clear();
@@ -1128,6 +1139,126 @@ function renderMinifigOneToOne(parts: any, pagePxH: any, pageHIn: any, maxPxW: a
   const out = createCanvasRenderResult(captured, { ...layout, w: captured.width, h: captured.height });
   if (mvp) minifigOneToOneCache.set(cacheKey, out);
   return out;
+}
+
+/**
+ * Renders true-scale 1:1 orthographic 3D images (via `snapshotEngine`) for every
+ * row in a step's `1:1` Ruler Card — both single straight parts (axles, bars,
+ * standard liftarms, Technic bricks) and coaxial 2-part assemblies (e.g. an axle
+ * with a liftarm/gear/bush/collar positioned along it).
+ */
+function attach1to1Ruler3dImages(rows: any[], stepParts: any[], prevParts: any[], pxPerMm = 3.78) {
+  if (!Array.isArray(rows) || rows.length === 0) return rows;
+  const sb = Boolean(state.starkBlackOutlines);
+  const outW = sb ? sanitizeLineWeight(state.outlineLineWeight, 'medium') : 'light';
+  const unlit = state.stepLighting === 'none';
+  const safePxPerMm = Number.isFinite(pxPerMm) && pxPerMm > 0 ? pxPerMm : 3.78;
+  const resBucket = Math.round(Math.max(3.5, Math.min(14, safePxPerMm)) * 2) / 2;
+  const epoch = oneToOneRowCache.getEpoch();
+  const allParts = [...(stepParts || []), ...(prevParts || [])];
+  const padLdu = 2.5; // 1.0 mm clear margin so outlines never clip at canvas edge
+
+  const renderMesh1to1 = (cacheKey: string, partsToRender: any[]) => {
+    const cached: any = oneToOneRowCache.get(cacheKey);
+    if (isRenderEntryUsable(cached) && typeof cached.dataUrl === 'string' && cached.dataUrl && Number(cached.widthMm) > 0 && Number(cached.heightMm) > 0) {
+      return {
+        dataUrl: cached.dataUrl as string,
+        canvas: cached.canvas as HTMLCanvasElement,
+        widthMm: Number(cached.widthMm),
+        heightMm: Number(cached.heightMm),
+      };
+    }
+    const mesh = buildMeshBuffers([], partsToRender, {
+      highlightNew: false,
+      fadePrev: false,
+      showArrows: false,
+      starkBlackOutlines: sb,
+    });
+    const spanX = Math.max(4, mesh.bounds.maxX - mesh.bounds.minX);
+    const spanY = Math.max(4, mesh.bounds.maxY - mesh.bounds.minY);
+    const worldW = spanX + padLdu * 2;
+    const worldH = spanY + padLdu * 2;
+    const widthMm = worldW * 0.4;
+    const heightMm = worldH * 0.4;
+    const supersample = 3.0;
+    let rw = Math.max(36, Math.round(widthMm * resBucket * supersample));
+    let rh = Math.max(24, Math.round(heightMm * resBucket * supersample));
+    const maxDim = 640;
+    if (rw > maxDim || rh > maxDim) {
+      const s = maxDim / Math.max(rw, rh);
+      rw = Math.max(24, Math.round(rw * s));
+      rh = Math.max(16, Math.round(rh * s));
+    }
+    const mvp = snapshotEngine.draw(mesh, rw, rh, 0, 0, 1.0, worldH / 2, {
+      ...(sb ? { starkBlackOutlines: true, outlineLineWeight: outW } : {}),
+      unlit,
+    });
+    if (!mvp) return null;
+    const captured = captureOffscreenCanvas(snapshotEngine.canvas);
+    if (!captured || captured.width <= 0 || captured.height <= 0) return null;
+    let dataUrl = '';
+    try {
+      dataUrl = captured.toDataURL('image/png');
+    } catch (_: any) {
+      return null;
+    }
+    if (!dataUrl) return null;
+    const entry = createCanvasRenderResult(captured, {
+      dataUrl,
+      widthMm,
+      heightMm,
+      w: captured.width,
+      h: captured.height,
+    });
+    oneToOneRowCache.set(cacheKey, entry);
+    return { dataUrl, canvas: captured, widthMm, heightMm };
+  };
+
+  for (const row of rows) {
+    try {
+      if (row.kind === 'part' && row.partId) {
+        const pid = normId(row.partId);
+        const compiled = compileEmbeddedDat(pid);
+        const b = compiled?.bounds;
+        const localSizeLdu: [number, number, number] | null = b
+          ? [b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]]
+          : null;
+        const rot = computePart1to1Transform(localSizeLdu, row.badge.kind);
+        const colorId = typeof row.colorId === 'number' ? row.colorId : 71;
+        const cacheKey = `1to1p|${epoch}|${pid}|${colorId}|${row.badge.kind}|${sb ? outW : 'std'}|${unlit ? 1 : 0}|${resBucket}`;
+        const img = renderMesh1to1(cacheKey, [
+          { id: '1to1_part', p: row.partId, c: colorId, x: 0, y: 0, z: 0, m: rot },
+        ]);
+        if (img) row.render3d = img;
+      } else if (row.kind === 'coaxial' && row.callout) {
+        const axlePart = allParts.find((p: any) => p.id === row.callout.axlePartId);
+        const collarPart = allParts.find((p: any) => p.id === row.callout.collarPartId);
+        if (axlePart && collarPart) {
+          const axleBox = computeWorldBox(axlePart);
+          const collarBox = computeWorldBox(collarPart);
+          const axleCompiled = compileEmbeddedDat(normId(axlePart.p));
+          const ab = axleCompiled?.bounds;
+          const axleLocalSizeLdu: [number, number, number] | null = ab
+            ? [ab.max[0] - ab.min[0], ab.max[1] - ab.min[1], ab.max[2] - ab.min[2]]
+            : null;
+          const xf = computeCoaxial1to1Transform(
+            { ...axlePart, box: axleBox },
+            { ...collarPart, box: collarBox },
+            axleLocalSizeLdu,
+          );
+          const tAxle = applyRigidTransformToPart(axlePart, xf);
+          const tCollar = applyRigidTransformToPart(collarPart, xf);
+          const relSig = `${Math.round((tCollar.x - tAxle.x) * 2)}_${Math.round((tCollar.y - tAxle.y) * 2)}_${Math.round((tCollar.z - tAxle.z) * 2)}_${tCollar.m.map((v: number) => Math.round(v * 100)).join(',')}`;
+          const cacheKey = `1to1c|${epoch}|${normId(axlePart.p)}:${axlePart.c}|${normId(collarPart.p)}:${collarPart.c}|${relSig}|${sb ? outW : 'std'}|${unlit ? 1 : 0}|${resBucket}`;
+          const img = renderMesh1to1(cacheKey, [tAxle, tCollar]);
+          if (img) row.render3d = img;
+        }
+      }
+    } catch (_: any) {
+      // Leave row.render3d unset to allow graceful fallback if WebGL is unavailable
+    }
+  }
+  return rows;
 }
 
 function getMinifigExplodedPlanForStep(step: any) {
@@ -3235,6 +3366,7 @@ const pageRenderer = createPageRenderer({
   renderCoverHeroSnapshot,
   renderMinifigExplodedDiagram,
   renderMinifigOneToOne,
+  attach1to1Ruler3dImages,
   renderMinifigSequentialStage,
   renderSnapshot,
   resolvePart,
@@ -3753,6 +3885,7 @@ const {
   renderCoverHeroSnapshot,
   renderMinifigExplodedDiagram,
   renderMinifigOneToOne,
+  attach1to1Ruler3dImages,
   renderMinifigSequentialStage,
   renderSnapshot,
   resolvePart,
@@ -3869,6 +4002,7 @@ const {
   getMinifigThumb,
   getPdfPaperPts,
   getActualSizeGuide,
+  attach1to1Ruler3dImages,
   getPliThumb,
   getPliThumbInfo,
   getPreviousPartsForStep,

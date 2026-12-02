@@ -66,6 +66,7 @@ export interface PdfExporterDeps {
   renderCoverHeroSnapshot: (...args: any[]) => any;
   renderMinifigExplodedDiagram: (...args: any[]) => any;
   renderMinifigOneToOne: (...args: any[]) => any;
+  attach1to1Ruler3dImages: (...args: any[]) => any;
   renderMinifigSequentialStage: (...args: any[]) => any;
   renderSnapshot: (...args: any[]) => any;
   resolvePart: (...args: any[]) => any;
@@ -108,6 +109,7 @@ export function createPdfExporter(deps: PdfExporterDeps) {
     renderCoverHeroSnapshot,
     renderMinifigExplodedDiagram,
     renderMinifigOneToOne,
+    attach1to1Ruler3dImages,
     renderMinifigSequentialStage,
     renderSnapshot,
     resolvePart,
@@ -2137,11 +2139,14 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
                 pli.map((entry: any) => ({
                   badge: getActualSizeGuide(entry.part.p),
                   colorHex: (resolveColorInfo(entry.part.c) || COLORS[71]).hex,
+                  partId: entry.part.p,
+                  colorId: entry.part.c,
                 })),
                 pdfCoax,
               );
               if (rulerRows.length > 0) {
                 const pxPerMm = pxPerInch / 25.4;
+                attach1to1Ruler3dImages(rulerRows, step.parts || [], prevForCoax || [], pxPerMm);
                 const gapPx = Math.round(typo.pt(6));
                 const besideX = pliX + pliBoxW + gapPx;
                 const besideAvailW = sx + slotW - slotPadPx - besideX;
