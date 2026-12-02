@@ -1203,6 +1203,8 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
         parts: [],
         hingePose: {
           id: asm.id,
+          pivot: asm.pivot,
+          axis: asm.axis,
           angleDeg: asm.angleDeg,
           tangent: asm.tangent,
           partIds: asm.partIndices.map((i: any) => rawCanonicalParts[i].id),

@@ -59,68 +59,110 @@ export interface CoaxialPositionCallout {
 const MM_PER_STUD = 8.0;
 
 /**
- * Classifies an LDraw part title (and optional partId) into an official LEGO
- * length badge (`(N)` circle for axles/bars, `[N]` square for liftarms/beams).
- * Returns `null` when the part does not warrant a length badge.
+ * Validates that a part's local 3D bounding-box extents (in LDU) are geometrically
+ * consistent with a straight, uniform-cross-section 1D piece of length `lengthL` studs.
+ * Rejects bent, curved, angled, branched, or multi-arm parts (e.g., handlebars, pantographs,
+ * L-beams, frames) that are NOT uniform along their length.
  */
-export function classifyPartLengthBadge(title: string, partId = ''): PartLengthBadge | null {
+function isGeometricallyUniformLengthPart(
+  badge: PartLengthBadge,
+  localSizeLdu: readonly [number, number, number] | null | undefined,
+): boolean {
+  if (!localSizeLdu) return true;
+  const a = Math.abs(localSizeLdu[0]);
+  const b = Math.abs(localSizeLdu[1]);
+  const c = Math.abs(localSizeLdu[2]);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c)) return true;
+  const sorted = [a, b, c].sort((u, v) => u - v);
+  const e0 = sorted[0];
+  const e1 = sorted[1];
+  const e2 = sorted[2];
+  if (e2 < 10) return false;
+  const expectedLdu = badge.lengthL * 20;
+  if (e2 < expectedLdu * 0.78 || e2 > expectedLdu * 1.25) return false;
+  if (badge.kind === 'axle' || badge.kind === 'bar') {
+    // Straight 3.2mm bars (8 LDU), 4.8mm axles (12 LDU), and stop-ring ends (<= 16 LDU)
+    // are strictly slender along both transverse axes; bent/branched parts exceed 20 LDU.
+    if (e1 > 20) return false;
+    if (e2 < e1 * 2.2) return false;
+  } else {
+    // Straight 1xN liftarms (16x20 LDU) and 1xN Technic bricks (20x24 LDU)
+    if (e1 > 26 || e0 > 22) return false;
+  }
+  return true;
+}
+
+/**
+ * Classifies an LDraw part title (and optional partId / local 3D extents in LDU) into an
+ * official LEGO length badge (`(N)` circle for straight axles/bars, `[N]` square for
+ * straight liftarms/beams). Returns `null` when the part is not a uniform straight piece.
+ */
+export function classifyPartLengthBadge(
+  title: string,
+  partId = '',
+  localSizeLdu?: readonly [number, number, number] | null,
+): PartLengthBadge | null {
   if (!title) return null;
   const t = String(title).trim();
   const id = String(partId || '').toLowerCase();
 
-  // 1. Technic Axles (exclude axle-hole bricks/connectors/wheels/hubs/gears)
+  // 1. Technic Axles (exclude axle-hole bricks/connectors/wheels/hubs/gears and non-straight axles)
   if (
     /\baxle\b/i.test(t) &&
-    !/hole|brick|plate|wheel|connector|hub|frame|beam|liftarm|bush|gear|cam|holder|steering|pin\s+with|with\s+pin|towing|towball|fork|shock|motor|turntable|differential|portal/i.test(t)
+    !/hole|brick|plate|wheel|connector|hub|frame|beam|liftarm|bush|gear|cam|holder|steering|pin\s+with|with\s+pin|towing|towball|fork|shock|motor|turntable|differential|portal|bent|curved|angled|elbow|flex|double|twin/i.test(t)
   ) {
     const m = t.match(/\baxle\s+(\d+(?:\.\d+)?)\b/i) || t.match(/\b(\d+(?:\.\d+)?)L\b/i);
     if (m) {
       const lengthL = parseFloat(m[1]);
       if (Number.isFinite(lengthL) && lengthL >= 2 && lengthL <= 32) {
-        return {
+        const badge: PartLengthBadge = {
           lengthL,
           label: formatLengthNumeral(lengthL),
           shape: 'circle',
           kind: 'axle',
           mm: lengthL * MM_PER_STUD,
         };
+        return isGeometricallyUniformLengthPart(badge, localSizeLdu) ? badge : null;
       }
     }
   }
 
-  // 2. Bars / Rods / Hose Rigid (circled numeral, supports fractional like 3.2L, 6.6L)
+  // 2. Straight uniform Bars / Rods / Hose Rigid (circled numeral, supports fractional like 3.2L, 6.6L)
   if (
     (/\b(?:bar|rod|hose\s+rigid)\b/i.test(t) || id === '30374' || id === '4095' || id === '63965') &&
-    !/holder|clip|plate|brick|tile|handle|hinge|grille|fence|ladder|door|window|frame|minifig/i.test(t)
+    !/\b\d+(?:\.\d+)?\s*x\s*\d+(?:\.\d+)?\b/i.test(t) &&
+    !/holder|clip|plate|brick|tile|handle|hinge|grille|fence|ladder|door|window|frame|minifig|bent|angled|curved|elbow|flex|fork|prong|claw|hook|blade|sword|spear|lance|staff|wand|antenna|whip|flag|sign|wheel|ski|skate|horn|tail|wing|branch|tree|plant|vine|chain|rope|string|cable|exhaust|bumper|roll\s*bar|bullbar|crossbar|rail|railing|pantograph|trolley|catenary|mirror|tap|nozzle|gun|blaster|rifle|weapon|tool|wrench|hammer|crowbar|pickaxe|shovel|broom|oar|paddle|t-bar|l-bar|u-bar|y-bar|double|twin|dual|triple|quad|split|offset|stepped|arch|ring|loop|cage|basket|rack|scaffold|truss|lattice|beam|liftarm|towball|ball|socket/i.test(t)
   ) {
     const m = t.match(/\b(?:bar|rod|hose\s+rigid)[^0-9]*?(\d+(?:\.\d+)?)L?\b/i) || t.match(/\b(\d+(?:\.\d+)?)L\b/i);
     if (m) {
       const lengthL = parseFloat(m[1]);
       if (Number.isFinite(lengthL) && lengthL >= 2 && lengthL <= 32) {
-        return {
+        const badge: PartLengthBadge = {
           lengthL,
           label: formatLengthNumeral(lengthL),
           shape: 'circle',
           kind: 'bar',
           mm: lengthL * MM_PER_STUD,
         };
+        return isGeometricallyUniformLengthPart(badge, localSizeLdu) ? badge : null;
       }
     }
   }
 
   // 3. Technic Liftarms & Straight Beams (squared numeral `[N]`)
-  if (/\b(?:liftarm|technic\s+beam)\b/i.test(t) && !/bent|triangle|frame|thin\s+1\s*x\s*2/i.test(t)) {
+  if (/\b(?:liftarm|technic\s+beam)\b/i.test(t) && !/bent|curved|angled|triangle|frame|l-shape|t-shape|h-shape|double|thin\s+1\s*x\s*2/i.test(t)) {
     const m = t.match(/1\s*x\s*(\d+)/i);
     if (m) {
       const lengthL = parseInt(m[1], 10);
       if (Number.isFinite(lengthL) && lengthL >= 3 && lengthL <= 16) {
-        return {
+        const badge: PartLengthBadge = {
           lengthL,
           label: String(lengthL),
           shape: 'square',
           kind: 'liftarm',
           mm: lengthL * MM_PER_STUD,
         };
+        return isGeometricallyUniformLengthPart(badge, localSizeLdu) ? badge : null;
       }
     }
   }
@@ -131,13 +173,14 @@ export function classifyPartLengthBadge(title: string, partId = ''): PartLengthB
     if (m) {
       const lengthL = parseInt(m[1], 10);
       if (Number.isFinite(lengthL) && lengthL >= 4 && lengthL <= 16) {
-        return {
+        const badge: PartLengthBadge = {
           lengthL,
           label: String(lengthL),
           shape: 'square',
           kind: 'technic_brick',
           mm: lengthL * MM_PER_STUD,
         };
+        return isGeometricallyUniformLengthPart(badge, localSizeLdu) ? badge : null;
       }
     }
   }

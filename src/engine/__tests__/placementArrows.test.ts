@@ -3074,4 +3074,26 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
     expect(res1x4Rotated!['b1x4'].colorCamouflageOnly).toBe(true);
     expect(res1x4Rotated!['b1x4'].y).toBeGreaterThan(20);
   });
+
+  it('animates bars into engaged clip open gaps (palm direction) in computeAnimatedStepOffsets', () => {
+    // Angled clip arm whose open clip mouth points diagonally (+0.6, +0.8, 0)
+    const clipArm: PlacementPartInput = {
+      ...makePart('clip_arm', 0, 0, 0, 40, 40, 20, DARK_GRAY),
+      clips: [[10, 30, 0, 0.6, 0.8, 0]],
+    };
+    // Pantograph / bar sitting in the clip jaws at (10, 30, 0)
+    const bar: PlacementPartInput = makePart('pantograph', 10, 30, 0, 12, 12, 60, BLACK);
+
+    const offsets = computeAnimatedStepOffsets({
+      stepParts: [bar],
+      prevParts: [clipArm],
+    });
+    const off = offsets.get('pantograph');
+    expect(off).toBeDefined();
+    const len = Math.hypot(off![0], off![1], off![2]);
+    // Pull-off vector must align with the clip's open gap (+0.6, +0.8, 0) so insertion moves into the palm
+    expect(off![0] / len).toBeCloseTo(0.6, 2);
+    expect(off![1] / len).toBeCloseTo(0.8, 2);
+    expect(Math.abs(off![2] / len)).toBeLessThan(0.05);
+  });
 });

@@ -135,6 +135,12 @@ export interface InteractiveSceneSpec {
   newPartIdx: number[];
   /** Per-part 3D placement offset vectors (parallel to newPartIdx) for animated offset preview. */
   newPartOffsets?: Array<[number, number, number]>;
+  /** Optional hinge/pose rotation animation around pivot and axis (from previous pose at t=1 to rotated pose at t=0). */
+  poseRotation?: {
+    pivot: [number, number, number];
+    axis: [number, number, number];
+    angleDeg: number;
+  };
   az: number;
   el: number;
   zoom: number;
@@ -1522,6 +1528,9 @@ ${staticFallbackHtml}
   let explodeActive = false;
   let explodeT = 0;
   let targetExplodeT = 0;
+  let poseReplayPhase = 'idle'; // 'idle' | 'backward' | 'forward'
+  const EXPLODE_ICON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="m8 11 4 4 4-4"/><path d="M5 20h14"/></svg>';
+  const POSE_ROT_ICON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
   const hlRgb = hexToRgb01(DATA.highlightColor || '#ff2d55');
   const arrowRgb01 = hexToRgb01(DATA.arrowColor || '#dc2626');
   const arrowColBytes = [Math.round(arrowRgb01[0] * 255), Math.round(arrowRgb01[1] * 255), Math.round(arrowRgb01[2] * 255), 255];
@@ -1757,11 +1766,26 @@ ${staticFallbackHtml}
         if (done) targetCam = null;
         else needsMore = true;
       }
+      const isPoseAnim = Boolean(activeScene && activeScene.poseRotation);
+      const stepLerp = isPoseAnim ? 0.14 : 0.22;
       if (Math.abs(targetExplodeT - explodeT) > 0.005) {
-        explodeT += (targetExplodeT - explodeT) * 0.22;
+        explodeT += (targetExplodeT - explodeT) * stepLerp;
         needsMore = true;
       } else if (explodeT !== targetExplodeT) {
         explodeT = targetExplodeT;
+        if (isPoseAnim && poseReplayPhase === 'backward') {
+          poseReplayPhase = 'forward';
+          targetExplodeT = 0;
+          needsMore = true;
+        } else if (isPoseAnim && poseReplayPhase === 'forward') {
+          poseReplayPhase = 'idle';
+          explodeActive = false;
+          const bEx = document.getElementById('btnToggleExplode');
+          if (bEx) {
+            bEx.classList.remove('active');
+            bEx.setAttribute('aria-pressed', 'false');
+          }
+        }
       }
       drawScene();
       if (needsMore) requestDraw();
@@ -1838,18 +1862,67 @@ ${staticFallbackHtml}
     ];
 
     const liftM4 = new Float32Array(16);
-    const getModelMat = (pm, grp, idxInGrp) => {
-      if (!grp.isNewGrp || liftT <= 0.0001) return pm.m4;
+    const liftN3 = new Float32Array(9);
+    let poseRotMat = null;
+    const poseRot = scene.poseRotation || null;
+    if (poseRot && liftT > 0.0001) {
+      const ax = poseRot.axis[0], ay = poseRot.axis[1], azA = poseRot.axis[2];
+      const aLen = Math.hypot(ax, ay, azA) || 1;
+      const ux = ax / aLen, uy = ay / aLen, uz = azA / aLen;
+      const rad = -(poseRot.angleDeg * Math.PI / 180) * liftT;
+      const cs = Math.cos(rad), sn = Math.sin(rad), t1 = 1 - cs;
+      poseRotMat = [
+        t1*ux*ux + cs,      t1*ux*uy - sn*uz, t1*ux*uz + sn*uy,
+        t1*ux*uy + sn*uz,   t1*uy*uy + cs,    t1*uy*uz - sn*ux,
+        t1*ux*uz - sn*uy,   t1*uy*uz + sn*ux, t1*uz*uz + cs,
+      ];
+    }
+    const getModelAndNorm = (pm, grp, idxInGrp) => {
+      if (!grp.isNewGrp || liftT <= 0.0001) return { m4: pm.m4, n3: pm.n3 };
+      if (poseRot && poseRotMat) {
+        const R = poseRotMat;
+        const m = pm.m;
+        const nm = [
+          R[0]*m[0] + R[1]*m[3] + R[2]*m[6], R[0]*m[1] + R[1]*m[4] + R[2]*m[7], R[0]*m[2] + R[1]*m[5] + R[2]*m[8],
+          R[3]*m[0] + R[4]*m[3] + R[5]*m[6], R[3]*m[1] + R[4]*m[4] + R[5]*m[7], R[3]*m[2] + R[4]*m[5] + R[5]*m[8],
+          R[6]*m[0] + R[7]*m[3] + R[8]*m[6], R[6]*m[1] + R[7]*m[4] + R[8]*m[7], R[6]*m[2] + R[7]*m[5] + R[8]*m[8],
+        ];
+        const dx = pm.x - poseRot.pivot[0];
+        const dy = pm.y - poseRot.pivot[1];
+        const dz = pm.z - poseRot.pivot[2];
+        const nx = poseRot.pivot[0] + R[0]*dx + R[1]*dy + R[2]*dz;
+        const ny = poseRot.pivot[1] + R[3]*dx + R[4]*dy + R[5]*dz;
+        const nz = poseRot.pivot[2] + R[6]*dx + R[7]*dy + R[8]*dz;
+        liftM4[0]=nm[0]; liftM4[1]=nm[3]; liftM4[2]=nm[6]; liftM4[3]=0;
+        liftM4[4]=nm[1]; liftM4[5]=nm[4]; liftM4[6]=nm[7]; liftM4[7]=0;
+        liftM4[8]=nm[2]; liftM4[9]=nm[5]; liftM4[10]=nm[8]; liftM4[11]=0;
+        liftM4[12]=nx;   liftM4[13]=ny;   liftM4[14]=nz;   liftM4[15]=1;
+        const c00 = nm[4]*nm[8] - nm[5]*nm[7];
+        const c01 = -(nm[3]*nm[8] - nm[5]*nm[6]);
+        const c02 = nm[3]*nm[7] - nm[4]*nm[6];
+        const c10 = -(nm[1]*nm[8] - nm[2]*nm[7]);
+        const c11 = nm[0]*nm[8] - nm[2]*nm[6];
+        const c12 = -(nm[0]*nm[7] - nm[1]*nm[6]);
+        const c20 = nm[1]*nm[5] - nm[2]*nm[4];
+        const c21 = -(nm[0]*nm[5] - nm[2]*nm[3]);
+        const c22 = nm[0]*nm[4] - nm[1]*nm[3];
+        const det = nm[0]*c00 + nm[1]*c01 + nm[2]*c02;
+        const inv = Math.abs(det) > 1e-8 ? 1 / det : 1;
+        liftN3[0]=c00*inv; liftN3[1]=c01*inv; liftN3[2]=c02*inv;
+        liftN3[3]=c10*inv; liftN3[4]=c11*inv; liftN3[5]=c12*inv;
+        liftN3[6]=c20*inv; liftN3[7]=c21*inv; liftN3[8]=c22*inv;
+        return { m4: liftM4, n3: liftN3 };
+      }
       const off = newOffsets && newOffsets[idxInGrp];
       const ox = off ? (Number(off[0]) || 0) : 0;
       const oy = off ? (Number(off[1]) || 0) : fallbackLiftY;
       const oz = off ? (Number(off[2]) || 0) : 0;
-      if (Math.abs(ox) < 0.01 && Math.abs(oy) < 0.01 && Math.abs(oz) < 0.01) return pm.m4;
+      if (Math.abs(ox) < 0.01 && Math.abs(oy) < 0.01 && Math.abs(oz) < 0.01) return { m4: pm.m4, n3: pm.n3 };
       liftM4.set(pm.m4);
       liftM4[12] += ox * liftT;
       liftM4[13] += oy * liftT;
       liftM4[14] += oz * liftT;
-      return liftM4;
+      return { m4: liftM4, n3: pm.n3 };
     };
 
     // 1. Opaque triangles
@@ -1870,8 +1943,9 @@ ${staticFallbackHtml}
         if (!pr || pr.oc <= 0) continue;
         const gpu = ensureProtoGpu(pr);
         if (!gpu || !gpu.tp) continue;
-        gl.uniformMatrix4fv(progs.tri.model, false, getModelMat(pm, grp, i));
-        gl.uniformMatrix3fv(progs.tri.nmat, false, pm.n3);
+        const mn = getModelAndNorm(pm, grp, i);
+        gl.uniformMatrix4fv(progs.tri.model, false, mn.m4);
+        gl.uniformMatrix3fv(progs.tri.nmat, false, mn.n3);
         gl.bindBuffer(gl.ARRAY_BUFFER, gpu.tp); gl.vertexAttribPointer(progs.tri.pos, 3, gl.FLOAT, false, 0, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, gpu.tn); gl.vertexAttribPointer(progs.tri.norm, 3, gl.FLOAT, false, 0, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, gpu.tc); gl.vertexAttribPointer(progs.tri.col, 4, gl.UNSIGNED_BYTE, true, 0, 0);
@@ -1898,8 +1972,9 @@ ${staticFallbackHtml}
         if (!pr || !pr.hasTd) continue;
         const gpu = ensureProtoGpu(pr);
         if (!gpu || !gpu.td.length) continue;
-        gl.uniformMatrix4fv(progs.tex.model, false, getModelMat(pm, grp, i));
-        gl.uniformMatrix3fv(progs.tex.nmat, false, pm.n3);
+        const mn = getModelAndNorm(pm, grp, i);
+        gl.uniformMatrix4fv(progs.tex.model, false, mn.m4);
+        gl.uniformMatrix3fv(progs.tex.nmat, false, mn.n3);
         for (const td of gpu.td) {
           const glTex = glTextures.get(td.k);
           gl.activeTexture(gl.TEXTURE0);
@@ -1929,8 +2004,9 @@ ${staticFallbackHtml}
         if (!pr || pr.xc <= 0) continue;
         const gpu = ensureProtoGpu(pr);
         if (!gpu || !gpu.tp) continue;
-        gl.uniformMatrix4fv(progs.tri.model, false, getModelMat(pm, grp, i));
-        gl.uniformMatrix3fv(progs.tri.nmat, false, pm.n3);
+        const mn = getModelAndNorm(pm, grp, i);
+        gl.uniformMatrix4fv(progs.tri.model, false, mn.m4);
+        gl.uniformMatrix3fv(progs.tri.nmat, false, mn.n3);
         gl.bindBuffer(gl.ARRAY_BUFFER, gpu.tp); gl.vertexAttribPointer(progs.tri.pos, 3, gl.FLOAT, false, 0, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, gpu.tn); gl.vertexAttribPointer(progs.tri.norm, 3, gl.FLOAT, false, 0, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, gpu.tc); gl.vertexAttribPointer(progs.tri.col, 4, gl.UNSIGNED_BYTE, true, 0, 0);
@@ -1939,7 +2015,7 @@ ${staticFallbackHtml}
     }
     gl.depthMask(true);
 
-    // 4. Crisp edge lines (uses exact same animated offset transform as faces so outlines stay attached)
+    // 4. Crisp edge lines (uses exact same animated offset/rotation transform as faces so outlines stay attached)
     gl.useProgram(progs.line.p);
     gl.uniformMatrix4fv(progs.line.vp, false, vp);
     gl.uniform1f(progs.line.alpha, isHero > 0.5 ? 0.55 : 0.92);
@@ -1955,7 +2031,8 @@ ${staticFallbackHtml}
         if (!pr || !pr.hasLines) continue;
         const gpu = ensureProtoGpu(pr);
         if (!gpu || !gpu.lp || !gpu.lineCount) continue;
-        gl.uniformMatrix4fv(progs.line.model, false, getModelMat(pm, grp, i));
+        const mn = getModelAndNorm(pm, grp, i);
+        gl.uniformMatrix4fv(progs.line.model, false, mn.m4);
         gl.bindBuffer(gl.ARRAY_BUFFER, gpu.lp); gl.vertexAttribPointer(progs.line.pos, 3, gl.FLOAT, false, 0, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, gpu.lc); gl.vertexAttribPointer(progs.line.col, 4, gl.UNSIGNED_BYTE, true, 0, 0);
         gl.drawArrays(gl.LINES, 0, gpu.lineCount);
@@ -2197,10 +2274,18 @@ ${staticFallbackHtml}
       const allIdx = [...prevList, ...(scene.newPartIdx || [])];
       activeBounds = computeSceneBounds(allIdx);
       cam = getDefaultCamForItem(item);
+      const hasPoseRotation = Boolean(step && step.poseRotation);
       targetCam = null;
       explodeActive = false;
-      explodeT = 0;
-      targetExplodeT = 0;
+      if (hasPoseRotation) {
+        explodeT = 1;
+        targetExplodeT = 0;
+        poseReplayPhase = 'forward';
+      } else {
+        explodeT = 0;
+        targetExplodeT = 0;
+        poseReplayPhase = 'idle';
+      }
       const hasPrevAssembly = Boolean(step && prevList.length > 0);
       canvas.style.display = 'block';
       camTools.style.display = 'flex';
@@ -2215,9 +2300,13 @@ ${staticFallbackHtml}
       }
       const btnExplode = document.getElementById('btnToggleExplode');
       if (btnExplode) {
-        btnExplode.style.display = hasPrevAssembly ? 'flex' : 'none';
+        btnExplode.style.display = (hasPrevAssembly || hasPoseRotation) ? 'flex' : 'none';
         btnExplode.classList.remove('active');
         btnExplode.setAttribute('aria-pressed', 'false');
+        btnExplode.innerHTML = hasPoseRotation ? POSE_ROT_ICON_SVG : EXPLODE_ICON_SVG;
+        const exLabel = hasPoseRotation ? 'Play rotation animation' : 'Toggle piece placement offset';
+        btnExplode.title = exLabel;
+        btnExplode.setAttribute('aria-label', exLabel);
       }
       try { localStorage.setItem(STORAGE_KEY, String(curIdx)); } catch {}
     } else {
@@ -2611,6 +2700,15 @@ ${staticFallbackHtml}
   const btnExplodeEl = document.getElementById('btnToggleExplode');
   if (btnExplodeEl) {
     btnExplodeEl.onclick = () => {
+      if (activeScene && activeScene.poseRotation) {
+        poseReplayPhase = 'backward';
+        explodeActive = true;
+        targetExplodeT = 1;
+        btnExplodeEl.classList.add('active');
+        btnExplodeEl.setAttribute('aria-pressed', 'true');
+        requestDraw();
+        return;
+      }
       explodeActive = !explodeActive;
       btnExplodeEl.classList.toggle('active', explodeActive);
       btnExplodeEl.setAttribute('aria-pressed', explodeActive ? 'true' : 'false');

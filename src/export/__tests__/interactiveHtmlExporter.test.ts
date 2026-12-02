@@ -138,7 +138,7 @@ describe('interactiveHtmlExporter', () => {
     expect(html).toContain('id="btnToggleExplode"');
     expect(html).not.toContain('id="btnToggleHl"');
     expect(html).toContain('Fade previous & outline new pieces');
-    expect(html).toContain('gl.uniformMatrix4fv(progs.line.model, false, getModelMat(pm, grp, i))');
+    expect(html).toContain('gl.uniformMatrix4fv(progs.line.model, false, mn.m4)');
     expect(html).toContain('scene.newPartOffsets');
     expect(html).not.toContain('id="explodeSlider"');
     expect(html).toContain('lookAtMat4(eye, c, [0, 1, 0])');
@@ -600,6 +600,42 @@ describe('interactiveHtmlExporter font stacks', () => {
     expect(neitherEnabled).toContain('aria-label="Fade previous pieces"');
     expect(neitherEnabled).toContain('touch-action: manipulation;');
     expect(neitherEnabled).toContain('touch-action: none; cursor: grab;');
+
+    const withPoseHtml = generateInteractiveHtmlDocument({
+      ...basePayload,
+      highlightNew: false,
+      fadePrev: false,
+      pages: [
+        {
+          id: 'p_pose',
+          kind: 'steps',
+          num: 1,
+          label: 'Step 3',
+          steps: [
+            {
+              stepId: 's_pose',
+              stepNum: 3,
+              label: 'Step 3',
+              pli: [],
+              prevPartIdx: [0],
+              newPartIdx: [1],
+              poseRotation: {
+                pivot: [0, 12, 0],
+                axis: [0, 0, 1],
+                angleDeg: 55,
+              },
+              az: 0,
+              el: 10,
+              zoom: 1,
+            },
+          ],
+        },
+      ],
+    });
+    expect(withPoseHtml).toContain('"poseRotation":{"pivot":[0,12,0],"axis":[0,0,1],"angleDeg":55}');
+    expect(withPoseHtml).toContain("poseReplayPhase = 'forward'");
+    expect(withPoseHtml).toContain("poseReplayPhase = 'backward'");
+    expect(withPoseHtml).toContain('Play rotation animation');
   });
 });
 

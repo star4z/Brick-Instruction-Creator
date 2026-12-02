@@ -379,12 +379,17 @@ function resolvePart(pid: any) {
   return { name: friendly, sx: 1, sz: 1, h: 20, studs: false, shape: 'missing_error' };
 }
 
-// Detect 1:1 Actual-Size Guide length (in studs / L) and official badge shape (circle vs square) for axles, bars, liftarms, beams
+// Detect 1:1 Actual-Size Guide length (in studs / L) and official badge shape (circle vs square) for uniform straight axles, bars, liftarms, beams
 function getActualSizeGuide(pid: any) {
   const k = normId(pid);
   const cat = PARTS_CATALOG[k] || PARTS_CATALOG[k.replace(/[a-z].*$/, '')];
   const title = embeddedDatTitles.get(k) || userLibTitles.get(k) || cat?.name || '';
-  const classified = classifyPartLengthBadge(title, k);
+  const compiled = compileEmbeddedDat(k);
+  const b = compiled?.bounds;
+  const localSizeLdu: [number, number, number] | null = b
+    ? [b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]]
+    : null;
+  const classified = classifyPartLengthBadge(title, k, localSizeLdu);
   if (classified) return classified;
   if (cat?.lengthL && cat.lengthL >= 2) {
     const kind = /axle/i.test(cat.name) ? 'axle' : /beam|liftarm/i.test(cat.name) ? 'liftarm' : 'bar';

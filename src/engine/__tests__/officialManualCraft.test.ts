@@ -64,6 +64,13 @@ describe('Official Manual Craft — Length Badges & 1:1 Coaxial Callouts', () =>
     expect(techBrick7).toMatchObject({ lengthL: 7, label: '7', shape: 'square', kind: 'technic_brick', mm: 56 });
 
     expect(classifyPartLengthBadge('Brick 2 x 4')).toBeNull();
+    // Non-uniform, bent, angled, branched, or 2D-dimension bar parts never receive 1:1 callouts
+    expect(classifyPartLengthBadge('Bar 2 x 3.6 with Bent Ends')).toBeNull();
+    expect(classifyPartLengthBadge('Bar 3.6L with Angled Ends')).toBeNull();
+    expect(classifyPartLengthBadge('Bar 3.6L', '99999', [72, 16, 36])).toBeNull();
+    // Straight slender 6L / 8L bars pass both title and geometric slenderness checks
+    expect(classifyPartLengthBadge('Bar 6L', '63965', [8, 120, 8])).toMatchObject({ lengthL: 6, label: '6', shape: 'circle', kind: 'bar' });
+    expect(classifyPartLengthBadge('Bar 8L', '30374', [8, 160, 8])).toMatchObject({ lengthL: 8, label: '8', shape: 'circle', kind: 'bar' });
   });
 
   it('generates valid SVG badges and true-scale orthographic silhouettes', () => {
@@ -601,6 +608,19 @@ describe('Official Manual Craft Pass 2 — Substep Strips, Vertical Stacks, Cele
 
     // Vertical drop should not emit lateral through-hole guide
     expect(detectThroughHoleGuideTarget(pinBox, [0, 36, 0], [hostBeam])).toBeNull();
+
+    // 1-stud-wide (20 LDU) click-hinge plate interlocking shallowly at the edge must NOT emit a second red through-hole guide
+    const hingePlate = {
+      min: [-44, 0, -10] as [number, number, number],
+      max: [4, 12, 10] as [number, number, number],
+      center: [-20, 6, 0] as [number, number, number],
+    };
+    const matingHingePlate = {
+      min: [-4, 0, -10] as [number, number, number],
+      max: [44, 12, 10] as [number, number, number],
+      center: [20, 6, 0] as [number, number, number],
+    };
+    expect(detectThroughHoleGuideTarget(hingePlate, [-36, 0, 0], [matingHingePlate])).toBeNull();
   });
 
   it('scales column widths proportionally in packBomGridPages when variableWidthColumns is enabled', async () => {

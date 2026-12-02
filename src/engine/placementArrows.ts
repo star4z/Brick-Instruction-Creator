@@ -1785,7 +1785,8 @@ function resolveOffsetAlongAxis(
           }
         }
         // Auto-detect pass-through alignment guide when a lateral pin/axle penetrates a perforated beam/frame
-        if (isCardinal && axis !== 1) {
+        // (never on clip or click-hinge-fork engagements, whose interlocking knuckles overlap shallowly)
+        if (isCardinal && axis !== 1 && !(clipHostIds && clipHostIds.size > 0)) {
           const penetratingHostBoxes = obstacles
             .filter((o) => o.id !== part.id && boxesIntersectStrict(part.box, o.box, 1.5))
             .map((o) => o.box);
@@ -4424,8 +4425,8 @@ export function detectThroughHoleGuideTarget(
   const s = boxSize(partBox);
   const perpAxes = axis === 0 ? ([1, 2] as const) : ([0, 1] as const);
 
-  // Require slender pin/axle/bar geometry along insertion axis
-  if (s[axis] < 18 || Math.max(s[perpAxes[0]], s[perpAxes[1]]) > 24) return null;
+  // Require genuine slender pin/axle/bar geometry along insertion axis (a 1-stud plate/brick is 20 LDU wide)
+  if (s[axis] < 18 || Math.max(s[perpAxes[0]], s[perpAxes[1]]) > 16.5) return null;
 
   let farFace: number | null = null;
   for (const ob of existingBoxes) {
@@ -4434,6 +4435,20 @@ export function detectThroughHoleGuideTarget(
     if (os[axis] < 10) continue;
     // Host must be larger than the pin/axle on at least one perpendicular axis (beam/frame/brick)
     if (os[perpAxes[0]] <= s[perpAxes[0]] + 4 && os[perpAxes[1]] <= s[perpAxes[1]] + 4) continue;
+    // Pin/axle center must sit inside the host's perpendicular span (not edge-to-edge interlocking fingers)
+    if (
+      partBox.center[perpAxes[0]] <= ob.min[perpAxes[0]] + 0.5 ||
+      partBox.center[perpAxes[0]] >= ob.max[perpAxes[0]] - 0.5 ||
+      partBox.center[perpAxes[1]] <= ob.min[perpAxes[1]] + 0.5 ||
+      partBox.center[perpAxes[1]] >= ob.max[perpAxes[1]] - 0.5
+    ) {
+      continue;
+    }
+    // Pin/axle must actually reach or pass through the host's far exit face along insertion axis
+    const reachesFarFace = sign > 0
+      ? partBox.min[axis] <= ob.min[axis] + 2
+      : partBox.max[axis] >= ob.max[axis] - 2;
+    if (!reachesFarFace) continue;
     const exitFace = sign > 0 ? ob.min[axis] : ob.max[axis];
     if (farFace === null || (sign > 0 ? exitFace < farFace : exitFace > farFace)) {
       farFace = exitFace;
@@ -4654,6 +4669,13 @@ export function computeAnimatedStepOffsets(
             ? Math.max(0, coaxial.rodMax - pBox.min[coaxial.axis] + 16)
             : Math.max(0, pBox.max[coaxial.axis] - coaxial.rodMin + 16);
         }
+      }
+    }
+
+    if (!dir && prevParts.length > 0) {
+      const clipRes = findEngagedClips(p, prevParts);
+      if (clipRes?.pullDir) {
+        dir = clipRes.pullDir;
       }
     }
 

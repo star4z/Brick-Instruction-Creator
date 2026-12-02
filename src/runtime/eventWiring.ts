@@ -3989,20 +3989,23 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
     };
 
     const registerSingleLeaf = (leaf: any, extraOffset: any = null, fallbackKey = '') => {
-      const hasOff = extraOffset && (Math.abs(extraOffset.x || 0) > 0.01 || Math.abs(extraOffset.y || 0) > 0.01 || Math.abs(extraOffset.z || 0) > 0.01);
       const baseId = leaf.id || fallbackKey;
-      const cacheKey = hasOff ? `${baseId}@${Math.round(extraOffset.x || 0)},${Math.round(extraOffset.y || 0)},${Math.round(extraOffset.z || 0)}` : baseId;
-      if (cacheKey && partIndexById.has(cacheKey)) return partIndexById.get(cacheKey);
-      const k = ensurePrototype(leaf);
       const m = leaf.m || [1, 0, 0, 0, 1, 0, 0, 0, 1];
+      const rx = +((leaf.x || 0) + (extraOffset?.x || 0)).toFixed(2);
+      const ry = +((leaf.y || 0) + (extraOffset?.y || 0)).toFixed(2);
+      const rz = +((leaf.z || 0) + (extraOffset?.z || 0)).toFixed(2);
       const isId = Math.abs(m[0] - 1) < 1e-4 && Math.abs(m[4] - 1) < 1e-4 && Math.abs(m[8] - 1) < 1e-4 &&
         Math.abs(m[1]) < 1e-4 && Math.abs(m[2]) < 1e-4 && Math.abs(m[3]) < 1e-4 &&
         Math.abs(m[5]) < 1e-4 && Math.abs(m[6]) < 1e-4 && Math.abs(m[7]) < 1e-4;
+      const mKey = isId ? 'I' : m.map((v: any) => Math.round(Number(v) * 1000)).join(',');
+      const cacheKey = baseId ? `${baseId}@${rx},${ry},${rz}|${mKey}` : '';
+      if (cacheKey && partIndexById.has(cacheKey)) return partIndexById.get(cacheKey);
+      const k = ensurePrototype(leaf);
       const entry = {
         k,
-        x: +((leaf.x || 0) + (extraOffset?.x || 0)).toFixed(2),
-        y: +((leaf.y || 0) + (extraOffset?.y || 0)).toFixed(2),
-        z: +((leaf.z || 0) + (extraOffset?.z || 0)).toFixed(2),
+        x: rx,
+        y: ry,
+        z: rz,
         ...(isId ? {} : { m: m.map((v: any) => +Number(v).toFixed(5)) }),
       };
       const idx = exportedParts.length;
@@ -4096,22 +4099,33 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
     };
     const toAnimatedPartInput = (part: any) => {
       const studs: any[] = [];
-      const pushLeafStuds = (leaf: any) => {
+      const clips: any[] = [];
+      const pushLeafGeometry = (leaf: any) => {
         const compiled = compileEmbeddedDat(leaf.p);
-        if (!compiled || !compiled.studs || compiled.studs.length === 0 || compiled.studs.length > 512) return;
+        if (!compiled) return;
         const m = leaf.m || R_ID;
         const ox = leaf.x || 0, oy = leaf.y || 0, oz = leaf.z || 0;
-        for (let i = 0; i < compiled.studs.length; i++) {
-          const st = compiled.studs[i];
-          const wb = xformPt([st[0], st[1], st[2]], m, ox, oy, oz, 0);
-          const wn = xformNorm([st[3], st[4], st[5]], m, 0);
-          studs.push([wb[0], wb[1], wb[2], wn[0], wn[1], wn[2]]);
+        if (compiled.studs && compiled.studs.length > 0 && compiled.studs.length <= 512) {
+          for (let i = 0; i < compiled.studs.length; i++) {
+            const st = compiled.studs[i];
+            const wb = xformPt([st[0], st[1], st[2]], m, ox, oy, oz, 0);
+            const wn = xformNorm([st[3], st[4], st[5]], m, 0);
+            studs.push([wb[0], wb[1], wb[2], wn[0], wn[1], wn[2]]);
+          }
+        }
+        if (compiled.clips && compiled.clips.length > 0 && compiled.clips.length <= 64) {
+          for (let i = 0; i < compiled.clips.length; i++) {
+            const cl = compiled.clips[i];
+            const wc = xformPt([cl[0], cl[1], cl[2]], m, ox, oy, oz, 0);
+            const wg = xformNorm([cl[3], cl[4], cl[5]], m, 0);
+            clips.push([wc[0], wc[1], wc[2], wg[0], wg[1], wg[2]]);
+          }
         }
       };
       if (part.children && part.children.length > 0) {
-        for (const c of part.children) pushLeafStuds(c);
+        for (const c of part.children) pushLeafGeometry(c);
       } else {
-        pushLeafStuds(part);
+        pushLeafGeometry(part);
       }
       const localUp = (!part.children || part.children.length === 0)
         ? xformNorm([0, 1, 0], part.m || R_ID, 0)
@@ -4124,6 +4138,7 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
         sku: `${part.p}:${part.c}`,
         ...(localUp ? { localUp } : {}),
         ...(studs.length > 0 ? { studs } : {}),
+        ...(clips.length > 0 ? { clips } : {}),
         ...(subBoxes && subBoxes.length > 1 ? { subBoxes } : {}),
       };
     };
@@ -4537,6 +4552,29 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
             ? `Includes ${step.subassembly.name}${(step.subassembly.repeatCount || 1) > 1 ? ` (×${step.subassembly.repeatCount})` : ''}`
             : undefined;
 
+          const poseRotation = (
+            step.isHingePoseStep &&
+            step.hingePose &&
+            Array.isArray(step.hingePose.pivot) &&
+            Array.isArray(step.hingePose.axis) &&
+            typeof step.hingePose.angleDeg === 'number' &&
+            Math.abs(step.hingePose.angleDeg) > 0.5
+          )
+            ? {
+                pivot: [
+                  +Number(step.hingePose.pivot[0]).toFixed(2),
+                  +Number(step.hingePose.pivot[1]).toFixed(2),
+                  +Number(step.hingePose.pivot[2]).toFixed(2),
+                ] as [number, number, number],
+                axis: [
+                  +Number(step.hingePose.axis[0]).toFixed(5),
+                  +Number(step.hingePose.axis[1]).toFixed(5),
+                  +Number(step.hingePose.axis[2]).toFixed(5),
+                ] as [number, number, number],
+                angleDeg: +Number(step.hingePose.angleDeg).toFixed(2),
+              }
+            : undefined;
+
           stepScenes.push({
             stepId: step.id,
             stepNum: step.num,
@@ -4552,7 +4590,7 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
             pli: pliEntries,
             ...(htmlRulerCardSvg ? { rulerCardSvg: htmlRulerCardSvg } : {}),
             previewUrl: allSteps.length <= 24
-              ? renderFallbackPreview(prev, step.parts || [], cam.az, cam.el, ov.modelScale || 1.0, {
+              ? renderFallbackPreview(prev, stepPartsForScene, cam.az, cam.el, ov.modelScale || 1.0, {
                   partOffsets: effOffsets,
                   arrowColor: state.arrowColor,
                   arrowStyle: state.arrowStyle,
@@ -4562,7 +4600,8 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
               : undefined,
             prevPartIdx,
             newPartIdx,
-            newPartOffsets: newPartOffsets.length > 0 ? newPartOffsets : undefined,
+            newPartOffsets: !poseRotation && newPartOffsets.length > 0 ? newPartOffsets : undefined,
+            ...(poseRotation ? { poseRotation } : {}),
             az: cam.az,
             el: cam.el,
             zoom: ov.modelScale || 1.0,
