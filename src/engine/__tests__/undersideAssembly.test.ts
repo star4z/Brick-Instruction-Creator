@@ -6,6 +6,7 @@ import {
   buildInvertedVerticalPrereqMap,
   collectCapInnerAttachments,
   detectHangingSubassembly,
+  expandTechnicAttachingPartners,
   isHangingFromPlaced,
   isLooseHoleBearing,
   isStrictDeckUndersidePart,
@@ -796,7 +797,78 @@ describe('Hanging brick & non-anchoring upper stack submodel extraction', () => 
       }),
     ).toBeNull();
   });
+
+  it('co-places upper retaining half-bush washer with downward-headed vertical shaft so towball never hangs unretained', () => {
+    // 0: 1x4 thin liftarm at Y=[16..24]
+    // 1: downward-headed towball axle (ball at bottom Y=[0..16], shaft Y=[16..32], hd=[0, -1, 0])
+    // 2: upper half-bush washer at Y=[24..32]
+    const boxes: WorldBox[] = [
+      makeBox(-10, 16, -40, 10, 24, 40),
+      makeBox(-8, 0, -8, 8, 32, 8),
+      makeBox(-8, 24, -8, 8, 32, 8),
+    ];
+    const adj: number[][] = [
+      [1],
+      [0, 2],
+      [1],
+    ];
+    const roles = ['structural', 'axle', 'detail'];
+    const headedDirs: (readonly [number, number, number] | null)[] = [null, [0, -1, 0], null];
+    const looseFlags = [true, false, true];
+
+    const expanded = expandTechnicAttachingPartners(
+      [0, 1],
+      new Set<number>(),
+      new Set<number>([0, 1, 2]),
+      boxes,
+      adj,
+      roles,
+      headedDirs,
+      looseFlags,
+    );
+    expect(expanded).toContain(0);
+    expect(expanded).toContain(1);
+    expect(expanded).toContain(2);
+  });
+
+  it('co-places attaching 2L axle when studless thin liftarms stack face-to-face so liftarms never float loose', () => {
+    // 0: 1x4 thin liftarm at Y=[16..24]
+    // 1: 1x2 thin liftarm #1 directly underneath at Y=[8..16]
+    // 2: 2L vertical axle piercing both 0 and 1 at Y=[0..24]
+    // 3: 1x2 thin liftarm #2 at Y=[0..8]
+    const boxes: WorldBox[] = [
+      makeBox(-10, 16, -40, 10, 24, 40),
+      makeBox(-10, 8, 20, 10, 16, 60),
+      makeBox(-5, 0, 25, 5, 24, 35),
+      makeBox(-10, 0, 20, 10, 8, 60),
+    ];
+    const adj: number[][] = [
+      [1, 2],
+      [0, 2, 3],
+      [0, 1, 3],
+      [1, 2],
+    ];
+    const roles = ['structural', 'structural', 'axle', 'structural'];
+    const headedDirs: (readonly [number, number, number] | null)[] = [null, null, null, null];
+    const looseFlags = [true, true, false, true];
+
+    // Step 1 tries to place 1x4 liftarm (0) + 1x2 liftarm #1 (1) without the 2L axle (2)
+    const expanded = expandTechnicAttachingPartners(
+      [0, 1],
+      new Set<number>(),
+      new Set<number>([0, 1, 2, 3]),
+      boxes,
+      adj,
+      roles,
+      headedDirs,
+      looseFlags,
+    );
+    expect(expanded).toContain(0);
+    expect(expanded).toContain(1);
+    expect(expanded).toContain(2);
+  });
 });
+
 
 
 

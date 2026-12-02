@@ -988,5 +988,143 @@ export function detectHangingSubassembly(
   return Array.from(cluster).sort((a, b) => a - b);
 }
 
+/**
+ * General physical co-placement expander for Technic fasteners and studless
+ * hole-bearing parts (liftarms, thin liftarms, beams, bushes/washers):
+ *
+ * 1. **Downward-headed vertical shafts** (`headedShaftDirs[sh][1] < -0.85`, e.g.
+ *    towball-axle or stop-axle whose wide head is at the bottom and narrow shaft
+ *    points upward through a smooth hole): gravity pulls the shaft straight down
+ *    out of the hole unless its upper retaining collar/bush/washer is attached
+ *    in the same step. Automatically pulls the upper retaining part into the step.
+ *
+ * 2. **Studless Technic hole-bearing parts** (`looseHoleFlags[p] === true`):
+ *    two smooth Technic liftarms/beams have zero stud clutch when merely stacked
+ *    face-to-face. Whenever a step places a studless hole-bearing part onto
+ *    another studless hole-bearing part with no studded support and no already-
+ *    placed/in-step piercing axle or pin, automatically pulls the attaching
+ *    axle(s)/pin(s) into the same step so liftarms never float or stack loose.
+ */
+export function expandTechnicAttachingPartners(
+  stepIndices: readonly number[],
+  placedBeforeStep: ReadonlySet<number>,
+  remaining: ReadonlySet<number>,
+  boxes: readonly WorldBox[],
+  adj: readonly (readonly number[])[],
+  roles: readonly string[],
+  headedShaftDirs: readonly (readonly [number, number, number] | null)[],
+  looseHoleFlags: readonly boolean[],
+  isExcluded?: (idx: number) => boolean,
+): number[] {
+  if (stepIndices.length === 0) return [];
+  const out = [...stepIndices];
+  const stepSet = new Set<number>(stepIndices);
+  const isAvailable = (idx: number): boolean =>
+    remaining.has(idx) && !stepSet.has(idx) && (!isExcluded || !isExcluded(idx));
+  const isInContext = (idx: number): boolean =>
+    placedBeforeStep.has(idx) || stepSet.has(idx);
+
+  for (let iter = 0; iter < 4; iter++) {
+    let changed = false;
+    const snapshot = [...out];
+
+    // Rule A: Downward-headed vertical shaft requires its upper retaining collar/bush in the same step
+    for (let k = 0; k < snapshot.length; k++) {
+      const sh = snapshot[k];
+      const hd = headedShaftDirs[sh];
+      if (!hd || hd[1] > -0.85) continue;
+      const bSh = boxes[sh];
+      if (!bSh) continue;
+
+      const nbs = adj[sh] ?? [];
+      // Find host beam(s) in context that the shaft passes through
+      let hostMaxY = -Infinity;
+      for (let j = 0; j < nbs.length; j++) {
+        const nb = nbs[j];
+        if (!isInContext(nb)) continue;
+        if (roles[nb] === 'axle' || roles[nb] === 'pin') continue;
+        const bNb = boxes[nb];
+        if (!bNb) continue;
+        // Host sits around the middle of the shaft (shaft protrudes above hostMaxY or sits in it)
+        if (bNb.min[1] < bSh.max[1] - 2.0 && bNb.max[1] > hostMaxY) {
+          hostMaxY = bNb.max[1];
+        }
+      }
+      if (!Number.isFinite(hostMaxY)) continue;
+
+      // Check if an upper retainer is already in context above the shaft's midpoint / host
+      const alreadyRetained = nbs.some((nb) => {
+        if (!isInContext(nb)) return false;
+        if (roles[nb] === 'axle' || roles[nb] === 'pin') return false;
+        const bNb = boxes[nb];
+        if (!bNb) return false;
+        return bNb.min[1] >= hostMaxY - 2.5 && bNb.center[1] > bSh.center[1] + 2.0;
+      });
+      if (alreadyRetained) continue;
+
+      // Pull unplaced upper retainer(s) (e.g. half-bush washer, bush, collar) into the same step
+      for (let j = 0; j < nbs.length; j++) {
+        const ret = nbs[j];
+        if (!isAvailable(ret)) continue;
+        if (roles[ret] === 'axle' || roles[ret] === 'pin' || roles[ret] === 'wheel') continue;
+        const bRet = boxes[ret];
+        if (!bRet) continue;
+        if (bRet.min[1] >= hostMaxY - 3.5 && bRet.center[1] > bSh.center[1] + 1.0) {
+          stepSet.add(ret);
+          out.push(ret);
+          changed = true;
+        }
+      }
+    }
+
+    // Rule B: Studless hole-bearing Technic part stacked on another studless part needs its attaching axle/pin
+    for (let k = 0; k < snapshot.length; k++) {
+      const p = snapshot[k];
+      if (!looseHoleFlags[p]) continue;
+      if (roles[p] === 'axle' || roles[p] === 'pin') continue;
+
+      const nbs = adj[p] ?? [];
+      let hasFastenerInContext = false;
+      let hasStuddedNeighborInContext = false;
+      let hasLooseNeighborInContext = false;
+
+      for (let j = 0; j < nbs.length; j++) {
+        const nb = nbs[j];
+        if (!isInContext(nb)) continue;
+        if (roles[nb] === 'axle' || roles[nb] === 'pin') {
+          hasFastenerInContext = true;
+        } else if (looseHoleFlags[nb]) {
+          hasLooseNeighborInContext = true;
+        } else {
+          hasStuddedNeighborInContext = true;
+        }
+      }
+
+      if (hasFastenerInContext || hasStuddedNeighborInContext || !hasLooseNeighborInContext) {
+        continue;
+      }
+
+      // Pull attaching axle(s)/pin(s) that pierce `p` and at least one other part in context
+      for (let j = 0; j < nbs.length; j++) {
+        const f = nbs[j];
+        if (!isAvailable(f)) continue;
+        if (roles[f] !== 'axle' && roles[f] !== 'pin') continue;
+        const fNbs = adj[f] ?? [];
+        const connectsToContext = fNbs.some((nb) => nb !== p && isInContext(nb));
+        if (connectsToContext) {
+          stepSet.add(f);
+          out.push(f);
+          changed = true;
+        }
+      }
+    }
+
+    if (!changed) break;
+  }
+
+  return out;
+}
+
+
 
 

@@ -66,6 +66,7 @@ import {
   buildInvertedVerticalPrereqMap,
   collectCapInnerAttachments,
   detectHangingSubassembly,
+  expandTechnicAttachingPartners,
   isHangingFromPlaced,
   isLooseHoleBearing,
   isStrictDeckUndersidePart,
@@ -2195,8 +2196,27 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
         stepIdxSet.add(cand);
       }
     }
-    for (const i of stepIdx) { remaining.delete(i); placed.add(i); }
-    const stepBoxes = stepIdx.map((i: any) => boxes[i]);
+    // Co-place required Technic retaining collars/washers for downward-headed vertical shafts
+    // (e.g. towball-axle held by a top half-bush) and attaching axles/pins for studless
+    // hole-bearing liftarms stacked face-to-face so Technic parts never hang or float loose.
+    const localHeadedShaftDirs = canonicalParts.map((p: any) => {
+      const hd = getPartWorldHeadedShaftDir(p);
+      return hd ? ([hd[0], hd[1], hd[2]] as const) : null;
+    });
+    const localLooseHoleFlags = undersideInputs.map((u: any) => isLooseHoleBearing(u));
+    const expandedStepIdx = expandTechnicAttachingPartners(
+      stepIdx,
+      placedBeforeStep,
+      remaining,
+      boxes,
+      adj,
+      roles,
+      localHeadedShaftDirs,
+      localLooseHoleFlags,
+      isSubExcluded,
+    );
+    for (const i of expandedStepIdx) { remaining.delete(i); placed.add(i); }
+    const stepBoxes = expandedStepIdx.map((i: any) => boxes[i]);
     const camChoice = chooseStickyStepCamera(stepBoxes, builtBoxes, builtBounds, activeCam);
     activeCam = { side: camChoice.side, corner: camChoice.corner, az: camChoice.az, el: camChoice.el };
     for (const b of stepBoxes) {
@@ -2212,7 +2232,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
       az: camChoice.az,
       el: camChoice.el,
       cue: sNum === 1 ? 'none' : camChoice.cue,
-      parts: stepIdx.map((i: any) => canonicalParts[i]),
+      parts: expandedStepIdx.map((i: any) => canonicalParts[i]),
       isSubmodelStep: true,
     });
     flushReadyHingePoses();
@@ -3460,6 +3480,20 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
   const modelHorizSpan = isFinite(mMinX) ? Math.max(mMaxX - mMinX, mMaxZ - mMinZ) : 0;
   const adaptiveMaxSpread = modelHorizSpan >= 400 ? 120 : 160;
   const allArticulatedInputs = buildArticulatedPartInputs(parts, boxes, roles);
+  const worldHeadedShaftDirs = parts.map((p: any) => {
+    const hd = getPartWorldHeadedShaftDir(p);
+    return hd ? ([hd[0], hd[1], hd[2]] as const) : null;
+  });
+  const worldLooseHoleFlags = parts.map((p: any, i: number) =>
+    isLooseHoleBearing({
+      index: i,
+      partId: normId(p.p),
+      partName: resolvePart(p.p)?.name || '',
+      role: roles[i],
+      box: boxes[i],
+      isCladding: claddingFlags[i],
+    }),
+  );
 
   // Helper: zero-floating chassis-first step generation for any subset of world part indices
   const buildStepsForIndexList = (idxList: any, idPrefix: any, prePlacedSet = new Set<any>(), _maxSpread = adaptiveMaxSpread, initialCam = DEFAULT_STUDIO_CAMERA, bandCameraHints?: Map<number, any>): any => {
@@ -3839,12 +3873,24 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         principalAxes2D: scopePrincipalAxes,
       });
 
-      for (const i of stepIndices) {
+      const expandedStepIndices = expandTechnicAttachingPartners(
+        stepIndices,
+        placedBeforeStep,
+        remaining,
+        boxes,
+        adj,
+        roles,
+        worldHeadedShaftDirs,
+        worldLooseHoleFlags,
+        isScopeExcluded,
+      );
+
+      for (const i of expandedStepIndices) {
         remaining.delete(i);
         placed.add(i);
       }
 
-      const stepBoxes = stepIndices.map((i: any) => boxes[i]);
+      const stepBoxes = expandedStepIndices.map((i: any) => boxes[i]);
       const camChoice = chooseStickyStepCamera(stepBoxes, builtBoxes, builtBounds, activeCam);
       activeCam = { side: camChoice.side, corner: camChoice.corner, az: camChoice.az, el: camChoice.el };
       for (const b of stepBoxes) {
@@ -3862,7 +3908,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         az: camChoice.az,
         el: camChoice.el,
         cue: localStepCount === 1 && prePlacedSet.size === 0 ? 'none' : camChoice.cue,
-        parts: stepIndices.map((i: any) => parts[i]),
+        parts: expandedStepIndices.map((i: any) => parts[i]),
       });
     }
     const finalOutSteps = prePlacedSet.size === 0 ? mergeSinglePartFirstStep(outSteps) : outSteps;
