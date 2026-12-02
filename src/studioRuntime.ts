@@ -554,6 +554,7 @@ function lookupEmbeddedDat(ref: any, allowVirtual: any = true) {
 function compileDatEntry(found: any) {
   const res = compileLDrawDatEntry(found, lookupEmbeddedDat as any, {
     lookupTexture: (texName: any) => textureStore.lookupByName(texName),
+    skipCavityAo: true,
   });
   if (res?.texBatches?.length) {
     for (const tb of res.texBatches) {

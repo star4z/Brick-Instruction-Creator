@@ -15,37 +15,29 @@ import { STUD_SIDE_COLOR_FLAG } from './datCompiler';
  * detected, or `undefined` for solid/convex parts (zero memory overhead).
  */
 
-const OCC_THRESHOLD = 0.42; // <= 3/9 rays hit -> strictly 0 (preserves flat exterior colors & shallow L-corners)
+const OCC_THRESHOLD = 0.42; // <= 2/5 rays hit -> strictly 0 (preserves flat exterior colors & shallow L-corners)
 const OCC_FULL = 0.80;
-const MAX_MISSES_BEFORE_ABORT = 6; // If 6 of 9 rays escape, hit fraction <= 3/9 <= OCC_THRESHOLD
+const MAX_MISSES_BEFORE_ABORT = 3; // If 3 of 5 rays escape, hit fraction <= 2/5 <= OCC_THRESHOLD
 const MAX_TRIS_FOR_CAVITY_AO = 6000;
 
-// 9 hemisphere ray directions in local tangent frame (tu, tv, tn):
-// 1 center ray (0°), 4 mid-cone rays (45°), 4 wide-cone diagonal rays (65°).
-const HEMI_RAYS: readonly [number, number, number][] = [
-  [0, 0, 1],
-  [0.70710678, 0, 0.70710678],
-  [-0.70710678, 0, 0.70710678],
-  [0, 0.70710678, 0.70710678],
-  [0, -0.70710678, 0.70710678],
-  [0.64085638, 0.64085638, 0.42261826],
-  [-0.64085638, 0.64085638, 0.42261826],
-  [0.64085638, -0.64085638, 0.42261826],
-  [-0.64085638, -0.64085638, 0.42261826],
-];
+// 5 symmetric hemisphere ray directions in local tangent frame (tu, tv, tn):
+// 1 center normal ray (0°) + 4 cardinal cone rays (~52°).
+const HEMI_RAY_COUNT = 5;
+const HEMI_WU = new Float32Array([0, 0.78801075, -0.78801075, 0, 0]);
+const HEMI_WV = new Float32Array([0, 0, 0, 0.78801075, -0.78801075]);
+const HEMI_WN = new Float32Array([1, 0.61566148, 0.61566148, 0.61566148, 0.61566148]);
 
-interface UniformTriGrid {
-  minX: number;
-  minY: number;
-  minZ: number;
-  invCellX: number;
-  invCellY: number;
-  invCellZ: number;
-  nx: number;
-  ny: number;
-  nz: number;
-  cellOffsets: Int32Array;
-  cellTris: Int32Array;
+interface TriBvh {
+  nodeMinX: Float32Array;
+  nodeMinY: Float32Array;
+  nodeMinZ: Float32Array;
+  nodeMaxX: Float32Array;
+  nodeMaxY: Float32Array;
+  nodeMaxZ: Float32Array;
+  nodeLeft: Int32Array;
+  nodeRight: Int32Array;
+  nodeCount: Int32Array; // > 0 => leaf (nodeLeft = start in triOrder, nodeCount = count); 0 => internal
+  triOrder: Int32Array;
   // Precomputed per-triangle vertices and edges for fast Möller–Trumbore
   v0x: Float32Array;
   v0y: Float32Array;
@@ -56,39 +48,14 @@ interface UniformTriGrid {
   e2x: Float32Array;
   e2y: Float32Array;
   e2z: Float32Array;
-  triStamp: Int32Array;
-  curStamp: number;
+  stack: Int32Array;
 }
 
-function buildUniformTriGrid(
-  tris: Float32Array,
-  minX: number,
-  minY: number,
-  minZ: number,
-  maxX: number,
-  maxY: number,
-  maxZ: number,
-): UniformTriGrid | null {
+const BVH_LEAF_SIZE = 8;
+
+function buildTriBvh(tris: Float32Array): TriBvh | null {
   const triCount = (tris.length / 9) | 0;
   if (triCount < 8) return null;
-
-  const pad = 0.25;
-  const bMinX = minX - pad;
-  const bMinY = minY - pad;
-  const bMinZ = minZ - pad;
-  const spanX = Math.max(1e-3, maxX - minX + pad * 2);
-  const spanY = Math.max(1e-3, maxY - minY + pad * 2);
-  const spanZ = Math.max(1e-3, maxZ - minZ + pad * 2);
-  const maxSpan = Math.max(spanX, spanY, spanZ);
-
-  const targetRes = triCount > 1500 ? 12 : triCount > 400 ? 10 : 8;
-  const nx = Math.max(2, Math.min(targetRes, Math.ceil((spanX / maxSpan) * targetRes)));
-  const ny = Math.max(2, Math.min(targetRes, Math.ceil((spanY / maxSpan) * targetRes)));
-  const nz = Math.max(2, Math.min(targetRes, Math.ceil((spanZ / maxSpan) * targetRes)));
-  const invCellX = nx / spanX;
-  const invCellY = ny / spanY;
-  const invCellZ = nz / spanZ;
-  const totalCells = nx * ny * nz;
 
   const v0x = new Float32Array(triCount);
   const v0y = new Float32Array(triCount);
@@ -100,15 +67,19 @@ function buildUniformTriGrid(
   const e2y = new Float32Array(triCount);
   const e2z = new Float32Array(triCount);
 
-  const triMinCx = new Int16Array(triCount);
-  const triMaxCx = new Int16Array(triCount);
-  const triMinCy = new Int16Array(triCount);
-  const triMaxCy = new Int16Array(triCount);
-  const triMinCz = new Int16Array(triCount);
-  const triMaxCz = new Int16Array(triCount);
-  const counts = new Int32Array(totalCells);
+  const tMinX = new Float32Array(triCount);
+  const tMinY = new Float32Array(triCount);
+  const tMinZ = new Float32Array(triCount);
+  const tMaxX = new Float32Array(triCount);
+  const tMaxY = new Float32Array(triCount);
+  const tMaxZ = new Float32Array(triCount);
+  const tCenX = new Float32Array(triCount);
+  const tCenY = new Float32Array(triCount);
+  const tCenZ = new Float32Array(triCount);
+  const triOrder = new Int32Array(triCount);
 
   for (let t = 0; t < triCount; t++) {
+    triOrder[t] = t;
     const i = t * 9;
     const ax = tris[i], ay = tris[i + 1], az = tris[i + 2];
     const bx = tris[i + 3], by = tris[i + 4], bz = tris[i + 5];
@@ -117,86 +88,112 @@ function buildUniformTriGrid(
     e1x[t] = bx - ax; e1y[t] = by - ay; e1z[t] = bz - az;
     e2x[t] = cx - ax; e2y[t] = cy - ay; e2z[t] = cz - az;
 
-    const tMinX = ax < bx ? (ax < cx ? ax : cx) : (bx < cx ? bx : cx);
-    const tMaxX = ax > bx ? (ax > cx ? ax : cx) : (bx > cx ? bx : cx);
-    const tMinY = ay < by ? (ay < cy ? ay : cy) : (by < cy ? by : cy);
-    const tMaxY = ay > by ? (ay > cy ? ay : cy) : (by > cy ? by : cy);
-    const tMinZ = az < bz ? (az < cz ? az : cz) : (bz < cz ? bz : cz);
-    const tMaxZ = az > bz ? (az > cz ? az : cz) : (bz > cz ? bz : cz);
+    tMinX[t] = ax < bx ? (ax < cx ? ax : cx) : (bx < cx ? bx : cx);
+    tMaxX[t] = ax > bx ? (ax > cx ? ax : cx) : (bx > cx ? bx : cx);
+    tMinY[t] = ay < by ? (ay < cy ? ay : cy) : (by < cy ? by : cy);
+    tMaxY[t] = ay > by ? (ay > cy ? ay : cy) : (by > cy ? by : cy);
+    tMinZ[t] = az < bz ? (az < cz ? az : cz) : (bz < cz ? bz : cz);
+    tMaxZ[t] = az > bz ? (az > cz ? az : cz) : (bz > cz ? bz : cz);
+    tCenX[t] = (ax + bx + cx) * (1 / 3);
+    tCenY[t] = (ay + by + cy) * (1 / 3);
+    tCenZ[t] = (az + bz + cz) * (1 / 3);
+  }
 
-    const x0 = Math.max(0, Math.min(nx - 1, Math.floor((tMinX - bMinX) * invCellX)));
-    const x1 = Math.max(0, Math.min(nx - 1, Math.floor((tMaxX - bMinX) * invCellX)));
-    const y0 = Math.max(0, Math.min(ny - 1, Math.floor((tMinY - bMinY) * invCellY)));
-    const y1 = Math.max(0, Math.min(ny - 1, Math.floor((tMaxY - bMinY) * invCellY)));
-    const z0 = Math.max(0, Math.min(nz - 1, Math.floor((tMinZ - bMinZ) * invCellZ)));
-    const z1 = Math.max(0, Math.min(nz - 1, Math.floor((tMaxZ - bMinZ) * invCellZ)));
+  const maxNodes = Math.max(4, triCount * 2 + 2);
+  const nodeMinX = new Float32Array(maxNodes);
+  const nodeMinY = new Float32Array(maxNodes);
+  const nodeMinZ = new Float32Array(maxNodes);
+  const nodeMaxX = new Float32Array(maxNodes);
+  const nodeMaxY = new Float32Array(maxNodes);
+  const nodeMaxZ = new Float32Array(maxNodes);
+  const nodeLeft = new Int32Array(maxNodes);
+  const nodeRight = new Int32Array(maxNodes);
+  const nodeCount = new Int32Array(maxNodes);
+  let nextNode = 0;
 
-    triMinCx[t] = x0; triMaxCx[t] = x1;
-    triMinCy[t] = y0; triMaxCy[t] = y1;
-    triMinCz[t] = z0; triMaxCz[t] = z1;
+  const buildNode = (start: number, end: number): number => {
+    const nid = nextNode++;
+    let mnX = Infinity, mnY = Infinity, mnZ = Infinity;
+    let mxX = -Infinity, mxY = -Infinity, mxZ = -Infinity;
+    let cMnX = Infinity, cMnY = Infinity, cMnZ = Infinity;
+    let cMxX = -Infinity, cMxY = -Infinity, cMxZ = -Infinity;
+    for (let i = start; i < end; i++) {
+      const t = triOrder[i];
+      if (tMinX[t] < mnX) mnX = tMinX[t];
+      if (tMinY[t] < mnY) mnY = tMinY[t];
+      if (tMinZ[t] < mnZ) mnZ = tMinZ[t];
+      if (tMaxX[t] > mxX) mxX = tMaxX[t];
+      if (tMaxY[t] > mxY) mxY = tMaxY[t];
+      if (tMaxZ[t] > mxZ) mxZ = tMaxZ[t];
+      const cx = tCenX[t], cy = tCenY[t], cz = tCenZ[t];
+      if (cx < cMnX) cMnX = cx;
+      if (cy < cMnY) cMnY = cy;
+      if (cz < cMnZ) cMnZ = cz;
+      if (cx > cMxX) cMxX = cx;
+      if (cy > cMxY) cMxY = cy;
+      if (cz > cMxZ) cMxZ = cz;
+    }
+    nodeMinX[nid] = mnX; nodeMinY[nid] = mnY; nodeMinZ[nid] = mnZ;
+    nodeMaxX[nid] = mxX; nodeMaxY[nid] = mxY; nodeMaxZ[nid] = mxZ;
 
-    for (let czIdx = z0; czIdx <= z1; czIdx++) {
-      const zOff = czIdx * ny * nx;
-      for (let cyIdx = y0; cyIdx <= y1; cyIdx++) {
-        const yzOff = zOff + cyIdx * nx;
-        for (let cxIdx = x0; cxIdx <= x1; cxIdx++) {
-          counts[yzOff + cxIdx]++;
-        }
+    const count = end - start;
+    if (count <= BVH_LEAF_SIZE) {
+      nodeLeft[nid] = start;
+      nodeCount[nid] = count;
+      return nid;
+    }
+
+    const spanX = cMxX - cMnX;
+    const spanY = cMxY - cMnY;
+    const spanZ = cMxZ - cMnZ;
+    let cenArr: Float32Array;
+    let midVal: number;
+    if (spanX >= spanY && spanX >= spanZ) {
+      cenArr = tCenX;
+      midVal = (cMnX + cMxX) * 0.5;
+    } else if (spanY >= spanZ) {
+      cenArr = tCenY;
+      midVal = (cMnY + cMxY) * 0.5;
+    } else {
+      cenArr = tCenZ;
+      midVal = (cMnZ + cMxZ) * 0.5;
+    }
+
+    let split = start;
+    for (let i = start; i < end; i++) {
+      if (cenArr[triOrder[i]] < midVal) {
+        const tmp = triOrder[split];
+        triOrder[split] = triOrder[i];
+        triOrder[i] = tmp;
+        split++;
       }
     }
-  }
-
-  const cellOffsets = new Int32Array(totalCells + 1);
-  for (let c = 0; c < totalCells; c++) {
-    cellOffsets[c + 1] = cellOffsets[c] + counts[c];
-  }
-  const cellTris = new Int32Array(cellOffsets[totalCells]);
-  const writePtr = cellOffsets.slice(0, totalCells);
-
-  for (let t = 0; t < triCount; t++) {
-    const x0 = triMinCx[t], x1 = triMaxCx[t];
-    const y0 = triMinCy[t], y1 = triMaxCy[t];
-    const z0 = triMinCz[t], z1 = triMaxCz[t];
-    for (let czIdx = z0; czIdx <= z1; czIdx++) {
-      const zOff = czIdx * ny * nx;
-      for (let cyIdx = y0; cyIdx <= y1; cyIdx++) {
-        const yzOff = zOff + cyIdx * nx;
-        for (let cxIdx = x0; cxIdx <= x1; cxIdx++) {
-          const cid = yzOff + cxIdx;
-          cellTris[writePtr[cid]++] = t;
-        }
-      }
+    if (split === start || split === end) {
+      split = (start + end) >> 1;
     }
-  }
+
+    nodeCount[nid] = 0;
+    nodeLeft[nid] = buildNode(start, split);
+    nodeRight[nid] = buildNode(split, end);
+    return nid;
+  };
+
+  buildNode(0, triCount);
 
   return {
-    minX: bMinX,
-    minY: bMinY,
-    minZ: bMinZ,
-    invCellX,
-    invCellY,
-    invCellZ,
-    nx,
-    ny,
-    nz,
-    cellOffsets,
-    cellTris,
-    v0x,
-    v0y,
-    v0z,
-    e1x,
-    e1y,
-    e1z,
-    e2x,
-    e2y,
-    e2z,
-    triStamp: new Int32Array(triCount),
-    curStamp: 0,
+    nodeMinX, nodeMinY, nodeMinZ,
+    nodeMaxX, nodeMaxY, nodeMaxZ,
+    nodeLeft, nodeRight, nodeCount,
+    triOrder,
+    v0x, v0y, v0z,
+    e1x, e1y, e1z,
+    e2x, e2y, e2z,
+    stack: new Int32Array(128),
   };
 }
 
 function rayHitsAnyTri(
-  grid: UniformTriGrid,
+  bvh: TriBvh,
   ox: number,
   oy: number,
   oz: number,
@@ -208,109 +205,144 @@ function rayHitsAnyTri(
   tMax: number,
 ): boolean {
   const {
-    minX, minY, minZ, invCellX, invCellY, invCellZ, nx, ny, nz,
-    cellOffsets, cellTris, v0x, v0y, v0z, e1x, e1y, e1z, e2x, e2y, e2z, triStamp,
-  } = grid;
+    nodeMinX, nodeMinY, nodeMinZ,
+    nodeMaxX, nodeMaxY, nodeMaxZ,
+    nodeLeft, nodeRight, nodeCount,
+    triOrder,
+    v0x, v0y, v0z,
+    e1x, e1y, e1z,
+    e2x, e2y, e2z,
+    stack,
+  } = bvh;
 
-  let cx = Math.floor((ox - minX) * invCellX);
-  let cy = Math.floor((oy - minY) * invCellY);
-  let cz = Math.floor((oz - minZ) * invCellZ);
-  if (cx < 0 || cx >= nx || cy < 0 || cy >= ny || cz < 0 || cz >= nz) {
-    return false;
+  const invDx = dx !== 0 ? 1 / dx : 1e30;
+  const invDy = dy !== 0 ? 1 / dy : 1e30;
+  const invDz = dz !== 0 ? 1 / dz : 1e30;
+
+  // Test root AABB
+  {
+    const tx1 = (nodeMinX[0] - ox) * invDx;
+    const tx2 = (nodeMaxX[0] - ox) * invDx;
+    let tEnter = tx1 < tx2 ? tx1 : tx2;
+    let tExit = tx1 > tx2 ? tx1 : tx2;
+    const ty1 = (nodeMinY[0] - oy) * invDy;
+    const ty2 = (nodeMaxY[0] - oy) * invDy;
+    const tyMin = ty1 < ty2 ? ty1 : ty2;
+    const tyMax = ty1 > ty2 ? ty1 : ty2;
+    if (tyMin > tEnter) tEnter = tyMin;
+    if (tyMax < tExit) tExit = tyMax;
+    if (tExit < tEnter || tExit < tMin || tEnter > tMax) return false;
+    const tz1 = (nodeMinZ[0] - oz) * invDz;
+    const tz2 = (nodeMaxZ[0] - oz) * invDz;
+    const tzMin = tz1 < tz2 ? tz1 : tz2;
+    const tzMax = tz1 > tz2 ? tz1 : tz2;
+    if (tzMin > tEnter) tEnter = tzMin;
+    if (tzMax < tExit) tExit = tzMax;
+    if (tExit < tEnter || tExit < tMin || tEnter > tMax) return false;
   }
 
-  const stepX = dx > 0 ? 1 : dx < 0 ? -1 : 0;
-  const stepY = dy > 0 ? 1 : dy < 0 ? -1 : 0;
-  const stepZ = dz > 0 ? 1 : dz < 0 ? -1 : 0;
+  let sp = 0;
+  stack[sp++] = 0;
 
-  const cellSizeX = 1 / invCellX;
-  const cellSizeY = 1 / invCellY;
-  const cellSizeZ = 1 / invCellZ;
+  while (sp > 0) {
+    const nid = stack[--sp];
+    const count = nodeCount[nid];
+    if (count > 0) {
+      const start = nodeLeft[nid];
+      const end = start + count;
+      for (let k = start; k < end; k++) {
+        const t = triOrder[k];
+        if (t === skipTri) continue;
 
-  let tMaxX =
-    stepX !== 0
-      ? ((minX + (cx + (stepX > 0 ? 1 : 0)) * cellSizeX) - ox) / dx
-      : Infinity;
-  let tMaxY =
-    stepY !== 0
-      ? ((minY + (cy + (stepY > 0 ? 1 : 0)) * cellSizeY) - oy) / dy
-      : Infinity;
-  let tMaxZ =
-    stepZ !== 0
-      ? ((minZ + (cz + (stepZ > 0 ? 1 : 0)) * cellSizeZ) - oz) / dz
-      : Infinity;
+        // Möller–Trumbore ray-triangle intersection (double-sided)
+        const e1xi = e1x[t], e1yi = e1y[t], e1zi = e1z[t];
+        const e2xi = e2x[t], e2yi = e2y[t], e2zi = e2z[t];
+        const px = dy * e2zi - dz * e2yi;
+        const py = dz * e2xi - dx * e2zi;
+        const pz = dx * e2yi - dy * e2xi;
+        const det = e1xi * px + e1yi * py + e1zi * pz;
+        if (det > -1e-7 && det < 1e-7) continue;
+        const invDet = 1 / det;
 
-  const tDeltaX = stepX !== 0 ? Math.abs(cellSizeX / dx) : Infinity;
-  const tDeltaY = stepY !== 0 ? Math.abs(cellSizeY / dy) : Infinity;
-  const tDeltaZ = stepZ !== 0 ? Math.abs(cellSizeZ / dz) : Infinity;
+        const tx = ox - v0x[t];
+        const ty = oy - v0y[t];
+        const tz = oz - v0z[t];
+        const u = (tx * px + ty * py + tz * pz) * invDet;
+        if (u < -1e-5 || u > 1 + 1e-5) continue;
 
-  const stamp = ++grid.curStamp;
-  const maxSteps = nx + ny + nz + 2;
+        const qx = ty * e1zi - tz * e1yi;
+        const qy = tz * e1xi - tx * e1zi;
+        const qz = tx * e1yi - ty * e1xi;
+        const v = (dx * qx + dy * qy + dz * qz) * invDet;
+        if (v < -1e-5 || u + v > 1 + 1e-5) continue;
 
-  for (let step = 0; step < maxSteps; step++) {
-    const cid = (cz * ny + cy) * nx + cx;
-    const start = cellOffsets[cid];
-    const end = cellOffsets[cid + 1];
-    for (let k = start; k < end; k++) {
-      const t = cellTris[k];
-      if (t === skipTri || triStamp[t] === stamp) continue;
-      triStamp[t] = stamp;
-
-      // Möller–Trumbore ray-triangle intersection (double-sided)
-      const e1xi = e1x[t], e1yi = e1y[t], e1zi = e1z[t];
-      const e2xi = e2x[t], e2yi = e2y[t], e2zi = e2z[t];
-      const px = dy * e2zi - dz * e2yi;
-      const py = dz * e2xi - dx * e2zi;
-      const pz = dx * e2yi - dy * e2xi;
-      const det = e1xi * px + e1yi * py + e1zi * pz;
-      if (det > -1e-7 && det < 1e-7) continue;
-      const invDet = 1 / det;
-
-      const tx = ox - v0x[t];
-      const ty = oy - v0y[t];
-      const tz = oz - v0z[t];
-      const u = (tx * px + ty * py + tz * pz) * invDet;
-      if (u < -1e-5 || u > 1 + 1e-5) continue;
-
-      const qx = ty * e1zi - tz * e1yi;
-      const qy = tz * e1xi - tx * e1zi;
-      const qz = tx * e1yi - ty * e1xi;
-      const v = (dx * qx + dy * qy + dz * qz) * invDet;
-      if (v < -1e-5 || u + v > 1 + 1e-5) continue;
-
-      const dist = (e2xi * qx + e2yi * qy + e2zi * qz) * invDet;
-      if (dist >= tMin && dist <= tMax) return true;
-    }
-
-    if (tMaxX < tMaxY) {
-      if (tMaxX < tMaxZ) {
-        if (tMaxX > tMax) break;
-        cx += stepX;
-        tMaxX += tDeltaX;
-        if (cx < 0 || cx >= nx) break;
-      } else {
-        if (tMaxZ > tMax) break;
-        cz += stepZ;
-        tMaxZ += tDeltaZ;
-        if (cz < 0 || cz >= nz) break;
+        const dist = (e2xi * qx + e2yi * qy + e2zi * qz) * invDet;
+        if (dist >= tMin && dist <= tMax) return true;
       }
-    } else if (tMaxY < tMaxZ) {
-      if (tMaxY > tMax) break;
-      cy += stepY;
-      tMaxY += tDeltaY;
-      if (cy < 0 || cy >= ny) break;
     } else {
-      if (tMaxZ > tMax) break;
-      cz += stepZ;
-      tMaxZ += tDeltaZ;
-      if (cz < 0 || cz >= nz) break;
+      const left = nodeLeft[nid];
+      const right = nodeRight[nid];
+
+      let dL = Infinity;
+      {
+        const tx1 = (nodeMinX[left] - ox) * invDx;
+        const tx2 = (nodeMaxX[left] - ox) * invDx;
+        let tEnter = tx1 < tx2 ? tx1 : tx2;
+        let tExit = tx1 > tx2 ? tx1 : tx2;
+        const ty1 = (nodeMinY[left] - oy) * invDy;
+        const ty2 = (nodeMaxY[left] - oy) * invDy;
+        const tyMin = ty1 < ty2 ? ty1 : ty2;
+        const tyMax = ty1 > ty2 ? ty1 : ty2;
+        if (tyMin > tEnter) tEnter = tyMin;
+        if (tyMax < tExit) tExit = tyMax;
+        if (tExit >= tEnter && tExit >= tMin && tEnter <= tMax) {
+          const tz1 = (nodeMinZ[left] - oz) * invDz;
+          const tz2 = (nodeMaxZ[left] - oz) * invDz;
+          const tzMin = tz1 < tz2 ? tz1 : tz2;
+          const tzMax = tz1 > tz2 ? tz1 : tz2;
+          if (tzMin > tEnter) tEnter = tzMin;
+          if (tzMax < tExit) tExit = tzMax;
+          if (tExit >= tEnter && tExit >= tMin && tEnter <= tMax) dL = tEnter;
+        }
+      }
+
+      let dR = Infinity;
+      {
+        const tx1 = (nodeMinX[right] - ox) * invDx;
+        const tx2 = (nodeMaxX[right] - ox) * invDx;
+        let tEnter = tx1 < tx2 ? tx1 : tx2;
+        let tExit = tx1 > tx2 ? tx1 : tx2;
+        const ty1 = (nodeMinY[right] - oy) * invDy;
+        const ty2 = (nodeMaxY[right] - oy) * invDy;
+        const tyMin = ty1 < ty2 ? ty1 : ty2;
+        const tyMax = ty1 > ty2 ? ty1 : ty2;
+        if (tyMin > tEnter) tEnter = tyMin;
+        if (tyMax < tExit) tExit = tyMax;
+        if (tExit >= tEnter && tExit >= tMin && tEnter <= tMax) {
+          const tz1 = (nodeMinZ[right] - oz) * invDz;
+          const tz2 = (nodeMaxZ[right] - oz) * invDz;
+          const tzMin = tz1 < tz2 ? tz1 : tz2;
+          const tzMax = tz1 > tz2 ? tz1 : tz2;
+          if (tzMin > tEnter) tEnter = tzMin;
+          if (tzMax < tExit) tExit = tzMax;
+          if (tExit >= tEnter && tExit >= tMin && tEnter <= tMax) dR = tEnter;
+        }
+      }
+
+      if (dL < dR) {
+        if (dR < Infinity) stack[sp++] = right;
+        if (dL < Infinity) stack[sp++] = left;
+      } else {
+        if (dL < Infinity) stack[sp++] = left;
+        if (dR < Infinity) stack[sp++] = right;
+      }
     }
   }
   return false;
 }
 
 function measureHemisphereOcclusion(
-  grid: UniformTriGrid,
+  bvh: TriBvh,
   px: number,
   py: number,
   pz: number,
@@ -331,19 +363,21 @@ function measureHemisphereOcclusion(
   const oz = pz + nz * 0.12;
   let hits = 0;
   let misses = 0;
-  for (let r = 0; r < HEMI_RAYS.length; r++) {
-    const [wu, wv, wn] = HEMI_RAYS[r];
+  for (let r = 0; r < HEMI_RAY_COUNT; r++) {
+    const wu = HEMI_WU[r];
+    const wv = HEMI_WV[r];
+    const wn = HEMI_WN[r];
     const dx = ux * wu + vx * wv + nx * wn;
     const dy = uy * wu + vy * wv + ny * wn;
     const dz = uz * wu + vz * wv + nz * wn;
-    if (rayHitsAnyTri(grid, ox, oy, oz, dx, dy, dz, skipTri, 0.08, tMax)) {
+    if (rayHitsAnyTri(bvh, ox, oy, oz, dx, dy, dz, skipTri, 0.08, tMax)) {
       hits++;
     } else {
       misses++;
       if (misses >= MAX_MISSES_BEFORE_ABORT) return 0;
     }
   }
-  return hits / HEMI_RAYS.length;
+  return hits / HEMI_RAY_COUNT;
 }
 
 /**
@@ -362,12 +396,12 @@ export function computeMeshCavityOcclusion(
   const triCount = (tris.length / 9) | 0;
   if (triCount < 8 || triCount > MAX_TRIS_FOR_CAVITY_AO) return undefined;
 
-  const grid = buildUniformTriGrid(tris, min[0], min[1], min[2], max[0], max[1], max[2]);
-  if (!grid) return undefined;
-
   const diag = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
   if (diag < 2) return undefined;
   const tMax = diag * 1.05;
+
+  const bvh = buildTriBvh(tris);
+  if (!bvh) return undefined;
 
   const vertCount = triCount * 3;
   const rawAo = new Float32Array(vertCount);
@@ -402,43 +436,67 @@ export function computeMeshCavityOcclusion(
     const vy = fnz * ux - fnx * uz;
     const vz = fnx * uy - fny * ux;
 
-    const midX = (ax + bx + cx) / 3;
-    const midY = (ay + by + cy) / 3;
-    const midZ = (az + bz + cz) / 3;
+    // Tessellated triangles (<= 12 LDU edge: curved shells, minifigure limbs, hinge teeth)
+    // sample once at the centroid (3x fewer rays, strictly interior). Large flat faces
+    // (> 12 LDU edge, e.g. brick/plate top decks underneath studs) sample per-corner inset
+    // so studs sitting over the centroid don't shadow exterior corners.
+    const e3x = cx - bx, e3y = cy - by, e3z = cz - bz;
+    const maxEdge2 = Math.max(
+      e1x * e1x + e1y * e1y + e1z * e1z,
+      e2x * e2x + e2y * e2y + e2z * e2z,
+      e3x * e3x + e3y * e3y + e3z * e3z,
+    );
+    const midX = (ax + bx + cx) * (1 / 3);
+    const midY = (ay + by + cy) * (1 / 3);
+    const midZ = (az + bz + cz) * (1 / 3);
+    const vBase = t * 3;
 
-    const verts: [number, number, number][] = [
-      [ax, ay, az],
-      [bx, by, bz],
-      [cx, cy, cz],
-    ];
-
-    for (let k = 0; k < 3; k++) {
-      const [px0, py0, pz0] = verts[k];
-      // Move a small fixed distance along the triangle toward its interior so rays at
-      // open-rim vertices never graze coplanar rim faces and stay symmetric across diagonals.
-      const toCx = midX - px0;
-      const toCy = midY - py0;
-      const toCz = midZ - pz0;
-      const toCLen = Math.hypot(toCx, toCy, toCz);
-      const inset = toCLen > 1e-5 ? Math.min(0.65, toCLen * 0.28) / toCLen : 0;
-      const sx = px0 + toCx * inset;
-      const sy = py0 + toCy * inset;
-      const sz = pz0 + toCz * inset;
-
+    if (maxEdge2 <= 144) {
       const occPos = measureHemisphereOcclusion(
-        grid, sx, sy, sz, fnx, fny, fnz, ux, uy, uz, vx, vy, vz, t, tMax,
+        bvh, midX, midY, midZ, fnx, fny, fnz, ux, uy, uz, vx, vy, vz, t, tMax,
       );
       if (occPos <= OCC_THRESHOLD) continue;
 
       const occNeg = measureHemisphereOcclusion(
-        grid, sx, sy, sz, -fnx, -fny, -fnz, ux, uy, uz, -vx, -vy, -vz, t, tMax,
+        bvh, midX, midY, midZ, -fnx, -fny, -fnz, ux, uy, uz, -vx, -vy, -vz, t, tMax,
       );
       if (occNeg <= OCC_THRESHOLD) continue;
 
       const occ = occPos < occNeg ? occPos : occNeg;
       const normAo = Math.min(1, (occ - OCC_THRESHOLD) / (OCC_FULL - OCC_THRESHOLD));
-      rawAo[t * 3 + k] = normAo;
+      rawAo[vBase] = normAo;
+      rawAo[vBase + 1] = normAo;
+      rawAo[vBase + 2] = normAo;
       if (normAo > 0.02) anyOccluded = true;
+    } else {
+      for (let k = 0; k < 3; k++) {
+        const px0 = k === 0 ? ax : k === 1 ? bx : cx;
+        const py0 = k === 0 ? ay : k === 1 ? by : cy;
+        const pz0 = k === 0 ? az : k === 1 ? bz : cz;
+        const toCx = midX - px0;
+        const toCy = midY - py0;
+        const toCz = midZ - pz0;
+        const toCLen = Math.hypot(toCx, toCy, toCz);
+        const inset = toCLen > 1e-5 ? Math.min(0.65, toCLen * 0.28) / toCLen : 0;
+        const sx = px0 + toCx * inset;
+        const sy = py0 + toCy * inset;
+        const sz = pz0 + toCz * inset;
+
+        const occPos = measureHemisphereOcclusion(
+          bvh, sx, sy, sz, fnx, fny, fnz, ux, uy, uz, vx, vy, vz, t, tMax,
+        );
+        if (occPos <= OCC_THRESHOLD) continue;
+
+        const occNeg = measureHemisphereOcclusion(
+          bvh, sx, sy, sz, -fnx, -fny, -fnz, ux, uy, uz, -vx, -vy, -vz, t, tMax,
+        );
+        if (occNeg <= OCC_THRESHOLD) continue;
+
+        const occ = occPos < occNeg ? occPos : occNeg;
+        const normAo = Math.min(1, (occ - OCC_THRESHOLD) / (OCC_FULL - OCC_THRESHOLD));
+        rawAo[vBase + k] = normAo;
+        if (normAo > 0.02) anyOccluded = true;
+      }
     }
   }
 

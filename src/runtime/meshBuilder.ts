@@ -1,6 +1,7 @@
 import {
   STUD_INNER_COLOR_FLAG,
   STUD_SIDE_COLOR_FLAG,
+  ensureCompiledCavityAo,
   isDirectRgbColor,
   type CompiledDatMesh,
 } from '../engine/datCompiler';
@@ -934,7 +935,7 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
       const nm3 = c10 * nSign, nm4 = c11 * nSign, nm5 = c12 * nSign;
       const nm6 = c20 * nSign, nm7 = c21 * nSign, nm8 = c22 * nSign;
 
-      const CAO = compiled.cavityAo;
+      const CAO = ensureCompiledCavityAo(compiled);
       for (let i = 0, ti = 0, vi = 0; i < T.length; i += 9, ti++, vi += 3) {
         const x0 = T[i], y0 = T[i + 1], z0 = T[i + 2];
         const x1 = T[i + 3], y1 = T[i + 4], z1 = T[i + 5];

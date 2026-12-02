@@ -86,6 +86,8 @@ export interface CompiledDatMesh {
   headedShaftDir?: readonly [number, number, number];
   /** Optional per-vertex concave-cavity ambient occlusion (0..255; undefined when no cavities exist). */
   cavityAo?: Uint8Array;
+  /** Internal memoization flag indicating whether `cavityAo` has already been computed. */
+  _cavityAoReady?: boolean;
   min: [number, number, number];
   max: [number, number, number];
 }
@@ -110,6 +112,8 @@ export interface CompileDatOptions {
   subEdgeReserve?: number;
   /** Optional resolver for LDraw `!TEXMAP` external / `!DATA` texture filenames. */
   lookupTexture?: (texName: string) => TextureLookupResult | null | undefined;
+  /** Defer concave-cavity ambient occlusion until first WebGL mesh build (`ensureCompiledCavityAo`). */
+  skipCavityAo?: boolean;
 }
 
 export const DEFAULT_MAX_TRI_FLOATS = 450000; // 50,000 triangles (9 floats each)
@@ -2052,7 +2056,9 @@ export function compileDatEntry(
     const vy: number[] = [];
     const vz: number[] = [];
     const exactCache = new Map<string, number>();
-    const grid = new Map<string, number[]>();
+    const grid = new Map<number, number[]>();
+    const GRID_BIAS = 65536;
+    const GRID_STRIDE = 131072; // 2^17 -> (2^17)^3 = 2^51 < Number.MAX_SAFE_INTEGER
 
     const weldVertex = (x: number, y: number, z: number): number => {
       const ek = `${Math.round(x * 1000) + 0},${Math.round(y * 1000) + 0},${Math.round(z * 1000) + 0}`;
@@ -2063,10 +2069,15 @@ export function compileDatEntry(
       const cz = Math.floor(z * INV_WELD_EPS);
       let bestId = -1;
       let bestD2 = WELD_EPS2;
+      const bx0 = cx + GRID_BIAS;
+      const by0 = cy + GRID_BIAS;
+      const bz0 = cz + GRID_BIAS;
       for (let dx = -1; dx <= 1; dx++) {
+        const kx = (bx0 + dx) * GRID_STRIDE;
         for (let dy = -1; dy <= 1; dy++) {
+          const kxy = (kx + by0 + dy) * GRID_STRIDE;
           for (let dz = -1; dz <= 1; dz++) {
-            const bucket = grid.get(`${cx + dx},${cy + dy},${cz + dz}`);
+            const bucket = grid.get(kxy + bz0 + dz);
             if (!bucket) continue;
             for (let b = 0; b < bucket.length; b++) {
               const id = bucket[b];
@@ -2090,7 +2101,7 @@ export function compileDatEntry(
       vx.push(x);
       vy.push(y);
       vz.push(z);
-      const gk = `${cx},${cy},${cz}`;
+      const gk = (bx0 * GRID_STRIDE + by0) * GRID_STRIDE + bz0;
       let cell = grid.get(gk);
       if (!cell) {
         cell = [];
@@ -2391,13 +2402,15 @@ export function compileDatEntry(
   );
 
   const triColsArr = hasSubColor ? new Int32Array(triCols) : null;
-  const cavityAo = computeMeshCavityOcclusion(
-    trisArr,
-    normsArr,
-    triColsArr,
-    [minX, minY, minZ],
-    [maxX, maxY, maxZ],
-  );
+  const cavityAo = options.skipCavityAo
+    ? undefined
+    : computeMeshCavityOcclusion(
+        trisArr,
+        normsArr,
+        triColsArr,
+        [minX, minY, minZ],
+        [maxX, maxY, maxZ],
+      );
 
   const headedShaftDir = computeMeshHeadedShaftDir(
     trisArr,
@@ -2453,9 +2466,29 @@ export function compileDatEntry(
     ...(hasClickHinge ? { hasClickHinge: true } : {}),
     ...(headedShaftDir ? { headedShaftDir } : {}),
     ...(cavityAo ? { cavityAo } : {}),
+    _cavityAoReady: !options.skipCavityAo,
     min: [minX, minY, minZ],
     max: [maxX, maxY, maxZ],
   };
+}
+
+/**
+ * Lazily computes and memoizes concave-cavity ambient occlusion on a compiled
+ * `.dat` mesh when it is first needed for WebGL rendering (avoiding raytracing
+ * parts whose `.dat` files were only compiled for bounding-box pagination).
+ */
+export function ensureCompiledCavityAo(compiled: CompiledDatMesh): Uint8Array | undefined {
+  if (compiled._cavityAoReady) return compiled.cavityAo;
+  compiled._cavityAoReady = true;
+  const ao = computeMeshCavityOcclusion(
+    compiled.tris,
+    compiled.norms,
+    compiled.triCols,
+    compiled.min,
+    compiled.max,
+  );
+  if (ao) compiled.cavityAo = ao;
+  return ao;
 }
 
 /**

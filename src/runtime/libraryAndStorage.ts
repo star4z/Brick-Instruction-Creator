@@ -4122,8 +4122,10 @@ async function restoreLastSessionOnStart() {
     await yieldToBrowserPaint();
     computeModelDiagnostics();
     // Apply URL page target before first render if present & valid (fallback to prefs.pageIdx)
+    let rebuiltForRoute = false;
     if (initialRoute?.page) {
       rebuildPages();
+      rebuiltForRoute = true;
       const routePageIdx = resolvePageIndexFromRouteTarget(state.pages, initialRoute.page);
       if (routePageIdx !== null) {
         state.pageIdx = routePageIdx;
@@ -4134,7 +4136,7 @@ async function restoreLastSessionOnStart() {
     await yieldToBrowserPaint();
     hideStartupLoadingScreen();
     urlRoutingReady = true;
-    deps.getRenderAll()();
+    deps.getRenderAll()(rebuiltForRoute ? { skipRebuildPages: true } : undefined);
     if (initialRoute?.modal) {
       applyAppRoute({ page: null, modal: initialRoute.modal });
     }
