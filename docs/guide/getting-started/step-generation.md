@@ -43,6 +43,20 @@ Brick Instruction Works analyzes your model's physical snap graph (studs, anti-s
 
 ---
 
+## Regenerating Selected Steps (Subsections & Mixed Methods)
+
+After a manual is generated, you can regenerate **only a subsection of steps** without discarding earlier or later work—or mix different generation methods across different sections of the same manual:
+
+- **From Step Generation:** Switch **Scope** from **Entire Manual** to **Selected Steps**, then tap **Choose Steps…** to select any contiguous or discontinuous range in **Pages & Steps** (including a **To End** shortcut to select from any step through the end of the manual).
+- **From Pages & Steps:** Tap **Select**, pick the steps you want to rebuild, and tap **Regenerate Steps…**.
+- **Faded Context 3D Preview:** Parts outside your selection appear faded so you can see exactly which portion of the model will be regenerated, and Build Organization options adapt specifically to those selected parts.
+- **Protecting Edited Steps:** If your selection contains steps you previously edited (merged, split, moved parts, custom cameras, nudges, page/bag breaks, or notes), choose how to handle them:
+  - **Stop before #N** — Regenerates only the steps between your start point and the edited step, leaving the edited step and everything after it untouched.
+  - **Keep Edited** — Keeps every edited step inside the selection intact and regenerates only the unedited steps around them.
+  - **Overwrite** — Regenerates all selected steps, replacing edits inside the selection (undoable with `Ctrl/⌘+Z`).
+
+---
+
 ## Minifigure Steps & Placement
 
 When your model includes minifigures, two dedicated controls appear below Build Organization:

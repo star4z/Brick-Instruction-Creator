@@ -18,6 +18,7 @@ import { BUILT_IN_THEMES, BUILT_IN_THEME_IDS, applyThemeBackgroundToElement, app
 import { normalizeCompleteMeta, normalizeCoverMeta } from '../cover/coverLayout';
 import { countStepsInRangeSpans, formatAbsRange, formatStepRangeSpans, getAbsStepNum, isStepInRangeSpans, parseStepRangeInput, stepSetToRangeSpans } from '../engine/stepNumbering';
 import { clickSpanInSelection, clickStepInSelection, createStepRangeSelection } from '../engine/stepRangeSelection';
+import { describeStepEditReasons, isStepManuallyEdited } from '../engine/partialStepRegeneration';
 import { buildBomTableHeaderIconSvg, buildBrickGlyphSvg } from '../engine/wordlessMode';
 import { BRAND_LOGO_SVG_BODY } from './catalog';
 import { getPreviewResolutionScale } from './math3d';
@@ -74,7 +75,13 @@ export function createMenuAndOverview(deps: Record<string, any>) {
   } = deps;
 // 9. MENU, STYLE POPOVER, PAGE LAYOUT GROUPS & PAGE OVERVIEW OVERLAY SYNC
 // =========================================================================
-const overviewRangeState: any = { active: false, selection: createStepRangeSelection() };
+const overviewRangeState: any = {
+  active: false,
+  selection: createStepRangeSelection(),
+  pickerMode: 'default',
+  onPickerConfirm: null,
+  onPickerCancel: null,
+};
 const layoutGroupEditorState: any = { editingId: null, slotSizes: [] };
 
 function syncLegacyLayoutFlag() {
@@ -1097,10 +1104,20 @@ function stopOverviewThumbQueue() {
   }
 }
 
-function closeOverviewModal() {
+function closeOverviewModal(opts: { confirmed?: boolean } = {}) {
   hidePageBreakHelpTooltip();
   stopOverviewThumbQueue();
   document.getElementById('overviewModal')?.classList.add('hidden');
+  if (overviewRangeState.pickerMode === 'step_gen') {
+    const onCancel = overviewRangeState.onPickerCancel;
+    overviewRangeState.pickerMode = 'default';
+    overviewRangeState.onPickerConfirm = null;
+    overviewRangeState.onPickerCancel = null;
+    overviewRangeState.active = false;
+    if (!opts?.confirmed && typeof onCancel === 'function') {
+      onCancel();
+    }
+  }
   syncAppUrlHash();
 }
 
@@ -1813,42 +1830,56 @@ function syncOverviewRangeSelectionDOM() {
   const rangeBar: any = document.getElementById('overviewRangeBar');
   const rangeStatus: any = document.getElementById('overviewRangeStatus');
   const rangeCreateBtn: any = document.getElementById('btnOverviewRangeCreate');
+  const rangeToEndBtn: any = document.getElementById('btnOverviewRangeToEnd');
+  const rangeRegenBtn: any = document.getElementById('btnOverviewRangeRegen');
+  const rangePickerConfirmBtn: any = document.getElementById('btnOverviewRangePickerConfirm');
   const ovSub: any = document.getElementById('overviewSubtitle');
   const list: any = document.getElementById('overviewList');
+  const isStepGenPicker = overviewRangeState.pickerMode === 'step_gen';
 
   if (rangeModeBtn) {
+    rangeModeBtn.classList.toggle('hidden', isStepGenPicker);
     rangeModeBtn.textContent = overviewRangeState.active ? 'Done Selecting' : 'Select';
-    rangeModeBtn.className = `px-2.5 py-1.5 rounded-full border text-[11px] font-semibold transition ${overviewRangeState.active ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)]'}`;
+    rangeModeBtn.className = `${isStepGenPicker ? 'hidden ' : ''}px-2.5 py-1.5 rounded-full border text-[11px] font-semibold transition ${overviewRangeState.active ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)]'}`;
   }
   if (ovSub) {
-    ovSub.textContent = overviewRangeState.active
-      ? 'Click steps to toggle · Shift+click or hold & drag for a range'
-      : 'Tap any page or step to jump to it';
+    ovSub.textContent = isStepGenPicker
+      ? 'Select steps to regenerate · Shift+click or hold & drag for ranges'
+      : overviewRangeState.active
+        ? 'Click steps to toggle · Shift+click or hold & drag for a range'
+        : 'Tap any page or step to jump to it';
   }
   if (rangeBar) rangeBar.classList.toggle('hidden', !overviewRangeState.active);
+  if (rangeCreateBtn) rangeCreateBtn.classList.toggle('hidden', isStepGenPicker);
+  if (rangeRegenBtn) rangeRegenBtn.classList.toggle('hidden', isStepGenPicker);
+  if (rangePickerConfirmBtn) rangePickerConfirmBtn.classList.toggle('hidden', !isStepGenPicker);
 
   const selectedSet = overviewRangeState.selection.selectedSteps;
   const maxStep = Math.max(1, getAllSteps(state.model).length);
   const spans = stepSetToRangeSpans(selectedSet, maxStep);
+  const hasSelection = spans.length > 0;
+  const canExtendToEnd = hasSelection && !selectedSet.has(maxStep);
 
-  if (rangeStatus && rangeCreateBtn) {
+  if (rangeToEndBtn) rangeToEndBtn.disabled = !canExtendToEnd;
+  if (rangeCreateBtn) rangeCreateBtn.disabled = !hasSelection;
+  if (rangeRegenBtn) rangeRegenBtn.disabled = !hasSelection;
+  if (rangePickerConfirmBtn) rangePickerConfirmBtn.disabled = !hasSelection;
+
+  if (rangeStatus) {
     if (spans.length === 1) {
       const sp = spans[0];
       const msg = `Selected ${formatAbsRange(sp.start, sp.end)} · ${describeAbsStepRange(sp.start, sp.end)}`;
       rangeStatus.textContent = msg;
       rangeStatus.title = msg;
-      rangeCreateBtn.disabled = false;
     } else if (spans.length > 1) {
       const count = countStepsInRangeSpans(spans);
       const msg = `Selected ${formatStepRangeSpans(spans)} (${count} steps)`;
       rangeStatus.textContent = msg;
       rangeStatus.title = msg;
-      rangeCreateBtn.disabled = false;
     } else {
       const msg = 'Click steps to select · Shift+click or hold & drag for ranges';
       rangeStatus.textContent = msg;
       rangeStatus.title = msg;
-      rangeCreateBtn.disabled = true;
     }
   }
 
@@ -2291,6 +2322,11 @@ function renderOverviewModal(opts: any = {}) {
       const bagPillHtml = bagStartNum != null
         ? `<span class="shrink-0 px-1.5 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] text-[11px] font-bold whitespace-nowrap" title="Starts Bag ${bagStartNum}">Bag ${bagStartNum}</span>`
         : '';
+      const stepIsEdited = !isSeqCont && isStepManuallyEdited(step, state.overrides, state.stepInserts);
+      const editReasons = stepIsEdited ? describeStepEditReasons(step, state.overrides, state.stepInserts) : [];
+      const editedPillHtml = stepIsEdited
+        ? `<span class="shrink-0 px-1.5 py-0.5 rounded-full bg-[var(--warning-soft)] text-[var(--warning)] text-xs font-bold whitespace-nowrap" title="${escHtml(editReasons.length > 0 ? `Edited: ${editReasons.join(', ')}` : 'Manually edited step')}">Edited</span>`
+        : '';
 
       const textWrap: any = document.createElement('div');
       textWrap.className = 'min-w-0 flex-1';
@@ -2301,6 +2337,7 @@ function renderOverviewModal(opts: any = {}) {
           <span class="ov-step-title font-semibold truncate ${inSelRange || isStepActive ? 'text-[var(--primary-ink)]' : ''}">${escHtml(stepTitle)}</span>
           <span class="shrink-0 px-1 py-0.5 rounded border border-[var(--border)] font-mono text-[10px] font-semibold text-[var(--muted-foreground)]" title="Absolute step number (unique across the whole manual)">${absBadge}</span>
           ${bagPillHtml}
+          ${editedPillHtml}
         </div>
         ${stepMeta ? `<div class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">${escHtml(stepMeta)}</div>` : ''}`;
       leftWrap.appendChild(textWrap);

@@ -1618,6 +1618,8 @@ const {
   optimizeManualStepCameras,
   assignAutoPlacementOffsets,
   buildManualFromParsed,
+  buildSyntheticParsedFromModel,
+  regenerateModelStepsSubset,
 } = createModelParser({
   clearMinifigDiagramCaches,
   compileEmbeddedDat,
@@ -3648,6 +3650,8 @@ const {
   autoFetchMissingPartsForIds,
   buildBiwProjectPayload,
   buildManualFromParsed,
+  buildSyntheticParsedFromModel,
+  regenerateModelStepsSubset,
   buildMeshBuffers,
   captureHistorySnap,
   clearMinifigDiagramCaches,

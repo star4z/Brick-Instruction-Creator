@@ -1512,8 +1512,8 @@ describe('studioRuntime safety checks', () => {
     expect(relBody).toContain('pageRenderCache.clear()');
     expect(relBody).toContain('minifigDiagramCache.clear()');
 
-    // menuStepGenBtn calls releaseBackgroundMemoryForStepGen BEFORE ensureParsedModelHydrated
-    const menuBtnStart = runtime.indexOf('menuStepGenBtn.onclick = async () =>');
+    // openStepGenerationForCurrentModel (used by menuStepGenBtn and overview Regenerate Steps) calls releaseBackgroundMemoryForStepGen BEFORE ensureParsedModelHydrated
+    const menuBtnStart = runtime.indexOf('async function openStepGenerationForCurrentModel(');
     const menuBtnEnd = runtime.indexOf('async function exportProjectFile(', menuBtnStart);
     expect(menuBtnStart).toBeGreaterThan(-1);
     const menuBtnBody = runtime.slice(menuBtnStart, menuBtnEnd);

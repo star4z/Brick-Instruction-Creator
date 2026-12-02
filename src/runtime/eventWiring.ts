@@ -73,6 +73,14 @@ import {
 import { getAllStarterPackPartIds, isOnlineOnlyItem, parsePartIdListInput } from '../engine/bricksLibrary';
 import { formatStepRangeSpans, getAbsStepNum, getChapterAbsRange, getSectionAbsRange, stepSetToRangeSpans } from '../engine/stepNumbering';
 import { clearStepRangeSelection, setStepRangeSelectionSpan } from '../engine/stepRangeSelection';
+import {
+  analyzeSelectedStepEdits,
+  computeEditedStepPolicyOptions,
+  getPartialRegenDestructiveNotice,
+  remapLayoutGroupsAfterPartialRegen,
+  resolveEffectiveRegenerationSpans,
+  type EditedStepPolicy,
+} from '../engine/partialStepRegeneration';
 import { DEFAULT_WORDLESS_MODE, getWordlessSurfaceDefaults, resolvePageNumberFormatForMode } from '../engine/wordlessMode';
 import { COLORS, getPartIdFallbacks, normId, resolveColorInfo } from './catalog';
 import { R_ID, xformNorm, xformPt } from './math3d';
@@ -100,6 +108,8 @@ export function createEventWiring(deps: Record<string, any>) {
     autoFetchMissingPartsForIds,
     buildBiwProjectPayload,
     buildManualFromParsed,
+    buildSyntheticParsedFromModel,
+    regenerateModelStepsSubset,
     buildMeshBuffers,
     captureHistorySnap,
     clearMinifigDiagramCaches,
@@ -3234,6 +3244,24 @@ if (btnOverviewRangeClear) {
     syncOverviewRangeSelectionDOM();
   };
 }
+const btnOverviewRangeToEnd: any = document.getElementById('btnOverviewRangeToEnd');
+if (btnOverviewRangeToEnd) {
+  btnOverviewRangeToEnd.onclick = () => {
+    const maxStep = Math.max(1, getAllSteps(state.model).length);
+    const sel = overviewRangeState.selection.selectedSteps;
+    if (sel.size === 0) return;
+    const anchor = overviewRangeState.selection.anchorStep;
+    const startStep = (anchor !== null && sel.has(anchor))
+      ? anchor
+      : Math.min(...Array.from<number>(sel));
+    for (let n = Math.max(1, startStep); n <= maxStep; n++) {
+      sel.add(n);
+    }
+    overviewRangeState.selection.anchorStep = maxStep;
+    overviewRangeState.selection.anchorAction = 'select';
+    syncOverviewRangeSelectionDOM();
+  };
+}
 const btnOverviewRangeCreate: any = document.getElementById('btnOverviewRangeCreate');
 if (btnOverviewRangeCreate) {
   btnOverviewRangeCreate.onclick = () => {
@@ -3245,6 +3273,28 @@ if (btnOverviewRangeCreate) {
     closeOverviewModal();
     openPageSetupModal();
     openLayoutGroupEditor(null, { ranges, start: ranges[0].start, end: ranges[ranges.length - 1].end });
+  };
+}
+const btnOverviewRangeRegen: any = document.getElementById('btnOverviewRangeRegen');
+if (btnOverviewRangeRegen) {
+  btnOverviewRangeRegen.onclick = () => {
+    const chosen = new Set<number>(overviewRangeState.selection.selectedSteps);
+    if (chosen.size === 0) return;
+    overviewRangeState.active = false;
+    clearStepRangeSelection(overviewRangeState.selection);
+    closeOverviewModal();
+    void openStepGenerationForCurrentModel({ initialSelectedSteps: chosen });
+  };
+}
+const btnOverviewRangePickerConfirm: any = document.getElementById('btnOverviewRangePickerConfirm');
+if (btnOverviewRangePickerConfirm) {
+  btnOverviewRangePickerConfirm.onclick = () => {
+    const chosen = new Set<number>(overviewRangeState.selection.selectedSteps);
+    if (chosen.size === 0) return;
+    const onConfirm = overviewRangeState.onPickerConfirm;
+    clearStepRangeSelection(overviewRangeState.selection);
+    closeOverviewModal({ confirmed: true });
+    if (typeof onConfirm === 'function') onConfirm(chosen);
   };
 }
 
@@ -4841,40 +4891,47 @@ if (btnExpStudioIo) {
   runSystemPrintAllPages();
 };
 
+async function openStepGenerationForCurrentModel(opts: { initialSelectedSteps?: Set<number> } = {}) {
+  if (!state.model) { showToast('Import a model first.'); return; }
+  closeMenu();
+  const openToken = ++impOpenSeq;
+  const titleEl: any = document.getElementById('impTitle');
+  const summaryEl: any = document.getElementById('impSummary');
+  if (titleEl) titleEl.textContent = 'Step Generation';
+  if (summaryEl) summaryEl.textContent = state.model.title || '';
+  document.getElementById('importModal')?.classList.remove('hidden');
+  setImportAssistantLoading(true, 'Loading model…', 15);
+  try {
+    const memRel = releaseBackgroundMemoryForStepGen();
+    if (memRel?.hadLiveEngine) impState.restoreLivePageOnClose = true;
+    await waitForImportPaint();
+    if (openToken !== impOpenSeq) return;
+    const parsed = (await ensureParsedModelHydrated()) || buildSyntheticParsedFromModel(state.model);
+    if (openToken !== impOpenSeq) return;
+    if (!parsed) {
+      setImportAssistantLoading(false);
+      document.getElementById('importModal')?.classList.add('hidden');
+      showToast('Import a model first.');
+      return;
+    }
+    await openImportAssistant(parsed, true, {
+      openToken,
+      initialSelectedSteps: opts.initialSelectedSteps || null,
+    });
+  } catch (err: any) {
+    console.error('[StepGeneration] Failed to open:', err);
+    if (openToken === impOpenSeq) {
+      setImportAssistantLoading(false);
+      document.getElementById('importModal')?.classList.add('hidden');
+      showToast('Could not open Step Generation. Please try again.');
+    }
+  }
+}
+
 const menuStepGenBtn: any = document.getElementById('menuStepGenBtn');
 if (menuStepGenBtn) {
-  menuStepGenBtn.onclick = async () => {
-    if (!state.model) { showToast('Import a model first.'); return; }
-    closeMenu();
-    const openToken = ++impOpenSeq;
-    const titleEl: any = document.getElementById('impTitle');
-    const summaryEl: any = document.getElementById('impSummary');
-    if (titleEl) titleEl.textContent = 'Step Generation';
-    if (summaryEl) summaryEl.textContent = state.model.title || '';
-    document.getElementById('importModal')?.classList.remove('hidden');
-    setImportAssistantLoading(true, 'Loading model…', 15);
-    try {
-      const memRel = releaseBackgroundMemoryForStepGen();
-      if (memRel?.hadLiveEngine) impState.restoreLivePageOnClose = true;
-      await waitForImportPaint();
-      if (openToken !== impOpenSeq) return;
-      const parsed = await ensureParsedModelHydrated();
-      if (openToken !== impOpenSeq) return;
-      if (!parsed) {
-        setImportAssistantLoading(false);
-        document.getElementById('importModal')?.classList.add('hidden');
-        showToast('Import a model first.');
-        return;
-      }
-      await openImportAssistant(parsed, true, { openToken });
-    } catch (err: any) {
-      console.error('[StepGeneration] Failed to open:', err);
-      if (openToken === impOpenSeq) {
-        setImportAssistantLoading(false);
-        document.getElementById('importModal')?.classList.add('hidden');
-        showToast('Could not open Step Generation. Please try again.');
-      }
-    }
+  menuStepGenBtn.onclick = () => {
+    void openStepGenerationForCurrentModel();
   };
 }
 
@@ -5506,9 +5563,178 @@ let impState: any = {
   skipAutoFetch: false,
   pickerOpen: false,
   pickerFocusIdx: 0,
+  // Partial / Subsection Step Regeneration state
+  scope: 'all' as 'all' | 'selected',
+  selectedSteps: new Set<number>(),
+  editedPolicy: 'stop_before_first' as EditedStepPolicy,
+  subsetParsed: null,
+  subsetPrep: null,
+  subsetAssessment: null,
+  subsetProposals: [] as any[],
+  effectiveTargetPartIds: new Set<string>(),
+  effectiveSpans: [] as Array<{ start: number; end: number }>,
+  editAnalysis: null,
+  overwrittenEditedSteps: [] as any[],
 };
 
 let impOpenSeq = 0;
+
+function resetImpSubsetState() {
+  impState.scope = 'all';
+  impState.selectedSteps = new Set<number>();
+  impState.editedPolicy = 'stop_before_first';
+  impState.subsetParsed = null;
+  impState.subsetPrep = null;
+  impState.subsetAssessment = null;
+  impState.subsetProposals = [];
+  impState.effectiveTargetPartIds = new Set<string>();
+  impState.effectiveSpans = [];
+  impState.editAnalysis = null;
+  impState.overwrittenEditedSteps = [];
+}
+
+function recomputeImpSubsetAnalysis(opts: { resetPolicyToDefault?: boolean } = {}) {
+  if (!impState.isPostImport || !state.model || impState.scope !== 'selected') {
+    impState.subsetParsed = null;
+    impState.subsetPrep = null;
+    impState.subsetAssessment = null;
+    impState.subsetProposals = [];
+    impState.effectiveTargetPartIds = new Set<string>();
+    impState.effectiveSpans = [];
+    impState.editAnalysis = null;
+    impState.overwrittenEditedSteps = [];
+    return;
+  }
+
+  const allStepEntries = getAllSteps(state.model);
+  const allSteps = allStepEntries.map((x: any) => x.step);
+  const analysis = analyzeSelectedStepEdits(
+    allSteps,
+    impState.selectedSteps,
+    state.overrides,
+    state.stepInserts,
+  );
+  impState.editAnalysis = analysis;
+
+  const policyOpts = computeEditedStepPolicyOptions(analysis);
+  const validPolicyIds = new Set(policyOpts.map((o) => o.id));
+  if (opts.resetPolicyToDefault || (policyOpts.length > 0 && !validPolicyIds.has(impState.editedPolicy))) {
+    impState.editedPolicy = analysis.defaultPolicy;
+  } else if (policyOpts.length === 0) {
+    impState.editedPolicy = 'overwrite';
+  }
+
+  const resolved = resolveEffectiveRegenerationSpans(
+    allSteps,
+    impState.selectedSteps,
+    impState.editedPolicy,
+    state.overrides,
+    state.stepInserts,
+  );
+  impState.effectiveSpans = resolved.effectiveSpans;
+  impState.overwrittenEditedSteps = resolved.overwrittenEditedSteps;
+
+  const targetParts: any[] = [];
+  const targetPartIds = new Set<string>();
+  const parsedPartById = new Map<string, any>();
+  for (const p of impState.parsed?.parts || []) {
+    if (p?.id) parsedPartById.set(p.id, p);
+  }
+  for (const sp of resolved.effectiveSpans) {
+    for (let a = sp.start; a <= sp.end; a++) {
+      const step = allSteps[a - 1];
+      if (!step) continue;
+      for (const p of step.parts || []) {
+        if (!p?.id || targetPartIds.has(p.id)) continue;
+        targetPartIds.add(p.id);
+        const orig = parsedPartById.get(p.id);
+        targetParts.push({
+          ...p,
+          origStep: orig?.origStep ?? p.origStep ?? a,
+          sub: orig?.sub ?? p.sub ?? '',
+        });
+      }
+    }
+  }
+  impState.effectiveTargetPartIds = targetPartIds;
+
+  if (targetParts.length === 0) {
+    impState.subsetParsed = { title: impState.parsed?.title || 'Selection', parts: [], hasSteps: false };
+    impState.subsetPrep = null;
+    impState.subsetAssessment = null;
+    impState.subsetProposals = [];
+    impState.selectedId = 'none';
+    impState.activeProposal = null;
+    return;
+  }
+
+  const subsetParsed = {
+    title: impState.parsed?.title || 'Selection',
+    parts: targetParts,
+    hasSteps: Boolean(impState.parsed?.hasSteps),
+  };
+  impState.subsetParsed = subsetParsed;
+  try {
+    const subPrep = prepareSubdivisionData(subsetParsed);
+    const subAnalyzed = analyzeModelSubdivisions(subPrep.inputs, subPrep.adjacency);
+    impState.subsetPrep = subPrep;
+    impState.subsetAssessment = subAnalyzed.assessment;
+    impState.subsetProposals = subAnalyzed.proposals || [];
+  } catch (_: any) {
+    impState.subsetPrep = null;
+    impState.subsetAssessment = null;
+    impState.subsetProposals = [];
+  }
+
+  if (impState.selectedId !== 'none' && impState.selectedId !== 'keep') {
+    const matched = impState.subsetProposals.find((p: any) => p.id === impState.selectedId);
+    if (matched) {
+      impState.activeProposal = JSON.parse(JSON.stringify(matched));
+    } else {
+      impState.selectedId = 'none';
+      impState.activeProposal = null;
+    }
+  } else {
+    impState.activeProposal = null;
+  }
+}
+
+function openOverviewStepGenPicker() {
+  if (!state.model) return;
+  const importModal: any = document.getElementById('importModal');
+  if (importModal) importModal.classList.add('hidden');
+
+  overviewRangeState.pickerMode = 'step_gen';
+  overviewRangeState.active = true;
+  clearStepRangeSelection(overviewRangeState.selection);
+  let lastSeed: number | null = null;
+  for (const n of impState.selectedSteps) {
+    overviewRangeState.selection.selectedSteps.add(n);
+    lastSeed = n;
+  }
+  overviewRangeState.selection.anchorStep = lastSeed;
+  overviewRangeState.selection.anchorAction = 'select';
+
+  overviewRangeState.onPickerConfirm = (chosen: Set<number>) => {
+    impState.selectedSteps = new Set<number>(chosen);
+    impState.scope = 'selected';
+    recomputeImpSubsetAnalysis({ resetPolicyToDefault: true });
+    if (importModal) importModal.classList.remove('hidden');
+    renderImportAssistantUI();
+    rebuildAndDrawImportPreview();
+  };
+  overviewRangeState.onPickerCancel = () => {
+    if (impState.selectedSteps.size === 0) {
+      impState.scope = 'all';
+      recomputeImpSubsetAnalysis();
+    }
+    if (importModal) importModal.classList.remove('hidden');
+    renderImportAssistantUI();
+    rebuildAndDrawImportPreview();
+  };
+
+  openOverviewModal();
+}
 
 function setImportAssistantLoading(visible: any, label = 'Analyzing model…', pct = 20) {
   const overlay: any = document.getElementById('impLoadingOverlay');
@@ -5563,6 +5789,7 @@ function closeImportAssistant(keepPendingRaw: any = false) {
   impState.proposals = [];
   impState.activeProposal = null;
   impState.skipAutoFetch = false;
+  resetImpSubsetState();
   if (shouldRestoreLivePage && state.model && state.pages.length > 0) {
     requestAnimationFrame(() => {
       const modal: any = document.getElementById('importModal');
@@ -5574,13 +5801,19 @@ function closeImportAssistant(keepPendingRaw: any = false) {
 }
 
 function getPreviewPartMaps() {
-  const parts = impState.parsed?.parts || [];
+  const isSubset = impState.isPostImport && impState.scope === 'selected' && impState.subsetParsed;
+  const parts = isSubset ? (impState.subsetParsed.parts || []) : (impState.parsed?.parts || []);
+  const prevParts = isSubset
+    ? (impState.parsed?.parts || []).filter((p: any) => p?.id && !impState.effectiveTargetPartIds.has(p.id))
+    : [];
+  const activeAssessment = isSubset ? impState.subsetAssessment : impState.assessment;
+  const activePrep = isSubset ? impState.subsetPrep : impState.prep;
   const prop = impState.activeProposal;
   const partOffsets: any = {};
   const partColorOverrides: Record<string, any> | null = impState.colorMode === 'sections' ? {} : null;
 
   if (prop && prop.sections?.length) {
-    const spanRef = Math.max(160, impState.assessment?.longestSpanLdu || 320);
+    const spanRef = Math.max(160, activeAssessment?.longestSpanLdu || 320);
     const explodeDist = Math.min(340, Math.max(88, spanRef * 0.44)) * (impState.explodePct / 100);
     const renderedGroups: any[] = [];
     const coveredIndices = new Set<any>();
@@ -5611,8 +5844,8 @@ function getPreviewPartMaps() {
 
     // Move each minifigure assembly together with its closest host section so seated drivers &
     // passengers ride inside their car in the 3D exploded preview instead of floating in empty space!
-    const boxes = impState.prep?.boxes;
-    const minifigGroups = impState.prep?.minifigGroups || [];
+    const boxes = activePrep?.boxes;
+    const minifigGroups = activePrep?.minifigGroups || [];
     if (boxes && renderedGroups.length > 0 && minifigGroups.length > 0) {
       for (const mg of minifigGroups) {
         let minX = Infinity, minY = Infinity, minZ = Infinity;
@@ -5654,7 +5887,7 @@ function getPreviewPartMaps() {
       if (p) partColorOverrides[p.id] = singleColor;
     }
   }
-  return { parts, partOffsets, partColorOverrides };
+  return { prevParts, parts, partOffsets, partColorOverrides };
 }
 
 function replaceImportPreviewCanvas() {
@@ -5698,11 +5931,12 @@ function rebuildAndDrawImportPreview() {
     }
     if (!impPreviewEngine.gl || (typeof impPreviewEngine.gl.isContextLost === 'function' && impPreviewEngine.gl.isContextLost())) return;
 
-    const { parts, partOffsets, partColorOverrides } = getPreviewPartMaps();
-    impPreviewMesh = buildMeshBuffers([], parts, {
+    const { prevParts, parts, partOffsets, partColorOverrides } = getPreviewPartMaps();
+    const hasFadedContext = Array.isArray(prevParts) && prevParts.length > 0;
+    impPreviewMesh = buildMeshBuffers(prevParts || [], parts, {
       highlightNew: false,
-      fadePrev: false,
-      fadeOpacity: 1.0,
+      fadePrev: hasFadedContext,
+      fadeOpacity: hasFadedContext ? 0.22 : 1.0,
       showArrows: false,
       accent: '#1a73e8',
       partOffsets,
@@ -5946,8 +6180,14 @@ function formatPartCount(n: any) {
 const KEEP_FILE_STEPS_DESCRIPTION = 'Preserves the exact STEP markers saved in your file without regenerating.';
 
 function getImportPickerOptions() {
-  const shouldPrompt = Boolean(impState.assessment?.shouldPrompt);
-  const opts = impState.proposals.map((prop: any, idx: any) => {
+  const isSubset = impState.isPostImport && impState.scope === 'selected';
+  const activeProposals = isSubset ? (impState.subsetProposals || []) : (impState.proposals || []);
+  const activeAssessment = isSubset ? impState.subsetAssessment : impState.assessment;
+  const totalPartsCount = isSubset
+    ? (impState.subsetParsed?.parts?.length || 0)
+    : (impState.parsed?.parts?.length || 0);
+  const shouldPrompt = Boolean(activeAssessment?.shouldPrompt);
+  const opts = activeProposals.map((prop: any, idx: any) => {
     const secs = (prop.sections || []).filter((s: any) => s.role !== 'join');
     return {
       id: prop.id,
@@ -5967,7 +6207,7 @@ function getImportPickerOptions() {
     description: SINGLE_BUILD_DESCRIPTION,
     isRec: !shouldPrompt,
     sections: [],
-    totalParts: impState.parsed?.parts?.length || 0,
+    totalParts: totalPartsCount,
   });
   if (impState.parsed?.hasSteps) {
     opts.push({
@@ -5976,7 +6216,7 @@ function getImportPickerOptions() {
       description: KEEP_FILE_STEPS_DESCRIPTION,
       isRec: false,
       sections: [],
-      totalParts: impState.parsed?.parts?.length || 0,
+      totalParts: totalPartsCount,
     });
   }
   return opts;
@@ -5999,7 +6239,10 @@ function selectImportProposal(pid: any) {
   if (pid === 'none' || pid === 'keep') {
     impState.activeProposal = null;
   } else {
-    const found = impState.proposals.find((p: any) => p.id === pid);
+    const pool = impState.isPostImport && impState.scope === 'selected'
+      ? (impState.subsetProposals || [])
+      : (impState.proposals || []);
+    const found = pool.find((p: any) => p.id === pid);
     impState.activeProposal = found ? JSON.parse(JSON.stringify(found)) : null;
   }
   if (impState.isWizardSubpage && importWizardState.active) {
@@ -6053,6 +6296,84 @@ function renderImportProposalPicker() {
   });
 }
 
+function renderImportScopeUI() {
+  const scopeSection: any = document.getElementById('impScopeSection');
+  const rangeWrap: any = document.getElementById('impSelectedRangeWrap');
+  const rangeSummaryEl: any = document.getElementById('impSelectedRangeSummary');
+  const policyWrap: any = document.getElementById('impEditedPolicyWrap');
+  const policyLabelEl: any = document.getElementById('impEditedPolicyLabel');
+  const policyBtnsEl: any = document.getElementById('impEditedPolicyBtns');
+  const mfSection: any = document.getElementById('impMinifigStepsSection');
+
+  const canUseScope = Boolean(
+    impState.isPostImport
+      && !impState.isWizardSubpage
+      && state.model
+      && getAllSteps(state.model).length > 1,
+  );
+  if (scopeSection) scopeSection.classList.toggle('hidden', !canUseScope);
+  if (mfSection) mfSection.classList.toggle('hidden', canUseScope && impState.scope === 'selected');
+  if (!canUseScope) return;
+
+  const isSelected = impState.scope === 'selected';
+  document.querySelectorAll('.imp-scope-btn').forEach((btn: any) => {
+    const val = btn.getAttribute('data-imp-scope');
+    const active = val === impState.scope;
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.className = `imp-scope-btn py-1.5 px-2.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer ${
+      active
+        ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
+        : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)]'
+    }`;
+  });
+
+  if (rangeWrap) rangeWrap.classList.toggle('hidden', !isSelected);
+  if (!isSelected) return;
+
+  const spans = impState.effectiveSpans || [];
+  const targetPartCount = impState.subsetParsed?.parts?.length || 0;
+  if (rangeSummaryEl) {
+    if (spans.length > 0) {
+      const spanText = formatStepRangeSpans(spans);
+      rangeSummaryEl.textContent = `${spanText} · ${formatPartCount(targetPartCount)}`;
+      rangeSummaryEl.title = rangeSummaryEl.textContent;
+    } else {
+      rangeSummaryEl.textContent = 'No steps selected';
+      rangeSummaryEl.title = '';
+    }
+  }
+
+  const analysis = impState.editAnalysis;
+  const policyOpts = analysis ? computeEditedStepPolicyOptions(analysis) : [];
+  if (policyWrap) policyWrap.classList.toggle('hidden', policyOpts.length === 0);
+  if (policyOpts.length > 0 && policyLabelEl && policyBtnsEl) {
+    const editedCount = analysis.editedStepsInSelection.length;
+    const editedNums = analysis.editedStepsInSelection.slice(0, 3).map((e: any) => `#${e.absNum}`).join(', ');
+    policyLabelEl.textContent = editedCount === 1
+      ? `Edited step in selection (Step ${editedNums})`
+      : `${editedCount} edited steps in selection (${editedNums}${editedCount > 3 ? '…' : ''})`;
+    policyBtnsEl.innerHTML = policyOpts.map((opt) => {
+      const active = opt.id === impState.editedPolicy;
+      return `<button type="button" data-edited-policy="${escHtml(opt.id)}" title="${escHtml(opt.description)}" aria-pressed="${active ? 'true' : 'false'}" class="imp-edited-policy-btn flex-1 min-w-[96px] py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer ${
+        active
+          ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
+          : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)]'
+      }">${escHtml(opt.label)}</button>`;
+    }).join('');
+
+    policyBtnsEl.querySelectorAll('.imp-edited-policy-btn').forEach((btn: any) => {
+      btn.addEventListener('click', () => {
+        const nextPolicy = btn.getAttribute('data-edited-policy') as EditedStepPolicy;
+        if (!nextPolicy || nextPolicy === impState.editedPolicy) return;
+        impState.editedPolicy = nextPolicy;
+        recomputeImpSubsetAnalysis();
+        renderImportAssistantUI();
+        rebuildAndDrawImportPreview();
+      });
+    });
+  }
+}
+
 function renderImportAssistantUI() {
   const autoBtn: any = document.getElementById('impBtnAuto');
   const cancelBtn: any = document.getElementById('impBtnCancel');
@@ -6067,33 +6388,56 @@ function renderImportAssistantUI() {
   document.getElementById('btnBackStepGenWizard')?.classList.toggle('hidden', !stepGenVis.showWizardBackButton);
 
   syncImportPreviewControlsUI();
+  renderImportScopeUI();
   renderImportProposalPicker();
   syncMinifigStyleButtonsUI(impState.minifigStyle);
   syncMinifigPlacementButtonsUI(impState.minifigPlacement);
 
+  const isSelectedScope = Boolean(impState.isPostImport && !isWizardSub && impState.scope === 'selected');
   const isKeepSelected = impState.selectedId === 'keep';
   const mfStyleChanged = normalizeMinifigStepStyle(impState.minifigStyle) !== normalizeMinifigStepStyle(state.minifigStyle);
   const mfPlacementChanged = normalizeMinifigPlacementMode(impState.minifigPlacement) !== normalizeMinifigPlacementMode(state.minifigPlacement);
   const isMinifigOnlyChange = Boolean(
     impState.isPostImport
       && !isWizardSub
+      && !isSelectedScope
       && impState.selectedId === impState.initialSelectedId
       && (mfStyleChanged || mfPlacementChanged),
   );
-  const editsSummary = getCurrentManualEditsSummary();
-  applyDestructiveNoticeToEl(
-    'impActionNotice',
-    stepGenVis.showStepGenDestructiveNotice && !isMinifigOnlyChange
-      ? getStepGenerationDestructiveNotice({
-          isPostImport: impState.isPostImport,
-          editsSummary,
-          wordlessResetNotice: null,
-          isKeepStepsAction: isKeepSelected,
-        })
-      : null,
-  );
+
+  if (isSelectedScope) {
+    applyDestructiveNoticeToEl(
+      'impActionNotice',
+      getPartialRegenDestructiveNotice({
+        overwrittenEditedSteps: impState.overwrittenEditedSteps || [],
+        isKeepStepsAction: isKeepSelected,
+      }),
+    );
+  } else {
+    const editsSummary = getCurrentManualEditsSummary();
+    applyDestructiveNoticeToEl(
+      'impActionNotice',
+      stepGenVis.showStepGenDestructiveNotice && !isMinifigOnlyChange
+        ? getStepGenerationDestructiveNotice({
+            isPostImport: impState.isPostImport,
+            editsSummary,
+            wordlessResetNotice: null,
+            isKeepStepsAction: isKeepSelected,
+          })
+        : null,
+    );
+  }
 
   if (isWizardSub || !autoBtn) return;
+
+  if (isSelectedScope) {
+    const hasSpans = Array.isArray(impState.effectiveSpans) && impState.effectiveSpans.length > 0;
+    autoBtn.disabled = !hasSpans;
+    autoBtn.textContent = isKeepSelected ? 'Apply File Steps to Selection' : 'Regenerate Selected Steps';
+    return;
+  }
+
+  autoBtn.disabled = false;
 
   if (isMinifigOnlyChange) {
     autoBtn.textContent = 'Apply Minifigure Steps';
@@ -6218,6 +6562,14 @@ async function openImportAssistant(parsed: any, isPostImport: any = false, opts:
     impState.initialSelectedId = impState.selectedId;
     impState.minifigStyle = normalizeMinifigStepStyle(state.minifigStyle);
     impState.minifigPlacement = normalizeMinifigPlacementMode(state.minifigPlacement);
+    resetImpSubsetState();
+    if (isPostImport && !isWizardSubpage && opts?.initialSelectedSteps && opts.initialSelectedSteps.size > 0) {
+      impState.scope = 'selected';
+      impState.selectedSteps = new Set<number>(opts.initialSelectedSteps);
+      impState.selectedId = 'none';
+      impState.activeProposal = null;
+      recomputeImpSubsetAnalysis({ resetPolicyToDefault: true });
+    }
     impState.isExploded = Boolean(impState.activeProposal);
     impState.explodePct = impState.isExploded ? IMP_EXPLODED_PCT : 0;
 
@@ -6761,8 +7113,133 @@ async function finishImport(parsed: any, mode: any, subdivisionPlan: any = null,
   }
 }
 
+async function applyPartialStepRegeneration() {
+  if (!state.model || !impState.parsed) return;
+  const effectiveSpans = impState.effectiveSpans || [];
+  if (effectiveSpans.length === 0) {
+    showToast('Select at least one step to regenerate.');
+    return;
+  }
+  const isKeep = impState.selectedId === 'keep';
+  const mode: 'auto' | 'keep' = isKeep ? 'keep' : 'auto';
+  const subdivisionPlan = isKeep ? null : impState.activeProposal;
+  const parsed = impState.parsed;
+  const opLabel = state.model.title || parsed?.title || '';
+
+  closeImportAssistant(true);
+  showOperationLoadingOverlay('generate_building', { label: opLabel, isUpdate: true });
+  try {
+    await yieldToBrowserPaint();
+    const res = regenerateModelStepsSubset({
+      model: state.model,
+      parsed,
+      effectiveSpans,
+      mode,
+      subdivisionPlan,
+      overrides: state.overrides,
+    });
+    if (!res || !Array.isArray(res.chapters) || res.chapters.length === 0) {
+      showToast('Could not regenerate the selected steps.');
+      return;
+    }
+
+    pushUndo();
+    state.model.chapters = res.chapters;
+
+    // Clean up overrides & inserts belonging to replaced steps; preserve everything else
+    for (const oldId of res.removedStepIds || []) {
+      delete state.overrides[oldId];
+      delete state.stepInserts[oldId];
+      delete state.dividerAfter[oldId];
+    }
+    for (const bagStepId of res.bagBreakStepIds || []) {
+      state.overrides[bagStepId] = { ...(state.overrides[bagStepId] || {}), bagBreak: true };
+    }
+    if (Array.isArray(state.layoutGroups) && state.layoutGroups.length > 0 && res.spanChanges?.length > 0) {
+      state.layoutGroups = remapLayoutGroupsAfterPartialRegen(state.layoutGroups, res.spanChanges);
+    }
+
+    state.selectedPartIds.clear();
+    state.selectionKind = 'none';
+    state.mode = 'pan';
+    if (res.firstNewStepId) {
+      state.selectedStepId = res.firstNewStepId;
+    }
+
+    overviewThumbCache.bumpEpoch();
+    computeModelDiagnostics();
+    renderAll();
+
+    // Navigate to the page containing the first newly regenerated step
+    if (res.firstNewStepId && Array.isArray(state.pages)) {
+      const targetPageIdx = state.pages.findIndex((pg: any) =>
+        pg.kind === 'step' && (pg.slots || []).some((sl: any) => sl.step?.id === res.firstNewStepId),
+      );
+      if (targetPageIdx >= 0 && targetPageIdx !== state.pageIdx) {
+        state.pageIdx = targetPageIdx;
+        renderAll();
+      }
+    }
+
+    persistInternalBiwProject(true);
+    const methodSuffix = isKeep
+      ? ' · Existing File Steps'
+      : subdivisionPlan && subdivisionPlan.strategy !== 'none'
+        ? ` · ${subdivisionPlan.title}`
+        : '';
+    showToast(`Regenerated ${res.regeneratedStepCount} step${res.regeneratedStepCount === 1 ? '' : 's'} into ${res.newStepCount} step${res.newStepCount === 1 ? '' : 's'}${methodSuffix}.`);
+  } finally {
+    hideOperationLoadingOverlay();
+  }
+}
+
+const impScopeAllBtn: any = document.getElementById('impScopeAllBtn');
+if (impScopeAllBtn) {
+  impScopeAllBtn.onclick = () => {
+    if (impState.scope === 'all') return;
+    impState.scope = 'all';
+    impState.selectedId = impState.initialSelectedId || 'none';
+    if (impState.selectedId !== 'none' && impState.selectedId !== 'keep') {
+      const found = (impState.proposals || []).find((p: any) => p.id === impState.selectedId);
+      impState.activeProposal = found ? JSON.parse(JSON.stringify(found)) : null;
+    } else {
+      impState.activeProposal = null;
+    }
+    recomputeImpSubsetAnalysis();
+    renderImportAssistantUI();
+    rebuildAndDrawImportPreview();
+  };
+}
+const impScopeSelectedBtn: any = document.getElementById('impScopeSelectedBtn');
+if (impScopeSelectedBtn) {
+  impScopeSelectedBtn.onclick = () => {
+    if (!impState.isPostImport || !state.model) return;
+    if (impState.selectedSteps.size === 0) {
+      openOverviewStepGenPicker();
+      return;
+    }
+    if (impState.scope === 'selected') return;
+    impState.scope = 'selected';
+    impState.selectedId = 'none';
+    impState.activeProposal = null;
+    recomputeImpSubsetAnalysis();
+    renderImportAssistantUI();
+    rebuildAndDrawImportPreview();
+  };
+}
+const impChooseStepsBtn: any = document.getElementById('impChooseStepsBtn');
+if (impChooseStepsBtn) {
+  impChooseStepsBtn.onclick = () => {
+    openOverviewStepGenPicker();
+  };
+}
+
 (document.getElementById('impBtnAuto') as any).onclick = () => {
   if (!impState.parsed) return;
+  if (impState.isPostImport && !impState.isWizardSubpage && impState.scope === 'selected') {
+    void applyPartialStepRegeneration();
+    return;
+  }
   const nextMfStyle = normalizeMinifigStepStyle(impState.minifigStyle);
   const nextMfPlacement = normalizeMinifigPlacementMode(impState.minifigPlacement);
   const mfStyleChanged = nextMfStyle !== normalizeMinifigStepStyle(state.minifigStyle);

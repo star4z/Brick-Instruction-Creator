@@ -1076,8 +1076,9 @@ function renderContextOverflowMenu(page: any) {
       if (moved.length === 0 || kept.length === 0) { showToast('Select a subset of parts in this step to split.'); return; }
       pushUndo();
       step.parts = kept;
+      step.manuallyEdited = true;
       const idx = ch.steps.indexOf(step);
-      const newStep = { id: step.id + '_s_' + Date.now().toString(36), num: step.num, side: step.side, corner: step.corner, cue: 'none', parts: moved };
+      const newStep = { id: step.id + '_s_' + Date.now().toString(36), num: step.num, side: step.side, corner: step.corner, cue: 'none', parts: moved, manuallyEdited: true };
       ch.steps.splice(idx + (deltaIdx < 0 ? 0 : 1), 0, newStep);
       state.selectedStepId = newStep.id;
       state.selectedPartIds.clear();
@@ -1169,9 +1170,12 @@ function renderContextOverflowMenu(page: any) {
       const moved = step.parts.filter((p: any) => state.selectedPartIds.has(p.id));
       step.parts = step.parts.filter((p: any) => !state.selectedPartIds.has(p.id));
       dest.step.parts.push(...moved);
+      dest.step.manuallyEdited = true;
       if (step.parts.length === 0) {
         ch.steps.splice(ch.steps.indexOf(step), 1);
         delete state.overrides[step.id];
+      } else {
+        step.manuallyEdited = true;
       }
       state.selectedPartIds.clear();
       state.selectionKind = 'none';
@@ -1195,6 +1199,7 @@ function renderContextOverflowMenu(page: any) {
       if (!name) return;
       pushUndo();
       step.subassembly = { name, repeatCount: 1, direction: 'horizontal', asPages: false, buildParts: picked };
+      step.manuallyEdited = true;
       state.selectedPartIds.clear();
       state.selectionKind = 'none';
       state.mode = 'pan';
@@ -1234,6 +1239,7 @@ function renderContextOverflowMenu(page: any) {
     if (idx <= 0) return;
     pushUndo();
     ch.steps[idx - 1].parts.push(...step.parts);
+    ch.steps[idx - 1].manuallyEdited = true;
     ch.steps.splice(idx, 1);
     delete state.overrides[step.id];
     state.selectedStepId = ch.steps[idx - 1].id;

@@ -24,7 +24,7 @@ Learn the workspace, bring in a brick model, choose how steps are generated, and
 
 - [Welcome & Workspace Tour](./getting-started/welcome-and-workspace.md) — The Welcome screen, Side Menu, top action bar, contextual selection bar, and bottom page bar.
 - [Importing Models & the Import Wizard](./getting-started/importing-models.md) — Opening `.io`, `.ldr`, `.mpd`, and `.biw` files, handling Missing Parts, and reviewing project defaults.
-- [Step Generation & Slicing](./getting-started/step-generation.md) — Organizing large models into structural modules or layers, preserving existing `STEP` markers, and configuring minifigure builds.
+- [Step Generation & Slicing](./getting-started/step-generation.md) — Organizing large models into structural modules or layers, regenerating subsections of steps while protecting edits, preserving existing `STEP` markers, and configuring minifigure builds.
 - [Navigating Pages & Steps](./getting-started/navigating-pages.md) — Turning pages, direct tap-to-select, zooming, and jumping through the Pages & Steps Overview.
 
 ## Editing Your Manual

@@ -1032,11 +1032,14 @@
             </button>
           </div>
         </div>
-        <div id="overviewRangeBar" class="hidden px-5 py-3 border-b border-[var(--border)] bg-[var(--primary-soft)] flex items-center justify-between gap-2.5 text-xs shrink-0">
-          <span id="overviewRangeStatus" class="font-semibold text-[var(--primary-ink)] truncate">Click steps to select · Shift+click or hold &amp; drag for ranges</span>
-          <div class="flex items-center gap-2 shrink-0">
-            <button id="btnOverviewRangeClear" type="button" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] font-semibold cursor-pointer">Reset</button>
-            <button id="btnOverviewRangeCreate" type="button" disabled class="px-3 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold disabled:opacity-40 cursor-pointer">Style / Layout Group…</button>
+        <div id="overviewRangeBar" class="hidden px-4 sm:px-5 py-2.5 border-b border-[var(--border)] bg-[var(--primary-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs shrink-0">
+          <span id="overviewRangeStatus" class="font-semibold text-[var(--primary-ink)] truncate min-w-0 sm:flex-1">Click steps to select · Shift+click or hold &amp; drag for ranges</span>
+          <div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
+            <button id="btnOverviewRangeClear" type="button" class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] font-semibold cursor-pointer">Reset</button>
+            <button id="btnOverviewRangeToEnd" type="button" disabled title="Extend selection to the last step of the manual" class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-semibold disabled:opacity-40 cursor-pointer">To End</button>
+            <button id="btnOverviewRangeCreate" type="button" disabled class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-semibold disabled:opacity-40 cursor-pointer">Style / Layout Group…</button>
+            <button id="btnOverviewRangeRegen" type="button" disabled class="px-3 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold disabled:opacity-40 cursor-pointer">Regenerate Steps…</button>
+            <button id="btnOverviewRangePickerConfirm" type="button" disabled class="hidden px-3 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold disabled:opacity-40 cursor-pointer">Use Selected Steps</button>
           </div>
         </div>
         <div class="relative flex-auto min-h-0 flex flex-col overflow-hidden">
@@ -1261,6 +1264,23 @@
 
           <!-- Right / Bottom Pane: Inline Build Organization Options -->
           <div class="shrink-0 lg:shrink lg:flex-1 lg:min-h-0 lg:overflow-y-auto overscroll-contain p-5 pb-6 space-y-4">
+            <div id="impScopeSection" class="hidden space-y-2.5 pb-3 border-b border-[var(--border)]">
+              <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Scope</div>
+              <div class="grid grid-cols-2 gap-1.5" role="group" aria-label="Step generation scope">
+                <button id="impScopeAllBtn" type="button" data-imp-scope="all" class="imp-scope-btn py-1.5 px-2.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer">Entire Manual</button>
+                <button id="impScopeSelectedBtn" type="button" data-imp-scope="selected" class="imp-scope-btn py-1.5 px-2.5 rounded-md border font-semibold text-xs transition-colors cursor-pointer">Selected Steps</button>
+              </div>
+              <div id="impSelectedRangeWrap" class="hidden space-y-2">
+                <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)]">
+                  <span id="impSelectedRangeSummary" class="text-xs font-semibold text-[var(--foreground)] truncate min-w-0">No steps selected</span>
+                  <button id="impChooseStepsBtn" type="button" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-semibold shrink-0 transition-colors cursor-pointer">Choose Steps…</button>
+                </div>
+                <div id="impEditedPolicyWrap" class="hidden space-y-1.5">
+                  <div id="impEditedPolicyLabel" class="text-xs font-semibold text-[var(--muted-foreground)]">Edited steps in selection</div>
+                  <div id="impEditedPolicyBtns" class="flex flex-wrap gap-1.5" role="group" aria-label="Edited steps handling"></div>
+                </div>
+              </div>
+            </div>
             <div class="space-y-2.5">
               <div id="impProposalLabel" class="block text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Build Organization</div>
               <!-- Inline selectable options list (rendered by renderImportProposalPicker) -->

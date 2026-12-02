@@ -3115,7 +3115,7 @@ function assignAutoPlacementOffsets(chapters: any) {
 }
 
 // ZERO-FLOATING CHASSIS-FIRST STEP GENERATOR (with dynamic cognitive-budget step sizing, sticky camera-corner selection, duplicate submodels & subdivision chapters!)
-function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = null) {
+function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = null, partialSpec: any = null) {
   const parts = parsed.parts;
   const boxes = parts.map((p: any) => computeWorldBox(p));
   const roles = parts.map((p: any) => classifyPartRole(p));
@@ -3132,7 +3132,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
     isCladding: claddingFlags[i],
   }));
 
-  if (mode === 'keep' && parsed.hasSteps) {
+  if (!partialSpec && mode === 'keep' && parsed.hasSteps) {
     for (const p of parts) { p._detachedGap = 0; p._floatHeight = 0; }
     const bySub = new Map<any, any>();
     for (const p of parts) {
@@ -3761,6 +3761,142 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
     const finalOutSteps = prePlacedSet.size === 0 ? mergeSinglePartFirstStep(outSteps) : outSteps;
     return { steps: finalOutSteps, placed, lastCam: activeCam };
   };
+
+  // 3a-partial. PARTIAL / SUBSECTION STEP REGENERATION (reuses exact buildStepsForIndexList with prePlacedSet!)
+  if (partialSpec && Array.isArray(partialSpec.spans)) {
+    const regenEpoch = partialSpec.regenEpoch || Date.now().toString(36);
+    const subsetIndexToGlobal: number[] | null = Array.isArray(partialSpec.subsetIndexToGlobal)
+      ? partialSpec.subsetIndexToGlobal
+      : null;
+    const spanResults: any[] = [];
+
+    for (let sIdx = 0; sIdx < partialSpec.spans.length; sIdx++) {
+      const sp = partialSpec.spans[sIdx];
+      const prefix = `pgen_${regenEpoch}_r${sIdx + 1}`;
+      const prePlacedSet = new Set<number>(sp.prePlacedIndices || []);
+      const targetSet = new Set<number>(sp.targetIndices || []);
+
+      if (mode === 'keep') {
+        const byOrig = new Map<number, any[]>();
+        for (const gi of sp.targetIndices || []) {
+          const p = parts[gi];
+          if (!p) continue;
+          const k = Number(p.origStep) || 0;
+          if (!byOrig.has(k)) byOrig.set(k, []);
+          byOrig.get(k)!.push(p);
+        }
+        const sortedKeys = Array.from(byOrig.keys()).sort((a, b) => a - b);
+        const keepSteps = sortedKeys.map((k, idx) => ({
+          id: `${prefix}_k${idx + 1}`,
+          num: idx + 1,
+          side: sp.initialCam?.side || 'top',
+          corner: sp.initialCam?.corner || 'front_right',
+          cue: 'none',
+          parts: byOrig.get(k)!,
+        }));
+        spanResults.push({
+          origStart: sp.origStart,
+          origEnd: sp.origEnd,
+          outputMode: 'inline',
+          sections: [{ name: '', steps: keepSteps, isBag: false }],
+        });
+        continue;
+      }
+
+      if (
+        subdivisionPlan
+        && subdivisionPlan.strategy !== 'none'
+        && Array.isArray(subdivisionPlan.sections)
+        && subdivisionPlan.sections.length >= 1
+      ) {
+        const usedInSpan = new Set<number>();
+        const sectionEntries: Array<{ name: string; indices: number[]; isBag: boolean }> = [];
+        for (const sec of subdivisionPlan.sections) {
+          const rawList: number[] = [];
+          if (Array.isArray(sec.repeatPartIndexGroups) && sec.repeatPartIndexGroups.length > 0) {
+            for (const grp of sec.repeatPartIndexGroups) {
+              for (const idx of grp || []) rawList.push(idx);
+            }
+          } else {
+            for (const idx of sec.partIndices || []) rawList.push(idx);
+          }
+          const mapped: number[] = [];
+          for (const rawIdx of rawList) {
+            const gi = subsetIndexToGlobal ? subsetIndexToGlobal[rawIdx] : rawIdx;
+            if (gi !== undefined && targetSet.has(gi) && !usedInSpan.has(gi)) {
+              usedInSpan.add(gi);
+              mapped.push(gi);
+            }
+          }
+          if (mapped.length > 0) {
+            sectionEntries.push({
+              name: sec.name || `Section ${sectionEntries.length + 1}`,
+              indices: mapped,
+              isBag: subdivisionPlan.outputMode === 'numbered_bags' || sec.role === 'bag',
+            });
+          }
+        }
+        // Any remaining unassigned parts in this span go into the last section (or a single fallback section)
+        const leftover: number[] = [];
+        for (const gi of sp.targetIndices || []) {
+          if (!usedInSpan.has(gi)) {
+            usedInSpan.add(gi);
+            leftover.push(gi);
+          }
+        }
+        if (leftover.length > 0) {
+          if (sectionEntries.length > 0) {
+            sectionEntries[sectionEntries.length - 1].indices.push(...leftover);
+          } else {
+            sectionEntries.push({ name: '', indices: leftover, isBag: false });
+          }
+        }
+
+        let runningPlaced = new Set<number>(prePlacedSet);
+        let runningCam = sp.initialCam || DEFAULT_STUDIO_CAMERA;
+        const builtSections: Array<{ name: string; steps: any[]; isBag: boolean }> = [];
+        for (let secIdx = 0; secIdx < sectionEntries.length; secIdx++) {
+          const entry = sectionEntries[secIdx];
+          const res = buildStepsForIndexList(
+            entry.indices,
+            `${prefix}_sec${secIdx + 1}`,
+            runningPlaced,
+            adaptiveMaxSpread,
+            runningCam,
+          );
+          runningPlaced = res.placed;
+          runningCam = res.lastCam || runningCam;
+          if (res.steps.length > 0) {
+            builtSections.push({ name: entry.name, steps: res.steps, isBag: entry.isBag });
+          }
+        }
+        spanResults.push({
+          origStart: sp.origStart,
+          origEnd: sp.origEnd,
+          outputMode: subdivisionPlan.outputMode === 'numbered_bags' ? 'numbered_bags' : 'modular_chapters',
+          sections: builtSections,
+        });
+        continue;
+      }
+
+      // Single Continuous Build for this span
+      const res = buildStepsForIndexList(
+        sp.targetIndices || [],
+        prefix,
+        prePlacedSet,
+        adaptiveMaxSpread,
+        sp.initialCam || DEFAULT_STUDIO_CAMERA,
+      );
+      spanResults.push({
+        origStart: sp.origStart,
+        origEnd: sp.origEnd,
+        outputMode: 'inline',
+        sections: [{ name: '', steps: res.steps, isBag: false }],
+      });
+    }
+
+    return { spanResults };
+  }
 
   // 3b. SUBDIVISION PLAN EXECUTION (Modular Halves / Floors / Modules + Connect, OR Numbered Build Bags!)
   if (subdivisionPlan && subdivisionPlan.strategy !== 'none' && Array.isArray(subdivisionPlan.sections) && subdivisionPlan.sections.length >= 1) {
@@ -5469,6 +5605,252 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
 }
 
 // =========================================================================
+// PARTIAL / SUBSECTION STEP REGENERATION
+// =========================================================================
+function buildSyntheticParsedFromModel(model: any) {
+  if (!model || !Array.isArray(model.chapters)) return null;
+  const parts: any[] = [];
+  const seenIds = new Set<string>();
+  let absStep = 0;
+  for (const ch of model.chapters) {
+    for (const step of ch.steps || []) {
+      absStep++;
+      for (const p of step.parts || []) {
+        if (!p || !p.id || seenIds.has(p.id)) continue;
+        seenIds.add(p.id);
+        parts.push({ ...p, origStep: p.origStep ?? absStep, sub: p.sub ?? ch.name ?? '' });
+      }
+    }
+  }
+  return {
+    title: model.title || 'Model',
+    parts,
+    hasSteps: absStep > 1,
+    submodelCount: Math.max(0, (model.chapters?.length || 1) - 1),
+  };
+}
+
+function regenerateModelStepsSubset({
+  model,
+  parsed,
+  effectiveSpans,
+  mode = 'auto',
+  subdivisionPlan = null,
+  overrides = {},
+}: {
+  model: any;
+  parsed: any;
+  effectiveSpans: Array<{ start: number; end: number }>;
+  mode?: 'auto' | 'keep';
+  subdivisionPlan?: any;
+  overrides?: Record<string, any>;
+}) {
+  if (!model || !Array.isArray(model.chapters) || !Array.isArray(effectiveSpans) || effectiveSpans.length === 0) {
+    return null;
+  }
+
+  const parsedPartById = new Map<string, any>();
+  for (const p of parsed?.parts || []) {
+    if (p?.id) parsedPartById.set(p.id, p);
+  }
+
+  const workingParts: any[] = [];
+  const partIdToIdx = new Map<string, number>();
+  const flatSteps: Array<{
+    chIdx: number;
+    stepIdx: number;
+    absNum: number;
+    ch: any;
+    step: any;
+    partIndices: number[];
+  }> = [];
+
+  let absNum = 0;
+  model.chapters.forEach((ch: any, chIdx: number) => {
+    (ch.steps || []).forEach((step: any, stepIdx: number) => {
+      absNum++;
+      const partIndices: number[] = [];
+      for (const p of step.parts || []) {
+        if (!p?.id) continue;
+        let gi = partIdToIdx.get(p.id);
+        if (gi === undefined) {
+          const orig = parsedPartById.get(p.id);
+          gi = workingParts.length;
+          partIdToIdx.set(p.id, gi);
+          workingParts.push({
+            ...p,
+            origStep: orig?.origStep ?? p.origStep ?? absNum,
+            sub: orig?.sub ?? p.sub ?? '',
+          });
+        }
+        partIndices.push(gi);
+      }
+      flatSteps.push({ chIdx, stepIdx, absNum, ch, step, partIndices });
+    });
+  });
+
+  const sortedSpans = [...effectiveSpans]
+    .filter((sp) => sp.start >= 1 && sp.end >= sp.start && sp.start <= flatSteps.length)
+    .map((sp) => ({ start: sp.start, end: Math.min(flatSteps.length, sp.end) }))
+    .sort((a, b) => a.start - b.start);
+
+  if (sortedSpans.length === 0) return null;
+
+  // Build subsetIndexToGlobal matching the exact concatenation order of target parts across effectiveSpans
+  const subsetIndexToGlobal: number[] = [];
+  const subsetSeen = new Set<number>();
+  const partialSpansPayload: any[] = [];
+
+  for (const sp of sortedSpans) {
+    const prePlacedIndices: number[] = [];
+    for (let a = 1; a < sp.start; a++) {
+      for (const gi of flatSteps[a - 1].partIndices) prePlacedIndices.push(gi);
+    }
+    const targetIndices: number[] = [];
+    for (let a = sp.start; a <= sp.end; a++) {
+      for (const gi of flatSteps[a - 1].partIndices) {
+        targetIndices.push(gi);
+        if (!subsetSeen.has(gi)) {
+          subsetSeen.add(gi);
+          subsetIndexToGlobal.push(gi);
+        }
+      }
+    }
+    const prevEntry = sp.start > 1 ? flatSteps[sp.start - 2] : null;
+    const prevOv = prevEntry ? overrides?.[prevEntry.step.id] : null;
+    const initialCam = prevEntry
+      ? {
+          side: prevOv?.side || prevEntry.step.side || 'top',
+          corner: prevOv?.corner || prevEntry.step.corner || 'front_right',
+        }
+      : { side: 'top', corner: 'front_right' };
+
+    partialSpansPayload.push({
+      origStart: sp.start,
+      origEnd: sp.end,
+      prePlacedIndices,
+      targetIndices,
+      initialCam,
+    });
+  }
+
+  const regenEpoch = Date.now().toString(36);
+  const workingParsed = {
+    ...(parsed || {}),
+    title: model.title || parsed?.title || 'Model',
+    parts: workingParts,
+    hasSteps: Boolean(parsed?.hasSteps),
+  };
+
+  const genOut: any = buildManualFromParsed(workingParsed, mode, subdivisionPlan, {
+    spans: partialSpansPayload,
+    subsetIndexToGlobal,
+    regenEpoch,
+  });
+  const spanResults: any[] = genOut?.spanResults || [];
+  const spanByStart = new Map<number, any>();
+  const stepToSpan = new Map<number, any>();
+  for (const res of spanResults) {
+    spanByStart.set(res.origStart, res);
+    for (let a = res.origStart; a <= res.origEnd; a++) {
+      stepToSpan.set(a, res);
+    }
+  }
+
+  // Splice generated steps/chapters back into model.chapters while keeping every untouched step intact
+  const nextChapters: any[] = [];
+  const removedStepIds = new Set<string>();
+  const bagBreakStepIds: string[] = [];
+  const spanChanges: Array<{ origStart: number; origEnd: number; newCount: number }> = [];
+  let firstNewStepId: string | null = null;
+  let totalOldStepsReplaced = 0;
+  let totalNewStepsCreated = 0;
+  let totalPartsRegenerated = 0;
+  let chapterSplitSeq = 0;
+
+  for (let chIdx = 0; chIdx < model.chapters.length; chIdx++) {
+    const origCh = model.chapters[chIdx];
+    const chEntries = flatSteps.filter((e) => e.chIdx === chIdx);
+    let pendingSteps: any[] = [];
+    let hasEmittedSplitFromThisCh = false;
+
+    const flushPending = (suffixName?: string) => {
+      if (pendingSteps.length === 0) return;
+      nextChapters.push({
+        ...origCh,
+        id: hasEmittedSplitFromThisCh ? `${origCh.id}_p${++chapterSplitSeq}` : origCh.id,
+        name: suffixName !== undefined ? suffixName : origCh.name,
+        steps: pendingSteps,
+      });
+      pendingSteps = [];
+      hasEmittedSplitFromThisCh = true;
+    };
+
+    for (const entry of chEntries) {
+      const spRes = stepToSpan.get(entry.absNum);
+      if (!spRes) {
+        pendingSteps.push(entry.step);
+        continue;
+      }
+
+      removedStepIds.add(entry.step.id);
+      totalOldStepsReplaced++;
+
+      if (entry.absNum !== spRes.origStart) {
+        // Already spliced when we encountered spRes.origStart
+        continue;
+      }
+
+      const sections = (spRes.sections || []).filter((s: any) => s.steps && s.steps.length > 0);
+      const flatNewSteps = sections.flatMap((s: any) => s.steps);
+      totalNewStepsCreated += flatNewSteps.length;
+      for (const s of flatNewSteps) {
+        totalPartsRegenerated += (s.parts?.length || 0);
+        if (!firstNewStepId) firstNewStepId = s.id;
+      }
+      spanChanges.push({
+        origStart: spRes.origStart,
+        origEnd: spRes.origEnd,
+        newCount: flatNewSteps.length,
+      });
+
+      if (spRes.outputMode === 'modular_chapters' && sections.length > 1) {
+        flushPending();
+        sections.forEach((sec: any, secIdx: number) => {
+          nextChapters.push({
+            id: `pgen_ch_${regenEpoch}_${++chapterSplitSeq}_${secIdx + 1}`,
+            name: sec.name || `Section ${secIdx + 1}`,
+            kind: 'module',
+            sectionId: `pgen_sec_${regenEpoch}_${secIdx + 1}`,
+            steps: sec.steps,
+          });
+        });
+      } else {
+        if (spRes.outputMode === 'numbered_bags' && sections.length > 1) {
+          for (const sec of sections) {
+            if (sec.steps[0]?.id) bagBreakStepIds.push(sec.steps[0].id);
+          }
+        }
+        pendingSteps.push(...flatNewSteps);
+      }
+    }
+
+    flushPending();
+  }
+
+  return {
+    chapters: nextChapters,
+    removedStepIds: Array.from(removedStepIds),
+    bagBreakStepIds,
+    spanChanges,
+    firstNewStepId,
+    regeneratedStepCount: totalOldStepsReplaced,
+    newStepCount: totalNewStepsCreated,
+    totalPartsRegenerated,
+  };
+}
+
+// =========================================================================
 
   return {
     cleanSubName,
@@ -5484,5 +5866,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
     optimizeManualStepCameras,
     assignAutoPlacementOffsets,
     buildManualFromParsed,
+    buildSyntheticParsedFromModel,
+    regenerateModelStepsSubset,
   };
 }

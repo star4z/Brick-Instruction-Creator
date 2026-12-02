@@ -263,7 +263,7 @@ export function summarizeManualEdits(input: {
       if (!step?.id || seenStepIds.has(step.id)) continue;
       seenStepIds.add(step.id);
 
-      if (step.id.includes('_s_') || step.id.includes('_step_split_')) {
+      if ((step as any).manuallyEdited || step.id.includes('_s_') || step.id.includes('_step_split_')) {
         manualSplitSteps += 1;
       }
 

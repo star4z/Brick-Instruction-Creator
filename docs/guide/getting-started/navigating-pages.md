@@ -70,9 +70,9 @@ Click or tap the center **Page Pill** in the bottom bar (or press `G` on desktop
 <!-- /platform -->
 
 - **Live Thumbnails** — Every page and step shows a high-resolution preview grouped by chapter or submodel.
-- **Printed vs. Absolute Step Numbers** — Each step displays its printed per-submodel number alongside its unique manual-wide absolute step tag (e.g., `#12`).
+- **Printed vs. Absolute Step Numbers & Edited Badges** — Each step displays its printed per-submodel number alongside its unique manual-wide absolute step tag (e.g., `#12`), plus an **Edited** badge on steps you have customized.
 - **Instant Jump** — Click or tap any page or step row to jump directly to it.
-- **Select Range** — Tap **Select Range** in the header to pick contiguous (`Shift+Click` on desktop) or discontinuous steps and create a [Step Range Group](../styling-and-layout/page-setup.md) with custom grid density.
+- **Select Steps** — Tap **Select** in the header to pick contiguous (`Shift+Click` on desktop, hold-and-drag on touch, or **To End** to extend to the last step) or discontinuous steps, then create a [Step Range Group](../styling-and-layout/page-setup.md) or tap **Regenerate Steps…** to rebuild only that subsection in [Step Generation](./step-generation.md).
 
 ---
 

@@ -2123,7 +2123,95 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
 
     runtime.assertClean(`${testInfo.project.name}: Installable PWA`);
   });
+
+  test('Partial / subsection step regeneration: Pages & Steps selection, edited-step policies, and Step Generation round-trip', async ({ page }, testInfo) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await page.goto('/');
+    await loadCleanManual(page);
+
+    // 1) Open Pages & Steps and verify how many steps exist
+    await page.locator('#btnPageOverview').click();
+    await expect(page.locator('#overviewModal')).toBeVisible();
+    const stepRows = page.locator('#overviewList [data-abs-step]');
+    const totalSteps = await stepRows.count();
+    expect(totalSteps).toBeGreaterThanOrEqual(3);
+
+    // Jump to step 3 and add a page break so step 3 is recognized as manually edited
+    const step3Row = page.locator('#overviewList [data-abs-step="3"]');
+    const step3Id = await step3Row.getAttribute('data-step-id');
+    await step3Row.click();
+    await expect(page.locator('#overviewModal')).toBeHidden();
+    // Select step 3 slot and toggle page break via ⋯ overflow menu
+    const stepVis = page.locator(`#pageFrame .step-slot[data-step="${step3Id}"] [data-step-visual]`).first();
+    await expect(stepVis).toBeVisible();
+    const visBox = await stepVis.boundingBox();
+    await stepVis.click({ position: { x: 10, y: Math.max(10, Math.round((visBox?.height ?? 60) - 10)) } });
+    await expect(page.locator('#selectionStatusLabel')).toContainText(/Step \d+ selected/);
+    await page.locator('#btnContextMenu').click();
+    const pbToggle = page.locator('#menuPageBreakBtn');
+    await expect(pbToggle).toBeVisible();
+    await pbToggle.click();
+
+    // 2) Reopen Pages & Steps -> verify Edited badge, Select mode, To End, and Regenerate Steps
+    await page.locator('#btnPageOverview').click();
+    await expect(page.locator('#overviewModal')).toBeVisible();
+    await expect(page.locator('#overviewList [data-abs-step="3"]')).toContainText('Edited');
+
+    await page.locator('#btnOverviewRangeMode').click();
+    await expect(page.locator('#overviewRangeBar')).toBeVisible();
+    await page.locator('#overviewList [data-abs-step="1"]').click();
+    await expect(page.locator('#btnOverviewRangeToEnd')).toBeEnabled();
+    await page.locator('#btnOverviewRangeToEnd').click();
+    await expect(page.locator('#btnOverviewRangeRegen')).toBeEnabled();
+
+    await auditSurface(page, `${testInfo.project.name}: Pages & Steps Selection Bar`, {
+      activeContainerSelector: '#overviewModal',
+    });
+
+    // 3) Click Regenerate Steps -> opens Step Generation with Selected Steps scope & edited-step policies
+    await page.locator('#btnOverviewRangeRegen').click();
+    await expect(page.locator('#importModal')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('#impLoadingOverlay')).toBeHidden({ timeout: 15000 });
+    await expect(page.locator('#impScopeSection')).toBeVisible();
+    await expect(page.locator('#impScopeSelectedBtn')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#impEditedPolicyWrap')).toBeVisible();
+    await expect(page.locator('#impEditedPolicyBtns button[data-edited-policy="stop_before_first"]')).toBeVisible();
+    await expect(page.locator('#impEditedPolicyBtns button[data-edited-policy="overwrite"]')).toBeVisible();
+
+    await auditSurface(page, `${testInfo.project.name}: Step Generation Selected Steps Scope`, {
+      activeContainerSelector: '#importModal',
+    });
+
+    // 4) Round-trip through Choose Steps picker
+    await page.locator('#impChooseStepsBtn').click();
+    await expect(page.locator('#overviewModal')).toBeVisible();
+    await expect(page.locator('#btnOverviewRangePickerConfirm')).toBeVisible();
+    await expect(page.locator('#btnOverviewRangePickerConfirm')).toBeEnabled();
+    await page.locator('#btnOverviewRangePickerConfirm').click();
+    await expect(page.locator('#overviewModal')).toBeHidden();
+    await expect(page.locator('#importModal')).toBeVisible();
+
+    // 5) Toggle Overwrite -> verify inline amber destructive notice appears, then switch back to Stop before #4
+    await page.locator('#impEditedPolicyBtns button[data-edited-policy="overwrite"]').click();
+    await expect(page.locator('#impActionNotice')).toBeVisible();
+    await page.locator('#impEditedPolicyBtns button[data-edited-policy="stop_before_first"]').click();
+    await expect(page.locator('#impActionNotice')).toBeHidden();
+
+    // 6) Execute partial regeneration (only steps before edited step #4)
+    await page.locator('#impBtnAuto').click();
+    await expect(page.locator('#importModal')).toBeHidden({ timeout: 15000 });
+
+    // Verify manual still renders cleanly and edited step's page break was preserved
+    await page.locator('#btnPageOverview').click();
+    await expect(page.locator('#overviewModal')).toBeVisible();
+    await expect(page.locator('#overviewList')).toContainText('Edited');
+    await page.locator('#btnCloseOverview').click();
+    await expect(page.locator('#overviewModal')).toBeHidden();
+
+    runtime.assertClean(`${testInfo.project.name}: Partial Step Regeneration`);
+  });
 });
+
 
 
 
