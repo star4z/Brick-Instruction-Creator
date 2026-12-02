@@ -4321,6 +4321,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       const joinBuildPart = (i: any) => crossSectionUprightPartByIdx.get(i) || parts[i];
 
       const attachQueue: any[] = [];
+      const deferredModuleChapters: any[] = [];
       let builtSectionChapterCount = 0;
       moduleSecs.forEach((sec: any, mIdx: any) => {
         const repeatCount = sec.cleanRepeatGroups.length;
@@ -4333,64 +4334,20 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           canonicalParts = normalizeCanonicalSubParts(sec.cleanIndices.map((i: any) => joinBuildPart(i)), subId);
           const prebuiltMechChapters: any[] = [];
           const subSteps = buildLocalSubmodelSteps(canonicalParts, subId, repeatCount, prebuiltMechChapters);
-          if (prebuiltMechChapters.length === 0) {
-            // Mark as a standalone section module (uses clean "SECTION · N pcs" banner when repeatCount === 1)
-            chapters.push({
-              id: `subch_${++chSeq}_${subId}`,
-              name: sec.name || `Section ${mIdx + 1}`,
-              kind: 'submodel',
-              isSectionModule: true,
-              sectionId: `subsec_${subId}`,
-              repeatCount,
-              pieceCount: sec.cleanIndices.length,
-              canonicalParts,
-              steps: subSteps,
-            });
-          } else {
-            // Emit each pre-built mechanism or underside module sub-assembly RIGHT BEFORE the step
-            // that attaches it, rather than up front before the section starts or dumped at the end!
-            const mechById = new Map<any, any>();
-            for (const m of prebuiltMechChapters) {
-              mechById.set(m.id, m);
-              mechById.set(`${m.id}_c0`, m);
-            }
-            const emittedMechs = new Set<any>();
-            let curChunk: any[] = [];
-            let chunkSeq = 0;
-            const flushSectionChunk = () => {
-              if (curChunk.length === 0) return;
-              chapters.push({
-                id: `subch_${++chSeq}_${subId}${chunkSeq > 0 ? `_p${chunkSeq + 1}` : ''}`,
-                name: sec.name || `Section ${mIdx + 1}`,
-                kind: 'submodel',
-                isSectionModule: true,
-                isSectionContinuation: chunkSeq > 0,
-                sectionId: `subsec_${subId}`,
-                repeatCount,
-                pieceCount: sec.cleanIndices.length,
-                canonicalParts,
-                steps: curChunk,
-              });
-              curChunk = [];
-              chunkSeq++;
-            };
-            for (const st of subSteps) {
-              const attKey = st.attachedSubmodel?.subChapterId || st.attachedSubmodel?.id;
-              const mechCh = attKey ? mechById.get(attKey) : null;
-              if (mechCh && !emittedMechs.has(mechCh.id)) {
-                flushSectionChunk();
-                emitSubmodelWithNested(mechCh);
-                emittedMechs.add(mechCh.id);
-              }
-              curChunk.push(st);
-            }
-            flushSectionChunk();
-            for (const mechCh of prebuiltMechChapters) {
-              if (!emittedMechs.has(mechCh.id)) {
-                emitSubmodelWithNested(mechCh);
-              }
-            }
-          }
+          // Defer each section submodel chapter so it is emitted just-in-time RIGHT BEFORE
+          // the Connect Sections & Finish step that first places or attaches it (never up front
+          // before it is needed, and removable roofs/caps always build right before placement).
+          deferredModuleChapters.push({
+            id: subId,
+            sectionId: `subsec_${subId}`,
+            name: sec.name || `Section ${mIdx + 1}`,
+            repeatCount,
+            pieceCount: sec.cleanIndices.length,
+            canonicalParts,
+            steps: subSteps,
+            nestedSubChapters: prebuiltMechChapters,
+            copyKeys: sec.cleanRepeatGroups.map((_: any, copyIdx: any) => `${subId}_c${copyIdx}`),
+          });
           builtSectionChapterCount++;
         }
 
@@ -5004,13 +4961,17 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         emitFreestandingItem(freestandingById.get(propId));
       }
 
+      const allDeferredChapters = [...deferredModuleChapters, ...deferredJointChapters];
       if (joinSteps.length > 0) {
         const joinName = 'Connect Sections & Finish';
-        if (deferredJointChapters.length > 0) {
+        if (allDeferredChapters.length > 0) {
           const deferredByKey = new Map<any, any>();
-          for (const spec of deferredJointChapters) {
+          for (const spec of allDeferredChapters) {
             deferredByKey.set(spec.id, spec);
             deferredByKey.set(`${spec.id}_c0`, spec);
+            if (Array.isArray(spec.copyKeys)) {
+              for (const ck of spec.copyKeys) deferredByKey.set(ck, spec);
+            }
           }
           const emittedDeferred = new Set<any>();
           let curJoinChunk: any[] = [];
@@ -5028,20 +4989,25 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             curJoinChunk = [];
             joinChunkSeq++;
           };
+          const emitDeferredSpec = (spec: any) => {
+            const extra: any = { isSectionModule: true };
+            if (spec.sectionId) extra.sectionId = spec.sectionId;
+            emitSubmodelWithNested(spec, extra);
+          };
           for (const st of joinSteps) {
             const attId = st.attachedSubmodel?.subChapterId || st.attachedSubmodel?.id;
             const spec = attId ? deferredByKey.get(attId) : null;
             if (spec && !emittedDeferred.has(spec.id)) {
               flushJoinChunk();
-              emitSubmodelWithNested(spec, { isSectionModule: true });
+              emitDeferredSpec(spec);
               emittedDeferred.add(spec.id);
             }
             curJoinChunk.push(st);
           }
           flushJoinChunk();
-          for (const spec of deferredJointChapters) {
+          for (const spec of allDeferredChapters) {
             if (!emittedDeferred.has(spec.id)) {
-              emitSubmodelWithNested(spec, { isSectionModule: true });
+              emitDeferredSpec(spec);
             }
           }
         } else {
@@ -5052,6 +5018,12 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             sectionId: 'sec_connect',
             steps: joinSteps,
           });
+        }
+      } else {
+        for (const spec of allDeferredChapters) {
+          const extra: any = { isSectionModule: true };
+          if (spec.sectionId) extra.sectionId = spec.sectionId;
+          emitSubmodelWithNested(spec, extra);
         }
       }
 

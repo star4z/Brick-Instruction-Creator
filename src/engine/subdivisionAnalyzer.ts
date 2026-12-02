@@ -3221,15 +3221,35 @@ export function buildStructuralModulesProposal(
       if (g.isTileSeamCap) continue;
       if (!isConnectedSubgraph(g.indices, adjacency)) continue;
       if (g.indices.length >= primaryParts.length * 0.35) continue;
-      const hasRod = g.indices.some((i) => isVerticalPivotRod(allParts[i]));
-      if (!hasRod) continue;
-      let bridgedBodies = 0;
+      // Physically, an articulated joint hub is a compact connector between larger/comparable
+      // body modules — never a major body spanning a large fraction of the model.
+      const gSpanP = g.maxP - g.minP;
+      if (pca.majorSpan > 0 && gSpanP > pca.majorSpan * 0.38) continue;
+      const jRods = g.indices.filter((i) => isVerticalPivotRod(allParts[i]));
+      if (jRods.length === 0) continue;
+      // At least one vertical pivot rod in the hub must physically interface with an external group
+      // (a vertical bar/axle buried strictly inside a large body is not an articulated joint).
+      const gSet = new Set(g.indices);
+      const rodTouchesExternal = jRods.some((rIdx) =>
+        (adjacency[rIdx] ?? []).some((nb) => !gSet.has(nb)),
+      );
+      if (!rodTouchesExternal) continue;
+      const bridgedBodySizes: number[] = [];
       for (const nbGid of groupWeakAdj.get(g.id) ?? []) {
-        if (nbGid !== g.id && substantiveBodyIds.has(nbGid)) bridgedBodies++;
+        if (nbGid !== g.id && substantiveBodyIds.has(nbGid)) {
+          const nbG = groupById.get(nbGid);
+          if (nbG) bridgedBodySizes.push(nbG.indices.length);
+        }
       }
-      if (bridgedBodies >= 2) {
-        jointHubIds.add(g.id);
-      }
+      if (bridgedBodySizes.length < 2) continue;
+      bridgedBodySizes.sort((a, b) => b - a);
+      const largestBridged = bridgedBodySizes[0];
+      const secondLargestBridged = bridgedBodySizes[1];
+      // A joint hub must bridge at least 2 bodies comparable to or larger than the hub itself;
+      // a large main body touching small peripheral attachments is a body module, not a joint hub.
+      if (g.indices.length > Math.max(secondLargestBridged * 1.5, 24)) continue;
+      if (g.indices.length >= largestBridged + secondLargestBridged) continue;
+      jointHubIds.add(g.id);
     }
 
     // Absorb compact end assemblies (e.g., wheel/bogie assemblies or pivot bases sitting at the bottom/top
@@ -3381,11 +3401,36 @@ export function buildStructuralModulesProposal(
         jointBuckets.every((j) => isConnectedSubgraph(j.indices, adjacency));
 
       if (allConnected) {
-        // Order body modules deterministically: along PC1 for articulated/elongated chains, or contact order otherwise
+        // Order body modules deterministically with physical gravity/support priority:
+        // Tier 0: grounded primary structural bodies (sorted along PC1 for elongated/articulated chains)
+        // Tier 1: small grounded peripheral attachments (e.g., end couplers/bumpers)
+        // Tier 2: elevated / upper-tier modules resting above the lower structure (e.g., roof panels)
         let orderedBodies: number[][];
         if (jointBuckets.length > 0 || aspect >= 1.8) {
-          orderedBodies = [...bodyBuckets]
-            .sort((a, b) => a.centerP - b.centerP)
+          const upperTierMinY = bounds.min[1] + Math.max(24, bounds.spanY * 0.45);
+          const bucketMeta = bodyBuckets.map((b) => {
+            const bb = computeModelBounds(b.indices.map((i) => allParts[i]));
+            return { ...b, minY: bb.min[1], maxY: bb.max[1], count: b.indices.length };
+          });
+          const hasGroundedBody = bucketMeta.some((b) => b.minY < upperTierMinY);
+          const maxGroundedCount = Math.max(
+            0,
+            ...bucketMeta.filter((b) => b.minY < upperTierMinY).map((b) => b.count),
+          );
+          const primaryCountFloor = Math.min(16, Math.max(6, Math.floor(maxGroundedCount * 0.15)));
+          const tierOf = (b: { minY: number; count: number }) => {
+            if (hasGroundedBody && b.minY >= upperTierMinY) return 2;
+            if (hasGroundedBody && maxGroundedCount >= 32 && b.count < primaryCountFloor) return 1;
+            return 0;
+          };
+          orderedBodies = [...bucketMeta]
+            .sort((a, b) => {
+              const ta = tierOf(a);
+              const tb = tierOf(b);
+              if (ta !== tb) return ta - tb;
+              if (ta === 2 && Math.abs(a.minY - b.minY) > 12) return a.minY - b.minY;
+              return a.centerP - b.centerP;
+            })
             .map((b) => b.indices);
         } else {
           orderedBodies = orderConnectedSections(
@@ -3646,30 +3691,34 @@ export function buildStructuralModulesProposal(
           }
 
           // Recompute cap minY/maxY after any SNOT host transfers, and if a large upright
-          // building cap (> 2x size) sits on a tiny sideways-dominated body, swap their roles
-          // so the upright building builds first and the sideways SNOT panel attaches later.
+          // building cap (> 2x size of every body) sits on only tiny sideways-dominated bodies,
+          // promote it so the upright building builds first and sideways SNOT panels attach later.
           for (const cap of capBuckets) {
             const cb = computeModelBounds(cap.indices.map((i) => allParts[i]));
             cap.minY = cb.min[1];
             cap.maxY = cb.max[1];
           }
-          for (let ci = capBuckets.length - 1; ci >= 0; ci--) {
-            const cap = capBuckets[ci];
-            const capUprightRatio =
-              cap.indices.filter((idx) => enriched[idx]?.isUpright !== false).length /
-              Math.max(1, cap.indices.length);
-            if (capUprightRatio < 0.75) continue;
-            // Check if this large upright cap is larger than every sideways-dominated body
-            const tinySidewaysBodyIdx = orderedBodies.findIndex((b) => {
+          const allBodiesAreSideways =
+            orderedBodies.length > 0 &&
+            orderedBodies.every((b) => {
               const bUprightRatio =
                 b.filter((idx) => enriched[idx]?.isUpright !== false).length / Math.max(1, b.length);
-              return bUprightRatio < 0.5 && cap.indices.length > b.length * 2;
+              return bUprightRatio < 0.5;
             });
-            if (tinySidewaysBodyIdx >= 0) {
-              // Promote the large upright building to the front of orderedBodies so walls build
-              // first with their SNOT bricks, and sideways panels build & attach afterwards.
-              const promoted = capBuckets.splice(ci, 1)[0];
-              orderedBodies.unshift(promoted.indices);
+          const maxBodyLen = Math.max(0, ...orderedBodies.map((b) => b.length));
+          if (allBodiesAreSideways) {
+            for (let ci = capBuckets.length - 1; ci >= 0; ci--) {
+              const cap = capBuckets[ci];
+              const capUprightRatio =
+                cap.indices.filter((idx) => enriched[idx]?.isUpright !== false).length /
+                Math.max(1, cap.indices.length);
+              if (capUprightRatio < 0.75) continue;
+              if (cap.indices.length > maxBodyLen * 2) {
+                // Promote the large upright building to the front of orderedBodies so walls build
+                // first with their SNOT bricks, and sideways panels build & attach afterwards.
+                const promoted = capBuckets.splice(ci, 1)[0];
+                orderedBodies.unshift(promoted.indices);
+              }
             }
           }
         }

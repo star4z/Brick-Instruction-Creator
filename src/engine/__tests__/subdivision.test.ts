@@ -1782,6 +1782,183 @@ describe('Large & Elongated Model Subdivision Analyzer', () => {
       expect(baseSec.partIndices).toContain(midP2);
       expect(baseSec.partIndices).toContain(midHandle);
     });
+
+    it('keeps large articulated bodies as primary modules (not joint hubs) and keeps removable roofs as detachable caps even with small sideways end attachments', () => {
+      const parts: SubdivisionPartInput[] = [];
+      const adj: number[][] = [];
+      const addPart = (
+        id: string,
+        partId: string,
+        partName: string,
+        min: [number, number, number],
+        max: [number, number, number],
+        extra: Partial<SubdivisionPartInput> = {},
+      ) => {
+        const idx = parts.length;
+        const box = {
+          min,
+          max,
+          center: [
+            (min[0] + max[0]) * 0.5,
+            (min[1] + max[1]) * 0.5,
+            (min[2] + max[2]) * 0.5,
+          ] as [number, number, number],
+        };
+        const flags = classifySubdivisionPartFlags(partId, partName, box);
+        parts.push({
+          index: idx,
+          id,
+          partId,
+          partName,
+          colorId: 71,
+          box,
+          ...flags,
+          ...extra,
+        });
+        adj.push([]);
+        return idx;
+      };
+      const link = (a: number, b: number) => {
+        if (!adj[a].includes(b)) adj[a].push(b);
+        if (!adj[b].includes(a)) adj[b].push(a);
+      };
+
+      // Build two large grounded car bodies along X: Left (-360..-40) and Right (+40..+360)
+      const buildCarBody = (prefix: string, xStart: number, dir: 1 | -1) => {
+        const x0 = dir === -1 ? xStart - 320 : xStart;
+        const base = addPart(`${prefix}_base`, '3036', 'Plate 6 x 8', [x0, 0, -60], [x0 + 320, 8, 60]);
+        const wallBricks: number[] = [];
+        for (let k = 0; k < 16; k++) {
+          const bx = x0 + k * 20;
+          const b1 = addPart(`${prefix}_wL_${k}`, '3004', 'Brick 1 x 2', [bx, 8, -60], [bx + 20, 56, -40]);
+          const b2 = addPart(`${prefix}_wR_${k}`, '3004', 'Brick 1 x 2', [bx, 8, 40], [bx + 20, 56, 60]);
+          link(base, b1);
+          link(base, b2);
+          if (k > 0) {
+            link(wallBricks[wallBricks.length - 2], b1);
+            link(wallBricks[wallBricks.length - 1], b2);
+          }
+          wallBricks.push(b1, b2);
+        }
+        // Internal vertical bar/handrail inside the body (must NOT turn the whole body into a joint hub!)
+        const internalBar = addPart(
+          `${prefix}_bar`,
+          '3707',
+          'Technic Axle 8',
+          [x0 + 152, 8, -4],
+          [x0 + 168, 64, 4],
+          { isTechnicAxle: true },
+        );
+        link(base, internalBar);
+
+        // Smooth tile rim along top of walls + 1 small anchor stud
+        const tiles: number[] = [];
+        for (let k = 0; k < 8; k++) {
+          const tx = x0 + k * 40;
+          const tL = addPart(`${prefix}_tL_${k}`, '3069b', 'Tile 1 x 2', [tx, 56, -60], [tx + 40, 64, -40], { isTile: true });
+          const tR = addPart(`${prefix}_tR_${k}`, '3069b', 'Tile 1 x 2', [tx, 56, 40], [tx + 40, 64, 60], { isTile: true });
+          link(wallBricks[k * 4], tL);
+          link(wallBricks[k * 4 + 1], tR);
+          tiles.push(tL, tR);
+        }
+
+        // Removable upright roof resting on the smooth tile rim (10 parts, > 2x the 5-part sideways coupler)
+        const roofBase = addPart(`${prefix}_rbase`, '3035', 'Plate 4 x 8', [x0 + 20, 64, -60], [x0 + 300, 72, 60]);
+        for (const t of tiles) link(t, roofBase);
+        const roofParts = [roofBase];
+        for (let k = 0; k < 9; k++) {
+          const rp = addPart(
+            `${prefix}_r_${k}`,
+            '3023',
+            'Plate 1 x 2',
+            [x0 + 30 + k * 28, 72, -20],
+            [x0 + 58 + k * 28, 80, 20],
+          );
+          link(roofBase, rp);
+          roofParts.push(rp);
+        }
+
+        // Small 5-part sideways-dominated end coupler attached via clip/bar at the outer tip
+        const tipX = dir === -1 ? x0 - 20 : x0 + 320;
+        const c0 = addPart(`${prefix}_c0`, '4085d', 'Plate Special 1 x 1 with Clip', [tipX, 12, -20], [tipX + 20, 32, 20], {
+          isUpright: false,
+          isSidewaysCapable: true,
+        });
+        link(base, c0);
+        const couplerParts = [c0];
+        for (let k = 1; k < 5; k++) {
+          const ck = addPart(
+            `${prefix}_c${k}`,
+            '3023',
+            'Plate 1 x 2',
+            [tipX + (dir === -1 ? -k * 8 : 20 + (k - 1) * 8), 12, -20],
+            [tipX + (dir === -1 ? -(k - 1) * 8 : 20 + k * 8), 32, 20],
+            { isUpright: false, isSidewaysCapable: true },
+          );
+          link(couplerParts[k - 1], ck);
+          couplerParts.push(ck);
+        }
+
+        // Inner pinhole tongue facing the center joint at x = 0 (3176 Plate Special 3 x 2 with Hole)
+        const tongueY0 = dir === -1 ? 8 : 16;
+        const tongue = addPart(
+          `${prefix}_tongue`,
+          '3176',
+          'Plate Special 3 x 2 with Hole',
+          dir === -1 ? [-50, tongueY0, -20] : [-10, tongueY0, -20],
+          dir === -1 ? [10, tongueY0 + 8, 20] : [50, tongueY0 + 8, 20],
+        );
+        if (dir === 1) {
+          const spacer = addPart(`${prefix}_tspacer`, '3022', 'Plate 2 x 2', [40, 8, -20], [80, 16, 20]);
+          link(base, spacer);
+          link(spacer, tongue);
+        } else {
+          link(base, tongue);
+        }
+
+        return { base, roofParts, couplerParts, tongue };
+      };
+
+      const leftCar = buildCarBody('L', -40, -1);
+      const rightCar = buildCarBody('R', 40, 1);
+
+      // Compact center articulated joint hub at x = -20..+20 bridging leftCar.tongue and rightCar.tongue
+      const centerRod = addPart('j_rod', '3707', 'Technic Axle 8', [-4, 0, -4], [4, 72, 4], { isTechnicAxle: true });
+      const centerCollar = addPart('j_collar', '3062b', 'Brick Round 1 x 1', [-10, 24, -10], [10, 48, 10]);
+      const centerBogie = addPart('j_bogie', '4025', 'Train Bogie Plate', [-20, 0, -20], [20, 8, 20], {
+        isBogiePart: true,
+        isWheelHolder: true,
+      });
+      link(centerRod, leftCar.tongue);
+      link(centerRod, rightCar.tongue);
+      link(centerRod, centerCollar);
+      link(centerRod, centerBogie);
+      link(leftCar.tongue, rightCar.tongue);
+
+      const { proposals } = analyzeModelSubdivisions(parts, adj);
+      const detProp = proposals.find((p) => p.strategy === 'structural_modules')!;
+      expect(detProp).toBeDefined();
+
+      // Only the compact center joint should have role === 'join' — neither large car body!
+      const joinSecs = detProp.sections.filter((s) => s.role === 'join');
+      expect(joinSecs.length).toBe(1);
+      expect(joinSecs[0].partIndices).toContain(centerRod);
+      expect(joinSecs[0].partIndices).not.toContain(leftCar.base);
+      expect(joinSecs[0].partIndices).not.toContain(rightCar.base);
+
+      // Both car bodies must be regular non-cap modules, and the very first section must be a grounded car body (never a roof!)
+      const firstSec = detProp.sections[0];
+      expect(firstSec.isDetachableCap).not.toBe(true);
+      expect(
+        firstSec.partIndices.includes(leftCar.base) || firstSec.partIndices.includes(rightCar.base),
+      ).toBe(true);
+
+      // Both roofs must stay classified as detachable caps (NOT promoted into primary body modules!)
+      const capSecs = detProp.sections.filter((s) => s.isDetachableCap);
+      expect(capSecs.length).toBe(2);
+      expect(capSecs.some((s) => s.partIndices.includes(leftCar.roofParts[0]))).toBe(true);
+      expect(capSecs.some((s) => s.partIndices.includes(rightCar.roofParts[0]))).toBe(true);
+    });
   });
 });
 
