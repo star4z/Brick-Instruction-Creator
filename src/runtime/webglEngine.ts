@@ -56,6 +56,11 @@ export interface RuntimeMeshBuffers {
   hlCondC1?: Float32Array | null;
   hlCondC2?: Float32Array | null;
   hlCondCol?: Uint8Array | null;
+  lineCount?: number;
+  hlLineCount?: number;
+  condCount?: number;
+  hlCondCount?: number;
+  cpuArraysReleased?: boolean;
   texDraws?: TexturedDrawBatch[];
   placementArrowSpecs?: PlacementArrowSpec[];
   center: Vec3;
@@ -560,6 +565,33 @@ export class WebGLBrickEngine {
     }
     this.uploadedMesh = mesh;
   }
+  releaseUploadedCpuArrays(mesh: RuntimeMeshBuffers | null): void {
+    if (!mesh || this.uploadedMesh !== mesh || mesh.cpuArraysReleased) return;
+    mesh.lineCount = mesh.lineCount ?? (mesh.linePos ? mesh.linePos.length / 3 : 0);
+    mesh.hlLineCount = mesh.hlLineCount ?? (mesh.hlLinePos ? mesh.hlLinePos.length / 3 : 0);
+    mesh.condCount = mesh.condCount ?? (mesh.condPos ? mesh.condPos.length / 3 : 0);
+    mesh.hlCondCount = mesh.hlCondCount ?? (mesh.hlCondPos ? mesh.hlCondPos.length / 3 : 0);
+    const emptyF32 = new Float32Array(0);
+    const emptyU8 = new Uint8Array(0);
+    mesh.triPos = emptyF32;
+    mesh.triNorm = emptyF32;
+    mesh.triCol = emptyU8;
+    mesh.linePos = emptyF32;
+    mesh.lineCol = emptyU8;
+    mesh.hlLinePos = emptyF32;
+    mesh.hlLineCol = emptyU8;
+    mesh.condPos = emptyF32;
+    mesh.condOther = emptyF32;
+    mesh.condC1 = emptyF32;
+    mesh.condC2 = emptyF32;
+    mesh.condCol = emptyU8;
+    mesh.hlCondPos = emptyF32;
+    mesh.hlCondOther = emptyF32;
+    mesh.hlCondC1 = emptyF32;
+    mesh.hlCondC2 = emptyF32;
+    mesh.hlCondCol = emptyU8;
+    mesh.cpuArraysReleased = true;
+  }
   computeMVP(mesh: RuntimeMeshBuffers, w: number, h: number, azDeg: number, elDeg: number, zoom = 1, fixedHalfH = 0, tightFit = false, fixedCenter: Vec3 | null = null, panX = 0, panY = 0, keepUpright = false): Float32Array {
     const az = azDeg * Math.PI / 180, el = elDeg * Math.PI / 180;
     const center = fixedCenter || mesh.center;
@@ -657,7 +689,8 @@ export class WebGLBrickEngine {
   }
   draw(mesh: RuntimeMeshBuffers, w: number, h: number, azDeg: number, elDeg: number, zoom = 1, fixedHalfH = 0, drawOpts: WebGLDrawOptions | null = null): Float32Array | null {
     const hasTexDraws = Boolean(mesh.texDraws && mesh.texDraws.length > 0);
-    if (mesh.triPos.length === 0 && !hasTexDraws) return null;
+    const hasTriVerts = (mesh.opaqueCount + mesh.transCount) > 0 || mesh.triPos.length > 0;
+    if (!hasTriVerts && !hasTexDraws) return null;
     if (!this.ensureContext()) return null;
     const gl = this.gl;
     if (!gl || gl.isContextLost()) return null;
@@ -797,15 +830,19 @@ export class WebGLBrickEngine {
         gl.disableVertexAttribArray(this.loc.cCol);
       };
 
-      drawHard(this.bLinePos, this.bLineCol, mesh.linePos.length / 3, outlineTaps, lineAlpha);
-      if (mesh.condPos && mesh.condPos.length > 0) {
-        drawCond(this.bCondPos, this.bCondOther, this.bCondC1, this.bCondC2, this.bCondCol, mesh.condPos.length / 3, outlineTaps, lineAlpha);
+      const lineCount = mesh.lineCount ?? (mesh.linePos.length / 3);
+      const condCount = mesh.condCount ?? (mesh.condPos ? mesh.condPos.length / 3 : 0);
+      const hlLineCount = mesh.hlLineCount ?? (mesh.hlLinePos ? mesh.hlLinePos.length / 3 : 0);
+      const hlCondCount = mesh.hlCondCount ?? (mesh.hlCondPos ? mesh.hlCondPos.length / 3 : 0);
+      drawHard(this.bLinePos, this.bLineCol, lineCount, outlineTaps, lineAlpha);
+      if (condCount > 0) {
+        drawCond(this.bCondPos, this.bCondOther, this.bCondC1, this.bCondC2, this.bCondCol, condCount, outlineTaps, lineAlpha);
       }
-      if (mesh.hlLinePos && mesh.hlLinePos.length > 0) {
-        drawHard(this.bHlLinePos, this.bHlLineCol, mesh.hlLinePos.length / 3, hlTaps, 1.0);
+      if (hlLineCount > 0) {
+        drawHard(this.bHlLinePos, this.bHlLineCol, hlLineCount, hlTaps, 1.0);
       }
-      if (mesh.hlCondPos && mesh.hlCondPos.length > 0) {
-        drawCond(this.bHlCondPos, this.bHlCondOther, this.bHlCondC1, this.bHlCondC2, this.bHlCondCol, mesh.hlCondPos.length / 3, hlTaps, 1.0);
+      if (hlCondCount > 0) {
+        drawCond(this.bHlCondPos, this.bHlCondOther, this.bHlCondC1, this.bHlCondC2, this.bHlCondCol, hlCondCount, hlTaps, 1.0);
       }
     }
 

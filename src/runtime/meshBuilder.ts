@@ -40,13 +40,35 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
   const starkBlack = Boolean(opts.starkBlackOutlines);
   const heroQuality = Boolean(opts.heroQuality);
   const emitHeroEdges = Boolean(opts.includeHeroEdges) || starkBlack;
-  const includeEdges = starkBlack || totalParts <= 520;
-  const emitProcEdges = (!heroQuality || emitHeroEdges) && includeEdges;
-  const skipCondLines = Boolean(opts.skipCondLines);
+  const skipEdges = Boolean(opts.skipEdges);
+  const includeEdges = !skipEdges && (starkBlack || totalParts <= 520);
+  const emitProcEdges = !skipEdges && (!heroQuality || emitHeroEdges) && includeEdges;
+  const skipCondLines = Boolean(opts.skipCondLines) || skipEdges;
   const mayHighlight = Boolean(opts.highlightNew || opts.highlightOnlyPartIds);
-  const opPos = new FloatBuf(totalParts * 180), opNorm = new FloatBuf(totalParts * 180), opCol = new ByteBuf(totalParts * 240);
+  let estTriFloats = 0;
+  const countPartTriFloats = (p: any) => {
+    if (!p) return;
+    if (p.children && p.children.length > 0) {
+      for (const ch of p.children) countPartTriFloats(ch);
+      return;
+    }
+    const c = deps.compileEmbeddedDat(p.p);
+    if (c) {
+      estTriFloats += c.tris.length;
+      if (c.texBatches && c.texBatches.length > 0 && opts.partColorOverrides) {
+        for (const tb of c.texBatches) estTriFloats += tb.tris.length;
+      }
+    } else {
+      estTriFloats += 180;
+    }
+  };
+  for (const p of prevParts) countPartTriFloats(p);
+  for (const p of newParts) countPartTriFloats(p);
+  const opCap = Math.max(totalParts * 180, estTriFloats);
+  const opColCap = Math.max(totalParts * 240, Math.ceil((opCap / 3) * 4));
+  const opPos = new FloatBuf(opCap), opNorm = new FloatBuf(opCap), opCol = new ByteBuf(opColCap);
   const trPos = new FloatBuf(2048), trNorm = new FloatBuf(2048), trCol = new ByteBuf(2048);
-  const lnPos = new FloatBuf(totalParts * 60), lnCol = new ByteBuf(totalParts * 80);
+  const lnPos = new FloatBuf(skipEdges ? 0 : totalParts * 60), lnCol = new ByteBuf(skipEdges ? 0 : totalParts * 80);
   const hlLnPos = new FloatBuf(mayHighlight ? Math.max(256, newParts.length * 60) : 0), hlLnCol = new ByteBuf(mayHighlight ? Math.max(256, newParts.length * 80) : 0);
   const cCap = skipCondLines ? 0 : totalParts * 48;
   const cColCap = skipCondLines ? 0 : totalParts * 64;
@@ -67,49 +89,12 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
     N.push9(n[0],n[1],n[2], n[0],n[1],n[2], n[0],n[1],n[2]);
     C.push12(col[0], col[1], col[2], aByte);
   };
-  const pushTexTri = (texKey: any, fadeMix: any, isNewPart: any, a: any, b: any, c: any, na: any, nb: any, nc: any, uv0: any, uv1: any, uv2: any, col: any, aByte: any) => {
-    const fadeKey = Math.round(fadeMix * 100);
-    const gKey = `${texKey}|${fadeKey}`;
-    let g = texGroups.get(gKey);
-    if (!g) {
-      g = {
-        texKey,
-        fadeMix,
-        pos: new FloatBuf(512),
-        norm: new FloatBuf(512),
-        uv: new FloatBuf(342),
-        col: new ByteBuf(684),
-        prevPosEnd: 0,
-      };
-      texGroups.set(gKey, g);
-    }
-    if (!isNewPart) g.prevPosEnd = g.pos.len + 9;
-    g.pos.push9(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2]);
-    g.norm.push9(na[0],na[1],na[2], nb[0],nb[1],nb[2], nc[0],nc[1],nc[2]);
-    g.uv.push6(uv0[0],uv0[1], uv1[0],uv1[1], uv2[0],uv2[1]);
-    g.col.push12(col[0], col[1], col[2], aByte);
-  };
   const pushTriSmooth = (a: any, b: any, c: any, na: any, nb: any, nc: any, col: any, aByte: any) => {
     const isTrans = aByte < 245;
     const P = isTrans ? trPos : opPos, N = isTrans ? trNorm : opNorm, C = isTrans ? trCol : opCol;
     P.push9(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2]);
     N.push9(na[0],na[1],na[2], nb[0],nb[1],nb[2], nc[0],nc[1],nc[2]);
     C.push12(col[0], col[1], col[2], aByte);
-  };
-  const pushTriSmoothAo = (a: any, b: any, c: any, na: any, nb: any, nc: any, col: any, aByte: any, aoA: any, aoB: any, aoC: any) => {
-    const isTrans = aByte < 245;
-    const P = isTrans ? trPos : opPos, N = isTrans ? trNorm : opNorm, C = isTrans ? trCol : opCol;
-    P.push9(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2]);
-    N.push9(na[0],na[1],na[2], nb[0],nb[1],nb[2], nc[0],nc[1],nc[2]);
-    // Darken deeply recessed concave cavities (bins, cups, buckets, holes, open tubes)
-    // so hollow interiors read clearly even in flat unlit step mode while exterior faces stay untouched.
-    const darken = 0.36;
-    const kA = 1 - (aoA / 255) * darken;
-    const kB = 1 - (aoB / 255) * darken;
-    const kC = 1 - (aoC / 255) * darken;
-    C.push4(Math.round(col[0] * kA), Math.round(col[1] * kA), Math.round(col[2] * kA), aByte);
-    C.push4(Math.round(col[0] * kB), Math.round(col[1] * kB), Math.round(col[2] * kB), aByte);
-    C.push4(Math.round(col[0] * kC), Math.round(col[1] * kC), Math.round(col[2] * kC), aByte);
   };
   const pushEdge = (a: any, b: any, col: any, aByte: any) => {
     const P = activeLineHighlighted ? hlLnPos : lnPos;
@@ -921,83 +906,205 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
         subEdgeColCache.set(cid, cached);
         return cached;
       };
+      // Precompute effective 3x3 position matrix (with optional hingeRad around X) and cofactor normal matrix ONCE per part
+      // to eliminate millions of temporary JS array allocations on large models.
+      let pm0 = m[0], pm1 = m[1], pm2 = m[2];
+      let pm3 = m[3], pm4 = m[4], pm5 = m[5];
+      let pm6 = m[6], pm7 = m[7], pm8 = m[8];
+      if (hingeRad) {
+        const ch = Math.cos(hingeRad);
+        const sh = Math.sin(hingeRad);
+        const m1 = pm1, m2 = pm2, m4 = pm4, m5 = pm5, m7 = pm7, m8 = pm8;
+        pm1 = m1 * ch + m2 * sh; pm2 = -m1 * sh + m2 * ch;
+        pm4 = m4 * ch + m5 * sh; pm5 = -m4 * sh + m5 * ch;
+        pm7 = m7 * ch + m8 * sh; pm8 = -m7 * sh + m8 * ch;
+      }
+      const c00 = pm4 * pm8 - pm5 * pm7;
+      const c01 = -(pm3 * pm8 - pm5 * pm6);
+      const c02 = pm3 * pm7 - pm4 * pm6;
+      const c10 = -(pm1 * pm8 - pm2 * pm7);
+      const c11 = pm0 * pm8 - pm2 * pm6;
+      const c12 = -(pm0 * pm7 - pm1 * pm6);
+      const c20 = pm1 * pm5 - pm2 * pm4;
+      const c21 = -(pm0 * pm5 - pm2 * pm3);
+      const c22 = pm0 * pm4 - pm1 * pm3;
+      const det = pm0 * c00 + pm1 * c01 + pm2 * c02;
+      const nSign = det < 0 ? -1 : 1;
+      const nm0 = c00 * nSign, nm1 = c01 * nSign, nm2 = c02 * nSign;
+      const nm3 = c10 * nSign, nm4 = c11 * nSign, nm5 = c12 * nSign;
+      const nm6 = c20 * nSign, nm7 = c21 * nSign, nm8 = c22 * nSign;
+
       const CAO = compiled.cavityAo;
       for (let i = 0, ti = 0, vi = 0; i < T.length; i += 9, ti++, vi += 3) {
-        const a = xformPt([T[i],T[i+1],T[i+2]], m, ox, oy, oz, hingeRad);
-        const b = xformPt([T[i+3],T[i+4],T[i+5]], m, ox, oy, oz, hingeRad);
-        const c = xformPt([T[i+6],T[i+7],T[i+8]], m, ox, oy, oz, hingeRad);
-        const na = xformNorm([N[i],N[i+1],N[i+2]], m, hingeRad);
-        const nb = xformNorm([N[i+3],N[i+4],N[i+5]], m, hingeRad);
-        const nc = xformNorm([N[i+6],N[i+7],N[i+8]], m, hingeRad);
+        const x0 = T[i], y0 = T[i + 1], z0 = T[i + 2];
+        const x1 = T[i + 3], y1 = T[i + 4], z1 = T[i + 5];
+        const x2 = T[i + 6], y2 = T[i + 7], z2 = T[i + 8];
+        const ax = pm0 * x0 + pm1 * y0 + pm2 * z0 + ox;
+        const ay = pm3 * x0 + pm4 * y0 + pm5 * z0 + oy;
+        const az = pm6 * x0 + pm7 * y0 + pm8 * z0 + oz;
+        const bx = pm0 * x1 + pm1 * y1 + pm2 * z1 + ox;
+        const by = pm3 * x1 + pm4 * y1 + pm5 * z1 + oy;
+        const bz = pm6 * x1 + pm7 * y1 + pm8 * z1 + oz;
+        const cx = pm0 * x2 + pm1 * y2 + pm2 * z2 + ox;
+        const cy = pm3 * x2 + pm4 * y2 + pm5 * z2 + oy;
+        const cz = pm6 * x2 + pm7 * y2 + pm8 * z2 + oz;
+
+        const nx0 = N[i], ny0 = N[i + 1], nz0 = N[i + 2];
+        const r0x = nm0 * nx0 + nm1 * ny0 + nm2 * nz0;
+        const r0y = nm3 * nx0 + nm4 * ny0 + nm5 * nz0;
+        const r0z = nm6 * nx0 + nm7 * ny0 + nm8 * nz0;
+        const il0 = 1 / (Math.hypot(r0x, r0y, r0z) || 1);
+
+        const nx1 = N[i + 3], ny1 = N[i + 4], nz1 = N[i + 5];
+        const r1x = nm0 * nx1 + nm1 * ny1 + nm2 * nz1;
+        const r1y = nm3 * nx1 + nm4 * ny1 + nm5 * nz1;
+        const r1z = nm6 * nx1 + nm7 * ny1 + nm8 * nz1;
+        const il1 = 1 / (Math.hypot(r1x, r1y, r1z) || 1);
+
+        const nx2 = N[i + 6], ny2 = N[i + 7], nz2 = N[i + 8];
+        const r2x = nm0 * nx2 + nm1 * ny2 + nm2 * nz2;
+        const r2y = nm3 * nx2 + nm4 * ny2 + nm5 * nz2;
+        const r2z = nm6 * nx2 + nm7 * ny2 + nm8 * nz2;
+        const il2 = 1 / (Math.hypot(r2x, r2y, r2z) || 1);
+
         let triRgb = baseCol;
         let triAlpha = aByte;
         if (TC && subColCache) {
           const sc = resolveSubColor(TC[ti]);
           if (sc) { triRgb = sc.rgb; triAlpha = sc.alpha; }
         }
+        const isTrans = triAlpha < 245;
+        const P = isTrans ? trPos : opPos;
+        const NB = isTrans ? trNorm : opNorm;
+        const C = isTrans ? trCol : opCol;
+        P.push9(ax, ay, az, bx, by, bz, cx, cy, cz);
+        NB.push9(r0x * il0, r0y * il0, r0z * il0, r1x * il1, r1y * il1, r1z * il1, r2x * il2, r2y * il2, r2z * il2);
         if (CAO && !isGhost) {
           const aoA = CAO[vi], aoB = CAO[vi + 1], aoC = CAO[vi + 2];
           if (aoA || aoB || aoC) {
-            pushTriSmoothAo(a, b, c, na, nb, nc, triRgb, triAlpha, aoA, aoB, aoC);
+            const kA = 1 - (aoA / 255) * 0.36;
+            const kB = 1 - (aoB / 255) * 0.36;
+            const kC = 1 - (aoC / 255) * 0.36;
+            C.push4(Math.round(triRgb[0] * kA), Math.round(triRgb[1] * kA), Math.round(triRgb[2] * kA), triAlpha);
+            C.push4(Math.round(triRgb[0] * kB), Math.round(triRgb[1] * kB), Math.round(triRgb[2] * kB), triAlpha);
+            C.push4(Math.round(triRgb[0] * kC), Math.round(triRgb[1] * kC), Math.round(triRgb[2] * kC), triAlpha);
             continue;
           }
         }
-        pushTriSmooth(a, b, c, na, nb, nc, triRgb, triAlpha);
+        C.push12(triRgb[0], triRgb[1], triRgb[2], triAlpha);
       }
       if (compiled.texBatches && compiled.texBatches.length > 0) {
         const useTextures = !isSelected && !overrideHex && !isGhost;
         for (const tb of compiled.texBatches) {
           const BT = tb.tris, BN = tb.norms, BU = tb.uvs, BTC = tb.triCols;
+          let texG: any = null;
+          if (useTextures) {
+            const fadeKey = Math.round(fadeMix * 100);
+            const gKey = `${tb.texKey}|${fadeKey}`;
+            texG = texGroups.get(gKey);
+            if (!texG) {
+              texG = {
+                texKey: tb.texKey,
+                fadeMix,
+                pos: new FloatBuf(512),
+                norm: new FloatBuf(512),
+                uv: new FloatBuf(342),
+                col: new ByteBuf(684),
+                prevPosEnd: 0,
+              };
+              texGroups.set(gKey, texG);
+            }
+          }
           for (let i = 0, ui = 0, ti = 0; i < BT.length; i += 9, ui += 6, ti++) {
-            const a = xformPt([BT[i],BT[i+1],BT[i+2]], m, ox, oy, oz, hingeRad);
-            const b = xformPt([BT[i+3],BT[i+4],BT[i+5]], m, ox, oy, oz, hingeRad);
-            const c = xformPt([BT[i+6],BT[i+7],BT[i+8]], m, ox, oy, oz, hingeRad);
-            const na = xformNorm([BN[i],BN[i+1],BN[i+2]], m, hingeRad);
-            const nb = xformNorm([BN[i+3],BN[i+4],BN[i+5]], m, hingeRad);
-            const nc = xformNorm([BN[i+6],BN[i+7],BN[i+8]], m, hingeRad);
+            const x0 = BT[i], y0 = BT[i + 1], z0 = BT[i + 2];
+            const x1 = BT[i + 3], y1 = BT[i + 4], z1 = BT[i + 5];
+            const x2 = BT[i + 6], y2 = BT[i + 7], z2 = BT[i + 8];
+            const ax = pm0 * x0 + pm1 * y0 + pm2 * z0 + ox;
+            const ay = pm3 * x0 + pm4 * y0 + pm5 * z0 + oy;
+            const az = pm6 * x0 + pm7 * y0 + pm8 * z0 + oz;
+            const bx = pm0 * x1 + pm1 * y1 + pm2 * z1 + ox;
+            const by = pm3 * x1 + pm4 * y1 + pm5 * z1 + oy;
+            const bz = pm6 * x1 + pm7 * y1 + pm8 * z1 + oz;
+            const cx = pm0 * x2 + pm1 * y2 + pm2 * z2 + ox;
+            const cy = pm3 * x2 + pm4 * y2 + pm5 * z2 + oy;
+            const cz = pm6 * x2 + pm7 * y2 + pm8 * z2 + oz;
+
+            const nx0 = BN[i], ny0 = BN[i + 1], nz0 = BN[i + 2];
+            const r0x = nm0 * nx0 + nm1 * ny0 + nm2 * nz0;
+            const r0y = nm3 * nx0 + nm4 * ny0 + nm5 * nz0;
+            const r0z = nm6 * nx0 + nm7 * ny0 + nm8 * nz0;
+            const il0 = 1 / (Math.hypot(r0x, r0y, r0z) || 1);
+
+            const nx1 = BN[i + 3], ny1 = BN[i + 4], nz1 = BN[i + 5];
+            const r1x = nm0 * nx1 + nm1 * ny1 + nm2 * nz1;
+            const r1y = nm3 * nx1 + nm4 * ny1 + nm5 * nz1;
+            const r1z = nm6 * nx1 + nm7 * ny1 + nm8 * nz1;
+            const il1 = 1 / (Math.hypot(r1x, r1y, r1z) || 1);
+
+            const nx2 = BN[i + 6], ny2 = BN[i + 7], nz2 = BN[i + 8];
+            const r2x = nm0 * nx2 + nm1 * ny2 + nm2 * nz2;
+            const r2y = nm3 * nx2 + nm4 * ny2 + nm5 * nz2;
+            const r2z = nm6 * nx2 + nm7 * ny2 + nm8 * nz2;
+            const il2 = 1 / (Math.hypot(r2x, r2y, r2z) || 1);
+
             let triRgb = baseCol;
             let triAlpha = aByte;
             if (BTC && subColCache) {
               const sc = resolveSubColor(BTC[ti]);
               if (sc) { triRgb = sc.rgb; triAlpha = sc.alpha; }
             }
-            if (useTextures) {
-              pushTexTri(
-                tb.texKey,
-                fadeMix,
-                isNew,
-                a, b, c, na, nb, nc,
-                [BU[ui], BU[ui+1]],
-                [BU[ui+2], BU[ui+3]],
-                [BU[ui+4], BU[ui+5]],
-                triRgb,
-                triAlpha,
-              );
+            if (texG) {
+              if (!isNew) texG.prevPosEnd = texG.pos.len + 9;
+              texG.pos.push9(ax, ay, az, bx, by, bz, cx, cy, cz);
+              texG.norm.push9(r0x * il0, r0y * il0, r0z * il0, r1x * il1, r1y * il1, r1z * il1, r2x * il2, r2y * il2, r2z * il2);
+              texG.uv.push6(BU[ui], BU[ui + 1], BU[ui + 2], BU[ui + 3], BU[ui + 4], BU[ui + 5]);
+              texG.col.push12(triRgb[0], triRgb[1], triRgb[2], triAlpha);
             } else {
-              pushTriSmooth(a, b, c, na, nb, nc, triRgb, triAlpha);
+              const isTrans = triAlpha < 245;
+              const P = isTrans ? trPos : opPos;
+              const NB = isTrans ? trNorm : opNorm;
+              const C = isTrans ? trCol : opCol;
+              P.push9(ax, ay, az, bx, by, bz, cx, cy, cz);
+              NB.push9(r0x * il0, r0y * il0, r0z * il0, r1x * il1, r1y * il1, r1z * il1, r2x * il2, r2y * il2, r2z * il2);
+              C.push12(triRgb[0], triRgb[1], triRgb[2], triAlpha);
             }
           }
         }
       }
       const EC = compiled.edgeCols;
-      if ((includeEdges || isNew || isSelected || isGhost) && E.length > 0) {
+      if (!skipEdges && (includeEdges || isNew || isSelected || isGhost) && E.length > 0) {
+        const EP = activeLineHighlighted ? hlLnPos : lnPos;
+        const ECol = activeLineHighlighted ? hlLnCol : lnCol;
         for (let i = 0, ei = 0; i < E.length; i += 6, ei++) {
-          const a = xformPt([E[i],E[i+1],E[i+2]], m, ox, oy, oz, hingeRad);
-          const b = xformPt([E[i+3],E[i+4],E[i+5]], m, ox, oy, oz, hingeRad);
+          const x0 = E[i], y0 = E[i + 1], z0 = E[i + 2];
+          const x1 = E[i + 3], y1 = E[i + 4], z1 = E[i + 5];
           const eRgb = (EC && subEdgeColCache) ? resolveSubEdgeColor(EC[ei]) : edgeCol;
-          pushEdge(a, b, eRgb, edgeAlpha);
+          EP.push3(pm0 * x0 + pm1 * y0 + pm2 * z0 + ox, pm3 * x0 + pm4 * y0 + pm5 * z0 + oy, pm6 * x0 + pm7 * y0 + pm8 * z0 + oz);
+          EP.push3(pm0 * x1 + pm1 * y1 + pm2 * z1 + ox, pm3 * x1 + pm4 * y1 + pm5 * z1 + oy, pm6 * x1 + pm7 * y1 + pm8 * z1 + oz);
+          ECol.push4(eRgb[0], eRgb[1], eRgb[2], edgeAlpha);
+          ECol.push4(eRgb[0], eRgb[1], eRgb[2], edgeAlpha);
         }
       }
       const CE = compiled.condEdges;
       const CEC = compiled.condEdgeCols;
-      if ((includeEdges || isNew || isSelected || isGhost) && CE && CE.length > 0) {
+      if (!skipCondLines && !skipEdges && (includeEdges || isNew || isSelected || isGhost) && CE && CE.length > 0) {
+        const CP = activeLineHighlighted ? hlCPos : cPos;
+        const CO = activeLineHighlighted ? hlCOther : cOther;
+        const CC1 = activeLineHighlighted ? hlCC1 : cC1;
+        const CC2 = activeLineHighlighted ? hlCC2 : cC2;
+        const CCol = activeLineHighlighted ? hlCCol : cCol;
         for (let i = 0, ci = 0; i < CE.length; i += 12, ci++) {
-          const a = xformPt([CE[i],CE[i+1],CE[i+2]], m, ox, oy, oz, hingeRad);
-          const b = xformPt([CE[i+3],CE[i+4],CE[i+5]], m, ox, oy, oz, hingeRad);
-          const c1 = xformPt([CE[i+6],CE[i+7],CE[i+8]], m, ox, oy, oz, hingeRad);
-          const c2 = xformPt([CE[i+9],CE[i+10],CE[i+11]], m, ox, oy, oz, hingeRad);
+          const x0 = CE[i], y0 = CE[i + 1], z0 = CE[i + 2];
+          const x1 = CE[i + 3], y1 = CE[i + 4], z1 = CE[i + 5];
+          const x2 = CE[i + 6], y2 = CE[i + 7], z2 = CE[i + 8];
+          const x3 = CE[i + 9], y3 = CE[i + 10], z3 = CE[i + 11];
+          const ax = pm0 * x0 + pm1 * y0 + pm2 * z0 + ox, ay = pm3 * x0 + pm4 * y0 + pm5 * z0 + oy, az = pm6 * x0 + pm7 * y0 + pm8 * z0 + oz;
+          const bx = pm0 * x1 + pm1 * y1 + pm2 * z1 + ox, by = pm3 * x1 + pm4 * y1 + pm5 * z1 + oy, bz = pm6 * x1 + pm7 * y1 + pm8 * z1 + oz;
+          const c1x = pm0 * x2 + pm1 * y2 + pm2 * z2 + ox, c1y = pm3 * x2 + pm4 * y2 + pm5 * z2 + oy, c1z = pm6 * x2 + pm7 * y2 + pm8 * z2 + oz;
+          const c2x = pm0 * x3 + pm1 * y3 + pm2 * z3 + ox, c2y = pm3 * x3 + pm4 * y3 + pm5 * z3 + oy, c2z = pm6 * x3 + pm7 * y3 + pm8 * z3 + oz;
           const cRgb = (CEC && subEdgeColCache) ? resolveSubEdgeColor(CEC[ci]) : edgeCol;
-          pushCondEdge(a, b, c1, c2, cRgb, edgeAlpha);
+          CP.push3(ax, ay, az); CO.push3(bx, by, bz); CC1.push3(c1x, c1y, c1z); CC2.push3(c2x, c2y, c2z); CCol.push4(cRgb[0], cRgb[1], cRgb[2], edgeAlpha);
+          CP.push3(bx, by, bz); CO.push3(ax, ay, az); CC1.push3(c1x, c1y, c1z); CC2.push3(c2x, c2y, c2z); CCol.push4(cRgb[0], cRgb[1], cRgb[2], edgeAlpha);
         }
       }
       activeLineHighlighted = false;
@@ -1448,25 +1555,54 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
     for (const ind of opts.minifigIndicators) addCurvedArrow3D(ind);
   }
 
-  const opP = opPos.slice(), trP = trPos.slice();
-  const opN = opNorm.slice(), trN = trNorm.slice();
-  const opC = opCol.slice(), trC = trCol.slice();
+  const opPLen = opPos.len, trPLen = trPos.len;
+  let triPos: Float32Array;
+  let triNorm: Float32Array;
+  let triCol: Uint8Array;
+  if (
+    trPLen === 0
+    && opPos.d.length <= Math.max(4096, Math.ceil(opPLen * 1.15))
+    && opNorm.d.length <= Math.max(4096, Math.ceil(opNorm.len * 1.15))
+    && opCol.d.length <= Math.max(4096, Math.ceil(opCol.len * 1.15))
+  ) {
+    triPos = opPos.slice();
+    triNorm = opNorm.slice();
+    triCol = opCol.slice();
+    opPos.release(); trPos.release();
+    opNorm.release(); trNorm.release();
+    opCol.release(); trCol.release();
+  } else {
+    triPos = new Float32Array(opPLen + trPLen);
+    triPos.set(opPos.slice(), 0);
+    if (trPLen > 0) triPos.set(trPos.slice(), opPLen);
+    opPos.release(); trPos.release();
 
-  const triPos = new Float32Array(opP.length + trP.length); triPos.set(opP, 0); triPos.set(trP, opP.length);
-  const triNorm = new Float32Array(opN.length + trN.length); triNorm.set(opN, 0); triNorm.set(trN, opN.length);
-  const triCol = new Uint8Array(opC.length + trC.length); triCol.set(opC, 0); triCol.set(trC, opC.length);
+    triNorm = new Float32Array(opNorm.len + trNorm.len);
+    triNorm.set(opNorm.slice(), 0);
+    if (trNorm.len > 0) triNorm.set(trNorm.slice(), opNorm.len);
+    opNorm.release(); trNorm.release();
+
+    triCol = new Uint8Array(opCol.len + trCol.len);
+    triCol.set(opCol.slice(), 0);
+    if (trCol.len > 0) triCol.set(trCol.slice(), opCol.len);
+    opCol.release(); trCol.release();
+  }
 
   const texDraws = [];
   for (const g of texGroups.values()) {
     if (g.pos.len < 9) continue;
+    const gPos = new Float32Array(g.pos.slice()); g.pos.release();
+    const gNorm = new Float32Array(g.norm.slice()); g.norm.release();
+    const gUv = new Float32Array(g.uv.slice()); g.uv.release();
+    const gCol = new Uint8Array(g.col.slice()); g.col.release();
     texDraws.push({
       texKey: g.texKey,
       fadeMix: g.fadeMix,
       prevPosEnd: g.prevPosEnd,
-      triPos: new Float32Array(g.pos.slice()),
-      triNorm: new Float32Array(g.norm.slice()),
-      triUv: new Float32Array(g.uv.slice()),
-      triCol: new Uint8Array(g.col.slice()),
+      triPos: gPos,
+      triNorm: gNorm,
+      triUv: gUv,
+      triCol: gCol,
     });
   }
 
@@ -1501,8 +1637,8 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
       if(x<nMinX)nMinX=x;if(x>nMaxX)nMaxX=x;if(y<nMinY)nMinY=y;if(y>nMaxY)nMaxY=y;if(z<nMinZ)nMinZ=z;if(z>nMaxZ)nMaxZ=z;
     }
   };
-  scanRange(opP, prevOpEnd, opP.length);
-  scanRange(trP, prevTrEnd, trP.length);
+  scanRange(triPos, prevOpEnd, opPLen);
+  if (trPLen > 0) scanRange(triPos, opPLen + prevTrEnd, opPLen + trPLen);
   for (const td of texDraws) scanRange(td.triPos, td.prevPosEnd, td.triPos.length);
 
   let targetCenter: [number, number, number] = [fcx, fcy, fcz];
@@ -1522,8 +1658,8 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
         if (r2 > newR2) newR2 = r2;
       }
     };
-    scanR(opP, prevOpEnd, opP.length);
-    scanR(trP, prevTrEnd, trP.length);
+    scanR(triPos, prevOpEnd, opPLen);
+    if (trPLen > 0) scanR(triPos, opPLen + prevTrEnd, opPLen + trPLen);
     for (const td of texDraws) scanR(td.triPos, td.prevPosEnd, td.triPos.length);
     const newRadius = Math.max(Math.sqrt(newR2), 18);
     const framing = computeStepCameraFraming({
@@ -1543,26 +1679,45 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
     locator = framing.locator;
   }
 
+  const linePos = new Float32Array(lnPos.slice()); lnPos.release();
+  const lineCol = new Uint8Array(lnCol.slice()); lnCol.release();
+  const hlLinePos = new Float32Array(hlLnPos.slice()); hlLnPos.release();
+  const hlLineCol = new Uint8Array(hlLnCol.slice()); hlLnCol.release();
+  const condPos = new Float32Array(cPos.slice()); cPos.release();
+  const condOther = new Float32Array(cOther.slice()); cOther.release();
+  const condC1 = new Float32Array(cC1.slice()); cC1.release();
+  const condC2 = new Float32Array(cC2.slice()); cC2.release();
+  const condCol = new Uint8Array(cCol.slice()); cCol.release();
+  const hlCondPos = new Float32Array(hlCPos.slice()); hlCPos.release();
+  const hlCondOther = new Float32Array(hlCOther.slice()); hlCOther.release();
+  const hlCondC1 = new Float32Array(hlCC1.slice()); hlCC1.release();
+  const hlCondC2 = new Float32Array(hlCC2.slice()); hlCC2.release();
+  const hlCondCol = new Uint8Array(hlCCol.slice()); hlCCol.release();
+
   return {
     triPos, triNorm, triCol,
-    opaqueCount: opP.length / 3,
-    transCount: trP.length / 3,
+    opaqueCount: opPLen / 3,
+    transCount: trPLen / 3,
+    lineCount: linePos.length / 3,
+    hlLineCount: hlLinePos.length / 3,
+    condCount: condPos.length / 3,
+    hlCondCount: hlCondPos.length / 3,
     texDraws,
     placementArrowSpecs,
-    linePos: new Float32Array(lnPos.slice()),
-    lineCol: new Uint8Array(lnCol.slice()),
-    hlLinePos: new Float32Array(hlLnPos.slice()),
-    hlLineCol: new Uint8Array(hlLnCol.slice()),
-    condPos: new Float32Array(cPos.slice()),
-    condOther: new Float32Array(cOther.slice()),
-    condC1: new Float32Array(cC1.slice()),
-    condC2: new Float32Array(cC2.slice()),
-    condCol: new Uint8Array(cCol.slice()),
-    hlCondPos: new Float32Array(hlCPos.slice()),
-    hlCondOther: new Float32Array(hlCOther.slice()),
-    hlCondC1: new Float32Array(hlCC1.slice()),
-    hlCondC2: new Float32Array(hlCC2.slice()),
-    hlCondCol: new Uint8Array(hlCCol.slice()),
+    linePos,
+    lineCol,
+    hlLinePos,
+    hlLineCol,
+    condPos,
+    condOther,
+    condC1,
+    condC2,
+    condCol,
+    hlCondPos,
+    hlCondOther,
+    hlCondC1,
+    hlCondC2,
+    hlCondCol,
     center: targetCenter,
     radius: viewRadius,
     fullRadius,

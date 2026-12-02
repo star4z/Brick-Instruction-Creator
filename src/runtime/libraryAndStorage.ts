@@ -3540,7 +3540,8 @@ async function ensureParsedModelHydrated() {
   if (!isRestorableModelRecord(lastSourceRecord)) return null;
   try {
     if (lastSourceRecord.kind === 'io' && lastSourceRecord.data) {
-      const { m1Text, m2Text } = await extractIoArchive(lastSourceRecord.data);
+      const hasLoadedAssets = embeddedDatRaw.size > 0 || textureStore.exportEmbeddedTextures().length > 0;
+      const { m1Text, m2Text } = await extractIoArchive(lastSourceRecord.data, { skipAssets: hasLoadedAssets });
       const parsed = parseImportedModel(m1Text, m2Text, lastSourceRecord.fileName);
       if (state.model) state.model._parsed = parsed;
       return parsed;

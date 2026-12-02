@@ -232,7 +232,7 @@ function bytesToBase64(u8: any) {
   return btoa(bin);
 }
 
-async function extractIoArchive(arrayBuffer: any) {
+async function extractIoArchive(arrayBuffer: any, opts: { skipAssets?: boolean } = {}) {
   const bytes = new Uint8Array(arrayBuffer);
   const view = new DataView(arrayBuffer);
   let eocd = -1;
@@ -261,6 +261,14 @@ async function extractIoArchive(arrayBuffer: any) {
   const m1Entry = pick('model.ldr') || pick('modelv2.ldr') || entries.find((e: any) => /\.(ldr|mpd)$/i.test(e.name));
   const m2Entry = pick('model2.ldr');
   if (!m1Entry && !m2Entry) throw new Error('Could not find model.ldr inside this .io file.');
+
+  if (opts?.skipAssets) {
+    const [m1Text, m2Text] = await Promise.all([
+      m1Entry ? readZipEntryText(bytes, view, m1Entry) : Promise.resolve(''),
+      m2Entry ? readZipEntryText(bytes, view, m2Entry) : Promise.resolve(''),
+    ]);
+    return { m1Text, m2Text };
+  }
 
   const texEntries = entries.filter((ent: any) => {
     const baseName = ent.name.toLowerCase().split('/').pop() || '';

@@ -1474,7 +1474,7 @@ describe('studioRuntime safety checks', () => {
     expect(webglSource).toContain("document.createElement('canvas')");
     const drawIdx = webglSource.indexOf('draw(mesh: RuntimeMeshBuffers');
     expect(drawIdx).toBeGreaterThan(-1);
-    expect(webglSource.slice(drawIdx, drawIdx + 400)).toContain('if (!this.ensureContext()) return null;');
+    expect(webglSource.slice(drawIdx, drawIdx + 500)).toContain('if (!this.ensureContext()) return null;');
 
     // studioRuntime reads live snapshotEngine.canvas (never stale pre-recovery snapshotCanvas)
     expect(runtime).toContain('captureOffscreenCanvas(snapshotEngine.canvas)');
@@ -1531,12 +1531,26 @@ describe('studioRuntime safety checks', () => {
     expect(openRelIdx).toBeGreaterThan(-1);
     expect(prepIdx).toBeGreaterThan(openRelIdx);
 
-    // rebuildAndDrawImportPreview drops uploadedMesh before buildMeshBuffers and skips condlines on constrained devices
+    // rebuildAndDrawImportPreview drops uploadedMesh before buildMeshBuffers, skips condlines, and releases CPU arrays after GPU upload
     const rebuildStart = runtime.indexOf('function rebuildAndDrawImportPreview(');
     const rebuildEnd = runtime.indexOf('function drawImportPreviewFrame(', rebuildStart);
     const rebuildBody = runtime.slice(rebuildStart, rebuildEnd);
     expect(rebuildBody).toContain('impPreviewEngine.uploadedMesh = null');
-    expect(rebuildBody).toContain('skipCondLines:');
+    expect(rebuildBody).toContain('skipCondLines: true');
+    expect(rebuildBody).toContain('skipEdges:');
+    expect(rebuildBody).toContain('releaseUploadedCpuArrays(impPreviewMesh)');
+
+    // openImportWizard caches subdivision analysis on parsed._cachedSubdivisionAnalysis
+    const wizStart = runtime.indexOf('function openImportWizard(');
+    const wizEnd = runtime.indexOf('const impWizBtnGenerateEl', wizStart);
+    expect(wizStart).toBeGreaterThan(-1);
+    expect(runtime.slice(wizStart, wizEnd)).toContain('parsed._cachedSubdivisionAnalysis = { prep, analyzed }');
+
+    // ensureParsedModelHydrated avoids re-extracting embedded PNG/DAT assets when already loaded
+    const hydStart = runtime.indexOf('async function ensureParsedModelHydrated(');
+    const hydEnd = runtime.indexOf('let urlRoutingReady', hydStart);
+    expect(hydStart).toBeGreaterThan(-1);
+    expect(runtime.slice(hydStart, hydEnd)).toContain('skipAssets: hasLoadedAssets');
 
     // animateImportExplode skips per-frame full-mesh rebuild loop on constrained/compact devices
     const animStart = runtime.indexOf('function animateImportExplode(');
@@ -1544,10 +1558,13 @@ describe('studioRuntime safety checks', () => {
     const animBody = runtime.slice(animStart, animEnd);
     expect(animBody).toContain('skipPerFrameMeshRebuild');
 
-    // meshBuilder supports skipCondLines and FloatBuf/ByteBuf safely grow from capacity 0
+    // meshBuilder supports skipCondLines, skipEdges, guards condEdges before transforming, and releases FloatBuf/ByteBuf buffers
+    expect(meshSource).toContain('const skipEdges = Boolean(opts.skipEdges)');
     expect(meshSource).toContain('const skipCondLines = Boolean(opts.skipCondLines)');
-    expect(meshSource).toContain('if (skipCondLines) return;');
+    expect(meshSource).toContain('if (!skipCondLines && !skipEdges');
+    expect(meshSource).toContain('opPos.release()');
     expect(mathSource).toContain('Math.max(16, this.d.length * 2)');
+    expect(mathSource).toContain('release(): void');
   });
 
   it('guards installed iOS PWA against top edge fade blur and bottom safe-area corner clipping', () => {

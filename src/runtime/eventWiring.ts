@@ -5982,6 +5982,10 @@ function rebuildAndDrawImportPreview() {
 
     const { prevParts, parts, partOffsets, partColorOverrides } = getPreviewPartMaps();
     const hasFadedContext = Array.isArray(prevParts) && prevParts.length > 0;
+    const totalPreviewParts = (prevParts?.length || 0) + (parts?.length || 0);
+    const skipPreviewEdges = (isCompactMemoryViewport || Boolean(deviceGpuBudget.constrained))
+      ? totalPreviewParts > 350
+      : totalPreviewParts > 900;
     impPreviewMesh = buildMeshBuffers(prevParts || [], parts, {
       highlightNew: false,
       fadePrev: hasFadedContext,
@@ -5990,9 +5994,13 @@ function rebuildAndDrawImportPreview() {
       accent: '#1a73e8',
       partOffsets,
       partColorOverrides,
-      skipCondLines: isCompactMemoryViewport || Boolean(deviceGpuBudget.constrained),
+      skipCondLines: true,
+      skipEdges: skipPreviewEdges,
     });
     drawImportPreviewFrame();
+    if (impPreviewEngine && impPreviewMesh) {
+      impPreviewEngine.releaseUploadedCpuArrays(impPreviewMesh);
+    }
   } catch (err: any) {
     console.warn('[StepGeneration] 3D preview fallback:', err);
     impPreviewMesh = null;
@@ -6002,7 +6010,11 @@ function rebuildAndDrawImportPreview() {
 function drawImportPreviewFrame() {
   const canvas: any = document.getElementById('impPreviewCanvas');
   if (!canvas || !impPreviewEngine || !impPreviewMesh) return;
-  if (!impPreviewEngine.gl || (typeof impPreviewEngine.gl.isContextLost === 'function' && impPreviewEngine.gl.isContextLost())) {
+  if (
+    !impPreviewEngine.gl
+    || (typeof impPreviewEngine.gl.isContextLost === 'function' && impPreviewEngine.gl.isContextLost())
+    || (impPreviewMesh.cpuArraysReleased && impPreviewEngine.uploadedMesh !== impPreviewMesh)
+  ) {
     rebuildAndDrawImportPreview();
     return;
   }
@@ -6997,10 +7009,14 @@ function applyResolvedImportDefaults(lastUsedSnapshot: any) {
 function openImportWizard(parsed: any, opts: any = {}) {
   closeMenu();
   const skipAutoFetch = Boolean(opts && opts.skipAutoFetch);
-  const prep = opts?.prep || prepareSubdivisionData(parsed);
+  const cached = parsed?._cachedSubdivisionAnalysis || null;
+  const prep = opts?.prep || cached?.prep || prepareSubdivisionData(parsed);
   const analyzed = opts?.assessment && opts?.proposals
     ? { assessment: opts.assessment, proposals: opts.proposals }
-    : analyzeModelSubdivisions(prep.inputs, prep.adjacency);
+    : (cached?.analyzed || analyzeModelSubdivisions(prep.inputs, prep.adjacency));
+  if (parsed && !parsed._cachedSubdivisionAnalysis) {
+    parsed._cachedSubdivisionAnalysis = { prep, analyzed };
+  }
   const { assessment, proposals } = analyzed;
 
   const lastUsedSnapshot = captureCurrentProjectAsImportDefaults();

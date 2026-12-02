@@ -703,11 +703,12 @@ function releaseBackgroundMemoryForStepGen(): { hadLiveEngine: boolean } {
     try { activeLiveEngine.dispose(); } catch (_: any) {}
     activeLiveEngine = null;
   }
+  if (studioPhotoEngine) {
+    try { studioPhotoEngine.dispose(); } catch (_: any) {}
+    studioPhotoEngine = null;
+  }
+  coverHeroMeshCache.clear();
   if (isCompactMemoryViewport || deviceGpuBudget.constrained) {
-    if (studioPhotoEngine) {
-      try { studioPhotoEngine.dispose(); } catch (_: any) {}
-      studioPhotoEngine = null;
-    }
     try { snapshotEngine?.dispose?.(); } catch (_: any) {}
     coverHeroCache.clear();
     pageRenderCache.clear();

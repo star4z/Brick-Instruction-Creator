@@ -229,7 +229,15 @@ export class FloatBuf {
   slice(): Float32Array {
     return this.d.subarray(0, this.len);
   }
+
+  release(): void {
+    this.d = EMPTY_FLOAT32;
+    this.len = 0;
+  }
 }
+
+const EMPTY_FLOAT32 = new Float32Array(0);
+const EMPTY_UINT8 = new Uint8Array(0);
 
 /** Compact growable Uint8 buffer. */
 export class ByteBuf {
@@ -281,6 +289,11 @@ export class ByteBuf {
 
   slice(): Uint8Array {
     return this.d.subarray(0, this.len);
+  }
+
+  release(): void {
+    this.d = EMPTY_UINT8;
+    this.len = 0;
   }
 }
 
