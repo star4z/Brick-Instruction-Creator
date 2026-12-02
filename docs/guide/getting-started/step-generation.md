@@ -31,15 +31,17 @@ Control how **Brick Instruction Works** divides your brick model into buildable 
 
 ---
 
-## Build Organization Options
+## Step Generation & Section Organization
 
-Brick Instruction Works analyzes your model's physical snap graph (studs, anti-studs, SNOT side-studs, bars, clips, Technic pins/axles, and hinges) and proposes organization modes tailored to your geometry:
+Step Generation separates **how individual steps are built** from **how the model is divided into sections**:
 
-- **Structural Modules / Detachable Sub-Assemblies** — Groups densely connected parts into cohesive modules before final assembly.
-- **Vertical Layers / Modular Floors** — Slices tall or multi-story builds into connected vertical stages.
-- **Front & Back Halves / Footprint Quadrants / Split by Baseplate** — Divides elongated vehicles or wide multi-baseplate layouts into manageable build chapters.
-- **Single Continuous Build** — Generates clean, zero-floating steps in one continuous chapter, still collapsing repeated subassemblies (`2×`, `4×`) into callouts automatically.
-- **Keep Existing File Steps** *(shown when your `.io` / `.ldr` / `.mpd` contains `STEP` markers)* — Preserves the exact step boundaries saved in your source file.
+- **Step Generation — Method:** Choose **Auto** (balanced chassis-first steps), **Layer-by-Layer** (bottom-up horizontal passes), or **File Steps** *(when your `.io` / `.ldr` / `.mpd` contains `STEP` markers)*.
+- **Step Generation — Pacing:** Choose **Detailed** (fewer parts per step), **Standard** (default), or **Compact** (more parts per step).
+- **Section Organization** *(shown whenever multi-section slicing applies)*: Brick Instruction Works analyzes your model's physical snap graph (studs, anti-studs, SNOT side-studs, bars, clips, Technic pins/axles, and hinges) and proposes organization modes tailored to your geometry:
+  - **Structural Modules / Detachable Sub-Assemblies** — Groups densely connected parts into cohesive modules before final assembly.
+  - **Vertical Layers / Modular Floors** — Slices tall or multi-story builds into connected vertical stages.
+  - **Front & Back Halves / Footprint Quadrants / Split by Baseplate** — Divides elongated vehicles or wide multi-baseplate layouts into manageable build chapters.
+  - **Single Continuous Build** — Generates clean, zero-floating steps in one continuous chapter, still collapsing repeated subassemblies (`2×`, `4×`) into callouts automatically.
 
 ---
 

@@ -38,6 +38,8 @@ import {
   hasAvoidableOverhang,
   isCandidateConnectedForStep,
   mergeSinglePartFirstStep,
+  normalizeStepGenMethod,
+  normalizeStepGenPacing,
   selectDynamicStepIndices,
   shouldInlineSimpleSubmodel,
 } from '../engine/dynamicStepSizer';
@@ -3117,7 +3119,12 @@ function assignAutoPlacementOffsets(chapters: any) {
 }
 
 // ZERO-FLOATING CHASSIS-FIRST STEP GENERATOR (with dynamic cognitive-budget step sizing, sticky camera-corner selection, duplicate submodels & subdivision chapters!)
-function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = null, partialSpec: any = null) {
+function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = null, partialSpec: any = null, stepGenOpts: any = null) {
+  const effectiveMethod = normalizeStepGenMethod(stepGenOpts?.method || (mode === 'keep' ? 'keep' : 'auto'));
+  const effectivePacing = normalizeStepGenPacing(stepGenOpts?.pacing);
+  const isLayerByLayer = effectiveMethod === 'layer_by_layer';
+  const layerBandTol = isLayerByLayer ? 8.5 : 12;
+  const resolvedStepGenOpts = { method: effectiveMethod, pacing: effectivePacing };
   const parts = parsed.parts;
   const boxes = parts.map((p: any) => computeWorldBox(p));
   const roles = parts.map((p: any) => classifyPartRole(p));
@@ -3134,7 +3141,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
     isCladding: claddingFlags[i],
   }));
 
-  if (!partialSpec && mode === 'keep' && parsed.hasSteps) {
+  if (!partialSpec && (mode === 'keep' || effectiveMethod === 'keep') && parsed.hasSteps) {
     for (const p of parts) { p._detachedGap = 0; p._floatHeight = 0; }
     const bySub = new Map<any, any>();
     for (const p of parts) {
@@ -3158,7 +3165,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       }));
       chapters.push({ id: `kch_${chIdx}`, name: subName, kind: 'main', sectionId: `ksec_${chIdx}`, steps });
     }
-    return { title: parsed.title, subtitle: `${parts.length} pieces · ${globalStep} steps`, chapters, _parsed: parsed, _mode: mode, _subdivisionPlan: null };
+    return { title: parsed.title, subtitle: `${parts.length} pieces · ${globalStep} steps`, chapters, _parsed: parsed, _mode: mode, _subdivisionPlan: null, _stepGenOpts: resolvedStepGenOpts };
   }
 
   // 1. Build strict physical adjacency graph via 3D spatial hash broad-phase (wheel-aware & rejects smooth side-wall grazing + concave AABB cutouts!)
@@ -3704,7 +3711,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             const isOverhangPartner = Boolean(overhangSupportPartners && overhangSupportPartners.has(i));
             if (!isOverhangPartner && isCladdingWaitingForUpperSupport(i, claddingFlags, boxes, adj, supportSet)) return false;
             if (!isOverhangPartner && snotAppendages.isWaitingForAnchors(i, supportSet, remaining)) return false;
-            if (Math.abs(scopeLayerY[i] - anchorY) > (isOverhangPartner ? 24.5 : 12)) return false;
+            if (Math.abs(scopeLayerY[i] - anchorY) > (isOverhangPartner ? 24.5 : layerBandTol)) return false;
             if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
             if (verticalRodGuards.isBlocked(i, placedBeforeStep, remaining)) return false;
             if (verticalSandwichGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
@@ -3732,6 +3739,8 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         coPlanarFloorPartners,
         overhangSupportPartners,
         cameraOccludedSet,
+        pacing: effectivePacing,
+        layerByLayer: isLayerByLayer,
       });
 
       for (const i of stepIndices) {
@@ -4083,6 +4092,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         _parsed: parsed,
         _mode: mode,
         _subdivisionPlan: subdivisionPlan,
+        _stepGenOpts: resolvedStepGenOpts,
         _cameraLayoutAspect: camAspect,
       };
     } else {
@@ -4936,6 +4946,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         _parsed: parsed,
         _mode: mode,
         _subdivisionPlan: subdivisionPlan,
+        _stepGenOpts: resolvedStepGenOpts,
         _cameraLayoutAspect: camAspect,
       };
     }
@@ -5523,7 +5534,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             const isOverhangPartner = Boolean(overhangSupportPartners && overhangSupportPartners.has(i));
             if (!isOverhangPartner && isCladdingWaitingForUpperSupport(i, claddingFlags, secBoxes, secAdj, supportSet)) return false;
             if (!isOverhangPartner && secSnotAppendages.isWaitingForAnchors(i, supportSet, remaining)) return false;
-            if (Math.abs(secLayerY[i] - anchorY) > (isOverhangPartner ? 24.5 : 12)) return false;
+            if (Math.abs(secLayerY[i] - anchorY) > (isOverhangPartner ? 24.5 : layerBandTol)) return false;
             if (fastenerGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
             if (verticalRodGuards.isBlocked(i, placedBeforeStep, remaining)) return false;
             if (verticalSandwichGuards.isBlocked(i, placedBeforeStep, placedInStep, remaining)) return false;
@@ -5551,6 +5562,8 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         coPlanarFloorPartners,
         overhangSupportPartners,
         cameraOccludedSet,
+        pacing: effectivePacing,
+        layerByLayer: isLayerByLayer,
       });
 
       for (const i of stepIndices) {
@@ -5603,7 +5616,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
   const camAspect = getActivePageLayoutAspect();
   optimizeManualStepCameras(placedChapters, camAspect);
   const dupSummary = dupGroups.length > 0 ? ` · ${dupGroups.length} repeated submodel${dupGroups.length === 1 ? '' : 's'}` : '';
-  return { title: parsed.title, subtitle: `${parts.length} pieces · ${globalStep} steps${dupSummary}`, chapters: placedChapters, _parsed: parsed, _mode: mode, _subdivisionPlan: null, _cameraLayoutAspect: camAspect };
+  return { title: parsed.title, subtitle: `${parts.length} pieces · ${globalStep} steps${dupSummary}`, chapters: placedChapters, _parsed: parsed, _mode: mode, _subdivisionPlan: null, _stepGenOpts: resolvedStepGenOpts, _cameraLayoutAspect: camAspect };
 }
 
 // =========================================================================
@@ -5639,6 +5652,7 @@ function regenerateModelStepsSubset({
   mode = 'auto',
   subdivisionPlan = null,
   overrides = {},
+  stepGenOpts = null,
 }: {
   model: any;
   parsed: any;
@@ -5646,6 +5660,7 @@ function regenerateModelStepsSubset({
   mode?: 'auto' | 'keep';
   subdivisionPlan?: any;
   overrides?: Record<string, any>;
+  stepGenOpts?: any;
 }) {
   if (!model || !Array.isArray(model.chapters) || !Array.isArray(effectiveSpans) || effectiveSpans.length === 0) {
     return null;
@@ -5771,7 +5786,7 @@ function regenerateModelStepsSubset({
     spans: partialSpansPayload,
     subsetIndexToGlobal,
     regenEpoch,
-  });
+  }, stepGenOpts);
   const spanResults: any[] = genOut?.spanResults || [];
   const spanByStart = new Map<number, any>();
   const stepToSpan = new Map<number, any>();

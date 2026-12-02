@@ -1688,7 +1688,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#impActionNotice')).toHaveAttribute('data-tone', 'neutral');
     await expect(page.locator('#impActionNotice svg')).toHaveCount(0);
     await expect(page.locator('#impActionNotice')).toHaveText('Regenerating clears step-specific overrides (Undo is available).');
-    await page.locator('#impProposalList [data-opt-id="keep"]').click();
+    await page.locator('#impMethodKeepBtn').click();
     await page.locator('#impBtnAuto').click();
 
     // 3-choice warning dialog should appear with Cancel, Proceed & Keep Page Breaks, and Proceed & Remove Page Breaks
@@ -1732,7 +1732,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await ensureMenuOpen(page);
     await page.locator('#menuStepGenBtn').click();
     await expect(page.locator('#importModal')).toBeVisible();
-    await page.locator('#impProposalList [data-opt-id="none"]').click();
+    await page.locator('#impStepGenSection button[data-step-method="auto"]').click();
     await page.locator('#impBtnAuto').click();
     await expect(modal).toBeVisible();
     await page.locator('#confirmActionConfirm').click();
@@ -2174,6 +2174,19 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#impLoadingOverlay')).toBeHidden({ timeout: 15000 });
     await expect(page.locator('#impScopeSection')).toBeVisible();
     await expect(page.locator('#impScopeSelectedBtn')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#impStepGenSection')).toBeVisible();
+    await expect(page.locator('#impStepGenSection button[data-step-method="auto"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#impStepGenSection button[data-step-pacing="standard"]')).toHaveAttribute('aria-pressed', 'true');
+    // Switching to Layer-by-Layer and Detailed keeps pacing visible; switching to File Steps hides pacing & Section Organization
+    await page.locator('#impStepGenSection button[data-step-method="layer_by_layer"]').click();
+    await expect(page.locator('#impStepGenSection button[data-step-method="layer_by_layer"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#impStepGenSection button[data-step-pacing="detailed"]').click();
+    await expect(page.locator('#impStepGenSection button[data-step-pacing="detailed"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#impStepGenSection button[data-step-method="keep"]').click();
+    await expect(page.locator('#impStepPacingWrap')).toBeHidden();
+    await expect(page.locator('#impSectionOrgWrap')).toBeHidden();
+    await page.locator('#impStepGenSection button[data-step-method="auto"]').click();
+    await expect(page.locator('#impStepPacingWrap')).toBeVisible();
     await expect(page.locator('#impEditedPolicyWrap')).toBeVisible();
     await expect(page.locator('#impEditedPolicyBtns button[data-edited-policy="stop_before_first"]')).toBeVisible();
     await expect(page.locator('#impEditedPolicyBtns button[data-edited-policy="overwrite"]')).toBeVisible();

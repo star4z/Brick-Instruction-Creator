@@ -69,6 +69,26 @@ export interface DynamicStepSelectionOptions {
    * mixing front-visible parts and occluded back-side parts into the same step.
    */
   cameraOccludedSet?: ReadonlySet<number>;
+  /** Optional step pacing preset controlling per-step cognitive budget and part limits. */
+  pacing?: StepGenPacing;
+  /** When true, widens horizontal spread within the active layer for layer-by-layer building. */
+  layerByLayer?: boolean;
+}
+
+export type StepGenMethod = 'auto' | 'layer_by_layer' | 'keep';
+export type StepGenPacing = 'detailed' | 'standard' | 'compact';
+
+export interface StepGenerationOptions {
+  method: StepGenMethod;
+  pacing: StepGenPacing;
+}
+
+export interface StepPacingBudget {
+  cognitiveBudget: number;
+  maxUniqueSkus: number;
+  maxTotalParts: number;
+  preferredRunChunk: number;
+  firstStepMaxParts: number;
 }
 
 export const STEP_COGNITIVE_BUDGET = 8.0;
@@ -76,6 +96,44 @@ export const MAX_UNIQUE_SKUS_PER_STEP = 8;
 export const MAX_TOTAL_PARTS_PER_STEP = 12;
 export const PREFERRED_RUN_CHUNK = 10;
 export const FIRST_STEP_MAX_PARTS = 3;
+
+export function normalizeStepGenMethod(raw: unknown): StepGenMethod {
+  if (raw === 'layer_by_layer' || raw === 'keep') return raw;
+  return 'auto';
+}
+
+export function normalizeStepGenPacing(raw: unknown): StepGenPacing {
+  if (raw === 'detailed' || raw === 'compact') return raw;
+  return 'standard';
+}
+
+export function resolveStepPacingBudget(pacing?: StepGenPacing | null): StepPacingBudget {
+  if (pacing === 'detailed') {
+    return {
+      cognitiveBudget: 4.5,
+      maxUniqueSkus: 4,
+      maxTotalParts: 6,
+      preferredRunChunk: 6,
+      firstStepMaxParts: 2,
+    };
+  }
+  if (pacing === 'compact') {
+    return {
+      cognitiveBudget: 13.5,
+      maxUniqueSkus: 12,
+      maxTotalParts: 20,
+      preferredRunChunk: 14,
+      firstStepMaxParts: 4,
+    };
+  }
+  return {
+    cognitiveBudget: STEP_COGNITIVE_BUDGET,
+    maxUniqueSkus: MAX_UNIQUE_SKUS_PER_STEP,
+    maxTotalParts: MAX_TOTAL_PARTS_PER_STEP,
+    preferredRunChunk: PREFERRED_RUN_CHUNK,
+    firstStepMaxParts: FIRST_STEP_MAX_PARTS,
+  };
+}
 
 const CORNER_LOOKUP = new Map<StudioCornerId, { az: number; dirX: number; dirZ: number }>(
   STUDIO_CORNERS.map((c) => {
@@ -1175,6 +1233,8 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
     coPlanarFloorPartners,
     overhangSupportPartners,
     cameraOccludedSet,
+    pacing,
+    layerByLayer = false,
   } = options;
 
   const anchorPart = parts[anchor];
@@ -1198,10 +1258,11 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
   // When Step 1 lays out a co-planar floor foundation to be connected by a single
   // Step 2 bridge, keep it strictly scoped to anchor + its co-planar partner(s)
   // (preferring 2 pieces total, capped at 3).
+  const pacingBudget = resolveStepPacingBudget(pacing);
   const hasCoPlanarFloor = isFirstStep && Boolean(coPlanarFloorPartners && coPlanarFloorPartners.size > 0);
-  let budget = STEP_COGNITIVE_BUDGET;
-  let maxParts = MAX_TOTAL_PARTS_PER_STEP;
-  let maxUnique = MAX_UNIQUE_SKUS_PER_STEP;
+  let budget = pacingBudget.cognitiveBudget;
+  let maxParts = pacingBudget.maxTotalParts;
+  let maxUnique = pacingBudget.maxUniqueSkus;
   if (isFirstStep) {
     if (hasCoPlanarFloor) {
       const targetFloorCount = Math.min(3, 1 + coPlanarFloorPartners!.size);
@@ -1209,9 +1270,10 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
       maxParts = targetFloorCount;
       maxUnique = targetFloorCount;
     } else {
-      budget = totalPartsInScope <= 4 ? 2.0 : 3.0;
-      maxParts = totalPartsInScope <= 4 ? 2 : FIRST_STEP_MAX_PARTS;
-      maxUnique = totalPartsInScope <= 4 ? 2 : FIRST_STEP_MAX_PARTS;
+      const firstCap = totalPartsInScope <= 4 ? 2 : pacingBudget.firstStepMaxParts;
+      budget = firstCap;
+      maxParts = firstCap;
+      maxUnique = firstCap;
     }
   } else if (isSubmodel && totalPartsInScope <= 6) {
     const gentleCap = Math.max(2, Math.ceil(totalPartsInScope / 2));
@@ -1240,10 +1302,10 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
       parts,
       modelBounds,
       refBounds,
-      baseMaxSpread,
+      layerByLayer ? baseMaxSpread * 2.2 : baseMaxSpread,
     );
-    if (readyRunSize > MAX_TOTAL_PARTS_PER_STEP) {
-      anchorRunTarget = computeEvenRunTarget(readyRunSize);
+    if (readyRunSize > pacingBudget.maxTotalParts) {
+      anchorRunTarget = computeEvenRunTarget(readyRunSize, pacingBudget.maxTotalParts, pacingBudget.preferredRunChunk);
       splittingLargeRun = true;
     } else if (readyRunSize >= 2) {
       anchorRunTarget = readyRunSize;

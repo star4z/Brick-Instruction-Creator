@@ -81,6 +81,12 @@ import {
   resolveEffectiveRegenerationSpans,
   type EditedStepPolicy,
 } from '../engine/partialStepRegeneration';
+import {
+  normalizeStepGenMethod,
+  normalizeStepGenPacing,
+  type StepGenMethod,
+  type StepGenPacing,
+} from '../engine/dynamicStepSizer';
 import { DEFAULT_WORDLESS_MODE, getWordlessSurfaceDefaults, resolvePageNumberFormatForMode } from '../engine/wordlessMode';
 import { COLORS, getPartIdFallbacks, normId, resolveColorInfo } from './catalog';
 import { R_ID, xformNorm, xformPt } from './math3d';
@@ -5606,6 +5612,10 @@ let impState: any = {
   scope: 'all' as 'all' | 'selected',
   selectedSteps: new Set<number>(),
   editedPolicy: 'stop_before_first' as EditedStepPolicy,
+  stepMethod: 'auto' as StepGenMethod,
+  stepPacing: 'standard' as StepGenPacing,
+  initialStepMethod: 'auto' as StepGenMethod,
+  initialStepPacing: 'standard' as StepGenPacing,
   subsetParsed: null,
   subsetPrep: null,
   subsetAssessment: null,
@@ -6216,8 +6226,6 @@ function formatPartCount(n: any) {
   return `${v.toLocaleString()} part${v === 1 ? '' : 's'}`;
 }
 
-const KEEP_FILE_STEPS_DESCRIPTION = 'Preserves the exact STEP markers saved in your file without regenerating.';
-
 function getImportPickerOptions() {
   const isSubset = impState.isPostImport && impState.scope === 'selected';
   const activeProposals = isSubset ? (impState.subsetProposals || []) : (impState.proposals || []);
@@ -6248,16 +6256,6 @@ function getImportPickerOptions() {
     sections: [],
     totalParts: totalPartsCount,
   });
-  if (impState.parsed?.hasSteps) {
-    opts.push({
-      id: 'keep',
-      title: 'Keep Existing File Steps',
-      description: KEEP_FILE_STEPS_DESCRIPTION,
-      isRec: false,
-      sections: [],
-      totalParts: totalPartsCount,
-    });
-  }
   return opts;
 }
 
@@ -6285,7 +6283,9 @@ function selectImportProposal(pid: any) {
     impState.activeProposal = found ? JSON.parse(JSON.stringify(found)) : null;
   }
   if (impState.isWizardSubpage && importWizardState.active) {
-    importWizardState.importMode = pid === 'keep' ? 'keep' : 'auto';
+    importWizardState.importMode = impState.stepMethod === 'keep' ? 'keep' : 'auto';
+    importWizardState.stepGenMethod = impState.stepMethod;
+    importWizardState.stepGenPacing = impState.stepPacing;
     importWizardState.selectedId = impState.selectedId;
     importWizardState.activeProposal = impState.activeProposal;
   }
@@ -6305,11 +6305,9 @@ function renderImportProposalPicker() {
       ${opts.map((o: any, i: any) => {
         const isSel = i === selectedIdx;
         const secCount = o.sections.length;
-        const meta = o.id === 'keep'
-          ? `Existing file steps · ${formatPartCount(o.totalParts)}`
-          : o.id === 'none'
-            ? `1 chapter · ${formatPartCount(o.totalParts)}`
-            : `${secCount} section${secCount === 1 ? '' : 's'} · ${formatPartCount(o.totalParts)}`;
+        const meta = o.id === 'none'
+          ? `1 chapter · ${formatPartCount(o.totalParts)}`
+          : `${secCount} section${secCount === 1 ? '' : 's'} · ${formatPartCount(o.totalParts)}`;
         return `
         <button id="impProposalOpt_${i}" type="button" role="radio" aria-checked="${isSel ? 'true' : 'false'}" data-opt-id="${escHtml(o.id)}"
           class="w-full text-left p-3 rounded-lg border transition-colors cursor-pointer flex items-start gap-2.5 ${
@@ -6333,6 +6331,52 @@ function renderImportProposalPicker() {
   pickerEl.querySelectorAll('[role="radio"]').forEach((btn: any) => {
     btn.addEventListener('click', () => selectImportProposal(btn.getAttribute('data-opt-id')));
   });
+}
+
+function renderImportStepGenControlsUI() {
+  const hasFileSteps = Boolean(impState.parsed?.hasSteps);
+  const keepBtn: any = document.getElementById('impMethodKeepBtn');
+  const methodGroup: any = document.getElementById('impMethodGroup');
+  const pacingWrap: any = document.getElementById('impStepPacingWrap');
+  const sectionOrgWrap: any = document.getElementById('impSectionOrgWrap');
+
+  if (!hasFileSteps && impState.stepMethod === 'keep') {
+    impState.stepMethod = 'auto';
+  }
+  if (keepBtn) keepBtn.classList.toggle('hidden', !hasFileSteps);
+  if (methodGroup) {
+    methodGroup.classList.toggle('grid-cols-3', hasFileSteps);
+    methodGroup.classList.toggle('grid-cols-2', !hasFileSteps);
+  }
+
+  document.querySelectorAll('.imp-method-btn').forEach((btn: any) => {
+    const val = btn.getAttribute('data-step-method');
+    const active = val === impState.stepMethod;
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.className = `${val === 'keep' && !hasFileSteps ? 'hidden ' : ''}imp-method-btn py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer ${
+      active
+        ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
+        : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)]'
+    }`;
+  });
+
+  const isKeep = impState.stepMethod === 'keep';
+  if (pacingWrap) pacingWrap.classList.toggle('hidden', isKeep);
+  document.querySelectorAll('.imp-pacing-btn').forEach((btn: any) => {
+    const val = btn.getAttribute('data-step-pacing');
+    const active = val === impState.stepPacing;
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.className = `imp-pacing-btn py-1.5 px-2 rounded-md border font-semibold text-xs transition-colors cursor-pointer ${
+      active
+        ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
+        : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[var(--foreground)]'
+    }`;
+  });
+
+  const isSelectedScope = Boolean(impState.isPostImport && !impState.isWizardSubpage && impState.scope === 'selected');
+  const activeProposals = isSelectedScope ? (impState.subsetProposals || []) : (impState.proposals || []);
+  const hideSectionOrg = isKeep || (isSelectedScope && activeProposals.length === 0);
+  if (sectionOrgWrap) sectionOrgWrap.classList.toggle('hidden', hideSectionOrg);
 }
 
 function renderImportScopeUI() {
@@ -6428,12 +6472,13 @@ function renderImportAssistantUI() {
 
   syncImportPreviewControlsUI();
   renderImportScopeUI();
+  renderImportStepGenControlsUI();
   renderImportProposalPicker();
   syncMinifigStyleButtonsUI(impState.minifigStyle);
   syncMinifigPlacementButtonsUI(impState.minifigPlacement);
 
   const isSelectedScope = Boolean(impState.isPostImport && !isWizardSub && impState.scope === 'selected');
-  const isKeepSelected = impState.selectedId === 'keep';
+  const isKeepSelected = impState.stepMethod === 'keep';
   const mfStyleChanged = normalizeMinifigStepStyle(impState.minifigStyle) !== normalizeMinifigStepStyle(state.minifigStyle);
   const mfPlacementChanged = normalizeMinifigPlacementMode(impState.minifigPlacement) !== normalizeMinifigPlacementMode(state.minifigPlacement);
   const isMinifigOnlyChange = Boolean(
@@ -6441,6 +6486,8 @@ function renderImportAssistantUI() {
       && !isWizardSub
       && !isSelectedScope
       && impState.selectedId === impState.initialSelectedId
+      && impState.stepMethod === impState.initialStepMethod
+      && impState.stepPacing === impState.initialStepPacing
       && (mfStyleChanged || mfPlacementChanged),
   );
 
@@ -6599,6 +6646,25 @@ async function openImportAssistant(parsed: any, isPostImport: any = false, opts:
     }
 
     impState.initialSelectedId = impState.selectedId;
+    if (isWizardSubpage) {
+      impState.stepMethod = normalizeStepGenMethod(
+        importWizardState.stepGenMethod || (importWizardState.importMode === 'keep' ? 'keep' : 'auto'),
+      );
+      impState.stepPacing = normalizeStepGenPacing(importWizardState.stepGenPacing);
+    } else if (isPostImport) {
+      impState.stepMethod = normalizeStepGenMethod(
+        state.model?._stepGenOpts?.method || (state.model?._mode === 'keep' ? 'keep' : 'auto'),
+      );
+      impState.stepPacing = normalizeStepGenPacing(state.model?._stepGenOpts?.pacing);
+    } else {
+      impState.stepMethod = 'auto';
+      impState.stepPacing = 'standard';
+    }
+    if (!parsed?.hasSteps && impState.stepMethod === 'keep') {
+      impState.stepMethod = 'auto';
+    }
+    impState.initialStepMethod = impState.stepMethod;
+    impState.initialStepPacing = impState.stepPacing;
     impState.minifigStyle = normalizeMinifigStepStyle(state.minifigStyle);
     impState.minifigPlacement = normalizeMinifigPlacementMode(state.minifigPlacement);
     resetImpSubsetState();
@@ -6984,6 +7050,10 @@ if (impWizBtnGenerateEl) {
     const parsed = importWizardState.parsed;
     const mode = importWizardState.importMode;
     const plan = mode === 'keep' ? null : importWizardState.activeProposal;
+    const stepGenOpts = {
+      method: normalizeStepGenMethod(importWizardState.stepGenMethod || (mode === 'keep' ? 'keep' : 'auto')),
+      pacing: normalizeStepGenPacing(importWizardState.stepGenPacing),
+    };
     const skipAutoFetch = importWizardState.skipAutoFetch;
     const wordlessMode = Boolean(state.wordlessMode);
     clearImportWizardState();
@@ -6991,6 +7061,7 @@ if (impWizBtnGenerateEl) {
       skipAutoFetch,
       wordlessMode,
       preservePageNumberFormat: true,
+      stepGenOpts,
     });
   };
 }
@@ -7030,7 +7101,7 @@ async function finishImport(parsed: any, mode: any, subdivisionPlan: any = null,
   showOperationLoadingOverlay('generate_building', { label: opLabel, isUpdate: isPostImport });
   try {
     await yieldToBrowserPaint();
-    const nextModel = buildManualFromParsed(parsed, mode, subdivisionPlan);
+    const nextModel = buildManualFromParsed(parsed, mode, subdivisionPlan, null, importOpts?.stepGenOpts || null);
     let pageBreakResolution = 'keep';
     let removedPageBreakCount = 0;
 
@@ -7159,9 +7230,10 @@ async function applyPartialStepRegeneration() {
     showToast('Select at least one step to regenerate.');
     return;
   }
-  const isKeep = impState.selectedId === 'keep';
+  const isKeep = impState.stepMethod === 'keep';
   const mode: 'auto' | 'keep' = isKeep ? 'keep' : 'auto';
   const subdivisionPlan = isKeep ? null : impState.activeProposal;
+  const stepGenOpts = { method: impState.stepMethod, pacing: impState.stepPacing };
   const parsed = impState.parsed;
   const opLabel = state.model.title || parsed?.title || '';
 
@@ -7176,6 +7248,7 @@ async function applyPartialStepRegeneration() {
       mode,
       subdivisionPlan,
       overrides: state.overrides,
+      stepGenOpts,
     });
     if (!res || !Array.isArray(res.chapters) || res.chapters.length === 0) {
       showToast('Could not regenerate the selected steps.');
@@ -7222,7 +7295,7 @@ async function applyPartialStepRegeneration() {
 
     persistInternalBiwProject(true);
     const methodSuffix = isKeep
-      ? ' · Existing File Steps'
+      ? ' · File Steps'
       : subdivisionPlan && subdivisionPlan.strategy !== 'none'
         ? ` · ${subdivisionPlan.title}`
         : '';
@@ -7231,6 +7304,43 @@ async function applyPartialStepRegeneration() {
     hideOperationLoadingOverlay();
   }
 }
+
+document.querySelectorAll('.imp-method-btn').forEach((btn: any) => {
+  btn.addEventListener('click', () => {
+    const nextMethod = normalizeStepGenMethod(btn.getAttribute('data-step-method'));
+    if (nextMethod === 'keep' && !impState.parsed?.hasSteps) return;
+    if (nextMethod === impState.stepMethod) return;
+    impState.stepMethod = nextMethod;
+    if (nextMethod === 'keep') {
+      impState.activeProposal = null;
+    } else if (impState.selectedId && impState.selectedId !== 'none' && impState.selectedId !== 'keep') {
+      const pool = impState.isPostImport && impState.scope === 'selected'
+        ? (impState.subsetProposals || [])
+        : (impState.proposals || []);
+      const found = pool.find((p: any) => p.id === impState.selectedId);
+      impState.activeProposal = found ? JSON.parse(JSON.stringify(found)) : null;
+    }
+    if (impState.isWizardSubpage && importWizardState.active) {
+      importWizardState.importMode = nextMethod === 'keep' ? 'keep' : 'auto';
+      importWizardState.stepGenMethod = impState.stepMethod;
+      importWizardState.activeProposal = impState.activeProposal;
+    }
+    renderImportAssistantUI();
+    rebuildAndDrawImportPreview();
+  });
+});
+
+document.querySelectorAll('.imp-pacing-btn').forEach((btn: any) => {
+  btn.addEventListener('click', () => {
+    const nextPacing = normalizeStepGenPacing(btn.getAttribute('data-step-pacing'));
+    if (nextPacing === impState.stepPacing) return;
+    impState.stepPacing = nextPacing;
+    if (impState.isWizardSubpage && importWizardState.active) {
+      importWizardState.stepGenPacing = impState.stepPacing;
+    }
+    renderImportAssistantUI();
+  });
+});
 
 const impScopeAllBtn: any = document.getElementById('impScopeAllBtn');
 if (impScopeAllBtn) {
@@ -7286,6 +7396,8 @@ if (impChooseStepsBtn) {
   const isMinifigOnlyChange = Boolean(
     impState.isPostImport
       && impState.selectedId === impState.initialSelectedId
+      && impState.stepMethod === impState.initialStepMethod
+      && impState.stepPacing === impState.initialStepPacing
       && (mfStyleChanged || mfPlacementChanged),
   );
   if (isMinifigOnlyChange) {
@@ -7300,9 +7412,10 @@ if (impChooseStepsBtn) {
   }
   state.minifigStyle = nextMfStyle;
   state.minifigPlacement = nextMfPlacement;
-  const isKeep = impState.selectedId === 'keep';
+  const isKeep = impState.stepMethod === 'keep';
   void finishImport(impState.parsed, isKeep ? 'keep' : 'auto', isKeep ? null : impState.activeProposal, impState.isPostImport, {
     skipAutoFetch: impState.skipAutoFetch,
+    stepGenOpts: { method: impState.stepMethod, pacing: impState.stepPacing },
   });
 };
 const btnBackStepGenWizardEl: any = document.getElementById('btnBackStepGenWizard');
