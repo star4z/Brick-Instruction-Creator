@@ -401,6 +401,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     }
     const btnHeights = await page.evaluate(() => {
       const h = (sel: string) => Math.round(document.querySelector(sel)?.getBoundingClientRect().height || 0);
+      const w = (sel: string) => Math.round(document.querySelector(sel)?.getBoundingClientRect().width || 0);
       return {
         menu: h('#btnOpenMenu'),
         style: h('#btnStylePop'),
@@ -408,11 +409,19 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
         help: h('#btnNavHelp'),
         more: h('#btnContextMenu'),
         dock: h('#bottomDock nav'),
+        prevH: h('#prevPage'),
+        prevW: w('#prevPage'),
+        nextH: h('#nextPage'),
+        nextW: w('#nextPage'),
       };
     });
     expect(btnHeights.help).toBe(btnHeights.menu);
     expect(btnHeights.more).toBe(btnHeights.menu);
-    expect(btnHeights.dock).toBe(btnHeights.menu);
+    expect(btnHeights.dock).toBeGreaterThanOrEqual(52);
+    expect(btnHeights.prevH).toBeGreaterThanOrEqual(44);
+    expect(btnHeights.prevW).toBeGreaterThanOrEqual(44);
+    expect(btnHeights.nextH).toBeGreaterThanOrEqual(44);
+    expect(btnHeights.nextW).toBeGreaterThanOrEqual(44);
 
     // Open Navigation Help (?) dialog and audit on desktop & mobile
     await page.locator('#btnNavHelp').click();

@@ -704,17 +704,17 @@ body {
 }
 
 #contextOverlay {
-  bottom: calc(54px + max(0.75rem, var(--safe-bottom)));
+  bottom: calc(66px + max(0.75rem, var(--safe-bottom)));
 }
 
 #errorBanner {
-  bottom: calc(102px + max(0.75rem, var(--safe-bottom)));
+  bottom: calc(114px + max(0.75rem, var(--safe-bottom)));
 }
 
 /* Main stage & welcome/loading proofing surfaces */
 #stageViewport {
   padding-top: calc(4rem + var(--safe-top));
-  padding-bottom: calc(4.25rem + max(0.75rem, var(--safe-bottom)));
+  padding-bottom: calc(5rem + max(0.75rem, var(--safe-bottom)));
   padding-left: calc(0.75rem + var(--safe-left));
   padding-right: calc(0.75rem + var(--safe-right));
 }

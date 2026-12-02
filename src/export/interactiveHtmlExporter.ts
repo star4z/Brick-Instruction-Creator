@@ -888,21 +888,21 @@ ${customFontFacesCss}  :root {
 
   .bottom-dock {
     position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 20;
-    width: min(94vw, 560px); border-radius: 24px; padding: 8px 10px 10px;
+    width: min(94vw, 580px); border-radius: 26px; padding: 8px 10px 10px;
     display: flex; flex-direction: column; gap: 8px;
   }
   .dock-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .nav-btn {
-    height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--glass-border);
-    background: transparent; color: var(--glass-text); font-size: 13px; font-weight: 700; cursor: pointer;
+    height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--glass-border);
+    background: transparent; color: var(--glass-text); font-size: 14px; font-weight: 700; cursor: pointer;
     display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex-shrink: 0;
   }
-  .nav-btn.icon-only { width: 36px; padding: 0; }
+  .nav-btn.icon-only { width: 44px; padding: 0; }
   .nav-btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
   .nav-btn:disabled { opacity: 0.34; cursor: default; }
   .page-btn {
-    flex: 1; min-width: 0; height: 36px; border: none; background: transparent; color: var(--glass-text);
-    font-size: 12px; font-weight: 700; cursor: pointer; border-radius: 999px; padding: 0 8px;
+    flex: 1; min-width: 0; height: 44px; border: none; background: transparent; color: var(--glass-text);
+    font-size: 13px; font-weight: 700; cursor: pointer; border-radius: 999px; padding: 0 8px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .page-btn:hover { background: rgba(127,127,127,0.12); }
@@ -996,8 +996,8 @@ ${customFontFacesCss}  :root {
     .step-num-big { font-size: 28px; }
     .pli-panel { max-height: 20vh; }
     .dock-row { gap: 4px; }
-    .nav-btn { height: 34px; padding: 0 10px; font-size: 12px; }
-    .nav-btn.icon-only { width: 34px; padding: 0; }
+    .nav-btn { height: 42px; padding: 0 12px; font-size: 13px; }
+    .nav-btn.icon-only { width: 42px; padding: 0; }
   }
 
   .sr-only {
@@ -1071,13 +1071,13 @@ ${staticFallbackHtml}
   <footer id="bottomDock" class="bottom-dock glass">
     <nav class="dock-row" aria-label="Step navigation">
       <button id="btnFirst" class="nav-btn icon-only" type="button" title="First page" aria-label="First page">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 18-6-6 6-6"/><path d="M7 6v12"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 18-6-6 6-6"/><path d="M7 6v12"/></svg>
       </button>
       <button id="btnPrev" class="nav-btn primary" type="button" aria-label="Previous">${wordless ? '←' : '← Prev'}</button>
       <button id="btnPagePicker" class="page-btn" type="button" aria-haspopup="dialog" aria-expanded="false">${wordless ? '1' : 'Page 1'}</button>
       <button id="btnNext" class="nav-btn primary" type="button" aria-label="Next">${wordless ? '→' : 'Next →'}</button>
       <button id="btnLast" class="nav-btn icon-only" type="button" title="Last page" aria-label="Last page">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 18 6-6-6-6"/><path d="M17 6v12"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 18 6-6-6-6"/><path d="M17 6v12"/></svg>
       </button>
     </nav>
     <input id="pageScrubber" class="scrubber" type="range" min="0" max="0" value="0" aria-label="Jump to step" />

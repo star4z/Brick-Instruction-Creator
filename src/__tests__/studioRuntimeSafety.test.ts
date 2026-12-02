@@ -1596,7 +1596,7 @@ describe('studioRuntime safety checks', () => {
 
     // Floating bars, stage, side menu, and bottom-sheet dialogs respect safe-area insets
     expect(css).toContain('#bottomDock {\n  bottom: max(0.75rem, var(--safe-bottom));');
-    expect(css).toContain('#contextOverlay {\n  bottom: calc(54px + max(0.75rem, var(--safe-bottom)));');
+    expect(css).toContain('#contextOverlay {\n  bottom: calc(66px + max(0.75rem, var(--safe-bottom)));');
     expect(css).toContain('#settingsModal > .studio-sheet > :last-child');
     expect(css).toContain('#pageSetupModal > .studio-sheet > :last-child');
     expect(css).toContain('#bomSetupModal > .studio-sheet > :last-child');
