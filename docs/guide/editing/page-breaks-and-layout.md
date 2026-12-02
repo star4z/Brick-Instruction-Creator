@@ -24,11 +24,10 @@ Click or tap directly inside any step (or tap its **Parts Box** background) and 
 
 ### Pinning a Page Break (`Affects Later Pages`)
 
-Select **Page Break** inside **`⋯`** (or press `B` on desktop) to force the active step to start at the top of a new page.
+Check **Page Break After Step N** inside **`⋯`** (or press `B` on desktop) to end the page after the active step so the next step starts on a new page.
 
 - Page breaks bind to the step's semantic `StepId` rather than a fixed page number.
-- Even if you add, split, or merge steps earlier in the manual, pinned steps keep starting cleanly on their own page.
-- Select `?` next to **Page Break** for a quick in-app explanation of how pinned page breaks interact with multi-step grids.
+- Even if you add, split, or merge steps earlier in the manual, the following step keeps starting cleanly on a new page.
 
 ### Inserting Blank or Divider Pages
 

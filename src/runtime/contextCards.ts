@@ -978,7 +978,7 @@ function renderContextOverflowMenu(page: any) {
 
         ${!isSeqCont ? `
           <label class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
-            <span>Page Break Before Step ${step.num}</span>
+            <span>Page Break After Step ${step.num}</span>
             <input id="menuPageBreakBtn" type="checkbox" ${hasBreak ? 'checked' : ''} class="w-4 h-4 accent-[var(--primary)] cursor-pointer shrink-0" />
           </label>
           ${breakCount > 0 ? `
@@ -1886,12 +1886,12 @@ function toggleStepPageBreak(step: any, opts: any = {}) {
   }
 
   const targetPg = targetIdx >= 0 ? state.pages[targetIdx] : null;
-  const movedToNewPage = res.pinned && prevSlotIdx > 0;
+  const movedToNewPage = res.pinned && Boolean(prevPage?.slots && prevSlotIdx >= 0 && prevSlotIdx < prevPage.slots.length - 1);
   showToast(getStepBreakFeedbackMessage({
     stepLabel: getStepShortLabel(step, ch),
     pinned: res.pinned,
     movedToNewPage,
-    targetPageNum: targetPg?.num ?? null,
+    targetPageNum: movedToNewPage && targetPg ? targetPg.num + 1 : (targetPg?.num ?? null),
   }));
 }
 

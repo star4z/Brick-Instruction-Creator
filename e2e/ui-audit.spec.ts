@@ -1664,9 +1664,10 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await step3Row.click();
     await expect(page.locator('#overviewModal')).toBeHidden();
 
-    // Pin a page break before Step 3 via the ⋯ overflow menu
+    // Pin a page break after Step 3 via the ⋯ overflow menu
     await selectStepById(step3Id);
     await page.locator('#btnContextMenu').click();
+    await expect(page.locator('#contextOverflowMenu')).toContainText(/Page Break After Step \d+/);
     const stepPageBreakBtn = page.locator('#menuPageBreakBtn');
     await expect(stepPageBreakBtn).toBeVisible();
     await expect(stepPageBreakBtn).not.toBeChecked();

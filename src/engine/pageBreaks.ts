@@ -163,14 +163,11 @@ export function getStepBreakTooltip(opts: {
   pinned: boolean;
   slotIndex: number;
 }): string {
-  const { stepLabel, pinned, slotIndex } = opts;
+  const { stepLabel, pinned } = opts;
   if (pinned) {
-    return `Remove page break before ${stepLabel}`;
+    return `Remove page break after ${stepLabel}`;
   }
-  if (slotIndex > 0) {
-    return `Add a page break so ${stepLabel} starts on a new page`;
-  }
-  return `Add a page break before ${stepLabel} so earlier edits won't shift later pages`;
+  return `Add a page break after ${stepLabel} so the next step starts on a new page`;
 }
 
 /**
@@ -184,12 +181,12 @@ export function getStepBreakFeedbackMessage(opts: {
 }): string {
   const { stepLabel, pinned, movedToNewPage, targetPageNum } = opts;
   if (!pinned) {
-    return `Removed page break before ${stepLabel} — pages can reflow freely.`;
+    return `Removed page break after ${stepLabel} — pages can reflow freely.`;
   }
   if (movedToNewPage && targetPageNum != null) {
-    return `Added page break — ${stepLabel} now starts Page ${targetPageNum}.`;
+    return `Added page break after ${stepLabel} — following steps now start Page ${targetPageNum}.`;
   }
-  return `Added page break before ${stepLabel} — earlier edits won't shift later pages.`;
+  return `Added page break after ${stepLabel} — following steps start on a new page.`;
 }
 
 export interface TooltipRectLike {
@@ -218,11 +215,11 @@ export function getPageBreakHelpExplanation(opts?: {
   const label = opts?.stepLabel?.trim();
   if (label) {
     if (opts?.pinned) {
-      return `${label} is locked to the start of a new page so earlier edits won’t shift later pages. Click Page Break to remove it.`;
+      return `A page break is set after ${label} so the next step starts on a new page. Uncheck Page Break to remove it.`;
     }
-    return `Locks ${label} to the start of a new page so adding, splitting, or merging earlier steps won’t shift later pages.`;
+    return `Ends the page after ${label} so the next step always starts on a new page.`;
   }
-  return 'Locks a step to the start of a new page so adding, splitting, or merging earlier steps won’t shift later pages.';
+  return 'Ends the page after a step so the next step always starts on a new page.';
 }
 
 /**
@@ -385,7 +382,6 @@ export function analyzePageBreakChangesOnRegeneration(
     const prevStep = prevSteps[i];
     if (!overrides[prevStep.id]?.pin) continue;
     totalPageBreaks += 1;
-    const prevBefore = i > 0 ? prevSteps[i - 1] : null;
 
     const nextIdx = nextIndexById.has(prevStep.id)
       ? nextIndexById.get(prevStep.id)!
@@ -395,7 +391,7 @@ export function analyzePageBreakChangesOnRegeneration(
       changedBreaks.push({
         stepId: prevStep.id,
         stepNum: prevStep.num,
-        beforeStepNum: prevBefore ? prevBefore.num : null,
+        beforeStepNum: prevStep.num,
         nextStepId: null,
         reason: 'step_removed',
       });
@@ -403,12 +399,11 @@ export function analyzePageBreakChangesOnRegeneration(
     }
 
     const nextStep = nextSteps[nextIdx];
-    const nextBefore = nextIdx > 0 ? nextSteps[nextIdx - 1] : null;
-    if (!areStepPartsEqual(prevBefore, nextBefore)) {
+    if (!areStepPartsEqual(prevStep, nextStep)) {
       changedBreaks.push({
         stepId: prevStep.id,
         stepNum: prevStep.num,
-        beforeStepNum: prevBefore ? prevBefore.num : null,
+        beforeStepNum: prevStep.num,
         nextStepId: nextStep.id,
         reason: 'parts_changed',
       });

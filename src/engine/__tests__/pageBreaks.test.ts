@@ -143,13 +143,13 @@ describe('Per-Step Page Breaks', () => {
     expect(findPageIndexForStep(pages, 'missing')).toBe(-1);
 
     expect(getStepBreakTooltip({ stepLabel: 'Step 2', pinned: false, slotIndex: 1 })).toContain(
-      'starts on a new page',
+      'after Step 2',
     );
     expect(getStepBreakTooltip({ stepLabel: 'Step 1', pinned: false, slotIndex: 0 })).toContain(
-      'before Step 1',
+      'after Step 1',
     );
     expect(getStepBreakTooltip({ stepLabel: 'Step 2', pinned: true, slotIndex: 0 })).toContain(
-      'Remove page break before Step 2',
+      'Remove page break after Step 2',
     );
 
     expect(
@@ -159,14 +159,14 @@ describe('Per-Step Page Breaks', () => {
         movedToNewPage: true,
         targetPageNum: 3,
       }),
-    ).toBe('Added page break — Step 2 now starts Page 3.');
+    ).toBe('Added page break after Step 2 — following steps now start Page 3.');
     expect(
       getStepBreakFeedbackMessage({
         stepLabel: 'Step 2',
         pinned: false,
         movedToNewPage: false,
       }),
-    ).toBe('Removed page break before Step 2 — pages can reflow freely.');
+    ).toBe('Removed page break after Step 2 — pages can reflow freely.');
   });
 
   it('splits a non-first step off a multi-step page into a new page and reflows it back when cleared', () => {
@@ -226,20 +226,38 @@ describe('Per-Step Page Breaks', () => {
     );
     const restoredPage = pagesRestored.find((p) => p.slots?.some((s) => s.stepId === firstStepId));
     expect(restoredPage!.slots!.map((s) => s.stepId)).toContain(secondStepId);
+
+    // Pinning a page break AFTER firstStepId keeps firstStepId on its page and moves secondStepId to the next page
+    const pagesWithBreakAfter = buildPagePlans(
+      model,
+      plan,
+      { [firstStepId]: { pinPageBreakAfter: true } },
+      twoUpTheme,
+      DEFAULT_COVER,
+      DEFAULT_BACK,
+      DEFAULT_BOM,
+    );
+    const afterFirst = pagesWithBreakAfter.find((p) => p.slots?.some((s) => s.stepId === firstStepId));
+    const afterSecond = pagesWithBreakAfter.find((p) => p.slots?.some((s) => s.stepId === secondStepId));
+    expect(afterFirst).toBeDefined();
+    expect(afterSecond).toBeDefined();
+    expect(afterSecond!.pageNumber).toBe(afterFirst!.pageNumber + 1);
+    expect(afterFirst!.slots![afterFirst!.slots!.length - 1].stepId).toBe(firstStepId);
+    expect(afterSecond!.slots![0].stepId).toBe(secondStepId);
   });
 
   it('builds clear Page Break `?` help explanations for unpinned, pinned, and generic triggers', () => {
     expect(getPageBreakHelpExplanation({ stepLabel: 'Step 4', pinned: false })).toBe(
-      'Locks Step 4 to the start of a new page so adding, splitting, or merging earlier steps won’t shift later pages.',
+      'Ends the page after Step 4 so the next step always starts on a new page.',
     );
     expect(getPageBreakHelpExplanation({ stepLabel: 'Step 4', pinned: true })).toBe(
-      'Step 4 is locked to the start of a new page so earlier edits won’t shift later pages. Click Page Break to remove it.',
+      'A page break is set after Step 4 so the next step starts on a new page. Uncheck Page Break to remove it.',
     );
     expect(getPageBreakHelpExplanation()).toBe(
-      'Locks a step to the start of a new page so adding, splitting, or merging earlier steps won’t shift later pages.',
+      'Ends the page after a step so the next step always starts on a new page.',
     );
     expect(getPageBreakHelpExplanation({ stepLabel: '   ', pinned: true })).toContain(
-      'Locks a step to the start of a new page',
+      'Ends the page after a step',
     );
   });
 
@@ -307,7 +325,7 @@ describe('Per-Step Page Breaks', () => {
       },
     ];
     const overrides: Record<string, RuntimeOverrideLike> = {
-      ac1_s3: { pin: true },
+      ac1_s2: { pin: true },
       deleted_step: { pin: true }, // stale override should be ignored
     };
 
@@ -327,7 +345,7 @@ describe('Per-Step Page Breaks', () => {
     expect(unchangedRes.hasChangedPredecessors).toBe(false);
     expect(unchangedRes.changedBreaks).toEqual([]);
 
-    // Step 2 (immediately before the page break at Step 3) changed parts -> warning triggered
+    // Step 2 (immediately before the page break after Step 2) changed parts -> warning triggered
     const changedNext: RuntimeChapterLike[] = [
       {
         id: 'ch1',
@@ -343,10 +361,10 @@ describe('Per-Step Page Breaks', () => {
     expect(changedRes.hasChangedPredecessors).toBe(true);
     expect(changedRes.changedBreaks).toEqual([
       {
-        stepId: 'ac1_s3',
-        stepNum: 3,
+        stepId: 'ac1_s2',
+        stepNum: 2,
         beforeStepNum: 2,
-        nextStepId: 'ac1_s3',
+        nextStepId: 'ac1_s2',
         reason: 'parts_changed',
       },
     ]);
@@ -361,12 +379,14 @@ describe('Per-Step Page Breaks', () => {
         ],
       },
     ];
-    const removedRes = analyzePageBreakChangesOnRegeneration(prevChapters, shorterNext, overrides);
+    const removedRes = analyzePageBreakChangesOnRegeneration(prevChapters, shorterNext, {
+      ac1_s3: { pin: true },
+    });
     expect(removedRes.hasChangedPredecessors).toBe(true);
     expect(removedRes.changedBreaks[0]).toMatchObject({
       stepId: 'ac1_s3',
       stepNum: 3,
-      beforeStepNum: 2,
+      beforeStepNum: 3,
       nextStepId: null,
       reason: 'step_removed',
     });

@@ -43,7 +43,7 @@ Manual creators iterate rapidly through dozens of pages—undoing camera tweaks,
 | **Step & Camera** | `cameraRotateRight` | Rotate Camera +90° | `E` | `E` | Yes | Rotates active step or Cover / Build Complete camera 90° CW (undoable). |
 | **Step & Camera** | `cameraFlipSide` | Flip Camera Top / Bottom | `F` | `F` | No | Toggles active step camera between top (`+30°`) and underside (`−30°`) (undoable). |
 | **Step & Camera** | `cameraReset` | Reset Camera | `R` | `R` | No | Resets custom camera angle, zoom, and framing on active step or hero page (undoable). |
-| **Step & Camera** | `togglePageBreak` | Toggle Page Break | `B` | `B` | No | Pins/unpins a page break before the active step (undoable). |
+| **Step & Camera** | `togglePageBreak` | Toggle Page Break | `B` | `B` | No | Pins/unpins a page break after the active step (undoable). |
 | **Parts Editing** | `partNudgeUp` | Nudge Parts Up | `Shift+↑` | `⇧↑` | Yes | Lifts selected parts `+1` stud in Parts mode (undoable). |
 | **Parts Editing** | `partNudgeDown` | Nudge Parts Down | `Shift+↓` | `⇧↓` | Yes | Lowers selected parts `−1` stud in Parts mode (undoable). |
 | **Parts Editing** | `partNudgeLeft` | Nudge Parts Left | `Shift+←` | `⇧←` | Yes | Nudges selected parts left `1` stud in Parts mode (undoable). |

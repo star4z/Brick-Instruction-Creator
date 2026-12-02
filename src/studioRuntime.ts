@@ -2727,7 +2727,7 @@ function rebuildPages() {
             chapterName: mfTitle,
             isSubmodelPage: false,
             submodelIntro: null,
-            pinned: sl.pageIdx === 0 ? Boolean(firstOv.pin) : false,
+            pinned: sl.pageIdx === slices.length - 1 ? Boolean(firstOv.pin) : false,
             autoGrid: null,
             slots: [{ ch, step: first, minifigSeqSlice: sl }],
           });
@@ -2778,10 +2778,11 @@ function rebuildPages() {
             const isSMfBuild = Boolean((s.isStandaloneFigure || ch.kind === 'minifigure') && !s.isMinifigPoseStep);
             if (isSMfBuild && getEffectiveMinifigStyle(s) === 'sequential') break;
             const sOv = state.overrides[s.id] || {};
-            if (sOv.pin || manualBags.bagStartByStepId.has(s.id)) break;
+            if (manualBags.bagStartByStepId.has(s.id)) break;
             if (s.subassembly && sOv.calloutAsPages) break;
           }
           eligibleIndices.push(j);
+          if (state.overrides[s.id]?.pin) break;
         }
         const eligibleMetrics = eligibleIndices.map((idx: any) => stepMetrics[idx]);
         const packed = packSmartAutoPage(eligibleMetrics, pageAutoCtx, pageLayoutSpec);
@@ -2801,11 +2802,12 @@ function rebuildPages() {
           const isSMfBuild = Boolean((s.isStandaloneFigure || ch.kind === 'minifigure') && !s.isMinifigPoseStep);
           if (k > 0 && isSMfBuild && getEffectiveMinifigStyle(s) === 'sequential') break;
           const sOv = state.overrides[s.id] || {};
-          if (k > 0 && (sOv.pin || manualBags.bagStartByStepId.has(s.id))) break;
+          if (k > 0 && manualBags.bagStartByStepId.has(s.id)) break;
           if (k > 0 && s.subassembly && sOv.calloutAsPages) break;
           slots.push({ ch, step: s });
           pageMetrics.push(stepMetrics[i]);
           i++;
+          if (sOv.pin) break;
         }
       }
 
@@ -2843,7 +2845,7 @@ function rebuildPages() {
           pieceCount: ch.pieceCount || (ch.canonicalParts ? ch.canonicalParts.length : 0),
           canonicalParts: ch.canonicalParts || [],
         } : null,
-        pinned: Boolean(state.overrides[slots[0].step.id]?.pin),
+        pinned: Boolean(state.overrides[slots[slots.length - 1].step.id]?.pin),
         layoutSpec: pageLayoutSpec,
         layoutGroup: firstGroup || null,
         autoGrid,

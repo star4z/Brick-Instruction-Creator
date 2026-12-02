@@ -263,6 +263,7 @@ export interface StepOverride {
   customElevationDeg?: number;
   zoomScale?: number;
   pinPageBreakBefore?: boolean;
+  pinPageBreakAfter?: boolean;
   pageLayoutOverride?: Exclude<PageLayoutTemplate, 'auto'>;
   showSubassemblyAttachRotation?: boolean;
   presentationTransforms?: Record<string, PresentationTransform>;

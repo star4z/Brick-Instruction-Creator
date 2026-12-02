@@ -158,6 +158,10 @@ export function buildPagePlans(
         });
         cursor += 1;
 
+        // Honor semantic Pin Page Break After boundary (next step starts on a new page)
+        if (ov?.pinPageBreakAfter) {
+          break;
+        }
         // If this step itself contains a subassembly callout and layout is auto, give it full page focus
         if (step.attachedSubassemblyIds.length > 0 && theme.defaultLayout === 'auto' && !firstOverride?.pageLayoutOverride) {
           break;

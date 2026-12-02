@@ -906,9 +906,11 @@ export function getStepRegenerationPageBreakDialog(
   if (changed.length === 1) {
     const cb = changed[0];
     const message =
-      cb.beforeStepNum != null
+      cb.beforeStepNum != null && cb.beforeStepNum !== cb.stepNum
         ? `Rerunning step generation changes the parts in Step ${cb.beforeStepNum} (immediately before the page break at Step ${cb.stepNum}), so the break may no longer land where you placed it.`
-        : `Rerunning step generation changes the step layout around the page break at Step ${cb.stepNum}, so the break may no longer land where you placed it.`;
+        : cb.beforeStepNum != null
+          ? `Rerunning step generation changes the parts in Step ${cb.stepNum} (immediately before the page break after Step ${cb.stepNum}), so the break may no longer land where you placed it.`
+          : `Rerunning step generation changes the step layout around the page break after Step ${cb.stepNum}, so the break may no longer land where you placed it.`;
     return {
       tone: 'warning',
       title: 'Step before a page break changed',

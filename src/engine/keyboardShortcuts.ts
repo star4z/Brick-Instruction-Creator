@@ -357,7 +357,7 @@ export const SHORTCUT_ACTIONS: readonly ShortcutActionDef[] = [
     id: 'togglePageBreak',
     category: 'camera',
     label: 'Toggle Page Break',
-    description: 'Pin or unpin a page break before the active step',
+    description: 'Pin or unpin a page break after the active step',
     defaultCombo: 'B',
     allowRepeat: false,
     requiresModel: true,
