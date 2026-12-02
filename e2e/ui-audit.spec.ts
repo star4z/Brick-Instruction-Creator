@@ -2191,9 +2191,10 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#overviewModal')).toBeHidden();
     await expect(page.locator('#importModal')).toBeVisible();
 
-    // 5) Toggle Overwrite -> verify inline amber destructive notice appears, then switch back to Stop before #4
+    // 5) Toggle Overwrite -> verify inline neutral notice appears, then switch back to Stop before #3
     await page.locator('#impEditedPolicyBtns button[data-edited-policy="overwrite"]').click();
     await expect(page.locator('#impActionNotice')).toBeVisible();
+    await expect(page.locator('#impActionNotice')).toHaveAttribute('data-tone', 'neutral');
     await page.locator('#impEditedPolicyBtns button[data-edited-policy="stop_before_first"]').click();
     await expect(page.locator('#impActionNotice')).toBeHidden();
 

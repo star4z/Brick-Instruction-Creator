@@ -272,7 +272,7 @@ export function getPartialRegenDestructiveNotice(input: {
     : `${nums.join(', ')} and ${count - 3} more`;
   const verb = input.isKeepStepsAction ? 'Applying existing file steps' : 'Regenerating';
   return {
-    tone: 'warning',
+    tone: 'neutral',
     message: `${verb} will overwrite manual edits on ${count === 1 ? `Step ${listStr}` : `${count} steps (${listStr})`}. You can undo this afterwards.`,
     undoable: true,
   };

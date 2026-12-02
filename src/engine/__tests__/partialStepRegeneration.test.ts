@@ -114,7 +114,7 @@ describe('partialStepRegeneration', () => {
       overwrittenEditedSteps: resolved.overwrittenEditedSteps,
     });
     expect(notice).not.toBeNull();
-    expect(notice?.tone).toBe('warning');
+    expect(notice?.tone).toBe('neutral');
     expect(notice?.message).toContain('#4');
     expect(notice?.message).toContain('#5');
   });

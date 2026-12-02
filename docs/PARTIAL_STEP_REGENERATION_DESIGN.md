@@ -31,7 +31,7 @@ When the user's selected steps include one or more manually edited steps, Step G
 |---|---|---|
 | `stop_before_first` | `Stop before #N` | Regenerates only selected steps strictly before the first edited step (e.g. between Step 4 and edited Step 45). Shown whenever unedited steps precede the first edited step. |
 | `preserve_edited` | `Keep Edited` | Keeps all edited steps inside the selection intact (preserving their parts, overrides, and notes) and regenerates the unedited spans around them. Shown whenever unedited steps exist after any edited step. |
-| `overwrite` | `Overwrite` | Regenerates the entire selected range, replacing edits inside it (accompanied by an inline amber destructive notice per `docs/DESTRUCTIVE_ACTIONS_DESIGN.md`). |
+| `overwrite` | `Overwrite` | Regenerates the entire selected range, replacing edits inside it (accompanied by an inline neutral notice matching Step Generation). |
 
 The default policy selects the safest non-destructive choice (`stop_before_first` if available, else `preserve_edited` if available, else `overwrite`). Switching policies immediately updates the effective step range, part count, Build Organization proposals, and 3D preview.
 
