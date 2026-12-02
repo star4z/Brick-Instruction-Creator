@@ -445,12 +445,12 @@ body {
   color: var(--primary-foreground) !important;
 }
 
-/* Shared SVG beak with curved base & pointed tip for anchored popover dialogs (Menu, Style, Export, Context) */
+/* Shared SVG beak with curved base & wide rounded tip for anchored popover dialogs (Menu, Style, Export, Context) */
 .popover-tail {
   position: absolute;
-  top: -12px;
-  width: 24px;
-  height: 14px;
+  top: -8px;
+  width: 18px;
+  height: 10px;
   display: block;
   z-index: 2;
   pointer-events: none;
@@ -458,11 +458,11 @@ body {
 }
 
 .popover-tail-right {
-  right: calc(var(--popover-tail-right, 20px) - 12px);
+  right: calc(var(--popover-tail-right, 20px) - 9px);
 }
 
 .popover-tail-left {
-  left: calc(var(--popover-tail-left, 20px) - 12px);
+  left: calc(var(--popover-tail-left, 20px) - 9px);
 }
 
 .popover-tail-fill {
@@ -473,7 +473,7 @@ body {
   fill: none;
   stroke: var(--border);
   stroke-width: 1;
-  stroke-linejoin: miter;
+  stroke-linejoin: round;
 }
 
 .popover-body,
@@ -590,7 +590,7 @@ body {
 /* Anchored Main Menu Popover Dialog (Docked by default on desktop, overlay on mobile/tablet) */
 .side-menu-shell {
   position: fixed;
-  top: calc(66px + var(--safe-top));
+  top: calc(62px + var(--safe-top));
   left: calc(12px + var(--safe-left));
   bottom: max(12px, var(--safe-bottom));
   z-index: 40;
@@ -670,12 +670,12 @@ body {
 }
 
 #contextOverflowMenu .context-popover-body {
-  max-height: calc(100dvh - 168px - var(--safe-top) - var(--safe-bottom));
+  max-height: calc(100dvh - 164px - var(--safe-top) - var(--safe-bottom));
 }
 
 #stylePopover:not(.style-popover-modal-mode):not(.style-popover-wizard-mode),
 #exportModal {
-  top: calc(66px + var(--safe-top));
+  top: calc(62px + var(--safe-top));
   right: calc(0.75rem + var(--safe-right));
 }
 
