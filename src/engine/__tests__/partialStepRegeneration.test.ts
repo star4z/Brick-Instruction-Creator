@@ -4,7 +4,9 @@ import {
   computeEditedStepPolicyOptions,
   describeStepEditReasons,
   getPartialRegenDestructiveNotice,
+  getStepCoordinateSpaceKey,
   isStepManuallyEdited,
+  partitionSpansByCoordinateSpace,
   remapLayoutGroupsAfterPartialRegen,
   resolveEffectiveRegenerationSpans,
   type PartialRegenStepLike,
@@ -133,5 +135,20 @@ describe('partialStepRegeneration', () => {
     expect(remapped[1].startStepNum).toBe(13);
     expect(remapped[1].endStepNum).toBe(18);
     expect(remapped[1].stepRanges).toEqual([{ start: 13, end: 18 }]);
+  });
+
+  it('partitions spans at submodel vs world chapter boundaries so main chapters are never absorbed into submodel chapters', () => {
+    const subKey = getStepCoordinateSpaceKey({ id: 'sub1', kind: 'submodel', sectionId: 'sec_halves' });
+    const worldKey = getStepCoordinateSpaceKey({ id: 'main1', kind: 'main' });
+    expect(subKey).toBe('sub:sec_halves');
+    expect(worldKey).toBe('world');
+
+    // Steps 1..4 in submodel chapter, steps 5..8 in main/world chapter
+    const spaceKeys = [subKey, subKey, subKey, subKey, worldKey, worldKey, worldKey, worldKey];
+    const partitioned = partitionSpansByCoordinateSpace([{ start: 2, end: 8 }], spaceKeys);
+    expect(partitioned).toEqual([
+      { start: 2, end: 4, spaceKey: 'sub:sec_halves' },
+      { start: 5, end: 8, spaceKey: 'world' },
+    ]);
   });
 });

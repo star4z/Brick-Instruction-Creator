@@ -1966,17 +1966,20 @@ function resolveStepPageProgressBar(page: any, totalStepsOverride: any = null) {
 function getMainSteps(model: any) { return model ? model.chapters.filter((ch: any) => ch.kind !== 'submodel').flatMap((ch: any) => ch.steps.map((step: any) => ({ ch, step }))) : []; }
 function getAllParts(model: any) {
   const mainSteps = getMainSteps(model);
+  const effectiveSteps = mainSteps.length > 0
+    ? mainSteps
+    : (model?.chapters || []).flatMap((ch: any) => (ch.steps || []).map((step: any) => ({ ch, step })));
   const posedById = new Map<any, any>();
-  for (const { step } of mainSteps) {
+  for (const { step } of effectiveSteps) {
     if (step.isHingePoseStep && Array.isArray(step.hingePose?.posedParts)) {
       for (const pp of step.hingePose.posedParts) {
         posedById.set(pp.id, pp);
       }
     }
   }
-  const list = mainSteps
+  const list = effectiveSteps
     .filter(({ step }: any) => !step.isMinifigPoseStep && !step.isHingePoseStep && !(step.isMinifigBuildStep && step.placedInMain))
-    .flatMap((x: any) => x.step.parts);
+    .flatMap((x: any) => x.step.parts || []);
   if (posedById.size === 0) return list;
   return list.map((p: any) => posedById.get(p.id) || p);
 }

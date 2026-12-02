@@ -5655,28 +5655,31 @@ function regenerateModelStepsSubset({
   }
 
   const workingParts: any[] = [];
-  const partIdToIdx = new Map<string, number>();
+  const partSpaceKeyToIdx = new Map<string, number>();
   const flatSteps: Array<{
     chIdx: number;
     stepIdx: number;
     absNum: number;
     ch: any;
     step: any;
+    spaceKey: string;
     partIndices: number[];
   }> = [];
 
   let absNum = 0;
   model.chapters.forEach((ch: any, chIdx: number) => {
+    const spaceKey = ch?.kind === 'submodel' ? `sub:${ch.sectionId || ch.id || chIdx}` : 'world';
     (ch.steps || []).forEach((step: any, stepIdx: number) => {
       absNum++;
       const partIndices: number[] = [];
       for (const p of step.parts || []) {
         if (!p?.id) continue;
-        let gi = partIdToIdx.get(p.id);
+        const compositeKey = `${spaceKey}|${p.id}`;
+        let gi = partSpaceKeyToIdx.get(compositeKey);
         if (gi === undefined) {
           const orig = parsedPartById.get(p.id);
           gi = workingParts.length;
-          partIdToIdx.set(p.id, gi);
+          partSpaceKeyToIdx.set(compositeKey, gi);
           workingParts.push({
             ...p,
             origStep: orig?.origStep ?? p.origStep ?? absNum,
@@ -5685,14 +5688,31 @@ function regenerateModelStepsSubset({
         }
         partIndices.push(gi);
       }
-      flatSteps.push({ chIdx, stepIdx, absNum, ch, step, partIndices });
+      flatSteps.push({ chIdx, stepIdx, absNum, ch, step, spaceKey, partIndices });
     });
   });
 
-  const sortedSpans = [...effectiveSpans]
+  // Partition spans so no span crosses between a `kind: 'submodel'` chapter (local coords)
+  // and a `kind !== 'submodel'` chapter (world coords), or between two distinct submodels.
+  const rawSortedSpans = [...effectiveSpans]
     .filter((sp) => sp.start >= 1 && sp.end >= sp.start && sp.start <= flatSteps.length)
     .map((sp) => ({ start: sp.start, end: Math.min(flatSteps.length, sp.end) }))
     .sort((a, b) => a.start - b.start);
+
+  const sortedSpans: Array<{ start: number; end: number; spaceKey: string }> = [];
+  for (const sp of rawSortedSpans) {
+    let curStart = sp.start;
+    let curKey = flatSteps[sp.start - 1].spaceKey;
+    for (let a = sp.start + 1; a <= sp.end; a++) {
+      const k = flatSteps[a - 1].spaceKey;
+      if (k !== curKey) {
+        sortedSpans.push({ start: curStart, end: a - 1, spaceKey: curKey });
+        curStart = a;
+        curKey = k;
+      }
+    }
+    sortedSpans.push({ start: curStart, end: sp.end, spaceKey: curKey });
+  }
 
   if (sortedSpans.length === 0) return null;
 
@@ -5704,6 +5724,7 @@ function regenerateModelStepsSubset({
   for (const sp of sortedSpans) {
     const prePlacedIndices: number[] = [];
     for (let a = 1; a < sp.start; a++) {
+      if (flatSteps[a - 1].spaceKey !== sp.spaceKey) continue;
       for (const gi of flatSteps[a - 1].partIndices) prePlacedIndices.push(gi);
     }
     const targetIndices: number[] = [];
@@ -5716,7 +5737,9 @@ function regenerateModelStepsSubset({
         }
       }
     }
-    const prevEntry = sp.start > 1 ? flatSteps[sp.start - 2] : null;
+    const prevEntry = sp.start > 1 && flatSteps[sp.start - 2].spaceKey === sp.spaceKey
+      ? flatSteps[sp.start - 2]
+      : null;
     const prevOv = prevEntry ? overrides?.[prevEntry.step.id] : null;
     const initialCam = prevEntry
       ? {
