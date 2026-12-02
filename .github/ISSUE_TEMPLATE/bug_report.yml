@@ -44,7 +44,7 @@ body:
       options:
         - BrickLink Studio (.io)
         - LDraw (.ldr / .mpd)
-        - Saved Project (.bic.json)
+        - Saved Project (.biw)
         - No model loaded / UI issue
         - Other
 
@@ -54,6 +54,13 @@ body:
       label: Browser & Device
       description: Which browser and device/OS are you using?
       placeholder: e.g. Chrome 130 on macOS, Safari on iPhone, Firefox on Windows
+
+  - type: textarea
+    id: debug_report
+    attributes:
+      label: Debug Report
+      description: Automatically filled when opened from Settings → Debug Report, or paste the output from Settings → Debug Report here.
+      render: text
 
   - type: textarea
     id: attachments

@@ -106,6 +106,37 @@ export interface DebugReportLog {
   entries: DebugReportEntry[];
 }
 
+export interface DebugEnvironmentInput {
+  userAgent?: string;
+  platform?: string;
+  maxTouchPoints?: number;
+  userAgentData?: {
+    brands?: Array<{ brand: string; version: string }>;
+    mobile?: boolean;
+    platform?: string;
+    platformVersion?: string;
+    model?: string;
+    fullVersionList?: Array<{ brand: string; version: string }>;
+  } | null;
+  innerWidth?: number;
+  innerHeight?: number;
+  screenWidth?: number;
+  screenHeight?: number;
+  devicePixelRatio?: number;
+  orientationType?: string;
+  orientationAngle?: number;
+}
+
+export interface DebugEnvironmentInfo {
+  deviceModel: string;
+  os: string;
+  browser: string;
+  screenOrientation: string;
+  viewport?: string;
+  screenSize?: string;
+  userAgent?: string;
+}
+
 export interface DebugReportContext {
   appVersion?: string;
   modelTitle?: string;
@@ -116,6 +147,7 @@ export interface DebugReportContext {
   totalParts?: number;
   activePageLabel?: string;
   viewport?: string;
+  environment?: DebugEnvironmentInfo;
   now?: Date;
 }
 
@@ -1184,7 +1216,18 @@ export function formatDebugReportText(
   if (stateSummaryParts.length > 0) {
     lines.push(`Current State:  ${stateSummaryParts.join(' · ')}`);
   }
-  if (context.viewport) lines.push(`Viewport:       ${context.viewport}`);
+  if (context.environment) {
+    lines.push(`Device:         ${context.environment.deviceModel}`);
+    lines.push(`OS:             ${context.environment.os}`);
+    lines.push(`Browser:        ${context.environment.browser}`);
+    lines.push(`Orientation:    ${context.environment.screenOrientation}`);
+    const vpStr = context.environment.viewport || context.viewport;
+    if (vpStr) {
+      lines.push(`Viewport:       ${vpStr}${context.environment.screenSize ? ` · Screen: ${context.environment.screenSize}` : ''}`);
+    }
+  } else if (context.viewport) {
+    lines.push(`Viewport:       ${context.viewport}`);
+  }
   lines.push(`Events Logged:  ${entries.length}`);
   lines.push('');
   lines.push('------------------------------------------------------------------------');
@@ -1264,7 +1307,8 @@ export function formatDebugReportJson(
         totalPages: context.totalPages,
         totalParts: context.totalParts,
         activePageLabel: context.activePageLabel || undefined,
-        viewport: context.viewport || undefined,
+        viewport: context.environment?.viewport || context.viewport || undefined,
+        environment: context.environment || undefined,
       },
       log,
     },
@@ -1286,4 +1330,258 @@ export function buildDebugReportFilename(
   const pad = (n: number) => String(n).padStart(2, '0');
   const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
   return `${safeBase}-debug-report-${stamp}.${ext}`;
+}
+
+/**
+ * Parses device model, OS version, browser name & version, and screen orientation
+ * from standard browser globals and optional UA Client Hints (`userAgentData`).
+ */
+export function parseDebugEnvironmentInfo(input: DebugEnvironmentInput = {}): DebugEnvironmentInfo {
+  const ua = typeof input.userAgent === 'string' ? input.userAgent : '';
+  const platform = typeof input.platform === 'string' ? input.platform : '';
+  const touchPoints = typeof input.maxTouchPoints === 'number' ? input.maxTouchPoints : 0;
+  const uad = input.userAgentData || null;
+
+  const isIpadDesktopMode = /Macintosh/i.test(ua) && touchPoints > 1;
+  const isIpad = /iPad/i.test(ua) || isIpadDesktopMode;
+  const isIphone = /iPhone/i.test(ua);
+  const isIpod = /iPod/i.test(ua);
+  const isAndroid = /Android/i.test(ua) || uad?.platform === 'Android';
+  const isCrOS = /CrOS/i.test(ua) || uad?.platform === 'Chrome OS';
+  const isWindows = /Windows/i.test(ua) || uad?.platform === 'Windows';
+  const isMac = (!isIpad && /Macintosh|Mac OS X/i.test(ua)) || uad?.platform === 'macOS';
+  const isLinux = !isAndroid && !isCrOS && (/Linux/i.test(ua) || /Linux/i.test(platform) || uad?.platform === 'Linux');
+
+  // 1. Device model
+  let deviceModel = 'Unknown Device';
+  const uadModel = typeof uad?.model === 'string' ? uad.model.trim() : '';
+  if (uadModel) {
+    deviceModel = uadModel;
+  } else if (isIphone) {
+    deviceModel = 'iPhone';
+  } else if (isIpad) {
+    deviceModel = 'iPad';
+  } else if (isIpod) {
+    deviceModel = 'iPod touch';
+  } else if (isAndroid) {
+    const mBuild = ua.match(/Android[^;)]*;\s*([^;)]+?)\s*(?:Build\/|\))/i);
+    const candidate = mBuild?.[1]?.trim() || '';
+    if (candidate && candidate !== 'K' && candidate.toLowerCase() !== 'wv' && !/^linux$/i.test(candidate)) {
+      deviceModel = candidate;
+    } else {
+      deviceModel = uad?.mobile === false ? 'Android Tablet' : 'Android Device';
+    }
+  } else if (isCrOS) {
+    deviceModel = 'Chromebook';
+  } else if (isMac) {
+    deviceModel = 'Mac';
+  } else if (isWindows) {
+    deviceModel = 'Windows PC';
+  } else if (isLinux) {
+    deviceModel = 'Linux PC';
+  }
+
+  // 2. OS & version
+  let os = 'Unknown OS';
+  const uadPlatVer = typeof uad?.platformVersion === 'string' ? uad.platformVersion.trim() : '';
+  if (isIpad) {
+    const m = ua.match(/OS (\d+[_.\d]+)/i) || ua.match(/Version\/(\d+[.\d]+)/i);
+    os = m ? `iPadOS ${m[1].replace(/_/g, '.')}` : 'iPadOS';
+  } else if (isIphone || isIpod) {
+    const m = ua.match(/OS (\d+[_.\d]+)/i);
+    os = m ? `iOS ${m[1].replace(/_/g, '.')}` : 'iOS';
+  } else if (isAndroid) {
+    const m = ua.match(/Android\s+([\d.]+)/i);
+    const ver = uadPlatVer && uadPlatVer !== '0.0.0' ? uadPlatVer : (m?.[1] || '');
+    os = ver ? `Android ${ver}` : 'Android';
+  } else if (isWindows) {
+    if (uadPlatVer) {
+      const major = parseInt(uadPlatVer.split('.')[0], 10);
+      if (Number.isFinite(major) && major >= 13) {
+        os = `Windows 11 (${uadPlatVer})`;
+      } else if (Number.isFinite(major) && major >= 1) {
+        os = `Windows 10 (${uadPlatVer})`;
+      } else {
+        os = `Windows (${uadPlatVer})`;
+      }
+    } else {
+      const m = ua.match(/Windows NT\s+([\d.]+)/i);
+      const nt = m?.[1] || '';
+      if (nt === '10.0') os = 'Windows 10/11';
+      else if (nt === '6.3') os = 'Windows 8.1';
+      else if (nt === '6.2') os = 'Windows 8';
+      else if (nt === '6.1') os = 'Windows 7';
+      else os = nt ? `Windows NT ${nt}` : 'Windows';
+    }
+  } else if (isMac) {
+    if (uadPlatVer && uadPlatVer !== '0.0.0') {
+      os = `macOS ${uadPlatVer}`;
+    } else {
+      const m = ua.match(/Mac OS X\s+(\d+[_.\d]+)/i);
+      os = m ? `macOS ${m[1].replace(/_/g, '.')}` : 'macOS';
+    }
+  } else if (isCrOS) {
+    const m = ua.match(/CrOS\s+\S+\s+([\d.]+)/i);
+    os = m ? `ChromeOS ${m[1]}` : (uadPlatVer ? `ChromeOS ${uadPlatVer}` : 'ChromeOS');
+  } else if (isLinux) {
+    os = 'Linux';
+  }
+
+  // 3. Browser name & version
+  let browser = 'Unknown Browser';
+  const brandList = Array.isArray(uad?.fullVersionList) && uad.fullVersionList.length > 0
+    ? uad.fullVersionList
+    : (Array.isArray(uad?.brands) ? uad.brands : []);
+  const cleanBrands = brandList.filter((b) => b && b.brand && !/not.*brand/i.test(b.brand));
+  const preferredBrand =
+    cleanBrands.find((b) => /Microsoft Edge|Opera|Brave|Vivaldi|Samsung Internet/i.test(b.brand)) ||
+    cleanBrands.find((b) => /Google Chrome/i.test(b.brand)) ||
+    cleanBrands.find((b) => /Chromium/i.test(b.brand));
+
+  if (preferredBrand && preferredBrand.version) {
+    const niceName = preferredBrand.brand
+      .replace(/^Google Chrome$/i, 'Chrome')
+      .replace(/^Microsoft Edge$/i, 'Edge');
+    browser = `${niceName} ${preferredBrand.version}`;
+  } else if (ua) {
+    const patterns: Array<[RegExp, string]> = [
+      [/Edg(?:A|iOS)?\/([\d.]+)/i, 'Edge'],
+      [/(?:OPR|OPT)\/([\d.]+)/i, 'Opera'],
+      [/SamsungBrowser\/([\d.]+)/i, 'Samsung Internet'],
+      [/FxiOS\/([\d.]+)/i, 'Firefox (iOS)'],
+      [/Firefox\/([\d.]+)/i, 'Firefox'],
+      [/CriOS\/([\d.]+)/i, 'Chrome (iOS)'],
+      [/Chrome\/([\d.]+)/i, 'Chrome'],
+      [/Version\/([\d.]+).*Safari\//i, 'Safari'],
+      [/Safari\/([\d.]+)/i, 'Safari'],
+    ];
+    for (const [re, name] of patterns) {
+      const m = ua.match(re);
+      if (m?.[1]) {
+        browser = `${name} ${m[1]}`;
+        break;
+      }
+    }
+  }
+
+  // 4. Screen orientation
+  const w = typeof input.innerWidth === 'number' && input.innerWidth > 0 ? Math.round(input.innerWidth) : 0;
+  const h = typeof input.innerHeight === 'number' && input.innerHeight > 0 ? Math.round(input.innerHeight) : 0;
+  const rawOrientType = typeof input.orientationType === 'string' ? input.orientationType.trim() : '';
+  const hasAngle = typeof input.orientationAngle === 'number' && Number.isFinite(input.orientationAngle);
+  let screenOrientation = 'Unknown';
+  if (rawOrientType) {
+    const base = rawOrientType.toLowerCase().startsWith('portrait') ? 'Portrait' : 'Landscape';
+    screenOrientation = hasAngle
+      ? `${base} (${rawOrientType}, ${input.orientationAngle}°)`
+      : `${base} (${rawOrientType})`;
+  } else if (w > 0 && h > 0) {
+    screenOrientation = w >= h ? 'Landscape' : 'Portrait';
+  }
+
+  // 5. Viewport & Screen size
+  const dpr = typeof input.devicePixelRatio === 'number' && Number.isFinite(input.devicePixelRatio)
+    ? Number(input.devicePixelRatio.toFixed(2))
+    : 1;
+  const viewport = w > 0 && h > 0 ? `${w}×${h} (DPR ${dpr})` : undefined;
+  const sw = typeof input.screenWidth === 'number' && input.screenWidth > 0 ? Math.round(input.screenWidth) : 0;
+  const sh = typeof input.screenHeight === 'number' && input.screenHeight > 0 ? Math.round(input.screenHeight) : 0;
+  const screenSize = sw > 0 && sh > 0 ? `${sw}×${sh}` : undefined;
+
+  return {
+    deviceModel,
+    os,
+    browser,
+    screenOrientation,
+    viewport,
+    screenSize,
+    userAgent: ua || undefined,
+  };
+}
+
+export const GITHUB_BUG_REPORT_BASE_URL = 'https://github.com/star4z/Brick-Instruction-Creator/issues/new';
+export const MAX_GITHUB_ISSUE_URL_LENGTH = 7200;
+
+function mapFileKindToGitHubOption(fileKind: string | undefined, hasModel: boolean): string {
+  if (!hasModel) return 'No model loaded / UI issue';
+  const k = (fileKind || '').toLowerCase();
+  if (k === 'io') return 'BrickLink Studio (.io)';
+  if (k === 'ldr' || k === 'mpd') return 'LDraw (.ldr / .mpd)';
+  if (k === 'biw' || k === 'project') return 'Saved Project (.biw)';
+  return 'Other';
+}
+
+/**
+ * Builds a pre-filled GitHub Bug Report URL using `.github/ISSUE_TEMPLATE/bug_report.yml`
+ * query parameters (`file_type`, `environment`, `debug_report`). Automatically trims
+ * middle log entries (preserving entry #1 import settings + latest entries) if needed
+ * to stay safely under GitHub's URL length limit.
+ */
+export function buildGitHubBugReportUrl(
+  log: DebugReportLog,
+  context: DebugReportContext = {},
+  maxUrlLength: number = MAX_GITHUB_ISSUE_URL_LENGTH,
+): { url: string; truncated: boolean; omittedCount: number } {
+  const hasModel = Boolean(context.modelTitle || context.fileName || (typeof context.totalSteps === 'number' && context.totalSteps > 0));
+  const fileType = mapFileKindToGitHubOption(context.fileKind, hasModel);
+  const env = context.environment;
+  const envSummary = env
+    ? `${env.browser} on ${env.deviceModel} (${env.os}, ${env.screenOrientation})`
+    : '';
+
+  const buildUrlWithReport = (reportText: string): string => {
+    const params = new URLSearchParams();
+    params.set('template', 'bug_report.yml');
+    params.set('file_type', fileType);
+    if (envSummary) params.set('environment', envSummary);
+    params.set('debug_report', reportText);
+    return `${GITHUB_BUG_REPORT_BASE_URL}?${params.toString()}`;
+  };
+
+  const fullText = formatDebugReportText(log, context);
+  const fullUrl = buildUrlWithReport(fullText);
+  if (fullUrl.length <= maxUrlLength) {
+    return { url: fullUrl, truncated: false, omittedCount: 0 };
+  }
+
+  // Trim middle entries while keeping entry #1 (import filename & settings) and as many recent entries as fit
+  const entries = Array.isArray(log?.entries) ? log.entries : [];
+  if (entries.length > 2) {
+    const origin = entries[0];
+    const rest = entries.slice(1);
+    for (let keepTail = rest.length - 1; keepTail >= 1; keepTail--) {
+      const omitted = rest.length - keepTail;
+      const syntheticNotice: DebugReportEntry = {
+        seq: origin.seq + 1,
+        timestamp: rest[omitted - 1]?.timestamp || origin.timestamp,
+        kind: 'modification',
+        summary: `... (${omitted} earlier transformation${omitted === 1 ? '' : 's'} omitted to fit GitHub URL limit — full report copied to clipboard) ...`,
+      };
+      const trimmedLog: DebugReportLog = {
+        ...log,
+        entries: [origin, syntheticNotice, ...rest.slice(rest.length - keepTail)],
+      };
+      const candidateUrl = buildUrlWithReport(formatDebugReportText(trimmedLog, context));
+      if (candidateUrl.length <= maxUrlLength) {
+        return { url: candidateUrl, truncated: true, omittedCount: omitted };
+      }
+    }
+  }
+
+  // Final character-budget fallback if even 1-2 entries exceed maxUrlLength
+  const suffix = '\n\n... [truncated to fit GitHub URL limit — full report copied to clipboard]';
+  let lo = 0;
+  let hi = fullText.length;
+  let bestUrl = buildUrlWithReport(suffix.trim());
+  while (lo <= hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    const candidate = buildUrlWithReport(fullText.slice(0, mid) + suffix);
+    if (candidate.length <= maxUrlLength) {
+      bestUrl = candidate;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return { url: bestUrl, truncated: true, omittedCount: entries.length };
 }

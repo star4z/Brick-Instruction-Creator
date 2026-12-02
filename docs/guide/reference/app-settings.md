@@ -60,10 +60,11 @@ Open **Settings** from the Side Menu (available both on the Welcome screen and w
 
 ### Debug Report
 
-At the bottom of Settings, **Debug Report** outputs a sequential log of every transformation applied to the active manual:
+At the bottom of Settings, **Debug Report** outputs a sequential log of every transformation applied to the active manual, along with your device model, OS version, browser name & version, and screen orientation:
 
-- **View Debug Report** — Opens a scrollable monospace report listing the imported file name, all settings used on import, every subsequent manual modification (with timestamps and affected pages), full and partial step regenerations (method, pacing, subdivision, conflict policy, and before/after pages), Undo/Redo actions, and session restores.
-- **Copy Report** / **Download (.txt)** / **Download (.json)** — Copy the formatted report to your clipboard or download it as plain text or JSON to attach to a bug report.
+- **View Debug Report** — Opens a scrollable monospace report listing environment info, the imported file name, all settings used on import, every subsequent manual modification (with timestamps and affected pages), full and partial step regenerations (method, pacing, subdivision, conflict policy, and before/after pages), Undo/Redo actions, and session restores.
+- **Copy Report** / **Download (.txt)** / **JSON** — Copy the formatted report to your clipboard or download it as plain text or JSON.
+- **Report Bug on GitHub** — Generates the latest debug report and opens a new GitHub Bug Report with the file type, browser/device info, and debug report already filled in.
 
 ### Reset Settings
 

@@ -44,8 +44,13 @@ Each log entry carries a 1-based sequential number (`seq`), UTC ISO 8601 + local
 - Bounded to `MAX_DEBUG_REPORT_ENTRIES = 500` entries while always preserving entry `#1` (`import` / `project_load`) so the original file name and import settings are never evicted.
 - Cleared when closing the current model (`closeCurrentModel`) or starting a fresh model import.
 
-## 4. UI & Export
+## 4. Environment Metadata & GitHub Bug Report Integration
+
+- **Environment Header**: Automatically includes Device Model (using UA Client Hints high-entropy `model` when available, with iPhone/iPad/Android/desktop fallbacks), OS & Version, Browser Name & Version, Screen Orientation (including `screen.orientation` type & angle), Viewport + DPR, and Screen dimensions.
+- **GitHub Issue Pre-fill**: Clicking **Report Bug on GitHub** (in Settings → Debug Report) or **Report Bug** (in `#debugReportModal`) generates a fresh report on the fly and opens `.github/ISSUE_TEMPLATE/bug_report.yml` with `file_type`, `environment`, and `debug_report` pre-populated via URL query parameters. If the encoded URL would exceed GitHub's safe length limit (`7200` chars), middle entries are trimmed while preserving entry `#1` (original import filename & settings) and the latest entries, and the full report is copied to the clipboard.
+
+## 5. UI & Export
 
 - Located in the **Debug Report** section at the bottom of **Settings** (`#settingsModal`):
-  - **View Debug Report** (`#btnSettingsDebugReport`): opens `#debugReportModal` with Back-to-Settings navigation (`#btnBackDebugReportSettings`), scrollable monospace report output (`#debugReportOutput`), **Copy**, **Download (.txt)**, and **Download (.json)**.
-  - Quick **Copy Report** (`#btnSettingsCopyDebugReport`) and **Download (.txt)** (`#btnSettingsDownloadDebugReport`) buttons directly below for one-click sharing.
+  - **View Debug Report** (`#btnSettingsDebugReport`): opens `#debugReportModal` with Back-to-Settings navigation (`#btnBackDebugReportSettings`), scrollable monospace report output (`#debugReportOutput`), **TXT**, **JSON**, **Report Bug** (`#btnDebugReportGitHub`), and **Copy** actions.
+  - Quick **Copy Report** (`#btnSettingsCopyDebugReport`), **Download (.txt)** (`#btnSettingsDownloadDebugReport`), and **Report Bug on GitHub** (`#btnSettingsReportBugGitHub`) buttons directly below for one-click sharing.

@@ -2295,6 +2295,10 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await page.locator('#btnSettingsDebugReport').click();
     await expect(page.locator('#debugReportModal')).toBeVisible();
     const reportText = await page.locator('#debugReportOutput').innerText();
+    expect(reportText).toContain('Device:');
+    expect(reportText).toContain('OS:');
+    expect(reportText).toContain('Browser:');
+    expect(reportText).toContain('Orientation:');
     expect(reportText).toContain('IMPORT');
     expect(reportText).toContain('Import Settings:');
     expect(reportText).toContain('MODIFICATION');
@@ -2304,6 +2308,23 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await auditSurface(page, `${testInfo.project.name}: Debug Report Modal (Post-Import)`, {
       activeContainerSelector: '#debugReportModal',
     });
+    const openedGithubUrl = await page.evaluate(() => {
+      let captured = '';
+      const origOpen = window.open;
+      (window as any).open = (url: string) => { captured = String(url || ''); return null; };
+      try {
+        document.getElementById('btnDebugReportGitHub')?.click();
+      } finally {
+        window.open = origOpen;
+      }
+      return captured;
+    });
+    const ghParsed = new URL(openedGithubUrl);
+    expect(ghParsed.origin + ghParsed.pathname).toBe('https://github.com/star4z/Brick-Instruction-Creator/issues/new');
+    expect(ghParsed.searchParams.get('template')).toBe('bug_report.yml');
+    expect(ghParsed.searchParams.get('file_type')).toBe('LDraw (.ldr / .mpd)');
+    expect(ghParsed.searchParams.get('environment') || '').toMatch(/.+ on .+/);
+    expect(ghParsed.searchParams.get('debug_report') || '').toContain('PARTIAL STEP REGENERATION');
     await page.locator('#btnBackDebugReportSettings').click();
     await expect(page.locator('#debugReportModal')).toBeHidden();
     await expect(page.locator('#settingsModal')).toBeVisible();

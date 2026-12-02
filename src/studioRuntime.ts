@@ -5,12 +5,14 @@ import { loadAppSettings, resolveInitialDesktopSideMenuExpanded } from './engine
 import {
   appendDebugReportEntry,
   buildDebugReportFilename,
+  buildGitHubBugReportUrl,
   captureDebugStateSnapshot,
   createEmptyDebugReportLog,
   describePageObject,
   diffDebugStateSnapshots,
   formatDebugReportJson,
   formatDebugReportText,
+  parseDebugEnvironmentInfo,
   type DebugStateSnapshot,
 } from './engine/debugReport';
 import {
@@ -1997,6 +1999,48 @@ function recordDebugEvent(entryInput: any, opts: { syncBaseline?: boolean; flush
   }
 }
 
+let cachedHighEntropyUaData: any = null;
+try {
+  const navAny: any = typeof navigator !== 'undefined' ? navigator : null;
+  if (navAny?.userAgentData && typeof navAny.userAgentData.getHighEntropyValues === 'function') {
+    navAny.userAgentData
+      .getHighEntropyValues(['model', 'platformVersion', 'fullVersionList'])
+      .then((vals: any) => {
+        if (vals && typeof vals === 'object') cachedHighEntropyUaData = vals;
+      })
+      .catch(() => {});
+  }
+} catch (_: any) {}
+
+function collectCurrentDebugEnvironment() {
+  const navAny: any = typeof navigator !== 'undefined' ? navigator : null;
+  const winAny: any = typeof window !== 'undefined' ? window : null;
+  const baseUad = navAny?.userAgentData || null;
+  const mergedUad = (baseUad || cachedHighEntropyUaData)
+    ? {
+        brands: baseUad?.brands,
+        mobile: baseUad?.mobile,
+        platform: cachedHighEntropyUaData?.platform || baseUad?.platform,
+        platformVersion: cachedHighEntropyUaData?.platformVersion,
+        model: cachedHighEntropyUaData?.model,
+        fullVersionList: cachedHighEntropyUaData?.fullVersionList,
+      }
+    : null;
+  return parseDebugEnvironmentInfo({
+    userAgent: navAny?.userAgent || '',
+    platform: navAny?.platform || '',
+    maxTouchPoints: typeof navAny?.maxTouchPoints === 'number' ? navAny.maxTouchPoints : 0,
+    userAgentData: mergedUad,
+    innerWidth: winAny?.innerWidth,
+    innerHeight: winAny?.innerHeight,
+    screenWidth: winAny?.screen?.width,
+    screenHeight: winAny?.screen?.height,
+    devicePixelRatio: winAny?.devicePixelRatio,
+    orientationType: winAny?.screen?.orientation?.type,
+    orientationAngle: winAny?.screen?.orientation?.angle,
+  });
+}
+
 function buildDebugReportPayload() {
   flushDebugModificationCheck();
   const now = new Date();
@@ -2004,12 +2048,7 @@ function buildDebugReportPayload() {
   const steps = state.model ? getAllSteps(state.model) : [];
   const parts = state.model ? getAllParts(state.model) : [];
   const activePage = Array.isArray(state.pages) ? state.pages[state.pageIdx] : null;
-  const dpr = typeof window !== 'undefined' && typeof window.devicePixelRatio === 'number'
-    ? Number(window.devicePixelRatio.toFixed(2))
-    : 1;
-  const viewport = typeof window !== 'undefined'
-    ? `${window.innerWidth}×${window.innerHeight} (DPR ${dpr})`
-    : undefined;
+  const environment = collectCurrentDebugEnvironment();
   const context = {
     appVersion: '0.1.0',
     modelTitle: state.model?.title || undefined,
@@ -2019,7 +2058,8 @@ function buildDebugReportPayload() {
     totalPages: state.model && Array.isArray(state.pages) ? state.pages.length : undefined,
     totalParts: state.model ? parts.length : undefined,
     activePageLabel: activePage ? describePageObject(activePage) : undefined,
-    viewport,
+    viewport: environment.viewport,
+    environment,
     now,
   };
   return {
@@ -2027,6 +2067,7 @@ function buildDebugReportPayload() {
     json: formatDebugReportJson(state.debugLog, context),
     fileNameTxt: buildDebugReportFilename(state.model?.title, 'txt', now),
     fileNameJson: buildDebugReportFilename(state.model?.title, 'json', now),
+    githubIssue: buildGitHubBugReportUrl(state.debugLog, context),
   };
 }
 

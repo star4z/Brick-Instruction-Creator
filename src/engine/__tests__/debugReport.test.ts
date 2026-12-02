@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   appendDebugReportEntry,
   buildDebugReportFilename,
+  buildGitHubBugReportUrl,
   buildImportSettingsSnapshot,
   captureDebugStateSnapshot,
   collectPagesForStepIds,
@@ -15,6 +16,7 @@ import {
   formatStepNumbers,
   MAX_DEBUG_REPORT_ENTRIES,
   normalizeDebugReportLog,
+  parseDebugEnvironmentInfo,
 } from '../debugReport';
 
 describe('debugReport engine', () => {
@@ -289,5 +291,131 @@ describe('debugReport engine', () => {
   it('builds safe download filenames', () => {
     const fn = buildDebugReportFilename('Muni Metro LRV4 5!', 'txt', new Date(2026, 11, 2, 11, 5, 9));
     expect(fn).toBe('muni-metro-lrv4-5-debug-report-20261202-110509.txt');
+  });
+
+  it('parses device model, OS version, browser name/version, and screen orientation across platforms', () => {
+    const iphone = parseDebugEnvironmentInfo({
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
+      innerWidth: 390,
+      innerHeight: 844,
+      screenWidth: 390,
+      screenHeight: 844,
+      devicePixelRatio: 3,
+      orientationType: 'portrait-primary',
+      orientationAngle: 0,
+    });
+    expect(iphone.deviceModel).toBe('iPhone');
+    expect(iphone.os).toBe('iOS 18.1.1');
+    expect(iphone.browser).toBe('Safari 18.1');
+    expect(iphone.screenOrientation).toBe('Portrait (portrait-primary, 0°)');
+
+    const ipadDesktop = parseDebugEnvironmentInfo({
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+      maxTouchPoints: 5,
+      innerWidth: 1024,
+      innerHeight: 768,
+    });
+    expect(ipadDesktop.deviceModel).toBe('iPad');
+    expect(ipadDesktop.os).toBe('iPadOS 18.0');
+    expect(ipadDesktop.browser).toBe('Safari 18.0');
+    expect(ipadDesktop.screenOrientation).toBe('Landscape');
+
+    const pixelAndroid = parseDebugEnvironmentInfo({
+      userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+      userAgentData: {
+        mobile: true,
+        platform: 'Android',
+        platformVersion: '15.0.0',
+        model: 'Pixel 9 Pro',
+        fullVersionList: [
+          { brand: 'Chromium', version: '131.0.6778.81' },
+          { brand: 'Google Chrome', version: '131.0.6778.81' },
+        ],
+      },
+      innerWidth: 412,
+      innerHeight: 915,
+      orientationType: 'portrait-primary',
+      orientationAngle: 0,
+    });
+    expect(pixelAndroid.deviceModel).toBe('Pixel 9 Pro');
+    expect(pixelAndroid.os).toBe('Android 15.0.0');
+    expect(pixelAndroid.browser).toBe('Chrome 131.0.6778.81');
+
+    const winEdge = parseDebugEnvironmentInfo({
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
+      userAgentData: {
+        platform: 'Windows',
+        platformVersion: '15.0.0',
+        fullVersionList: [
+          { brand: 'Microsoft Edge', version: '131.0.2903.70' },
+          { brand: 'Chromium', version: '131.0.6778.86' },
+        ],
+      },
+      innerWidth: 1920,
+      innerHeight: 1080,
+      orientationType: 'landscape-primary',
+      orientationAngle: 0,
+    });
+    expect(winEdge.deviceModel).toBe('Windows PC');
+    expect(winEdge.os).toBe('Windows 11 (15.0.0)');
+    expect(winEdge.browser).toBe('Edge 131.0.2903.70');
+  });
+
+  it('builds pre-filled GitHub Bug Report URLs and trims middle entries when exceeding URL limit', () => {
+    let log = createEmptyDebugReportLog(new Date('2026-12-02T19:00:00.000Z'));
+    log = appendDebugReportEntry(
+      log,
+      { kind: 'import', fileName: 'train.io', fileKind: 'io', summary: 'Imported train.io' },
+      new Date('2026-12-02T19:00:01.000Z'),
+    );
+    const env = parseDebugEnvironmentInfo({
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
+      innerWidth: 390,
+      innerHeight: 844,
+      orientationType: 'portrait-primary',
+      orientationAngle: 0,
+    });
+
+    const built = buildGitHubBugReportUrl(log, {
+      modelTitle: 'Train',
+      fileName: 'train.io',
+      fileKind: 'io',
+      totalSteps: 10,
+      totalPages: 6,
+      environment: env,
+      now: new Date('2026-12-02T19:05:00.000Z'),
+    });
+    expect(built.truncated).toBe(false);
+    const parsed = new URL(built.url);
+    expect(parsed.origin + parsed.pathname).toBe('https://github.com/star4z/Brick-Instruction-Creator/issues/new');
+    expect(parsed.searchParams.get('template')).toBe('bug_report.yml');
+    expect(parsed.searchParams.get('file_type')).toBe('BrickLink Studio (.io)');
+    expect(parsed.searchParams.get('environment')).toContain('Safari 18.1 on iPhone (iOS 18.1, Portrait');
+    const reportParam = parsed.searchParams.get('debug_report') || '';
+    expect(reportParam).toContain('Device:         iPhone');
+    expect(reportParam).toContain('OS:             iOS 18.1');
+    expect(reportParam).toContain('Browser:        Safari 18.1');
+    expect(reportParam).toContain('Orientation:    Portrait (portrait-primary, 0°)');
+    expect(reportParam).toContain('train.io');
+
+    // Add many entries to verify URL length capping preserves #1 and latest entries
+    for (let i = 0; i < 60; i++) {
+      log = appendDebugReportEntry(
+        log,
+        { kind: 'modification', page: `Page ${(i % 5) + 1}`, summary: `Camera adjustment #${i + 1}` },
+        new Date(Date.parse('2026-12-02T19:00:02.000Z') + i * 1000),
+      );
+    }
+    const capped = buildGitHubBugReportUrl(log, {
+      modelTitle: 'Train',
+      fileName: 'train.io',
+      fileKind: 'io',
+      environment: env,
+    }, 3500);
+    expect(capped.truncated).toBe(true);
+    expect(capped.url.length).toBeLessThanOrEqual(3500);
+    const cappedReport = new URL(capped.url).searchParams.get('debug_report') || '';
+    expect(cappedReport).toContain('Imported train.io');
+    expect(cappedReport).toContain('Camera adjustment #60');
   });
 });

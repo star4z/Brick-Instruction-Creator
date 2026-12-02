@@ -8515,6 +8515,20 @@ function downloadDebugReportFile(format: 'txt' | 'json') {
   showToast(`Downloaded ${fileName}.`);
 }
 
+function openGitHubBugReport() {
+  const payload = buildDebugReportPayload();
+  const { url, truncated } = payload.githubIssue;
+  if (truncated) {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        void navigator.clipboard.writeText(payload.text);
+      }
+    } catch (_: any) {}
+    showToast(t('Opened GitHub Bug Report (full report copied to clipboard).'));
+  }
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
 function openDebugReportModal({ fromSettings = false }: any = {}) {
   debugReportReturnToSettings = Boolean(fromSettings);
   if (fromSettings) {
@@ -8557,6 +8571,10 @@ const btnSettingsDownloadDebugReportEl: any = document.getElementById('btnSettin
 if (btnSettingsDownloadDebugReportEl) {
   btnSettingsDownloadDebugReportEl.onclick = () => downloadDebugReportFile('txt');
 }
+const btnSettingsReportBugGitHubEl: any = document.getElementById('btnSettingsReportBugGitHub');
+if (btnSettingsReportBugGitHubEl) {
+  btnSettingsReportBugGitHubEl.onclick = () => openGitHubBugReport();
+}
 const btnBackDebugReportSettingsEl: any = document.getElementById('btnBackDebugReportSettings');
 if (btnBackDebugReportSettingsEl) {
   btnBackDebugReportSettingsEl.onclick = () => closeDebugReportModal();
@@ -8574,6 +8592,10 @@ if (debugReportModalEl) {
 const btnDebugReportCopyEl: any = document.getElementById('btnDebugReportCopy');
 if (btnDebugReportCopyEl) {
   btnDebugReportCopyEl.onclick = () => { void copyDebugReportToClipboard(); };
+}
+const btnDebugReportGitHubEl: any = document.getElementById('btnDebugReportGitHub');
+if (btnDebugReportGitHubEl) {
+  btnDebugReportGitHubEl.onclick = () => openGitHubBugReport();
 }
 const btnDebugReportDownloadTxtEl: any = document.getElementById('btnDebugReportDownloadTxt');
 if (btnDebugReportDownloadTxtEl) {
