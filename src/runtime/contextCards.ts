@@ -232,11 +232,26 @@ function clearSelection() {
   renderAll({ pageNavigationOnly: true });
 }
 
+function updateContextOverflowPopoverTail() {
+  const menuEl: any = document.getElementById('contextOverflowMenu');
+  const btnEl: any = document.getElementById('btnContextMenu');
+  if (!menuEl || !btnEl || menuEl.classList.contains('hidden')) return;
+  const btnRect = btnEl.getBoundingClientRect();
+  const popRect = menuEl.getBoundingClientRect();
+  if (btnRect.width <= 0 || popRect.width <= 0) return;
+  const btnCenterX = btnRect.left + btnRect.width / 2;
+  const tailRight = Math.max(20, Math.min(popRect.width - 20, popRect.right - btnCenterX));
+  menuEl.style.setProperty('--popover-tail-right', `${tailRight.toFixed(1)}px`);
+}
+
 function setContextMenuOpen(open: boolean) {
   state.contextMenuOpen = Boolean(open);
   const menuEl: any = document.getElementById('contextOverflowMenu');
   const btnEl: any = document.getElementById('btnContextMenu');
-  if (btnEl) btnEl.setAttribute('aria-expanded', state.contextMenuOpen ? 'true' : 'false');
+  if (btnEl) {
+    btnEl.setAttribute('aria-expanded', state.contextMenuOpen ? 'true' : 'false');
+    btnEl.classList.toggle('style-chip-open', state.contextMenuOpen);
+  }
   if (!menuEl) return;
   if (!state.contextMenuOpen) {
     menuEl.classList.add('hidden');
@@ -245,6 +260,7 @@ function setContextMenuOpen(open: boolean) {
   const page = state.pages[state.pageIdx];
   if (page) renderContextOverflowMenu(page);
   menuEl.classList.remove('hidden');
+  updateContextOverflowPopoverTail();
 }
 
 function openNavHelpModal() {
@@ -768,7 +784,7 @@ function renderSelectionBar(page: any) {
 }
 
 function renderContextOverflowMenu(page: any) {
-  const menuEl: any = document.getElementById('contextOverflowMenu');
+  const menuEl: any = document.getElementById('contextOverflowMenuBody') || document.getElementById('contextOverflowMenu');
   if (!menuEl || !page) return;
 
   if (page.kind === 'bom') {

@@ -218,6 +218,8 @@ describe('studioRuntime safety checks', () => {
     expect(html).toContain('id="navHelpModal"');
     expect(html).toContain('id="btnContextMenu"');
     expect(html).toContain('id="contextOverflowMenu"');
+    expect(html).toContain('popover-tail context-popover-tail popover-tail-right');
+    expect(html).toContain('id="contextOverflowMenuBody"');
     expect(html).toContain('id="stepNoteDialogModal"');
     expect(html).toContain('id="pageEditDialogModal"');
 

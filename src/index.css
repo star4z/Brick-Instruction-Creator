@@ -445,7 +445,7 @@ body {
   color: var(--primary-foreground) !important;
 }
 
-/* Shared SVG beak with curved base & pointed tip for anchored popover dialogs (Menu, Style, Export) */
+/* Shared SVG beak with curved base & pointed tip for anchored popover dialogs (Menu, Style, Export, Context) */
 .popover-tail {
   position: absolute;
   top: -12px;
@@ -487,7 +487,8 @@ body {
   --popover-tail-fill: var(--chrome);
 }
 
-#menuDrawer {
+#menuDrawer,
+#contextOverflowMenu {
   --popover-tail-fill: var(--card);
 }
 
@@ -668,8 +669,8 @@ body {
   right: calc(0.75rem + var(--safe-right));
 }
 
-#contextOverflowMenu {
-  max-height: calc(100dvh - 160px - var(--safe-top) - var(--safe-bottom));
+#contextOverflowMenu .context-popover-body {
+  max-height: calc(100dvh - 168px - var(--safe-top) - var(--safe-bottom));
 }
 
 #stylePopover:not(.style-popover-modal-mode):not(.style-popover-wizard-mode),
@@ -873,7 +874,8 @@ body {
 }
 
 #stylePopover:not(.hidden),
-#exportModal:not(.hidden) {
+#exportModal:not(.hidden),
+#contextOverflowMenu:not(.hidden) {
   animation: pressReveal 180ms var(--ease-press);
   transform-origin: top right;
 }

@@ -522,6 +522,30 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     // Open ⋯ overflow menu -> verify Page Break, Insert Divider, Add Note / Image, Apply Camera (no camera angle buttons or per-step Parts Box Size)
     await page.locator('#btnContextMenu').click();
     await expect(page.locator('#contextOverflowMenu')).toBeVisible();
+    await expect(page.locator('#btnContextMenu')).toHaveClass(/style-chip-open/);
+    await expect(page.locator('#contextOverflowMenu .popover-tail')).toBeVisible();
+    await expect.poll(async () => {
+      return page.evaluate(() => {
+        const btn = document.getElementById('btnContextMenu')?.getBoundingClientRect();
+        const tail = document.querySelector('#contextOverflowMenu .popover-tail')?.getBoundingClientRect();
+        return btn && tail ? tail.top - btn.bottom : -1;
+      });
+    }).toBeGreaterThanOrEqual(1);
+    await expect.poll(async () => {
+      return page.evaluate(() => {
+        const btn = document.getElementById('btnContextMenu')?.getBoundingClientRect();
+        const tail = document.querySelector('#contextOverflowMenu .popover-tail')?.getBoundingClientRect();
+        return btn && tail ? tail.top - btn.bottom : -1;
+      });
+    }).toBeLessThanOrEqual(5);
+    await expect.poll(async () => {
+      return page.evaluate(() => {
+        const btn = document.getElementById('btnContextMenu')?.getBoundingClientRect();
+        const tail = document.querySelector('#contextOverflowMenu .popover-tail')?.getBoundingClientRect();
+        if (!btn || !tail) return 999;
+        return Math.abs((tail.left + tail.width / 2) - (btn.left + btn.width / 2));
+      });
+    }).toBeLessThanOrEqual(2);
     await expect(page.locator('#contextOverflowMenu #menuCamTop')).toHaveCount(0);
     await expect(page.locator('#contextOverflowMenu #menuCamBot')).toHaveCount(0);
     await expect(page.locator('#contextOverflowMenu .menu-rotate-btn')).toHaveCount(0);

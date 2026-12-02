@@ -401,6 +401,7 @@ function applySideMenuTransition(nextState: any, { animate = true }: any = {}) {
     }
     updateStylePopoverTail();
     updateExportPopoverTail();
+    updateContextOverflowPopoverTail();
   }
   return nextLayout;
 }
@@ -455,6 +456,14 @@ function updateMenuPopoverTail() {
     document.getElementById('menuDrawer'),
     document.getElementById('btnOpenMenu'),
     'left',
+  );
+}
+
+function updateContextOverflowPopoverTail() {
+  updateAnchoredPopoverTail(
+    document.getElementById('contextOverflowMenu'),
+    document.getElementById('btnContextMenu'),
+    'right',
   );
 }
 
@@ -8432,6 +8441,7 @@ window.addEventListener('resize', () => {
   updateStylePopoverTail();
   updateExportPopoverTail();
   updateMenuPopoverTail();
+  updateContextOverflowPopoverTail();
 });
 
 window.addEventListener('pagehide', () => {

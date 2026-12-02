@@ -377,12 +377,18 @@
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
             <span class="hidden sm:inline">Help</span>
           </button>
-          <button id="btnContextMenu" type="button" title="More page & step options" aria-label="More options" aria-haspopup="menu" aria-expanded="false" class="studio-pill h-10 w-10 rounded-full hover:bg-[var(--surface-hover)] flex items-center justify-center text-[var(--foreground)] transition-colors cursor-pointer">
+          <button id="btnContextMenu" type="button" title="More page & step options" aria-label="More options" aria-haspopup="menu" aria-expanded="false" aria-controls="contextOverflowMenu" class="studio-pill h-10 w-10 rounded-full hover:bg-[var(--surface-hover)] flex items-center justify-center text-[var(--foreground)] transition-colors cursor-pointer">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
             </svg>
           </button>
-          <div id="contextOverflowMenu" role="menu" aria-label="More options" class="hidden absolute right-0 top-[calc(100%+6px)] z-50 w-[min(calc(100vw-24px),288px)] max-h-[calc(100dvh-160px)] overflow-y-auto rounded-xl studio-sheet p-1.5 text-xs shadow-[var(--shadow-sheet)]"></div>
+          <div id="contextOverflowMenu" role="menu" aria-label="More options" class="hidden absolute right-0 top-[calc(100%+14px)] z-50 w-[min(calc(100vw-24px),288px)]">
+            <svg class="popover-tail context-popover-tail popover-tail-right" viewBox="0 0 24 14" aria-hidden="true">
+              <path class="popover-tail-fill" d="M 0 14 L 0 12.5 C 4.5 12.5 7.8 9.2 12 0.8 C 16.2 9.2 19.5 12.5 24 12.5 L 24 14 Z"/>
+              <path class="popover-tail-stroke" d="M 0 12.5 C 4.5 12.5 7.8 9.2 12 0.8 C 16.2 9.2 19.5 12.5 24 12.5"/>
+            </svg>
+            <div id="contextOverflowMenuBody" class="context-popover-body popover-body rounded-xl studio-sheet p-1.5 text-xs max-h-[calc(100dvh-168px)] overflow-y-auto"></div>
+          </div>
         </div>
       </div>
 
