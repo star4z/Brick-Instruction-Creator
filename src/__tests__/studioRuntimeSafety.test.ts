@@ -265,8 +265,12 @@ describe('studioRuntime safety checks', () => {
     expect(renderStyleChunk).toContain('data-step-lighting="standard"');
     expect(renderStyleChunk).toContain('data-step-lighting="studio"');
     expect(renderStyleChunk).toContain('data-arrow-style="off"');
+    expect(renderStyleChunk.indexOf('id="arrowColorsWrap"')).toBeGreaterThan(renderStyleChunk.indexOf('data-arrow-style="3d"'));
+    expect(renderStyleChunk.indexOf('id="arrowColor"')).toBeGreaterThan(renderStyleChunk.indexOf('id="arrowColorsWrap"'));
+    expect(renderStyleChunk.indexOf('id="arrowFallbackColor"')).toBeGreaterThan(renderStyleChunk.indexOf('id="arrowColorsWrap"'));
     expect(renderStyleChunk).toContain('id="toggleOutlineAllParts"');
     expect(renderStyleChunk).toContain('id="toggleOutlineNewParts"');
+    expect(renderStyleChunk).toContain('id="outlineNewPartsRow"');
     expect(renderStyleChunk).not.toContain('id="toggleAutoPlacementArrows"');
     expect(renderStyleChunk).not.toContain('id="toggleHighlight"');
     expect(renderStyleChunk).not.toContain('id="toggleStarkBlackOutlines"');

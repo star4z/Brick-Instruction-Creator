@@ -827,6 +827,25 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     const thicknessBox = await page.locator('#outlineThicknessRow').boundingBox();
     const allPartsChkBox = await page.locator('#toggleOutlineAllParts').boundingBox();
     expect(thicknessBox && allPartsChkBox && thicknessBox.y + thicknessBox.height <= allPartsChkBox.y).toBe(true);
+    // Verify New Parts color picker does not resize the row or shift rows below it when toggled
+    await page.locator('#outlineNewPartsRow').scrollIntoViewIfNeeded();
+    const outlineWrapBefore = await page.locator('#outlineWeightWrap').boundingBox();
+    const newPartsRowBefore = await page.locator('#outlineNewPartsRow').boundingBox();
+    const arrowOutRowBefore = await page.locator('#arrowOutlineWrap').boundingBox();
+    await expect(page.locator('#highlightColor')).toBeHidden();
+    await page.locator('#toggleOutlineNewParts').click();
+    await expect(page.locator('#highlightColor')).toBeVisible();
+    const outlineWrapAfter = await page.locator('#outlineWeightWrap').boundingBox();
+    const newPartsRowAfter = await page.locator('#outlineNewPartsRow').boundingBox();
+    const arrowOutRowAfter = await page.locator('#arrowOutlineWrap').boundingBox();
+    expect(outlineWrapBefore && outlineWrapAfter && Math.abs(outlineWrapAfter.height - outlineWrapBefore.height) <= 1).toBe(true);
+    expect(newPartsRowBefore && newPartsRowAfter && Math.abs(newPartsRowAfter.height - newPartsRowBefore.height) <= 1).toBe(true);
+    expect(
+      newPartsRowBefore && arrowOutRowBefore && newPartsRowAfter && arrowOutRowAfter &&
+      Math.abs((arrowOutRowAfter.y - newPartsRowAfter.y) - (arrowOutRowBefore.y - newPartsRowBefore.y)) <= 1,
+    ).toBe(true);
+    await page.locator('#toggleOutlineNewParts').click();
+    await expect(page.locator('#highlightColor')).toBeHidden();
     await expect(page.locator('#fadeVisibilityPreview')).toHaveCount(0);
     await expect(page.locator('.fade-chip[data-fade="1.0"]')).toHaveAttribute('aria-pressed', 'true');
 
@@ -849,14 +868,22 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     // Verify Placement Arrow Style controls (default: Flat 2D, no outlines, no lighting) & Off chip
     await expect(page.locator('#arrowStyleWrap')).toBeVisible();
     await expect(page.locator('.arrow-style-chip[data-arrow-style="flat"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#arrowColorsWrap')).toBeVisible();
+    await expect(page.locator('#arrowColorsWrap')).toContainText('Primary');
+    await expect(page.locator('#arrowColorsWrap')).toContainText('Fallback');
+    const arrowFlatChipBox = await page.locator('.arrow-style-chip[data-arrow-style="flat"]').boundingBox();
+    const arrowColorsBox = await page.locator('#arrowColorsWrap').boundingBox();
+    expect(arrowFlatChipBox && arrowColorsBox && arrowFlatChipBox.y + arrowFlatChipBox.height <= arrowColorsBox.y).toBe(true);
     await expect(page.locator('#outlineWeightWrap #toggleArrowOutlines')).not.toBeChecked();
     await expect(page.locator('#toggleArrowLighting')).not.toBeChecked();
     await page.locator('.arrow-style-chip[data-arrow-style="off"]').click();
     await expect(page.locator('.arrow-style-chip[data-arrow-style="off"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#arrowSubOptions')).toBeHidden();
+    await expect(page.locator('#arrowColorsWrap')).toBeHidden();
     await expect(page.locator('#toggleArrowOutlines')).toBeDisabled();
     await page.locator('.arrow-style-chip[data-arrow-style="3d"]').click();
     await expect(page.locator('#arrowSubOptions')).toBeVisible();
+    await expect(page.locator('#arrowColorsWrap')).toBeVisible();
     await expect(page.locator('#toggleArrowOutlines')).toBeEnabled();
     await page.locator('#toggleArrowOutlines').click();
     await expect(page.locator('#toggleArrowOutlines')).toBeChecked();

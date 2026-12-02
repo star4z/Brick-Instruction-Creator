@@ -937,14 +937,14 @@ function syncArrowStyleUI(opts = state) {
     b.className = `arrow-style-chip flex flex-col items-center justify-end gap-1 py-1.5 px-2 rounded-md border font-semibold text-xs transition cursor-pointer ${act ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)]'}`;
     b.setAttribute('aria-pressed', act ? 'true' : 'false');
   });
-  const arrCol: any = document.getElementById('arrowColor');
-  if (arrCol) arrCol.classList.toggle('opacity-40', !arrowsOn);
-  const arrFbCol: any = document.getElementById('arrowFallbackColor');
-  if (arrFbCol) arrFbCol.classList.toggle('opacity-40', !arrowsOn);
   const showLit = activeStyle === '3d';
   const subOpts: any = document.getElementById('arrowSubOptions');
   if (subOpts) {
-    subOpts.classList.toggle('hidden', !showLit);
+    subOpts.classList.toggle('hidden', !arrowsOn);
+  }
+  const colorsWrap: any = document.getElementById('arrowColorsWrap');
+  if (colorsWrap) {
+    colorsWrap.classList.toggle('hidden', !arrowsOn);
   }
   const litWrap: any = document.getElementById('arrowLightingWrap');
   if (litWrap) {
