@@ -12,6 +12,7 @@ import {
   compareFrontierCandidates,
   computeBoundsFromBoxes,
   computeEvenRunTarget,
+  computeSameStepVerticalCoverage,
   computeTallPartDeferredLayerY,
   createGroundedPrereqChecker,
   expandBoundsWithBox,
@@ -24,6 +25,7 @@ import {
   mergeSinglePartFirstStep,
   selectDynamicStepIndices,
   shouldInlineSimpleSubmodel,
+  wouldCauseSameStepVerticalOcclusion,
   type DynamicPartDescriptor,
 } from '../dynamicStepSizer';
 
@@ -1271,6 +1273,40 @@ describe('dynamicStepSizer', () => {
       totalPartsInScope: 30,
     });
     expect(pickedClad).toEqual([0]);
+  });
+
+  it('prevents combining upper plates with an underlying splice plate in the same step when the upper plates completely cover it', () => {
+    const modelBounds = makeBox(0, 20, 0, 240, 40, 120);
+    // Two side-by-side 4x6 red plates at y=8..16 meeting along x=0
+    const redPlateA = makePart(0, '3032', 4, makeBox(-40, 12, 0, 80, 8, 120));
+    const redPlateB = makePart(1, '3032', 4, makeBox(40, 12, 0, 80, 8, 120));
+    // Black 2x4 splice plate directly underneath the seam at y=0..8 (50% under A, 50% under B)
+    const splicePlate = makePart(2, '3020', 0, makeBox(0, 4, 0, 40, 8, 80));
+
+    // A alone covers 50% of the splice plate (visible), but A + B together cover 100% (hidden!)
+    expect(computeSameStepVerticalCoverage(splicePlate.box, [redPlateA.box], 'top')).toBeCloseTo(0.5, 2);
+    expect(computeSameStepVerticalCoverage(splicePlate.box, [redPlateA.box, redPlateB.box], 'top')).toBeCloseTo(1.0, 2);
+    expect(wouldCauseSameStepVerticalOcclusion(redPlateB.box, [redPlateA.box, splicePlate.box], 'top')).toBe(true);
+    expect(wouldCauseSameStepVerticalOcclusion(splicePlate.box, [redPlateA.box, redPlateB.box], 'top')).toBe(true);
+    // From an upside-down ('bottom') camera, the splice plate is closest to the viewer so nothing covers it
+    expect(wouldCauseSameStepVerticalOcclusion(redPlateB.box, [redPlateA.box, splicePlate.box], 'bottom')).toBe(false);
+
+    // When anchor is redPlateA and splicePlate is pulled as an overhangSupportPartner,
+    // selectDynamicStepIndices must NOT also pull redPlateB into the same step and hide splicePlate.
+    const picked = selectDynamicStepIndices({
+      anchor: 0,
+      parts: [redPlateA, redPlateB, splicePlate],
+      getEligibleCandidates: (placed) => [0, 1, 2].filter((i) => !placed.has(i)),
+      modelBounds,
+      builtBounds: modelBounds,
+      activeCam: DEFAULT_STUDIO_CAMERA,
+      isFirstStep: false,
+      totalPartsInScope: 40,
+      overhangSupportPartners: new Set([2]),
+    });
+    expect(picked).toContain(0);
+    expect(picked).toContain(2);
+    expect(picked).not.toContain(1);
   });
 });
 

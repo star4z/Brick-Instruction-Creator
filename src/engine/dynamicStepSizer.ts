@@ -1309,6 +1309,98 @@ export function findOverhangSupportPartners(
   return partners;
 }
 
+const SAME_STEP_VERTICAL_OCCLUSION_LIMIT = 0.65;
+
+/**
+ * Computes the fraction [0, 1] of `targetBox`'s horizontal (XZ) footprint covered by
+ * boxes in `coverBoxes` that sit directly over it along the camera-facing vertical
+ * direction (`side === 'bottom'` checks coverage from below; otherwise from above).
+ * Uses a 4x4 stratified XZ sample grid so multiple adjacent/overlapping cover plates
+ * never double-count area.
+ */
+export function computeSameStepVerticalCoverage(
+  targetBox: WorldBox,
+  coverBoxes: readonly WorldBox[],
+  side: 'top' | 'bottom' = 'top',
+): number {
+  const minX = targetBox.min[0];
+  const maxX = targetBox.max[0];
+  const minZ = targetBox.min[2];
+  const maxZ = targetBox.max[2];
+  const spanX = maxX - minX;
+  const spanZ = maxZ - minZ;
+  if (spanX < 1 || spanZ < 1) return 0;
+
+  const occluders: WorldBox[] = [];
+  for (const cb of coverBoxes) {
+    if (cb === targetBox) continue;
+    const isOver =
+      side === 'bottom'
+        ? cb.max[1] <= targetBox.min[1] + 4.5 && cb.center[1] < targetBox.center[1] - 2.0
+        : cb.min[1] >= targetBox.max[1] - 4.5 && cb.center[1] > targetBox.center[1] + 2.0;
+    if (!isOver) continue;
+    const ovX = Math.min(cb.max[0], maxX) - Math.max(cb.min[0], minX);
+    const ovZ = Math.min(cb.max[2], maxZ) - Math.max(cb.min[2], minZ);
+    if (ovX > 1 && ovZ > 1) {
+      occluders.push(cb);
+    }
+  }
+  if (occluders.length === 0) return 0;
+
+  const N = 4;
+  let covered = 0;
+  for (let ix = 0; ix < N; ix++) {
+    const sx = minX + ((ix + 0.5) / N) * spanX;
+    for (let iz = 0; iz < N; iz++) {
+      const sz = minZ + ((iz + 0.5) / N) * spanZ;
+      for (const cb of occluders) {
+        if (
+          sx >= cb.min[0] - 0.25 &&
+          sx <= cb.max[0] + 0.25 &&
+          sz >= cb.min[2] - 0.25 &&
+          sz <= cb.max[2] + 0.25
+        ) {
+          covered++;
+          break;
+        }
+      }
+    }
+  }
+  return covered / (N * N);
+}
+
+/**
+ * Returns true if adding `candBox` to a step containing `stepBoxes` would leave either
+ * `candBox` or any existing box in `stepBoxes` heavily hidden (>= 65% covered) along the
+ * camera's vertical viewing direction (`top` or `bottom`).
+ */
+export function wouldCauseSameStepVerticalOcclusion(
+  candBox: WorldBox,
+  stepBoxes: readonly WorldBox[],
+  side: 'top' | 'bottom' = 'top',
+): boolean {
+  if (stepBoxes.length === 0) return false;
+  if (computeSameStepVerticalCoverage(candBox, stepBoxes, side) >= SAME_STEP_VERTICAL_OCCLUSION_LIMIT) {
+    return true;
+  }
+  let withCand: WorldBox[] | null = null;
+  for (const existing of stepBoxes) {
+    const candOverExisting =
+      side === 'bottom'
+        ? candBox.max[1] <= existing.min[1] + 4.5 && candBox.center[1] < existing.center[1] - 2.0
+        : candBox.min[1] >= existing.max[1] - 4.5 && candBox.center[1] > existing.center[1] + 2.0;
+    if (!candOverExisting) continue;
+    const ovX = Math.min(candBox.max[0], existing.max[0]) - Math.max(candBox.min[0], existing.min[0]);
+    const ovZ = Math.min(candBox.max[2], existing.max[2]) - Math.max(candBox.min[2], existing.min[2]);
+    if (ovX <= 1 || ovZ <= 1) continue;
+    if (!withCand) withCand = [...stepBoxes, candBox];
+    if (computeSameStepVerticalCoverage(existing, withCand, side) >= SAME_STEP_VERTICAL_OCCLUSION_LIMIT) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Returns true when placing `idx` right now would leave it significantly overhanging
  * (< 50% of its horizontal footprint supported by `placedBeforeStep`, and < 65% of
@@ -1567,6 +1659,14 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
         continue;
       }
 
+      // Same-step vertical visibility guard: never combine a lower part with upper part(s)
+      // in the same step if the upper part(s) would cover/hide >= 65% of the lower part
+      // (e.g. two side-by-side upper plates sealing over a splice plate underneath them).
+      const stepBoxesSoFar = stepIndices.map((sIdx) => parts[sIdx].box);
+      if (wouldCauseSameStepVerticalOcclusion(cand.box, stepBoxesSoFar, activeCam.side)) {
+        continue;
+      }
+
       // Opposite-wall spatial guard:
       // - Keep hard separation for wide builds (> COMPACT_PAIR_MAX_DIST_LDU = 9 studs),
       //   sideways/exterior cladding (opposite outward faces), and occluded parts.
@@ -1759,6 +1859,8 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
           if (cand.sku !== sku) continue;
           if (Math.abs(cand.layerY - refLayerY) > 4) continue;
           if (classifySameSkuPattern(cand.box, simCluster, modelBounds) !== 'structured') continue;
+          const simStepBoxes = [...stepIndices, ...stragglers].map((sIdx) => parts[sIdx].box);
+          if (wouldCauseSameStepVerticalOcclusion(cand.box, simStepBoxes, activeCam.side)) continue;
 
           const candSpan = Math.max(
             20,
