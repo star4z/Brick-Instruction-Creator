@@ -453,7 +453,15 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       await page.locator('#btnContextMenu').click();
       await expect(page.locator('#contextOverflowMenu')).toBeVisible();
       await expect(page.locator('#contextOverflowMenu #actNewBefore')).toBeVisible();
-      await expect(page.locator('#contextOverflowMenu #btnToggleArrow')).toBeVisible();
+      const arrowChk = page.locator('#contextOverflowMenu #btnToggleArrow');
+      await expect(arrowChk).toBeVisible();
+      await expect(arrowChk).toHaveAttribute('type', 'checkbox');
+      await expect(page.locator('#contextOverflowMenu')).toContainText('Show Arrow When Offset');
+      await expect(arrowChk).toBeChecked();
+      await arrowChk.click();
+      await expect(arrowChk).not.toBeChecked();
+      await arrowChk.click();
+      await expect(arrowChk).toBeChecked();
       await expect(page.locator('#contextOverflowMenu .nudge-btn')).toHaveCount(0);
       await expect(page.locator('#contextOverflowMenu .tilt-btn')).toHaveCount(0);
       await expect(page.locator('#contextOverflowMenu #menuCamTop')).toHaveCount(0);

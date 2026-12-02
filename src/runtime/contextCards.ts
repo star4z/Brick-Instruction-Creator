@@ -953,11 +953,12 @@ function renderContextOverflowMenu(page: any) {
   if (hasSelectedParts && pOv) {
     menuEl.innerHTML = `
       <div class="space-y-1">
+        <div class="px-2.5 pt-1.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">${escHtml(formatPartCount(selPartCount))} Selected</div>
+        <label class="w-full px-2.5 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
+          <span>Show Arrow When Offset</span>
+          <input id="btnToggleArrow" type="checkbox" ${pOv.arrow !== false ? 'checked' : ''} class="w-4 h-4 accent-[var(--primary)] cursor-pointer shrink-0" />
+        </label>
         <div class="px-2 py-1.5 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">${escHtml(formatPartCount(selPartCount))} Selected</span>
-            <button id="btnToggleArrow" type="button" class="px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer ${pOv.arrow !== false ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary-ink)]' : 'border-[var(--border)] bg-[var(--surface-sunken)]'}">Arrow ${pOv.arrow !== false ? 'On' : 'Off'}</button>
-          </div>
           <div class="grid grid-cols-2 gap-1.5">
             <button id="actNewBefore" type="button" class="px-2 py-1.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold text-center cursor-pointer">New Step Before</button>
             <button id="actNewAfter" type="button" class="px-2 py-1.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold text-center cursor-pointer">New Step After</button>
@@ -1056,11 +1057,12 @@ function renderContextOverflowMenu(page: any) {
 
   // Wire selected-parts actions (when 1+ parts are selected)
   if (hasSelectedParts && pOv) {
-    menuEl.querySelector('#btnToggleArrow')?.addEventListener('click', () => {
+    const arrowChk: any = menuEl.querySelector('#btnToggleArrow');
+    arrowChk?.addEventListener('change', () => {
       pushUndo();
       const curOv = state.overrides[step.id] || {};
       const po = { ...(curOv.partOffsets || {}) };
-      const nextVal = pOv.arrow === false;
+      const nextVal = Boolean(arrowChk.checked);
       for (const id of state.selectedPartIds) {
         const cur = po[id] || baseDefOffs?.[id] || { x: 0, y: 0, z: 0, tilt: 0, arrow: true };
         po[id] = { ...cur, arrow: nextVal };

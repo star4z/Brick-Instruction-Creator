@@ -43,7 +43,7 @@ You no longer need to switch modes before editing parts—click or tap any highl
 ### 2. Toggle Placement Arrows
 
 - Brick Instruction Works automatically adds official-style placement arrows for Step 1 attachments, lateral insertions, occluded attachments, same-color camouflage, and small details.
-- Toggle **Placement Arrow** from the **`⋯`** menu (or press **`A`** on desktop) to explicitly force or hide a placement arrow on selected parts.
+- Toggle **Show Arrow When Offset** in the **`⋯`** menu (or press **`A`** on desktop) to show or hide placement arrows on offset selected parts.
 
 ### 3. Articulate Hinges & Tilts
 
