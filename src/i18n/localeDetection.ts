@@ -356,8 +356,7 @@ export function detectDefaultMeasurementUnit(
 /**
  * Detects the default page paper format ('letter' or 'a4') based on the user's region.
  * - US, Canada, Mexico, Philippines, and other CLDR Letter-standard regions -> 'letter'
- * - All other countries/regions and non-English locales -> 'a4'
- * - Fallback when no region/timezone signal exists -> 'letter'
+ * - All other countries/regions and unknown/fallback environments -> 'a4'
  */
 export function detectDefaultPaperFormat(
   env?: LocaleDetectionEnv,
@@ -370,12 +369,9 @@ export function detectDefaultPaperFormat(
   }
 
   const tzHint = inferRegionFromTimeZone(resolved.timeZone);
-  if (tzHint === 'METRIC') return 'a4';
-  if (tzHint) return US_LETTER_REGIONS.has(tzHint) ? 'letter' : 'a4';
+  if (tzHint && tzHint !== 'METRIC') {
+    return US_LETTER_REGIONS.has(tzHint) ? 'letter' : 'a4';
+  }
 
-  // If no explicit region or timezone is available, infer from non-English language tags
-  const lang = detectDefaultLanguage(resolved);
-  if (lang !== 'en') return 'a4';
-
-  return 'letter';
+  return 'a4';
 }

@@ -4735,7 +4735,7 @@ function openExportModal() {
   closeBricksLibraryModal({ skipReturnToSettings: true });
   closeBomSetupModal();
   (document.getElementById('pageSetupModal') as any).classList.add('hidden');
-  const fmt = PAPER_FORMATS[state.paperFormat] || PAPER_FORMATS.letter;
+  const fmt = PAPER_FORMATS[state.paperFormat] || PAPER_FORMATS.a4;
   const [wIn, hIn] = getActivePagePhysicalInches();
   const bookletNote = state.pageNumberFormat !== 'none' && normalizePageNumberPosition(state.pageNumberPosition) === 'outside'
     ? ' · Booklet outside page numbers'
@@ -6364,7 +6364,7 @@ function renderImportWizardUI() {
   if (!listEl || !importWizardState.parsed) return;
 
   const theme = getActiveTheme();
-  const activeFmt = PAPER_FORMATS[state.paperFormat] || PAPER_FORMATS.letter;
+  const activeFmt = PAPER_FORMATS[state.paperFormat] || PAPER_FORMATS.a4;
   const layoutSummary = describePageLayoutSpec(normalizePageLayoutSpec(state.layoutConfig));
 
   const items = buildImportWizardSummaryItems({

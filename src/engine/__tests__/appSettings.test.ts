@@ -268,6 +268,11 @@ describe('App Settings Engine', () => {
       env: { languages: ['en-US'], intlLocale: 'en-US' },
     });
     expect(resolvedUs.paperFormat).toBe('letter');
+    const resolvedUnknown = resolveImportStartDefaults({
+      settings: createDefaultAppSettings({}),
+      env: {},
+    });
+    expect(resolvedUnknown.paperFormat).toBe('a4');
 
     const store = createMemoryStorage();
     const saved = normalizeAppSettings({ language: 'fr', measurementUnit: 'cm' }, { intlLocale: 'en-US' });

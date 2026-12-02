@@ -141,7 +141,7 @@ function renderPaperFormatPreviewUI() {
     maxWidthPx: 82,
     maxHeightPx: 66,
   });
-  const activeFmt = PAPER_FORMATS[state.paperFormat] || PAPER_FORMATS.letter;
+  const activeFmt = PAPER_FORMATS[state.paperFormat] || PAPER_FORMATS.a4;
   if (dimsEl) {
     dimsEl.textContent = state.paperFormat === 'screen'
       ? 'Adapts automatically to your current screen'
@@ -791,7 +791,7 @@ function syncMenuControls() {
   }
   syncStylePanelChrome();
 
-  const activeFmt = PAPER_FORMATS[state.paperFormat] || PAPER_FORMATS.letter;
+  const activeFmt = PAPER_FORMATS[state.paperFormat] || PAPER_FORMATS.a4;
   (document.getElementById('customSizeWrap') as any).classList.toggle('hidden', state.paperFormat !== 'custom');
   (document.getElementById('orientationWrap') as any).classList.toggle('hidden', !activeFmt.supportsOrientation);
   const wInEl: any = document.getElementById('customWidthIn'), hInEl: any = document.getElementById('customHeightIn');

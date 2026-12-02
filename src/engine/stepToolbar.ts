@@ -232,7 +232,7 @@ export function computePaperPreviewBox(input: {
     widthIn = aspect >= 1 ? 10 * aspect : 10;
     heightIn = aspect >= 1 ? 10 : 10 / aspect;
   } else {
-    const spec = PAPER_FORMAT_SPECS[input.paperFormat] || PAPER_FORMAT_SPECS.letter;
+    const spec = PAPER_FORMAT_SPECS[input.paperFormat] || PAPER_FORMAT_SPECS.a4;
     if (!spec.supportsOrientation) {
       widthIn = spec.wIn;
       heightIn = spec.hIn;

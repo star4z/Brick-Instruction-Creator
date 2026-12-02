@@ -205,7 +205,7 @@ export function resolveActivePagePhysicalInches(
     const hIn = clamp((Number(input.customHeight) || 8) / div, 2, 120);
     return [wIn, hIn];
   }
-  const fmt = input.paperFormats[input.paperFormat] || input.paperFormats.letter || { wIn: 8.5, hIn: 11, supportsOrientation: true };
+  const fmt = input.paperFormats[input.paperFormat] || input.paperFormats.a4 || input.paperFormats.letter || { wIn: 8.27, hIn: 11.69, supportsOrientation: true };
   if (!fmt.supportsOrientation) return [fmt.wIn, fmt.hIn];
   const shortSide = Math.min(fmt.wIn, fmt.hIn);
   const longSide = Math.max(fmt.wIn, fmt.hIn);

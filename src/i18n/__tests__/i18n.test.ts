@@ -168,9 +168,10 @@ describe('Region & Locale Auto-Detection', () => {
     expect(detectDefaultPaperFormat({ language: 'en', timeZone: 'Europe/London' })).toBe('a4');
     expect(detectDefaultPaperFormat({ language: 'en', timeZone: 'Europe/Berlin' })).toBe('a4');
     expect(detectDefaultPaperFormat({ language: 'de' })).toBe('a4');
+    expect(detectDefaultPaperFormat({ language: 'en' })).toBe('a4');
 
-    // Bare empty env fallback -> 'letter'
-    expect(detectDefaultPaperFormat({})).toBe('letter');
+    // Bare empty env fallback -> 'a4'
+    expect(detectDefaultPaperFormat({})).toBe('a4');
   });
 });
 

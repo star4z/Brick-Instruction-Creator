@@ -240,7 +240,7 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
 
   const [wIn, hIn] = getActivePagePhysicalInches();
   const pxPerInch = pxW / Math.max(1, wIn);
-  const canonicalPxPerInch = computeCanonicalPxPerInch(state.paperFormat || 'letter', wIn, hIn);
+  const canonicalPxPerInch = computeCanonicalPxPerInch(state.paperFormat || 'a4', wIn, hIn);
   const canonicalScale = pxPerInch / Math.max(1, canonicalPxPerInch);
   const typo = computePageTypography({
     widthIn: wIn,
