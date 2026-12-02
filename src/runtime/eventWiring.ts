@@ -4411,6 +4411,12 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
             ? (filterAutoPartOffsets(step.autoPartOffsets, shouldSkipColorCamoOffsets(state)) || undefined)
             : undefined;
           const stepPartsForScene = getRenderNewPartsForStep(step);
+          const isRigidSubassembly = Boolean(step.attachedSubmodel || step.attachedMinifig || step.subassembly);
+          const rigidSubassemblyCount = step.attachedSubmodel
+            ? Math.max(1, Number(step.attachedSubmodel.repeatCount) || 1)
+            : step.subassembly
+              ? Math.max(1, Number(step.subassembly.repeatCount) || 1)
+              : 1;
           const animatedOffsetMap = step.isHingePoseStep
             ? new Map<any, any>()
             : computeAnimatedStepOffsets({
@@ -4418,6 +4424,7 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
                 prevParts: prev.map(toAnimatedPartInput),
                 explicitOffsets,
                 autoOffsets: autoOffsets as any,
+                ...(isRigidSubassembly ? { rigidSubassembly: true, rigidSubassemblyCount } : {}),
               });
 
           const newPartIdx: any[] = [];

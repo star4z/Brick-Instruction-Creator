@@ -4468,6 +4468,10 @@ export interface AnimatedStepOffsetsInput {
   explicitOffsets?: Record<string, { x: number; y: number; z: number }>;
   /** Automatic placement-arrow offsets: their insertion direction is honored, while non-coaxial magnitudes are harmonized to uniform animated lift distances. */
   autoOffsets?: Record<string, { x: number; y: number; z: number }>;
+  /** True when this step attaches an already-constructed submodel, inline sub-assembly, or minifigure that must translate rigidly as a unit instead of moving parts individually. */
+  rigidSubassembly?: boolean;
+  /** Number of independent rigid subassembly instances attached in this step (defaults to 1). */
+  rigidSubassemblyCount?: number;
 }
 
 /**
@@ -4476,15 +4480,20 @@ export interface AnimatedStepOffsetsInput {
  *
  * General physical/geometric rules:
  * 1. Explicit manual or structural offsets (`explicitOffsets`) are preserved verbatim.
- * 2. Automatic arrow offsets (`autoOffsets`) contribute their exact insertion direction,
+ * 2. When `rigidSubassembly` is true (attaching an already-constructed submodel, inline
+ *    sub-assembly, or minifigure), parts are grouped into rigid instance(s) and every part
+ *    within an instance shares a single rigid attachment translation vector determined from
+ *    the interface with `prevParts` (coaxial shafts, engaged studs, engaged clips, or
+ *    unblocked separation axis) so internal parts never fly apart.
+ * 3. Automatic arrow offsets (`autoOffsets`) contribute their exact insertion direction,
  *    with a uniform thickness-based lift distance (`dimAlong + 24`, clamped to `[28, 48]` LDU)
  *    so side-by-side plates of different lengths never fly 2x farther than each other.
- * 3. Coaxial rod/axle/pin sleeves and through-holes are detected across all 3 world axes
+ * 4. Coaxial rod/axle/pin sleeves and through-holes are detected across all 3 world axes
  *    so Technic bushes, washers, gears, and pins always slide along their host shaft axis
  *    toward the unblocked end and clear the shaft tip, regardless of LDraw local-Y orientation.
- * 4. Engaged compiled studs (`detectEngagedStudDirection`) determine pull-off direction
+ * 5. Engaged compiled studs (`detectEngagedStudDirection`) determine pull-off direction
  *    for upright, inverted, and SNOT pieces; otherwise falls back to obstacle-aware `localUp`.
- * 5. Coaxial/stacked siblings moving along the same direction are cleanly separated so
+ * 6. Coaxial/stacked siblings moving along the same direction are cleanly separated so
  *    their offset positions never overlap.
  */
 export function computeAnimatedStepOffsets(
@@ -4619,6 +4628,257 @@ export function computeAnimatedStepOffsets(
     return false;
   };
 
+  const emptySet = new Set<string>();
+
+  if (input.rigidSubassembly) {
+    const expectedCount = Math.max(1, Math.round(input.rigidSubassemblyCount ?? 1));
+    let groups: PlacementPartInput[][];
+    if (expectedCount <= 1 || stepParts.length <= 1) {
+      groups = [Array.from(stepParts)];
+    } else {
+      // Partition into spatially connected rigid instances using AABB proximity
+      const visited = new Uint8Array(stepParts.length);
+      groups = [];
+      for (let i = 0; i < stepParts.length; i++) {
+        if (visited[i]) continue;
+        visited[i] = 1;
+        const comp: PlacementPartInput[] = [];
+        const queue: number[] = [i];
+        while (queue.length > 0) {
+          const cur = queue.pop()!;
+          comp.push(stepParts[cur]);
+          for (let j = 0; j < stepParts.length; j++) {
+            if (visited[j]) continue;
+            if (boxesWithinMargin(stepParts[cur].box, stepParts[j].box, 4.0)) {
+              visited[j] = 1;
+              queue.push(j);
+            }
+          }
+        }
+        groups.push(comp);
+      }
+      // If slight internal gaps split an instance into extra pieces, merge closest pairs
+      // until at most `expectedCount` rigid groups remain.
+      const groupUnion = (g: ReadonlyArray<PlacementPartInput>): PlacementAABB => {
+        let u = g[0].box;
+        for (let k = 1; k < g.length; k++) u = unionBox(u, g[k].box);
+        return u;
+      };
+      const boxGapDist = (a: PlacementAABB, b: PlacementAABB): number => {
+        const dx = Math.max(0, a.min[0] - b.max[0], b.min[0] - a.max[0]);
+        const dy = Math.max(0, a.min[1] - b.max[1], b.min[1] - a.max[1]);
+        const dz = Math.max(0, a.min[2] - b.max[2], b.min[2] - a.max[2]);
+        return Math.hypot(dx, dy, dz);
+      };
+      while (groups.length > expectedCount) {
+        const unions = groups.map(groupUnion);
+        let bestI = 0;
+        let bestJ = 1;
+        let bestDist = Infinity;
+        for (let a = 0; a < groups.length; a++) {
+          for (let b = a + 1; b < groups.length; b++) {
+            const d = boxGapDist(unions[a], unions[b]);
+            if (d < bestDist) {
+              bestDist = d;
+              bestI = a;
+              bestJ = b;
+            }
+          }
+        }
+        groups[bestI] = [...groups[bestI], ...groups[bestJ]];
+        groups.splice(bestJ, 1);
+      }
+    }
+
+    interface DirVote {
+      dir: Vec3;
+      weight: number;
+      tipClearDist: number;
+    }
+    const pickConsensusDir = (votes: ReadonlyArray<DirVote>): { dir: Vec3; tipClearDist: number } | null => {
+      if (votes.length === 0) return null;
+      const clusters: Array<{ dir: Vec3; weight: number; tipClearDist: number }> = [];
+      for (let i = 0; i < votes.length; i++) {
+        const v = votes[i];
+        let matched = false;
+        for (let c = 0; c < clusters.length; c++) {
+          const cl = clusters[c];
+          const dot = cl.dir[0] * v.dir[0] + cl.dir[1] * v.dir[1] + cl.dir[2] * v.dir[2];
+          if (dot >= 0.94) {
+            cl.weight += v.weight;
+            if (v.tipClearDist > cl.tipClearDist) cl.tipClearDist = v.tipClearDist;
+            matched = true;
+            break;
+          }
+        }
+        if (!matched) {
+          clusters.push({ dir: v.dir, weight: v.weight, tipClearDist: v.tipClearDist });
+        }
+      }
+      clusters.sort((a, b) => b.weight - a.weight);
+      return { dir: clusters[0].dir, tipClearDist: clusters[0].tipClearDist };
+    };
+
+    for (let gi = 0; gi < groups.length; gi++) {
+      const grp = groups[gi];
+      // 1. Honor explicit manual or structural offsets if present on this rigid group
+      const explicitInGrp: Array<{ id: string; vec: Vec3 }> = [];
+      for (let k = 0; k < grp.length; k++) {
+        const exp = explicitOffsets?.[grp[k].id];
+        if (exp) {
+          const ox = Number(exp.x) || 0;
+          const oy = Number(exp.y) || 0;
+          const oz = Number(exp.z) || 0;
+          if (Math.hypot(ox, oy, oz) >= 6) {
+            explicitInGrp.push({ id: grp[k].id, vec: [+ox.toFixed(2), +oy.toFixed(2), +oz.toFixed(2)] });
+          }
+        }
+      }
+      if (explicitInGrp.length === grp.length) {
+        for (let k = 0; k < explicitInGrp.length; k++) {
+          result.set(explicitInGrp[k].id, explicitInGrp[k].vec);
+        }
+        continue;
+      }
+      if (explicitInGrp.length > 0) {
+        const sharedVec = explicitInGrp[0].vec;
+        for (let k = 0; k < grp.length; k++) {
+          result.set(grp[k].id, sharedVec);
+        }
+        continue;
+      }
+
+      // 2. Determine single rigid attachment direction from interface with prevParts
+      let groupBox = grp[0].box;
+      for (let k = 1; k < grp.length; k++) groupBox = unionBox(groupBox, grp[k].box);
+
+      const coaxialVotes: DirVote[] = [];
+      const studVotes: DirVote[] = [];
+      const clipVotes: DirVote[] = [];
+
+      if (prevParts.length > 0) {
+        for (let k = 0; k < grp.length; k++) {
+          const p = grp[k];
+          const pBox = p.box;
+          const coax = findCoaxialMatch(pBox);
+          if (coax) {
+            const a = coax.axis;
+            const posBlocked = isDirBlockedByPrev(pBox, a, 1, coax.hostIds);
+            const negBlocked = isDirBlockedByPrev(pBox, a, -1, coax.hostIds);
+            let sgn: 1 | -1;
+            if (posBlocked && !negBlocked) sgn = -1;
+            else if (negBlocked && !posBlocked) sgn = 1;
+            else if (coax.isSleeveAroundRod) {
+              sgn = (coax.rodMax - pBox.max[a]) <= (pBox.min[a] - coax.rodMin) ? 1 : -1;
+            } else if (prevUnion) {
+              sgn = pBox.center[a] - prevUnion.center[a] < -2 ? -1 : 1;
+            } else {
+              sgn = 1;
+            }
+            const cDir: Vec3 = [a === 0 ? sgn : 0, a === 1 ? sgn : 0, a === 2 ? sgn : 0];
+            const tipClear = coax.isSleeveAroundRod
+              ? (sgn > 0
+                  ? Math.max(0, coax.rodMax - pBox.min[a] + 16)
+                  : Math.max(0, pBox.max[a] - coax.rodMin + 16))
+              : 0;
+            coaxialVotes.push({ dir: cDir, weight: coax.isSleeveAroundRod ? 3 : 2, tipClearDist: tipClear });
+          }
+
+          const touching = prevParts.filter((rp) => boxesWithinMargin(pBox, rp.box, COLOR_NEIGHBOR_EPS));
+          if (touching.length > 0) {
+            const studRes = findEngagedStuds(p, touching);
+            if (studRes?.pullDir) {
+              studVotes.push({
+                dir: studRes.pullDir,
+                weight: Math.max(1, studRes.studPoints.length),
+                tipClearDist: 0,
+              });
+            }
+            const clipRes = findEngagedClips(p, touching);
+            if (clipRes?.pullDir) {
+              clipVotes.push({ dir: clipRes.pullDir, weight: 1, tipClearDist: 0 });
+            }
+          }
+        }
+      }
+
+      const chosen =
+        pickConsensusDir(coaxialVotes) ||
+        pickConsensusDir(studVotes) ||
+        pickConsensusDir(clipVotes);
+
+      let dir: Vec3;
+      let tipClearDist = 0;
+      if (chosen) {
+        dir = chosen.dir;
+        tipClearDist = chosen.tipClearDist;
+      } else if (prevParts.length === 0) {
+        dir = [0, 1, 0];
+      } else {
+        let refBox = prevUnion;
+        let nMinX = Infinity, nMinY = Infinity, nMinZ = Infinity;
+        let nMaxX = -Infinity, nMaxY = -Infinity, nMaxZ = -Infinity;
+        let nearCount = 0;
+        for (let j = 0; j < prevParts.length; j++) {
+          const b = prevParts[j].box;
+          const dx = Math.max(0, groupBox.min[0] - b.max[0], b.min[0] - groupBox.max[0]);
+          const dy = Math.max(0, groupBox.min[1] - b.max[1], b.min[1] - groupBox.max[1]);
+          const dz = Math.max(0, groupBox.min[2] - b.max[2], b.min[2] - groupBox.max[2]);
+          if (dx <= 10 && dy <= 10 && dz <= 10) {
+            if (b.min[0] < nMinX) nMinX = b.min[0]; if (b.max[0] > nMaxX) nMaxX = b.max[0];
+            if (b.min[1] < nMinY) nMinY = b.min[1]; if (b.max[1] > nMaxY) nMaxY = b.max[1];
+            if (b.min[2] < nMinZ) nMinZ = b.min[2]; if (b.max[2] > nMaxZ) nMaxZ = b.max[2];
+            nearCount++;
+          }
+        }
+        if (nearCount > 0) {
+          refBox = {
+            min: [nMinX, nMinY, nMinZ],
+            max: [nMaxX, nMaxY, nMaxZ],
+            center: [(nMinX + nMaxX) * 0.5, (nMinY + nMaxY) * 0.5, (nMinZ + nMaxZ) * 0.5],
+          };
+        }
+        const upBlocked = isDirBlockedByPrev(groupBox, 1, 1, emptySet);
+        const downBlocked = isDirBlockedByPrev(groupBox, 1, -1, emptySet);
+        const dy = refBox ? groupBox.center[1] - refBox.center[1] : 0;
+        if (dy >= -2 && !upBlocked) {
+          dir = [0, 1, 0];
+        } else if (dy < -2 && !downBlocked) {
+          dir = [0, -1, 0];
+        } else if (!upBlocked) {
+          dir = [0, 1, 0];
+        } else if (!downBlocked) {
+          dir = [0, -1, 0];
+        } else {
+          // Both vertical directions blocked: pick the best unblocked horizontal axis
+          const candidates: Array<{ dir: Vec3; score: number }> = [];
+          const axes: Array<0 | 2> = [0, 2];
+          for (const a of axes) {
+            for (const sgn of [1, -1] as const) {
+              if (!isDirBlockedByPrev(groupBox, a, sgn, emptySet)) {
+                const sep = refBox ? (groupBox.center[a] - refBox.center[a]) * sgn : 0;
+                candidates.push({ dir: [a === 0 ? sgn : 0, 0, a === 2 ? sgn : 0], score: sep });
+              }
+            }
+          }
+          candidates.sort((a, b) => b.score - a.score);
+          dir = candidates.length > 0 ? candidates[0].dir : [0, 1, 0];
+        }
+      }
+
+      const dist = Math.min(96, Math.max(40, Math.round(tipClearDist)));
+      const sharedVec: Vec3 = [
+        +(dir[0] * dist).toFixed(2),
+        +(dir[1] * dist).toFixed(2),
+        +(dir[2] * dist).toFixed(2),
+      ];
+      for (let k = 0; k < grp.length; k++) {
+        result.set(grp[k].id, sharedVec);
+      }
+    }
+    return result;
+  }
+
   interface ResolvedItem {
     part: PlacementPartInput;
     dir: Vec3;
@@ -4627,7 +4887,6 @@ export function computeAnimatedStepOffsets(
   }
 
   const items: ResolvedItem[] = [];
-  const emptySet = new Set<string>();
 
   for (let i = 0; i < stepParts.length; i++) {
     const p = stepParts[i];

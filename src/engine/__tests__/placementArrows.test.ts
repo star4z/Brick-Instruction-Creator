@@ -3096,4 +3096,97 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
     expect(off![1] / len).toBeCloseTo(0.8, 2);
     expect(Math.abs(off![2] / len)).toBeLessThan(0.05);
   });
+
+  it('translates all parts of an already-constructed submodel rigidly as one unit instead of flying parts apart', () => {
+    const basePlate: PlacementPartInput = {
+      ...makePart('base_plate', 0, 0, 0, 80, 8, 80, DARK_GRAY),
+      studs: [
+        [-10, 8, -10, 0, 1, 0],
+        [10, 8, -10, 0, 1, 0],
+        [-10, 8, 10, 0, 1, 0],
+        [10, 8, 10, 0, 1, 0],
+      ],
+    };
+    // Constructed submodel with stacked upright plates AND an angled upper clip arm with tilted localUp
+    const subBase: PlacementPartInput = makePart('sub_base', 0, 8, 0, 40, 8, 40, BLACK);
+    const subHinge: PlacementPartInput = makePart('sub_hinge', 0, 16, 0, 20, 16, 20, BLACK);
+    const subAngledArm: PlacementPartInput = {
+      ...makePart('sub_angled_arm', 14, 32, 0, 32, 24, 16, BLACK),
+      localUp: [0.7071, 0.7071, 0],
+    };
+    const subUpperClip: PlacementPartInput = {
+      ...makePart('sub_upper_clip', 26, 48, 0, 20, 12, 20, BLACK),
+      localUp: [0.8, 0.6, 0],
+    };
+
+    const offsets = computeAnimatedStepOffsets({
+      stepParts: [subBase, subHinge, subAngledArm, subUpperClip],
+      prevParts: [basePlate],
+      rigidSubassembly: true,
+      rigidSubassemblyCount: 1,
+    });
+
+    const baseOff = offsets.get('sub_base')!;
+    expect(baseOff).toEqual([0, 40, 0]);
+    // Every part in the constructed submodel must share the exact same rigid offset vector
+    expect(offsets.get('sub_hinge')).toEqual(baseOff);
+    expect(offsets.get('sub_angled_arm')).toEqual(baseOff);
+    expect(offsets.get('sub_upper_clip')).toEqual(baseOff);
+  });
+
+  it('translates multiple independent rigid submodel instances along their own attachment directions without splitting internal parts', () => {
+    // Central chassis with left (-X) and right (+X) SNOT studs
+    const chassis: PlacementPartInput = {
+      ...makePart('chassis', 0, 0, 0, 40, 40, 40, DARK_GRAY),
+      studs: [
+        [-20, 20, 0, -1, 0, 0],
+        [20, 20, 0, 1, 0, 0],
+      ],
+    };
+    // Left submodel instance (2 parts, including a tilted detail) flush against chassis at x = -20
+    const leftBase: PlacementPartInput = makePart('left_base', -24, 12, 0, 8, 16, 20, BLACK);
+    const leftDetail: PlacementPartInput = {
+      ...makePart('left_detail', -32, 16, 0, 8, 12, 16, BLACK),
+      localUp: [0, 1, 0],
+    };
+    // Right submodel instance (2 parts, including a tilted detail) flush against chassis at x = +20
+    const rightBase: PlacementPartInput = makePart('right_base', 24, 12, 0, 8, 16, 20, BLACK);
+    const rightDetail: PlacementPartInput = {
+      ...makePart('right_detail', 32, 16, 0, 8, 12, 16, BLACK),
+      localUp: [0, 1, 0],
+    };
+
+    const offsets = computeAnimatedStepOffsets({
+      stepParts: [leftBase, leftDetail, rightBase, rightDetail],
+      prevParts: [chassis],
+      rigidSubassembly: true,
+      rigidSubassemblyCount: 2,
+    });
+
+    // Left submodel slides out rigidly along -X; right submodel slides out rigidly along +X
+    expect(offsets.get('left_base')).toEqual([-40, 0, 0]);
+    expect(offsets.get('left_detail')).toEqual([-40, 0, 0]);
+    expect(offsets.get('right_base')).toEqual([40, 0, 0]);
+    expect(offsets.get('right_detail')).toEqual([40, 0, 0]);
+  });
+
+  it('translates an upside-down underside rigid submodel cleanly downward (-Y) as a single unit', () => {
+    const deck: PlacementPartInput = makePart('deck', 0, 0, 0, 100, 16, 100, DARK_GRAY);
+    const bogieFrame: PlacementPartInput = makePart('bogie_frame', 0, -16, 0, 40, 16, 40, BLACK);
+    const bogieWheel: PlacementPartInput = {
+      ...makePart('bogie_wheel', 16, -24, 0, 12, 20, 20, BLACK),
+      localUp: [1, 0, 0],
+    };
+
+    const offsets = computeAnimatedStepOffsets({
+      stepParts: [bogieFrame, bogieWheel],
+      prevParts: [deck],
+      rigidSubassembly: true,
+      rigidSubassemblyCount: 1,
+    });
+
+    expect(offsets.get('bogie_frame')).toEqual([0, -40, 0]);
+    expect(offsets.get('bogie_wheel')).toEqual([0, -40, 0]);
+  });
 });
+
