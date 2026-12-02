@@ -24,17 +24,19 @@ Brick Instruction Works is a 100% client-side static application deployed both a
   - `public/logo.svg` (`sizes: "any"`, scalable SVG icon)
 - `index.html` declares `<link rel="manifest" href="./site.webmanifest" />`, `<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />`, light/dark `<meta name="theme-color">` tokens (`#f2f4f7` / `#1c1920`), and Apple standalone web app metadata.
 
-### 2. Build-Time Service Worker (`vite.config.ts` → `dist/sw.js`)
+### 2. Build-Time Service Worker (`src/runtime/sw-template.ts` + `vite.config.ts` → `dist/sw.js`)
 
-`pwaServiceWorkerPlugin()` emits `dist/sw.js` during Vite's `closeBundle()` hook with a deterministic SHA-256 cache name (`biw-pwa-<hash>`):
+`pwaServiceWorkerPlugin()` emits `dist/sw.js` during Vite's `closeBundle()` hook using `buildServiceWorkerSource()` with a deterministic SHA-256 cache name (`biw-pwa-<hash>`) hashed over precache URLs, `index.html`, and the Service Worker source template itself (so SW logic updates always rotate caches):
 
 - **Precached on `install`**: `./`, `./index.html`, `./site.webmanifest`, `./logo.svg`, favicons/PWA PNG icons, and `./assets/*` (JS, CSS, self-hosted fonts).
+- **Safari/WebKit redirect safety (`cleanResponse`)**: Static hosts such as Neocities redirect `/index.html` → `/`. Safari rejects Service Worker navigation responses when `response.redirected === true` (`"Response served by service worker has redirections"`). `cleanResponse()` unwraps any redirected `Response` into a fresh `Response` (`redirected === false`) before both `cache.put()` and `event.respondWith()` across precache install, live navigations, offline fallbacks, and static assets.
 - **Explicitly bypassed** (never intercepted by SW):
   - Non-`GET` requests
   - Any request carrying a `Range` header
   - Cross-origin requests (e.g. remote LDraw mirrors)
   - Requests outside the Service Worker scope
   - `parts-chunks/*` (the ~276 MB HTTP-Range parts packs remain direct network/IndexedDB managed so Cache Storage is never bloated and HTTP 206 byte ranges never break)
+  - `guide/*` (static documentation pages)
   - `sw.js` itself
 - **Caching strategies for in-scope `GET` requests**:
   - **Navigations (`request.mode === 'navigate'`)**: Network-first with fallback to cached `./index.html`.

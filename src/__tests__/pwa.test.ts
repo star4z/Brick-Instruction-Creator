@@ -7,6 +7,7 @@ import {
   shouldBypassServiceWorkerRequest,
   type LaunchParamsLike,
 } from '../runtime/pwa';
+import { buildServiceWorkerSource } from '../runtime/sw-template';
 
 function createFakeButton() {
   const classes = new Set<string>(['hidden']);
@@ -259,3 +260,147 @@ describe('initPwaSupport', () => {
     devCtrl.dispose();
   });
 });
+
+function createRedirectedResponse(body: string, status = 200): Response {
+  const res = new Response(body, {
+    status,
+    statusText: 'OK',
+    headers: { 'Content-Type': 'text/html; charset=utf-8' },
+  });
+  Object.defineProperty(res, 'redirected', { value: true });
+  return res;
+}
+
+function loadGeneratedServiceWorker(options: {
+  scope: string;
+  fetchImpl: (input: RequestInfo | URL) => Promise<Response>;
+  precacheUrls?: string[];
+}) {
+  const listeners = new Map<string, (event: unknown) => void>();
+  const cacheStore = new Map<string, Response>();
+  const fakeCache = {
+    async put(key: RequestInfo | URL, value: Response) {
+      const url = typeof key === 'string' ? key : key instanceof URL ? key.href : key.url;
+      cacheStore.set(url, value);
+    },
+    async match(key: RequestInfo | URL) {
+      const url = typeof key === 'string' ? key : key instanceof URL ? key.href : key.url;
+      return cacheStore.get(url);
+    },
+  };
+  const fakeCaches = {
+    async open() {
+      return fakeCache;
+    },
+    async keys() {
+      return [];
+    },
+    async delete() {
+      return true;
+    },
+  };
+  const fakeSelf = {
+    registration: { scope: options.scope },
+    skipWaiting: vi.fn().mockResolvedValue(undefined),
+    clients: { claim: vi.fn().mockResolvedValue(undefined) },
+    addEventListener(type: string, fn: (event: unknown) => void) {
+      listeners.set(type, fn);
+    },
+  };
+
+  const swCode = buildServiceWorkerSource('biw-pwa-test', options.precacheUrls ?? ['./', './index.html']);
+  const runner = new Function('self', 'caches', 'fetch', 'Request', 'Response', 'URL', swCode);
+  runner(fakeSelf, fakeCaches, options.fetchImpl, Request, Response, URL);
+
+  return { listeners, cacheStore, fakeSelf };
+}
+
+describe('Service Worker Safari redirect safety', () => {
+  it('unwraps redirected navigation responses (e.g. Neocities /index.html -> /) so redirected is false', async () => {
+    const scope = 'https://cindercube.net/brickworks/';
+    const { listeners, cacheStore } = loadGeneratedServiceWorker({
+      scope,
+      fetchImpl: async () => createRedirectedResponse('<!doctype html><title>BIW</title>'),
+    });
+
+    const fetchHandler = listeners.get('fetch');
+    expect(fetchHandler).toBeDefined();
+
+    let responsePromise: Promise<Response> | null = null;
+    fetchHandler!({
+      request: {
+        method: 'GET',
+        mode: 'navigate',
+        url: 'https://cindercube.net/brickworks/index.html',
+        headers: new Headers(),
+      },
+      respondWith(p: Promise<Response>) {
+        responsePromise = p;
+      },
+    });
+
+    expect(responsePromise).not.toBeNull();
+    const served = await responsePromise!;
+    expect(served.redirected).toBe(false);
+    expect(served.status).toBe(200);
+    expect(served.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(await served.text()).toBe('<!doctype html><title>BIW</title>');
+
+    // Allow background cache.put promise to settle
+    await new Promise((r) => setTimeout(r, 0));
+    const cached = cacheStore.get('https://cindercube.net/brickworks/index.html');
+    expect(cached).toBeDefined();
+    expect(cached!.redirected).toBe(false);
+  });
+
+  it('unwraps redirected precache responses during install and offline navigation fallback', async () => {
+    const scope = 'https://cindercube.net/brickworks/';
+    let failNetwork = false;
+    const { listeners, cacheStore } = loadGeneratedServiceWorker({
+      scope,
+      fetchImpl: async () => {
+        if (failNetwork) throw new Error('offline');
+        return createRedirectedResponse('<html>offline-shell</html>');
+      },
+    });
+
+    const installHandler = listeners.get('install');
+    let installPromise: Promise<unknown> | null = null;
+    installHandler!({
+      waitUntil(p: Promise<unknown>) {
+        installPromise = p;
+      },
+    });
+    await installPromise!;
+
+    const precachedIndex = cacheStore.get('https://cindercube.net/brickworks/index.html');
+    expect(precachedIndex).toBeDefined();
+    expect(precachedIndex!.redirected).toBe(false);
+
+    // Now simulate offline navigation with a redirected response somehow in cache
+    failNetwork = true;
+    cacheStore.set(
+      'https://cindercube.net/brickworks/index.html',
+      createRedirectedResponse('<html>cached-redirected</html>'),
+    );
+
+    const fetchHandler = listeners.get('fetch');
+    let offlinePromise: Promise<Response> | null = null;
+    fetchHandler!({
+      request: {
+        method: 'GET',
+        mode: 'navigate',
+        url: 'https://cindercube.net/brickworks/index.html',
+        headers: new Headers(),
+      },
+      respondWith(p: Promise<Response>) {
+        offlinePromise = p;
+      },
+    });
+
+    const offlineResp = await offlinePromise!;
+    expect(offlineResp.redirected).toBe(false);
+    expect(await offlineResp.text()).toBe('<html>cached-redirected</html>');
+  });
+});
+
