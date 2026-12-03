@@ -95,6 +95,8 @@ describe('Accessibility invariants (WCAG 2.2 AA)', () => {
 
     // No dark-mode illegible text-[var(--primary)] in studio chrome
     expect(indexHtml).not.toContain('text-[var(--primary)]');
+    const menuAndOverviewSrc = readFileSync(resolve(rootDir, 'src/runtime/menuAndOverview.ts'), 'utf8');
+    expect(menuAndOverviewSrc).not.toContain('text-[var(--primary)]');
 
     // No buttons nested inside any individual <label>...</label>
     const nestedButtons: string[] = [];

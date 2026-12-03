@@ -2320,7 +2320,7 @@ function renderOverviewModal(opts: any = {}) {
 
       const bagStartNum = !isSeqCont ? (state.manualBags?.bagStartByStepId?.get(step.id) ?? null) : null;
       const bagPillHtml = bagStartNum != null
-        ? `<span class="shrink-0 px-1.5 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] text-[11px] font-bold whitespace-nowrap" title="Starts Bag ${bagStartNum}">Bag ${bagStartNum}</span>`
+        ? `<span class="shrink-0 px-1.5 py-0.5 rounded-full bg-[var(--primary-soft)] border border-[var(--primary-border)] text-[var(--primary-ink)] text-[11px] font-bold whitespace-nowrap" title="Starts Bag ${bagStartNum}">Bag ${bagStartNum}</span>`
         : '';
       const stepIsEdited = !isSeqCont && isStepManuallyEdited(step, state.overrides, state.stepInserts);
       const editReasons = stepIsEdited ? describeStepEditReasons(step, state.overrides, state.stepInserts) : [];
