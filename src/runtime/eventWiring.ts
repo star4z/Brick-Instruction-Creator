@@ -70,6 +70,7 @@ import {
 } from '../export/interactiveHtmlExporter';
 import { BUILT_IN_THEME_IDS, MAX_PLI_SCALE, MIN_PLI_SCALE, PLI_SCALE_STEP, THEME_FONT_CATEGORIES, applyThemeBackgroundToElement, applyThemeFontsToElement, collectReferencedCustomFonts, getAllThemeFontOptions, getAllThemes, getCustomUploadedFonts, getThemeFontOption, getThemeFontStack, getThemeStyleOptions, hydrateCustomUploadedFonts, mergeImportedThemes, normalizeCustomTheme, orderThemesByRecent, parseImportedThemeFileWithFonts, parseUploadedFontFile, resolveThemeById, sanitizePliScale, sanitizeThemeFontId, saveThemeRecentsToStorage, serializeThemeExport, getStepDividerLineColor, isDarkHexColor, sanitizeLineWeight, sanitizePlacementArrowStyle, sanitizeProgressBarSpan, sanitizeStepBorderStyle, sanitizeStepLightingMode, toHexColor, touchThemeRecent, unregisterCustomUploadedFont } from '../themes/customThemes';
 import { createInitialThemeEditorSession, getStylePanelPresentation, type ThemeEditorOrigin } from '../themes/themeEditorState';
+import { addRecentFile, listRecentFiles, loadRecentFile, removeRecentFile } from '../storage/recentFiles';
 import { PROJECT_FILE_EXT, THEME_FILE_EXT, assertProjectFileName, buildProjectFileName, buildThemeFileName, isProjectFileName, parseStudioProjectJson } from '../storage/fileFormats';
 import { BACK_COVER_CREDIT, PROGRAM_URL, clampCoverElevation, createDefaultBackMeta, createDefaultCompleteMeta, createDefaultCoverMeta, createDefaultDesignerNoteMeta, isHeroCameraCustomized, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
 import {
@@ -5066,6 +5067,7 @@ async function handleIncomingProjectFile(f: any) {
   if (!f) return;
   try {
     assertProjectFileName(f.name);
+    void addRecentFile(f);
     closeOpenModelModal();
     showOperationLoadingOverlay('project_reading', { label: f.name });
     await yieldToBrowserPaint();
@@ -5293,9 +5295,52 @@ function openCoverImagePicker(slot = 'bg') {
 };
 
 // Open / Import Model & Project Proofing Sheet Dialog
+async function renderRecentFiles() {
+  const items = await listRecentFiles();
+  document.querySelectorAll('.recent-files').forEach((host: any) => {
+    host.replaceChildren();
+    host.classList.toggle('hidden', items.length === 0);
+    if (!items.length) return;
+    const title = document.createElement('div');
+    title.className = 'text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)] mb-1.5';
+    title.textContent = 'Recent';
+    host.appendChild(title);
+    const list = document.createElement('ul');
+    list.className = 'flex flex-col gap-1';
+    for (const it of items) {
+      const li = document.createElement('li');
+      li.className = 'flex items-center gap-1';
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'recent-file-open flex-1 min-w-0 h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-left text-xs font-medium truncate cursor-pointer';
+      open.textContent = it.name;
+      open.title = `${it.name} · ${new Date(it.openedAt).toLocaleString()}`;
+      open.onclick = async () => {
+        const file = await loadRecentFile(it.name);
+        if (!file) { showToast('That recent file is no longer available.'); void renderRecentFiles(); return; }
+        closeOpenModelModal();
+        if (isProjectFileName(file.name)) await handleIncomingProjectFile(file);
+        else await handleIncomingModelFile(file);
+        void renderRecentFiles();
+      };
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'w-9 h-9 shrink-0 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] text-[var(--muted-foreground)] cursor-pointer';
+      rm.setAttribute('aria-label', `Remove ${it.name} from recent files`);
+      rm.textContent = '×';
+      rm.onclick = async () => { await removeRecentFile(it.name); void renderRecentFiles(); };
+      li.append(open, rm);
+      list.appendChild(li);
+    }
+    host.appendChild(list);
+  });
+}
+void renderRecentFiles();
+
 function openOpenModelModal() {
   if (!state.model) return;
   closeMenu();
+  void renderRecentFiles();
   document.getElementById('openModelModal')?.classList.remove('hidden');
   syncAppUrlHash();
 }
@@ -8006,6 +8051,7 @@ async function handleIncomingModelFile(file: any) {
   if (!lower.endsWith('.io') && !lower.endsWith('.ldr') && !lower.endsWith('.mpd')) {
     showToast('Please select a BrickLink Studio (.io) or LDraw (.ldr / .mpd) file.'); return;
   }
+  void addRecentFile(file);
   const replaceConfirm = getReplaceModelConfirmDialog({
     hasOpenModel: Boolean(state.model),
     openModelTitle: state.model?.title,
