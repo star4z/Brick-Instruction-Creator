@@ -109,12 +109,6 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#settingsModal')).toBeVisible();
     await expect(page.locator('#btnSettingsShortcuts')).toHaveText(/^\s*Keyboard Shortcuts\s*$/);
     await expect(page.locator('#btnSettingsBricksLib')).toHaveText(/^\s*Bricks Library\s*$/);
-    await expect(page.locator('.settings-two-finger-mod-btn[data-settings-two-finger-mod="shift"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.settings-pinch-mod-btn[data-settings-pinch-mod="alt"]')).toHaveAttribute('aria-pressed', 'true');
-    await page.locator('.settings-pinch-mod-btn[data-settings-pinch-mod="space"]').click();
-    await expect(page.locator('.settings-pinch-mod-btn[data-settings-pinch-mod="space"]')).toHaveAttribute('aria-pressed', 'true');
-    await page.locator('.settings-pinch-mod-btn[data-settings-pinch-mod="alt"]').click();
-    await expect(page.locator('.settings-pinch-mod-btn[data-settings-pinch-mod="alt"]')).toHaveAttribute('aria-pressed', 'true');
     await auditSurface(page, `${testInfo.project.name}: App Settings Modal`, {
       activeContainerSelector: '#settingsModal',
     });
@@ -128,6 +122,13 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await auditSurface(page, `${testInfo.project.name}: Keyboard Shortcuts Modal`, {
       activeContainerSelector: '#shortcutsModal',
     });
+    // Pan & Zoom modifier-key pickers live in the Keyboard Shortcuts modal
+    await expect(page.locator('.settings-two-finger-mod-btn[data-settings-two-finger-mod="shift"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.settings-pinch-mod-btn[data-settings-pinch-mod="alt"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('.settings-pinch-mod-btn[data-settings-pinch-mod="space"]').click();
+    await expect(page.locator('.settings-pinch-mod-btn[data-settings-pinch-mod="space"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('.settings-pinch-mod-btn[data-settings-pinch-mod="alt"]').click();
+    await expect(page.locator('.settings-pinch-mod-btn[data-settings-pinch-mod="alt"]')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#shortcutsSearchInput').fill('zoom');
     await expect(page.locator('#shortcutsGroupsList')).toContainText(/Zoom/i);
     await page.locator('#shortcutsSearchClearBtn').click();
