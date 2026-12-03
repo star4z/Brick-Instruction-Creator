@@ -5,6 +5,8 @@ import {
   closeContextMenuOverlayState,
   computeContextMenuLayout,
   createInitialContextMenuState,
+  getDirectPageAction,
+  hasContextOverflowMenuOptions,
   isDesktopContextMenuViewport,
   setContextMenuOpenState,
   toggleContextMenuState,
@@ -20,6 +22,7 @@ describe('contextMenuState', () => {
     });
     expect(layout).toEqual({
       isDesktop: true,
+      hasOptions: true,
       isOpen: true,
       isDocked: true,
       isOverlay: false,
@@ -37,12 +40,34 @@ describe('contextMenuState', () => {
     });
     expect(layout).toEqual({
       isDesktop: true,
+      hasOptions: false,
       isOpen: false,
       isDocked: false,
       isOverlay: false,
       mode: 'collapsed',
       workspaceRightInsetPx: 0,
     });
+  });
+
+  it('collapses and releases desktop right inset when the current page has no overflow menu options', () => {
+    const state = createInitialContextMenuState();
+    const layout = computeContextMenuLayout({
+      state,
+      viewportWidth: 1440,
+      hasModel: true,
+      hasOptions: false,
+    });
+    expect(layout).toEqual({
+      isDesktop: true,
+      hasOptions: false,
+      isOpen: false,
+      isDocked: false,
+      isOverlay: false,
+      mode: 'collapsed',
+      workspaceRightInsetPx: 0,
+    });
+    // Preserves desktopOpen so navigating back to a step page re-docks the menu
+    expect(state.desktopOpen).toBe(true);
   });
 
   it('switches between desktop docked and mobile/tablet overlay at the 1024px breakpoint', () => {
@@ -107,5 +132,49 @@ describe('contextMenuState', () => {
     const mobileClosed = closeContextMenuOverlayState(mobileOpen, 390);
     expect(mobileClosed.overlayOpen).toBe(false);
     expect(mobileClosed.desktopOpen).toBe(true);
+  });
+
+  it('promotes the single page action to the left bar on included editable pages and BOM', () => {
+    expect(getDirectPageAction({ kind: 'cover' })).toEqual({ id: 'edit_page', label: 'Edit Cover Page', icon: 'edit' });
+    expect(getDirectPageAction({ kind: 'complete' })).toEqual({ id: 'edit_page', label: 'Edit Build Complete Page', icon: 'edit' });
+    expect(getDirectPageAction({ kind: 'back' })).toEqual({ id: 'edit_page', label: 'Edit Back Cover', icon: 'edit' });
+    expect(getDirectPageAction({ kind: 'spec_sheet' })).toEqual({ id: 'edit_page', label: "Edit Designer's Note", icon: 'edit' });
+    expect(getDirectPageAction({ kind: 'divider' })).toEqual({ id: 'edit_page', label: 'Edit Divider Page', icon: 'edit' });
+    expect(getDirectPageAction({ kind: 'bom' })).toEqual({ id: 'customize_bom', label: 'Customize Parts List', icon: 'sliders' });
+
+    expect(getDirectPageAction({ kind: 'steps' })).toBeNull();
+    expect(getDirectPageAction({ kind: 'brick_separator' })).toBeNull();
+    expect(getDirectPageAction({ kind: 'roadmap' })).toBeNull();
+    expect(getDirectPageAction({ kind: 'play_features' })).toBeNull();
+    expect(getDirectPageAction({ kind: 'section_divider' })).toBeNull();
+    expect(getDirectPageAction({ kind: 'submodel_page' })).toBeNull();
+    expect(getDirectPageAction(null)).toBeNull();
+  });
+
+  it('hides the three-dot overflow menu on included pages and empty step pages', () => {
+    for (const kind of ['cover', 'complete', 'back', 'spec_sheet', 'divider', 'bom', 'brick_separator', 'roadmap', 'play_features', 'section_divider', 'submodel_page']) {
+      expect(hasContextOverflowMenuOptions({ page: { kind } })).toBe(false);
+    }
+
+    expect(hasContextOverflowMenuOptions({
+      page: { kind: 'steps', id: 'p1' },
+      selectionKind: 'none',
+      canInsertDivider: false,
+      hasDividerAfter: false,
+      breakCount: 0,
+      bagBreakCount: 0,
+    })).toBe(false);
+
+    expect(hasContextOverflowMenuOptions({
+      page: { kind: 'steps', id: 'p1' },
+      selectionKind: 'none',
+      canInsertDivider: true,
+    })).toBe(true);
+
+    expect(hasContextOverflowMenuOptions({
+      page: { kind: 'steps', id: 'p1' },
+      selectionKind: 'step',
+      canInsertDivider: false,
+    })).toBe(true);
   });
 });

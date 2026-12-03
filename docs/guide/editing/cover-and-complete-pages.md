@@ -33,23 +33,22 @@ Frame the 3D model render and customize title text, subtitles, creator logos, se
 
 ## Customizing Cover Text, Logos & Background
 
-On the Cover or Build Complete page, open **`⋯`** in the top-right corner of the stage to customize the page:
+On the Cover, Build Complete, Back Cover, Designer's Note, or Divider page, select the **Edit Cover Page** (or matching page-edit) button in the top-left of the stage to customize the page:
 
 <!-- platform:desktop -->
 #### Desktop
 
-![Front Cover customization menu on Desktop](../../images/guide/desktop/cover-page-mode.png)
+![Front Cover customization dialog on Desktop](../../images/guide/desktop/cover-page-mode.png)
 <!-- platform:mobile -->
 #### Mobile
 
-![Front Cover customization menu on Mobile](../../images/guide/mobile/cover-page-mode.png)
+![Front Cover customization dialog on Mobile](../../images/guide/mobile/cover-page-mode.png)
 <!-- /platform -->
 
 - **Title Text** — Toggle cover text visibility (hidden by default in Wordless mode) and edit the manual title, subtitle, set number, or metadata line.
 - **Creator Logo** — Upload a personal or studio logo image to appear on the cover (you can also save a default logo for all future manuals in [App Settings](../reference/app-settings.md)).
 - **Series / Theme Logo** — Add an optional theme or series badge.
 - **Background Image** — Place a custom photo, gradient, or backdrop behind the 3D render.
-- Quick links jump directly to [Page Setup](../styling-and-layout/page-setup.md) or [Style & Themes](../styling-and-layout/themes-and-styles.md).
 
 > **Note:** Front Cover and Back Cover pages include the fixed **Made with Brick Instruction Works** attribution and QR code badge (clickable in exported PDFs).
 

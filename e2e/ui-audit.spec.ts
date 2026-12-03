@@ -379,27 +379,14 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       hasModel: true,
     });
 
-    // Bottom mode pill is removed; top contextual bar has ? Help and ⋯ More Options matching top bar height
+    // Bottom mode pill is removed; Cover Page promotes its single option ("Edit Cover Page") to the left and hides ⋯
     await expect(page.locator('#modePill')).toHaveCount(0);
     await expect(page.locator('#btnNavHelp')).toBeVisible();
-    await expect(page.locator('#btnContextMenu')).toBeVisible();
-    if (isDesktop) {
-      // Three-dot menu is open & docked by default on desktop
-      await expect(page.locator('#contextOverflowMenu')).toBeVisible();
-      await expect(page.locator('#contextOverflowMenu')).toHaveAttribute('data-mode', 'docked');
-      await expect(page.locator('#stageViewport')).toHaveAttribute('data-context-menu-docked', 'true');
-      await expect(page.locator('#btnContextMenu')).toHaveAttribute('aria-expanded', 'true');
-      // Clicking ⋯ collapses and reopens it cleanly on desktop
-      await page.locator('#btnContextMenu').click();
-      await expect(page.locator('#contextOverflowMenu')).toBeHidden();
-      await expect(page.locator('#stageViewport')).toHaveAttribute('data-context-menu-docked', 'false');
-      await page.locator('#btnContextMenu').click();
-      await expect(page.locator('#contextOverflowMenu')).toBeVisible();
-      await expect(page.locator('#stageViewport')).toHaveAttribute('data-context-menu-docked', 'true');
-    } else {
-      await expect(page.locator('#contextOverflowMenu')).toBeHidden();
-      await expect(page.locator('#btnContextMenu')).toHaveAttribute('aria-expanded', 'false');
-    }
+    await expect(page.locator('#btnDirectPageAction')).toBeVisible();
+    await expect(page.locator('#btnDirectPageAction')).toHaveText('Edit Cover Page');
+    await expect(page.locator('#btnContextMenu')).toBeHidden();
+    await expect(page.locator('#contextOverflowMenu')).toBeHidden();
+    await expect(page.locator('#stageViewport')).toHaveAttribute('data-context-menu-docked', 'false');
     const btnHeights = await page.evaluate(() => {
       const h = (sel: string) => Math.round(document.querySelector(sel)?.getBoundingClientRect().height || 0);
       const w = (sel: string) => Math.round(document.querySelector(sel)?.getBoundingClientRect().width || 0);
@@ -408,7 +395,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
         style: h('#btnStylePop'),
         exp: h('#btnHeaderExport'),
         help: h('#btnNavHelp'),
-        more: h('#btnContextMenu'),
+        direct: h('#btnDirectPageAction'),
         dock: h('#bottomDock nav'),
         prevH: h('#prevPage'),
         prevW: w('#prevPage'),
@@ -417,7 +404,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       };
     });
     expect(btnHeights.help).toBe(btnHeights.menu);
-    expect(btnHeights.more).toBe(btnHeights.menu);
+    expect(btnHeights.direct).toBe(btnHeights.menu);
     expect(btnHeights.dock).toBeGreaterThanOrEqual(52);
     expect(btnHeights.prevH).toBeGreaterThanOrEqual(44);
     expect(btnHeights.prevW).toBeGreaterThanOrEqual(44);
@@ -433,9 +420,10 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await page.locator('#navHelpDoneBtn').click();
     await expect(page.locator('#navHelpModal')).toBeHidden();
 
-    // Cover Page: tap 3D hero to select ("Cover selected" + Snap + Reset), then Edit Cover via ⋯ menu
+    // Cover Page: tap 3D hero to select ("Cover selected" + Snap + Reset), clear restores Edit Cover Page on the left
     await page.locator('[data-hero-pick="true"]').click();
     await expect(page.locator('#selectionStatusLabel')).toHaveText('Cover selected');
+    await expect(page.locator('#btnDirectPageAction')).toHaveCount(0);
     await expect(page.locator('#btnCameraSnap')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#btnContextReset')).toBeVisible();
     await auditSurface(page, `${testInfo.project.name}: Cover Page (Hero Selected)`, {
@@ -459,12 +447,12 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       await expect(page.locator('#toast')).not.toHaveText('Snapping on.');
     }
     await page.locator('#btnClearSelection').click();
-    await expect(page.locator('#selectionControls')).toBeHidden();
+    await expect(page.locator('#btnDirectPageAction')).toBeVisible();
+    await expect(page.locator('#btnDirectPageAction')).toHaveText('Edit Cover Page');
+    await expect(page.locator('#btnContextMenu')).toBeHidden();
 
-    await ensureContextMenuOpen(page);
-    await expect(page.locator('#contextOverflowMenu')).toBeVisible();
-    await expect(page.locator('#contextOverflowMenu #menuHeroCamBtn')).toHaveCount(0);
-    await page.locator('#menuEditPageBtn').click();
+    // Open Edit Cover Page dialog directly from the left button
+    await page.locator('#btnDirectPageAction').click();
     await expect(page.locator('#pageEditDialogModal')).toBeVisible();
     // Selecting a Creator Logo keeps the Page Editor open and renders an inline preview
     const tinyPng = Buffer.from(
@@ -488,9 +476,37 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await page.locator('#pageEditDialogDone').click();
     await expect(page.locator('#pageEditDialogModal')).toBeHidden();
 
-    // Navigate to Step Page (Page 2)
+    // Back Cover also promotes its single option ("Edit Back Cover") to the left and hides ⋯
+    await page.locator('#lastPage').click();
+    await expect(page.locator('#btnDirectPageAction')).toBeVisible();
+    await expect(page.locator('#btnDirectPageAction')).toHaveText('Edit Back Cover');
+    await expect(page.locator('#btnContextMenu')).toBeHidden();
+    await expect(page.locator('#contextOverflowMenu')).toBeHidden();
+    await page.locator('#firstPage').click();
+
+    // Navigate to Step Page (Page 2): ⋯ reappears (docked by default on desktop)
     await page.locator('#nextPage').click();
     await expect(page.locator('#selectionControls')).toBeHidden();
+    await expect(page.locator('#btnContextMenu')).toBeVisible();
+    const moreBtnHeight = await page.evaluate(() => Math.round(document.querySelector('#btnContextMenu')?.getBoundingClientRect().height || 0));
+    expect(moreBtnHeight).toBe(btnHeights.menu);
+    if (isDesktop) {
+      // Three-dot menu is open & docked by default on desktop step pages
+      await expect(page.locator('#contextOverflowMenu')).toBeVisible();
+      await expect(page.locator('#contextOverflowMenu')).toHaveAttribute('data-mode', 'docked');
+      await expect(page.locator('#stageViewport')).toHaveAttribute('data-context-menu-docked', 'true');
+      await expect(page.locator('#btnContextMenu')).toHaveAttribute('aria-expanded', 'true');
+      // Clicking ⋯ collapses and reopens it cleanly on desktop
+      await page.locator('#btnContextMenu').click();
+      await expect(page.locator('#contextOverflowMenu')).toBeHidden();
+      await expect(page.locator('#stageViewport')).toHaveAttribute('data-context-menu-docked', 'false');
+      await page.locator('#btnContextMenu').click();
+      await expect(page.locator('#contextOverflowMenu')).toBeVisible();
+      await expect(page.locator('#stageViewport')).toHaveAttribute('data-context-menu-docked', 'true');
+    } else {
+      await expect(page.locator('#contextOverflowMenu')).toBeHidden();
+      await expect(page.locator('#btnContextMenu')).toHaveAttribute('aria-expanded', 'false');
+    }
     await auditSurface(page, `${testInfo.project.name}: Step Page (Default Pan)`, {
       checkWorkspaceChrome: true,
       hasModel: true,
@@ -974,8 +990,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#stylePopover')).toBeHidden();
 
     // Verify Undo & Redo via a manual-level Cover Page edit
-    await ensureContextMenuOpen(page);
-    await page.locator('#menuEditPageBtn').click();
+    await page.locator('#btnDirectPageAction').click();
     await expect(page.locator('#pageEditDialogModal')).toBeVisible();
     const covTextToggle = page.locator('#covTextToggle');
     if (await covTextToggle.isVisible()) {

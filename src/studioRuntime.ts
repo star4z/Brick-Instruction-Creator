@@ -27,13 +27,15 @@ import { compileDatEntry as compileLDrawDatEntry } from './engine/datCompiler';
 import { textureStore } from './engine/textureStore';
 import { getMenuIconErrorBadgeCount } from './engine/diagnosticsBadge';
 import { computeSideMenuLayout, computeWorkspaceViewportSize, createInitialSideMenuState } from './engine/sideMenuState';
-import { computeContextMenuLayout, createInitialContextMenuState } from './engine/contextMenuState';
+import { computeContextMenuLayout, createInitialContextMenuState, hasContextOverflowMenuOptions } from './engine/contextMenuState';
+import { canInsertDividerAfterPage } from './engine/menuVisibility';
+import { countStepPageBreaks } from './engine/pageBreaks';
 import { MINIFIG_BUILD_CAMERA, classifyMinifigGroupKind, computeMinifigOneToOneLayout, normalizeCompositeThumbPart } from './engine/minifigPose';
 import { STEP_CAMERA_FRAMING_MARGIN, computeProjectedBoxesExtents, computeStepCameraFraming, computeStepOrthoFrustum, resolveEffectiveStudioStepCue, resolveStudioStepCamera } from './engine/stepCamera';
 import { DEFAULT_ARROW_COLOR, filterAutoPartOffsets } from './engine/placementArrows';
 import { classifyPartLengthBadge } from './engine/lengthBadges';
 import { computeAbsoluteStepProgressFraction, computeBuildRoadmapPages, resolvePageProgressBar } from './engine/buildRoadmap';
-import { computeManualBags } from './engine/bags';
+import { computeManualBags, countStepBagBreaks } from './engine/bags';
 import { detectMirroredSubassemblyPairs, detectVerticalStackColumn } from './engine/calloutCraft';
 import {
   buildMinifigExplodedPlan,
@@ -1974,11 +1976,28 @@ function getSideMenuLayout() {
   });
 }
 let contextMenuState = createInitialContextMenuState();
-function getContextMenuLayout() {
+function getContextMenuHasOptions(pageOverride: any = null) {
+  if (!state.model) return false;
+  const targetPage = pageOverride || (Array.isArray(state.pages) ? state.pages[state.pageIdx] : null);
+  if (!targetPage) return false;
+  if (targetPage.kind !== 'steps') {
+    return hasContextOverflowMenuOptions({ page: targetPage });
+  }
+  return hasContextOverflowMenuOptions({
+    page: targetPage,
+    selectionKind: state.selectionKind,
+    canInsertDivider: canInsertDividerAfterPage(targetPage, state.dividerAfter),
+    hasDividerAfter: Boolean(targetPage.id && state.dividerAfter[targetPage.id]),
+    breakCount: countStepPageBreaks(state.model?.chapters, state.overrides),
+    bagBreakCount: countStepBagBreaks(state.model?.chapters, state.overrides),
+  });
+}
+function getContextMenuLayout(pageOverride: any = null) {
   return computeContextMenuLayout({
     state: contextMenuState,
     viewportWidth: window.innerWidth,
     hasModel: Boolean(state.model),
+    hasOptions: getContextMenuHasOptions(pageOverride),
   });
 }
 function getWorkspaceViewportSize() {

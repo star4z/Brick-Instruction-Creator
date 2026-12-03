@@ -23,6 +23,7 @@ import { clickStepInSelection, computeDragRangeSelection, createStepRangeSelecti
 import { formatDesktopGestureModifierLabel } from '../engine/appSettings';
 import {
   closeContextMenuOverlayState,
+  getDirectPageAction,
   setContextMenuOpenState,
   toggleContextMenuState,
 } from '../engine/contextMenuState';
@@ -42,7 +43,6 @@ export function createContextCards(deps: Record<string, any>) {
     getRenderNewPartsForStep,
     getStepCamera,
     openCoverImagePicker,
-    openPageSetupModal,
     overviewThumbCache,
     patchActiveTheme,
     pushUndo,
@@ -51,7 +51,6 @@ export function createContextCards(deps: Record<string, any>) {
     renderOverviewModal,
     renderSnapshot,
     resetZoom,
-    setStylePopoverOpen,
     showToast,
     state,
   } = deps;
@@ -255,8 +254,9 @@ function isContextMenuOverlayOpen() {
 
 function syncContextMenuLayout(page: any = null) {
   const layout = deps.getContextMenuLayout
-    ? deps.getContextMenuLayout()
-    : { isDesktop: false, isOpen: Boolean(state.contextMenuOpen), isDocked: false, isOverlay: Boolean(state.contextMenuOpen), mode: state.contextMenuOpen ? 'overlay' : 'collapsed', workspaceRightInsetPx: 0 };
+    ? deps.getContextMenuLayout(page)
+    : { isDesktop: false, hasOptions: true, isOpen: Boolean(state.contextMenuOpen), isDocked: false, isOverlay: Boolean(state.contextMenuOpen), mode: state.contextMenuOpen ? 'overlay' : 'collapsed', workspaceRightInsetPx: 0 };
+  const hasOptions = layout.hasOptions !== false;
   state.contextMenuOpen = Boolean(layout.isOpen);
 
   const menuEl: any = document.getElementById('contextOverflowMenu');
@@ -264,6 +264,7 @@ function syncContextMenuLayout(page: any = null) {
   const stageEl: any = document.getElementById('stageViewport');
 
   if (btnEl) {
+    btnEl.classList.toggle('hidden', !hasOptions);
     btnEl.setAttribute('aria-expanded', layout.isOpen ? 'true' : 'false');
     btnEl.classList.toggle('style-chip-open', layout.isOpen);
   }
@@ -273,7 +274,7 @@ function syncContextMenuLayout(page: any = null) {
   if (menuEl) {
     menuEl.dataset.open = layout.isOpen ? 'true' : 'false';
     menuEl.dataset.mode = layout.mode;
-    if (!layout.isOpen) {
+    if (!layout.isOpen || !hasOptions) {
       menuEl.classList.add('hidden');
     } else {
       const targetPage = page || state.pages[state.pageIdx];
@@ -700,9 +701,35 @@ function renderSelectionBar(page: any) {
   const controlsEl: any = document.getElementById('selectionControls');
   if (!controlsEl) return;
   const kind = state.selectionKind || 'none';
-  if (!page || kind === 'none') {
+  if (!page) {
     controlsEl.innerHTML = '';
     controlsEl.classList.add('hidden');
+    return;
+  }
+
+  if (kind === 'none') {
+    const directAction = getDirectPageAction(page);
+    if (!directAction) {
+      controlsEl.innerHTML = '';
+      controlsEl.classList.add('hidden');
+      return;
+    }
+    const icoEdit = '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+    const icoSliders = '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>';
+    controlsEl.classList.remove('hidden');
+    controlsEl.innerHTML = `
+      <button id="btnDirectPageAction" type="button" class="studio-pill h-10 px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer max-w-full">
+        ${directAction.icon === 'sliders' ? icoSliders : icoEdit}
+        <span class="truncate">${escHtml(directAction.label)}</span>
+      </button>`;
+    controlsEl.querySelector('#btnDirectPageAction')?.addEventListener('click', (e: any) => {
+      e.stopPropagation();
+      if (directAction.id === 'customize_bom') {
+        deps.openBomSetupModal?.();
+      } else {
+        openPageEditDialog(page);
+      }
+    });
     return;
   }
 
@@ -850,45 +877,8 @@ function renderContextOverflowMenu(page: any) {
   const menuEl: any = document.getElementById('contextOverflowMenuBody') || document.getElementById('contextOverflowMenu');
   if (!menuEl || !page) return;
 
-  if (page.kind === 'bom') {
-    menuEl.innerHTML = `
-      <button type="button" id="menuBomCustomize" role="menuitem" class="w-full px-3 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
-        <span>Customize Parts List…</span>
-      </button>`;
-    menuEl.querySelector('#menuBomCustomize').onclick = () => {
-      closeContextMenuOverlay();
-      deps.openBomSetupModal?.();
-    };
-    return;
-  }
-
-  if (page.kind === 'cover' || page.kind === 'complete' || page.kind === 'back' || page.kind === 'divider' || page.kind === 'spec_sheet') {
-    const editLbl = page.kind === 'cover'
-      ? 'Edit Cover Page…'
-      : page.kind === 'complete'
-        ? 'Edit Build Complete Page…'
-        : page.kind === 'back'
-          ? 'Edit Back Cover…'
-          : page.kind === 'spec_sheet'
-            ? "Edit Designer's Note…"
-            : 'Edit Divider Page…';
-    menuEl.innerHTML = `
-      <div class="space-y-0.5">
-        <button type="button" id="menuEditPageBtn" role="menuitem" class="w-full px-3 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
-          <span>${escHtml(editLbl)}</span>
-        </button>
-        <div class="my-1 border-t border-[var(--border)]"></div>
-        <button type="button" id="menuOpenPageSetup" role="menuitem" class="w-full px-3 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">Page Setup…</button>
-        <button type="button" id="menuOpenStyle" role="menuitem" class="w-full px-3 py-2 rounded-lg hover:bg-[var(--surface-hover)] font-semibold text-left transition-colors cursor-pointer">Style…</button>
-      </div>`;
-    menuEl.querySelector('#menuEditPageBtn').onclick = () => openPageEditDialog(page);
-    menuEl.querySelector('#menuOpenPageSetup').onclick = () => { closeContextMenuOverlay(); openPageSetupModal(); };
-    menuEl.querySelector('#menuOpenStyle').onclick = () => { closeContextMenuOverlay(); setStylePopoverOpen(true); };
-    return;
-  }
-
   if (page.kind !== 'steps') {
-    menuEl.innerHTML = `<div class="px-3 py-2 text-[var(--muted-foreground)]">No options for this page.</div>`;
+    menuEl.innerHTML = '';
     return;
   }
 

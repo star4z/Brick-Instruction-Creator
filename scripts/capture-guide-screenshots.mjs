@@ -320,16 +320,14 @@ async function capturePlatform(browser, platform) {
     await shoot(page, outDir, 'cover-camera-mode.png');
   }
 
-  // 10. Front Cover Customization Menu (⋯)
-  if (!(await page.locator('#contextOverflowMenu').isVisible())) {
-    await page.locator('#btnContextMenu').click();
-  }
-  await page.locator('#contextOverflowMenu').waitFor({ state: 'visible' });
-  await page.waitForTimeout(250);
-  await shoot(page, outDir, 'cover-page-mode.png');
+  // 10. Front Cover Customization Dialog (Edit Cover Page button on left)
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
-  await page.keyboard.press('Escape');
+  await page.locator('#btnDirectPageAction').click();
+  await page.locator('#pageEditDialogModal').waitFor({ state: 'visible' });
+  await page.waitForTimeout(250);
+  await shoot(page, outDir, 'cover-page-mode.png');
+  await page.locator('#pageEditDialogDone').click();
   await page.waitForTimeout(200);
 
   // Navigate to a rich mid-build step page (page ~4 or 5)
