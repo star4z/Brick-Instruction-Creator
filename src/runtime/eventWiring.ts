@@ -4341,6 +4341,7 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
             ? (comp.subtitle || (wordless ? '' : `${allParts.length} pieces assembled`))
             : '',
           badge: wordless ? '' : 'Complete',
+          bgSrc: comp.bgSrc || undefined,
           previewUrl: renderFallbackPreview([], allParts, az, el, zoom, { highlightNew: false, fadePrev: false }),
           scene: {
             prevPartIdx: [],
@@ -4361,6 +4362,7 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
           label: pg.label || 'Back Cover',
           title: wordless ? '' : (bm.title || state.model.title),
           subtitle: BACK_COVER_CREDIT,
+          bgSrc: bm.bgSrc || undefined,
           note: wordless ? '' : `${allParts.length} pieces · ${allSteps.length} steps`,
           previewUrl: renderFallbackPreview([], allParts, az, el, 0.95, { highlightNew: false, fadePrev: false }),
           scene: {

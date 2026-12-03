@@ -185,6 +185,8 @@ export interface InteractiveViewerPage {
   scene?: InteractiveSceneSpec;
   steps?: InteractiveStepScene[];
   bomItems?: InteractivePliEntry[];
+  /** Optional custom page background image (Build Complete / Back Cover), as a data URL. */
+  bgSrc?: string;
   /** Parts List minimum cell size in inches (CSS px = in × 96). */
   bomMinCellIn?: number;
   bomFormat?: 'grid' | 'table';
@@ -2260,6 +2262,13 @@ ${staticFallbackHtml}
     stepHud.style.display = 'none';
     flatEl.classList.remove('open');
     flatEl.innerHTML = '';
+    {
+      const bgUrl = (pg.kind === 'complete' || pg.kind === 'back') ? safeImgSrc(pg.bgSrc) : '';
+      document.body.style.backgroundImage = bgUrl ? 'url("' + bgUrl + '")' : '';
+      document.body.style.backgroundSize = bgUrl ? 'cover' : '';
+      document.body.style.backgroundPosition = bgUrl ? 'center' : '';
+      document.body.style.backgroundRepeat = bgUrl ? 'no-repeat' : '';
+    }
 
     const scene = step || pg.scene || null;
     activeScene = scene;
