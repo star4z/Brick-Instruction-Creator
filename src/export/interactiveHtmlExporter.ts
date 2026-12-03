@@ -929,19 +929,24 @@ ${customFontFacesCss}  :root {
   }
   .flat-view.open { display: block; }
   .flat-inner { max-width: 920px; margin: 0 auto; }
+  /* Manual-style BOM sheet: a single paper sheet; borderless cells with the quantity in the
+     heading font beneath each part, mirroring the printed manual page. */
   .bom-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; margin-top: 14px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 2px 4px; margin-top: 14px;
+    background: var(--pli-bg); border: 1.5px solid var(--pli-border); border-radius: 10px; padding: 12px 8px;
   }
   .bom-card {
-    background: var(--pli-bg); border: 1.5px solid var(--pli-border); border-radius: 14px;
-    padding: 10px 8px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px;
-    cursor: pointer; transition: opacity 150ms ease, transform 120ms ease;
+    background: transparent; border: 0; border-radius: 8px;
+    padding: 6px 4px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; gap: 3px;
+    cursor: pointer; transition: opacity 150ms ease, background 120ms ease;
   }
-  .bom-card.checked { opacity: 0.42; text-decoration: line-through; }
-  .bom-card img { width: 58px; height: 58px; object-fit: contain; }
-  .bom-qty { font-size: 14px; font-weight: 900; }
-  .bom-name { font-size: 11px; font-weight: 600; line-height: 1.25; max-width: 100%; overflow-wrap: break-word; word-break: break-word; }
-  .bom-sub { font-size: 10px; color: var(--muted); }
+  .bom-card:hover, .bom-card:focus-visible { background: rgba(127,127,127,0.10); outline: none; }
+  .bom-card.checked { opacity: 0.35; }
+  .bom-card.checked .bom-qty { text-decoration: line-through; }
+  .bom-card img { width: 64px; height: 64px; object-fit: contain; }
+  .bom-qty { font-size: 15px; font-weight: 900; line-height: 1.1; }
+  .bom-name { font-size: 10px; font-weight: 600; line-height: 1.25; max-width: 100%; overflow-wrap: break-word; word-break: break-word; }
+  .bom-sub { font-size: 9px; color: var(--muted); }
   .divider-card { max-width: 520px; margin: 12vh auto 0; padding: 32px 24px; border-radius: 28px; text-align: center; }
 
   .drawer-backdrop {
