@@ -4415,6 +4415,7 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
             colorName: e.colorName || colInfo?.name || `Color ${e.part.c}`,
             colorHex: e.colorHex || colInfo?.hex || '#9ea3a8',
             qty: e.qty,
+            key: `${e.part.p}:${e.part.c}`,
             thumb: getPliThumb(e.part),
           };
         });
@@ -4431,6 +4432,7 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
           bomFormat: pg.bomFormat || bomCfg.format,
           bomFields: getEnabledBomFields(bomCfg),
           bomItems,
+          bomMinCellIn: bomCfg.minCellSizeIn,
         });
       } else if (pg.kind === 'divider') {
         const divMeta = state.dividerAfter[pg.sourcePgId] || {};
@@ -4540,6 +4542,7 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
             const rawPliList = Array.from(pliMap.values());
             pliEntries = rawPliList.map((e: any) => ({
               partId: e.partId,
+              key: `${e.part.p}:${e.part.c}`,
               name: e.name,
               colorName: e.colorName,
               colorHex: e.colorHex,

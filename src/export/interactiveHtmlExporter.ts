@@ -102,6 +102,8 @@ export interface InteractivePliEntry {
   name: string;
   qty: number;
   thumb: string;
+  /** Stable `${ldrawFile}:${colorCode}` key shared by Parts List entries and step PLI entries. */
+  key?: string;
   colorName?: string;
   colorHex?: string;
   /** Optional official length badge (`(4)` circle for axles/bars, `[5]` square for liftarms/beams). */
@@ -182,6 +184,8 @@ export interface InteractiveViewerPage {
   scene?: InteractiveSceneSpec;
   steps?: InteractiveStepScene[];
   bomItems?: InteractivePliEntry[];
+  /** Parts List minimum cell size in inches (CSS px = in × 96). */
+  bomMinCellIn?: number;
   bomFormat?: 'grid' | 'table';
   bomFields?: Array<'image' | 'qty' | 'name' | 'partId' | 'color'>;
 }
@@ -741,7 +745,6 @@ ${customFontFacesCss}  :root {
   .sf-bom-table td.col-qty, .bom-table td.col-qty, .sf-bom-table th.col-qty, .bom-table th.col-qty { text-align: right; white-space: nowrap; }
   .sf-bom-table td.col-partId code, .bom-table td.col-partId code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--muted); }
   .bom-table tbody tr { cursor: pointer; transition: opacity 150ms ease; }
-  .bom-table tbody tr.checked { opacity: 0.42; text-decoration: line-through; }
 
   /* Interactive 3D App Styles */
   .app {
@@ -931,22 +934,18 @@ ${customFontFacesCss}  :root {
   .flat-inner { max-width: 920px; margin: 0 auto; }
   /* Manual-style BOM sheet: a single paper sheet; borderless cells with the quantity in the
      heading font beneath each part, mirroring the printed manual page. */
+  /* Matches the manual's end-of-manual BOM: parts sit directly on the page background (no parts-box fill).
+     Columns pack as many cells per row as fit at the configured minimum cell size. */
   .bom-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 2px 4px; margin-top: 14px;
-    background: var(--pli-bg); border: 1.5px solid var(--pli-border); border-radius: 10px; padding: 12px 8px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--bom-min-cell, 48px), 1fr)); gap: 4px 2px; margin-top: 14px;
   }
   .bom-card {
-    background: transparent; border: 0; border-radius: 8px;
-    padding: 6px 4px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; gap: 3px;
-    cursor: pointer; transition: opacity 150ms ease, background 120ms ease;
+    min-width: 0; padding: 2px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; gap: 2px;
   }
-  .bom-card:hover, .bom-card:focus-visible { background: rgba(127,127,127,0.10); outline: none; }
-  .bom-card.checked { opacity: 0.35; }
-  .bom-card.checked .bom-qty { text-decoration: line-through; }
-  .bom-card img { width: 64px; height: 64px; object-fit: contain; }
-  .bom-qty { font-size: 15px; font-weight: 900; line-height: 1.1; }
-  .bom-name { font-size: 10px; font-weight: 600; line-height: 1.25; max-width: 100%; overflow-wrap: break-word; word-break: break-word; }
-  .bom-sub { font-size: 9px; color: var(--muted); }
+  .bom-card img { width: 100%; max-width: 72px; aspect-ratio: 1; object-fit: contain; }
+  .bom-qty { font-size: 13px; font-weight: 900; line-height: 1.1; }
+  .bom-name { font-size: 9px; font-weight: 600; line-height: 1.2; max-width: 100%; overflow-wrap: break-word; word-break: break-word; }
+  .bom-sub { font-size: 8px; color: var(--muted); max-width: 100%; overflow-wrap: anywhere; }
   .divider-card { max-width: 520px; margin: 12vh auto 0; padding: 32px 24px; border-radius: 28px; text-align: center; }
 
   .drawer-backdrop {
@@ -995,6 +994,9 @@ ${customFontFacesCss}  :root {
   }
   .drawer-item.active .drawer-sub-preview { border-color: rgba(255,255,255,0.45); background: rgba(0,0,0,0.2); }
   .drawer-sub-preview img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .drawer-part { display: inline-flex; align-items: center; gap: 4px; flex: none; margin-left: auto; }
+  .drawer-part img { width: 34px; height: 34px; object-fit: contain; display: block; }
+  .drawer-part b { font-family: var(--font-heading); font-size: 14px; font-weight: 900; }
   .drawer-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   @media (max-width: 600px) {
@@ -1750,7 +1752,6 @@ ${staticFallbackHtml}
   }
   const rawFadeMix = Math.max(0, Math.min(0.76, (1 - (DATA.fadeOpacity ?? 0.68)) * 0.95 + ((DATA.fadeOpacity ?? 0.68) < 0.99 ? 0.16 : 0)));
   const effectiveFadeMix = rawFadeMix > 0.05 ? rawFadeMix : 0.56;
-  const checkedBom = new Set();
   let drawQueued = false;
   let interacted = false;
 
@@ -2429,7 +2430,7 @@ ${staticFallbackHtml}
             items.map((b, bi) => {
               const key = pg.id + ':' + bi;
               const imgUrl = safeImgSrc(b.thumb);
-              return '<tr class="' + (checkedBom.has(key) ? 'checked' : '') + '" data-bom="' + key + '" tabindex="0" role="checkbox" aria-checked="' + (checkedBom.has(key) ? 'true' : 'false') + '">' +
+              return '<tr data-bom="' + key + '">' +
                 fields.map((f) => {
                   if (f === 'image') return '<td class="col-image">' + (imgUrl ? '<img src="' + imgUrl + '" alt="' + esc(b.name) + '" />' : '') + '</td>';
                   if (f === 'qty') return '<td class="col-qty"><span class="bom-qty">' + b.qty + '×</span></td>';
@@ -2442,7 +2443,7 @@ ${staticFallbackHtml}
         : '<div class="bom-grid">' + items.map((b, bi) => {
             const key = pg.id + ':' + bi;
             const imgUrl = safeImgSrc(b.thumb);
-            return '<div class="bom-card ' + (checkedBom.has(key) ? 'checked' : '') + '" data-bom="' + key + '" tabindex="0" role="checkbox" aria-checked="' + (checkedBom.has(key) ? 'true' : 'false') + '">' +
+            return '<div class="bom-card" data-bom="' + key + '">' +
               fields.map((f) => {
                 if (f === 'image') return imgUrl ? '<img src="' + imgUrl + '" alt="' + esc(b.name) + '" />' : '';
                 if (f === 'qty') return '<div class="bom-qty">' + b.qty + '×</div>';
@@ -2455,69 +2456,39 @@ ${staticFallbackHtml}
       const bomHeadingHtml = isWordless
         ? (pg.title ? '<h2 style="margin:0;font-size:20px;font-weight:900">' + esc(pg.title) + '</h2>' : '')
         : '<h2 style="margin:0;font-size:22px;font-weight:900">' + esc(pg.title || 'Parts List') + '</h2>';
-      const bomSummaryHtml = isWordless
-        ? ''
-        : '<span style="font-size:12px;color:var(--muted);font-weight:600">Tap parts to check them off · ' + DATA.totalPieces + ' total pcs</span>';
       const partStepMap = new Map();
       viewerItems.forEach((vi, vIdx) => {
-        if (vi.step && Array.isArray(vi.step.pli)) {
-          vi.step.pli.forEach((entry) => {
-            const pid = String(entry.partId || '').toLowerCase();
-            if (pid && !partStepMap.has(pid)) partStepMap.set(pid, { vIdx, stepNum: vi.step.stepNum });
-          });
-        }
+        if (!vi.step || !Array.isArray(vi.step.pli)) return;
+        vi.step.pli.forEach((entry) => {
+          if (!entry.key || entry.isSubmodel) return;
+          if (!partStepMap.has(entry.key)) partStepMap.set(entry.key, []);
+          partStepMap.get(entry.key).push({ vIdx, stepNum: vi.step.stepNum, qty: entry.qty });
+        });
       });
-      const findPlaceholder = isWordless ? '#' : 'Find part ID or name…';
       flatEl.innerHTML =
         '<div class="flat-inner">' +
-          '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
-            bomHeadingHtml +
-            '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
-              '<input id="bomFindInput" type="search" placeholder="' + esc(findPlaceholder) + '" aria-label="Find part" style="padding:4px 9px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:12px;width:150px;" />' +
-              bomSummaryHtml +
-            '</div>' +
-          '</div>' +
+          (bomHeadingHtml ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' + bomHeadingHtml + '</div>' : '') +
           bodyHtml +
         '</div>';
+      const bomMinPx = Math.max(24, Math.round((Number(pg.bomMinCellIn) || 0.5) * 96));
+      flatEl.style.setProperty('--bom-min-cell', bomMinPx + 'px');
       flatEl.classList.add('open');
       flatEl.querySelectorAll('[data-bom]').forEach((card, bi) => {
         const b = items[bi];
-        const hit = b ? partStepMap.get(String(b.partId || '').toLowerCase()) : null;
-        if (b) card.setAttribute('data-bom-search', (String(b.partId || '') + ' ' + String(b.name || '')).toLowerCase());
-        if (hit && card.tagName === 'DIV') {
-          const jump = document.createElement('button');
-          jump.type = 'button';
-          jump.textContent = '→ ' + hit.stepNum;
-          jump.title = isWordless ? String(hit.stepNum) : ('Jump to Step ' + hit.stepNum);
-          jump.style.cssText = 'margin-top:2px;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--accent);cursor:pointer;';
-          jump.onclick = (ev) => { ev.stopPropagation(); curIdx = hit.vIdx; renderView(); };
-          card.appendChild(jump);
-        }
-        const toggleCheck = () => {
-          const k = card.getAttribute('data-bom');
-          if (checkedBom.has(k)) checkedBom.delete(k); else checkedBom.add(k);
-          const isChecked = checkedBom.has(k);
-          card.classList.toggle('checked', isChecked);
-          card.setAttribute('aria-checked', isChecked ? 'true' : 'false');
+        const hits = b && b.key ? partStepMap.get(b.key) : null;
+        if (!hits || !hits.length || card.tagName !== 'DIV') return;
+        const jump = document.createElement('button');
+        jump.type = 'button';
+        jump.textContent = hits.length === 1 ? '→ ' + hits[0].stepNum : '≡ ' + hits.length;
+        jump.title = isWordless ? String(hits.length) : (hits.length === 1 ? 'Jump to Step ' + hits[0].stepNum : 'Show ' + hits.length + ' steps using this part');
+        jump.style.cssText = 'margin-top:2px;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;border:1px solid var(--pli-border);background:transparent;color:var(--accent);cursor:pointer;';
+        jump.onclick = (ev) => {
+          ev.stopPropagation();
+          if (hits.length === 1) { curIdx = hits[0].vIdx; renderView(); }
+          else openDrawer({ part: b, hits });
         };
-        card.onclick = toggleCheck;
-        card.onkeydown = (ev) => {
-          if (ev.key === 'Enter' || ev.key === ' ') {
-            ev.preventDefault();
-            toggleCheck();
-          }
-        };
+        card.appendChild(jump);
       });
-      const bomFindInput = document.getElementById('bomFindInput');
-      if (bomFindInput) {
-        bomFindInput.oninput = () => {
-          const q = bomFindInput.value.trim().toLowerCase();
-          flatEl.querySelectorAll('[data-bom]').forEach((el) => {
-            const hay = el.getAttribute('data-bom-search') || '';
-            el.style.display = !q || hay.includes(q) ? '' : 'none';
-          });
-        };
-      }
     } else {
       const divTitle = pg.title !== undefined ? pg.title : (isWordless ? '' : pg.label);
       flatEl.innerHTML =
@@ -2582,7 +2553,7 @@ ${staticFallbackHtml}
     syncDrawerScrollButtons();
   }
 
-  function openDrawer() {
+  function openDrawer(filter) {
     const isWordless = Boolean(DATA.wordless);
     const list = document.getElementById('drawerList');
     const bomIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/></svg>';
@@ -2592,7 +2563,10 @@ ${staticFallbackHtml}
       drawerThumbObserver = null;
     }
     drawerThumbQueue = [];
+    const hitByIdx = new Map();
+    if (filter && filter.hits) filter.hits.forEach((h) => hitByIdx.set(h.vIdx, h));
     list.innerHTML = viewerItems.map((it, idx) => {
+      if (filter && !hitByIdx.has(idx)) return '';
       const label = isWordless
         ? (it.step ? String(it.step.stepNum) : (it.page.bagNumber ? '#' + it.page.bagNumber : (it.page.badge || it.page.label || String(idx + 1))))
         : (it.step ? ('Step ' + it.step.stepNum + (it.page.chapterName ? ' · ' + it.page.chapterName : '')) : it.page.label);
@@ -2614,6 +2588,7 @@ ${staticFallbackHtml}
         '<span class="drawer-thumb"' + thumbAttr + '>' + thumbInner + '</span>' +
         subPreviewHtml +
         '<span class="drawer-label">' + esc(label) + '</span>' +
+        (filter && filter.part ? '<span class="drawer-part">' + (safeImgSrc(filter.part.thumb) ? '<img src="' + safeImgSrc(filter.part.thumb) + '" alt="" />' : '') + '<b>' + hitByIdx.get(idx).qty + '×</b></span>' : '') +
       '</button>';
     }).join('');
     list.querySelectorAll('[data-idx]').forEach((btn) => {
@@ -2670,7 +2645,7 @@ ${staticFallbackHtml}
   document.getElementById('btnNext').onclick = () => { if (curIdx < viewerItems.length - 1) { curIdx++; renderView(); } };
   document.getElementById('btnLast').onclick = () => { if (curIdx < viewerItems.length - 1) { curIdx = viewerItems.length - 1; renderView(); } };
   document.getElementById('pageScrubber').oninput = (e) => { curIdx = Number(e.target.value) || 0; renderView(); };
-  document.getElementById('btnPagePicker').onclick = openDrawer;
+  document.getElementById('btnPagePicker').onclick = () => openDrawer();
   document.getElementById('btnCloseDrawer').onclick = closeDrawer;
   document.getElementById('drawerBackdrop').onclick = (e) => { if (e.target.id === 'drawerBackdrop') closeDrawer(); };
   document.getElementById('drawerList').addEventListener('scroll', syncDrawerScrollButtons, { passive: true });

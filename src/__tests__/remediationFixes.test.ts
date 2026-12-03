@@ -110,7 +110,7 @@ describe('Remediation regression tests', () => {
       expect(html).toContain('--surface:');
       expect(html).toContain('webglcontextlost');
       expect(html).toContain('role="dialog"');
-      expect(html).toContain('vi.step && Array.isArray(vi.step.pli)');
+      expect(html).toContain('!vi.step || !Array.isArray(vi.step.pli)');
       expect(html).toContain('vi.step.stepNum');
       // hexToRgb01 uses Number.isNaN instead of falsy `||` so #000000 is true black [0,0,0]
       expect(html).toContain('Number.isNaN(r)');
