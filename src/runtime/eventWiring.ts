@@ -2,6 +2,8 @@
 // Brick Instruction Works — Interactive WebGL Manual Studio Runtime
 // Compiled & bundled locally by Vite for GitHub Pages and Neocities deployment.
 
+import { buildFireworksSvg } from '../engine/fireworksSvg';
+import { buildCalmCelebrationSvg } from '../engine/calloutCraft';
 import { analyzeModelSubdivisions, SECTION_PREVIEW_PALETTE } from '../engine/subdivisionAnalyzer';
 import { initPwaSupport } from './pwa';
 import {
@@ -4319,6 +4321,11 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
             : '',
           badge: wordless ? '' : 'Complete',
           bgSrc: comp.bgSrc || undefined,
+          celebrationSvg: comp.showFireworks !== false
+            ? ((comp as any).celebrationStyle === 'fireworks'
+                ? buildFireworksSvg()
+                : buildCalmCelebrationSvg(1100, 850, { starStroke: theme.accent }))
+            : undefined,
           previewUrl: renderFallbackPreview([], allParts, az, el, zoom, { highlightNew: false, fadePrev: false }),
           scene: {
             prevPartIdx: [],

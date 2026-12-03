@@ -187,6 +187,8 @@ export interface InteractiveViewerPage {
   bomItems?: InteractivePliEntry[];
   /** Optional custom page background image (Build Complete / Back Cover), as a data URL. */
   bgSrc?: string;
+  /** Optional Build Complete celebration artwork (fireworks / starburst SVG markup). */
+  celebrationSvg?: string;
   /** Parts List minimum cell size in inches (CSS px = in × 96). */
   bomMinCellIn?: number;
   bomFormat?: 'grid' | 'table';
@@ -756,6 +758,8 @@ ${customFontFacesCss}  :root {
   .stage-wrap {
     position: relative; flex: 1; min-height: 0; width: 100%; height: 100%; overflow: hidden;
   }
+  .celebration-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .celebration-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   canvas#glStage {
     position: absolute; inset: 0; width: 100%; height: 100%; display: block;
     touch-action: none; cursor: grab;
@@ -1063,6 +1067,7 @@ ${staticFallbackHtml}
   </header>` : ''}
 
   <main id="mainStage" class="stage-wrap" tabindex="-1" aria-label="Interactive 3D manual stage">
+    <div id="celebrationLayer" class="celebration-layer" aria-hidden="true" style="display:none"></div>
     <canvas id="glStage" tabindex="0" role="img" aria-label="Interactive 3D brick model view. Drag or use W, A, S, D keys to rotate, plus and minus to zoom, R to reset camera."></canvas>
     <div id="heroOverlay" class="hero-overlay" style="display:none"></div>
     <div id="stepHud" class="step-hud" style="display:none"></div>
@@ -2275,6 +2280,14 @@ ${staticFallbackHtml}
     stepHud.style.display = 'none';
     flatEl.classList.remove('open');
     flatEl.innerHTML = '';
+    {
+      const cel = document.getElementById('celebrationLayer');
+      const svgMarkup = pg.kind === 'complete' && typeof pg.celebrationSvg === 'string' && pg.celebrationSvg.indexOf('<svg') === 0 ? pg.celebrationSvg : '';
+      if (cel) {
+        cel.innerHTML = svgMarkup.replace('<svg ', '<svg preserveAspectRatio="xMidYMid slice" ');
+        cel.style.display = svgMarkup ? 'block' : 'none';
+      }
+    }
     {
       const bgUrl = (pg.kind === 'complete' || pg.kind === 'back') ? safeImgSrc(pg.bgSrc) : '';
       document.body.style.backgroundImage = bgUrl ? 'url("' + bgUrl + '")' : '';
