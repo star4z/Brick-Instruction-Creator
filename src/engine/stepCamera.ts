@@ -2838,6 +2838,12 @@ function areAllMergedPartsVisible(
 export function planPostViterbiSmallStepMerges(
   steps: readonly PostViterbiMergeStepInput[],
   baseOccluders: ReadonlyArray<WorldBox | OccluderBox> = [],
+  /**
+   * Optional veto hook called with the ORIGINAL step indices already contained in each
+   * candidate group; return `false` to forbid merging them (e.g. a perforated Technic
+   * plate and its solid same-size, same-color counterpart must stay in separate steps).
+   */
+  canMergeGroups?: (aOrigIndices: readonly number[], bOrigIndices: readonly number[]) => boolean,
 ): number[][] | null {
   const n = steps.length;
   if (n < 2) return null;
@@ -2907,6 +2913,7 @@ export function planPostViterbiSmallStepMerges(
 
         if (!b.mergeable) continue;
         if (!sameCameraPose(a.camera, b.camera)) continue;
+        if (canMergeGroups && !canMergeGroups(a.origIndices, b.origIndices)) continue;
 
         // Small-step trigger & cognitive budget
         const minParts = Math.min(a.partCount, b.partCount);

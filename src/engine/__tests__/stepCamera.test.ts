@@ -1336,6 +1336,16 @@ describe('planPostViterbiSmallStepMerges', () => {
     expect(plan).toEqual([[0], [1, 2]]);
   });
 
+  it('honors the canMergeGroups veto so ambiguous counterpart steps stay separate', () => {
+    const steps = [
+      { stepBoxes: [baseplate], partCount: 1, camera: frontCam, mergeable: false },
+      { stepBoxes: [makeBox(20, 8, 40, 60, 16, 60)], partCount: 1, camera: frontCam, mergeable: true },
+      { stepBoxes: [makeBox(-40, 24, 40, 0, 48, 60)], partCount: 1, camera: frontCam, mergeable: true },
+    ];
+    expect(planPostViterbiSmallStepMerges(steps, [], () => false)).toBeNull();
+    expect(planPostViterbiSmallStepMerges(steps, [], () => true)).toEqual([[0], [1, 2]]);
+  });
+
   it('skips an independent intervening step (skip-1) to pull a matching 1-piece step backward', () => {
     const plan = planPostViterbiSmallStepMerges(
       [

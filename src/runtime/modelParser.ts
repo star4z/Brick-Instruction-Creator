@@ -42,6 +42,8 @@ import {
   normalizeStepGenMethod,
   normalizeStepGenPacing,
   selectDynamicStepIndices,
+  wouldIntroduceAmbiguousCounterpart,
+  areAmbiguousSameColorCounterparts,
   shouldInlineSimpleSubmodel,
 } from '../engine/dynamicStepSizer';
 import { computeCameraProximityStepOrder, computeLayoutAlignedCanonicalAzimuth, optimizeStudioStepCameraSequence, partitionMixedVisibilityStepParts, planPostViterbiSmallStepMerges } from '../engine/stepCamera';
@@ -1538,7 +1540,14 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
         // Pull in any inner-face cap attachments (e.g. tiles/round-hole retainers clutched to the cap plate)
         const capExtras = collectCapInnerAttachments(stepIdx, batchRem, boxes, adj, roles);
         if (capExtras.length > 0) {
-          stepIdx = [...stepIdx, ...capExtras];
+          // Never co-place a perforated/open-stud part with its solid same-size, same-color
+          // counterpart in one step (e.g. Technic plate 2x6 on top of plate 2x6).
+          const accepted: number[] = [...stepIdx];
+          for (const extra of capExtras) {
+            if (wouldIntroduceAmbiguousCounterpart(subDescriptors[extra], accepted, subDescriptors)) continue;
+            accepted.push(extra);
+          }
+          stepIdx = accepted;
         }
         for (const i of stepIdx) { batchRem.delete(i); remaining.delete(i); placed.add(i); }
         const stepBoxes = stepIdx.map((i: any) => boxes[i]);
@@ -2942,7 +2951,25 @@ function optimizeManualStepCameras(chapters: any, targetAspect = getActivePageLa
           };
         });
 
-        const mergePlan = planPostViterbiSmallStepMerges(mergeInputs, baseOccs);
+        const stepPartInfos = ch.steps.map((s: any) =>
+          (Array.isArray(s.parts) ? s.parts : []).map((p: any) => {
+            const pid = normId(p.p);
+            const def = resolvePart(p.p);
+            return { partId: pid, colorId: p.c, partName: def?.name || '', shape: def?.shape };
+          }),
+        );
+        const mergePlan = planPostViterbiSmallStepMerges(mergeInputs, baseOccs, (aIdx, bIdx) => {
+          for (const ai of aIdx) {
+            for (const bi of bIdx) {
+              for (const pa of stepPartInfos[ai]) {
+                for (const pb of stepPartInfos[bi]) {
+                  if (areAmbiguousSameColorCounterparts(pa, pb)) return false;
+                }
+              }
+            }
+          }
+          return true;
+        });
         if (mergePlan) {
           ch.steps = mergePlan.map((grp) => {
             const primary = ch.steps[grp[0]];
