@@ -2498,6 +2498,9 @@ ${staticFallbackHtml}
       });
     } else {
       const divTitle = pg.title !== undefined ? pg.title : (isWordless ? '' : pg.label);
+      const hasDividerContent = Boolean(pg.badge || divTitle || pg.note || pg.subtitle);
+      // Wordless showcase/overview pages carry no text: show only the 3D scene, not an empty glass card.
+      if (hasDividerContent) {
       flatEl.innerHTML =
         '<div class="divider-card glass">' +
           (pg.badge ? '<div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:6px">' + esc(pg.badge) + '</div>' : '') +
@@ -2506,6 +2509,7 @@ ${staticFallbackHtml}
           (pg.subtitle ? '<p style="margin:10px 0 0;font-size:13px;color:var(--muted)">' + esc(pg.subtitle) + '</p>' : '') +
         '</div>';
       flatEl.classList.add('open');
+      }
     }
 
     document.getElementById('btnFirst').disabled = curIdx <= 0;
