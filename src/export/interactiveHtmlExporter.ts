@@ -15,6 +15,7 @@
  * - Direct link back to Brick Instruction Creator
  */
 
+import { BRAND_LOGO_SVG_BODY } from '../runtime/catalog';
 import { computeProportionalPliLayout, PLI_NOMINAL_REF_LDU } from '../engine/pliProportional';
 
 export const DEFAULT_EDITOR_URL = 'https://star4z.github.io/Brick-Instruction-Creator/';
@@ -1113,6 +1114,7 @@ ${staticFallbackHtml}
 (function() {
   try {
   const DATA = ${jsonPayload};
+  const BRAND_LOGO_SVG_BODY_JS = ${JSON.stringify(BRAND_LOGO_SVG_BODY)};
   function b64ToBytes(b64) {
     if (!b64) return new Uint8Array(0);
     const bin = atob(b64);
@@ -2396,10 +2398,14 @@ ${staticFallbackHtml}
         ? '<a class="pill primary" href="' + esc(DATA.editorUrl) + '" target="_blank" rel="noopener noreferrer">' + (isWordless ? '↗' : 'Open in ${TOOL_DISPLAY_NAME} ↗') + '</a>'
         : '';
       const heroTitle = pg.title !== undefined ? pg.title : (isWordless ? '' : pg.label);
+      const brandLogoHtml = pg.kind === 'back'
+        ? '<a href="' + esc(DATA.editorUrl) + '" target="_blank" rel="noopener noreferrer" aria-label="Brick Instruction Works" style="display:block;margin:0 auto 8px"><svg width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true" style="display:block">' + BRAND_LOGO_SVG_BODY_JS + '</svg></a>'
+        : '';
       const bagSvgHtml = isWordless && pg.kind === 'section_divider' && pg.bagNumber
         ? '<svg width="46" height="54" viewBox="0 0 64 76" fill="none" aria-hidden="true" style="display:block;margin:0 auto 4px"><path d="M12 4 L52 4 L56 14 L58 68 A4 4 0 0 1 54 72 L10 72 A4 4 0 0 1 6 68 L8 14 Z" fill="var(--pli-bg)" stroke="var(--accent)" stroke-width="3.2" stroke-linejoin="round"/><path d="M11 14 L53 14" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round"/><circle cx="32" cy="9" r="2.2" fill="var(--accent)"/><text x="32" y="51" text-anchor="middle" font-size="' + (String(pg.bagNumber).length >= 2 ? 24 : 30) + '" font-weight="900" fill="var(--text)" font-family="inherit">' + esc(String(pg.bagNumber)) + '</text></svg>'
         : '';
       heroEl.innerHTML =
+        brandLogoHtml +
         bagSvgHtml +
         (pg.badge ? '<span class="hero-badge">' + esc(pg.badge) + '</span>' : '') +
         (heroTitle ? '<h1 class="hero-title">' + esc(heroTitle) + '</h1>' : '') +
