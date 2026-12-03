@@ -2406,7 +2406,8 @@ ${staticFallbackHtml}
         (pg.subtitle ? '<p class="hero-sub">' + esc(pg.subtitle) + '</p>' : '') +
         (pg.note ? '<p class="hero-sub" style="font-size:11px;opacity:.85">' + esc(pg.note) + '</p>' : '') +
         (ctaBtn ? '<div class="hero-cta-row">' + ctaBtn + '</div>' : '');
-      heroEl.style.display = 'flex';
+      // Wordless pages (e.g. Build Complete) can have no badge/title/text: don't show an empty card.
+      heroEl.style.display = heroEl.innerHTML.trim() ? 'flex' : 'none';
     } else if (pg.kind === 'bom') {
       const items = pg.bomItems || [];
       const fields = (pg.bomFields && pg.bomFields.length > 0)
