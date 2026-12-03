@@ -4862,9 +4862,9 @@ function setExportModalStep(step: ExportModalStep) {
   };
   const titles: Record<ExportModalStep, string> = {
     main: 'Export & Print',
-    print_pdf: 'Print / PDF',
-    viewer_3d: 'Export 3D Viewer',
-    model_3d: 'Export 3D Model',
+    print_pdf: 'Print / PDF Instructions',
+    viewer_3d: '3D Instructions',
+    model_3d: 'Model with Steps',
   };
   for (const [k, id] of Object.entries(panes)) {
     document.getElementById(id)?.classList.toggle('hidden', k !== step);

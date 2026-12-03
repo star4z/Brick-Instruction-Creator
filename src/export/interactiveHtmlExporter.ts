@@ -64,7 +64,7 @@ export function getIosHtmlExportWarningDialog(
     message:
       'Interactive 3D HTML files cannot be viewed directly on iOS or iPadOS (Files, Mail, Messages, and Safari block scripts in local HTML files).',
     detail:
-      'Use Preview 3D Interactive Viewer to view and test it right here on iOS, export a PDF to view offline, or export anyway to share to a Mac, Windows PC, or Android device.',
+      'Use Preview to view and test it right here on iOS, export a PDF to view offline, or export anyway to share to a Mac, Windows PC, or Android device.',
     confirmLabel: 'Export Anyway',
     cancelLabel: 'Cancel',
   };

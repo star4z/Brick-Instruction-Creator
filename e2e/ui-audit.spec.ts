@@ -1188,14 +1188,14 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await page.locator('#btnExportBack').click();
     await expect(page.locator('#btnExpNavPrintPdf')).toBeVisible();
 
-    // Step 2: Export 3D Model sub-view (LDraw + BrickLink Studio full-size buttons)
+    // Step 2: Model with Steps sub-view (LDraw + BrickLink Studio full-size buttons)
     await page.locator('#btnExpNav3dModel').click();
     await expect(page.locator('#btnExportBack')).toBeVisible();
     await expect(page.locator('#btnExpLDrawMpd')).toBeVisible();
     await expect(page.locator('#btnExpStudioIo')).toBeVisible();
     await expect(page.locator('#btnExpBrickLinkXml')).toHaveCount(0);
     await expect(page.locator('#btnExpRebrickableCsv')).toHaveCount(0);
-    await auditSurface(page, `${testInfo.project.name}: Export 3D Model Sub-View`, {
+    await auditSurface(page, `${testInfo.project.name}: Model with Steps Sub-View`, {
       activeContainerSelector: '#exportModal',
     });
     await page.locator('#btnHeaderExport').click();

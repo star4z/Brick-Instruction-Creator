@@ -26,7 +26,7 @@ The header displays a live summary of your active paper format, dimensions, tota
 
 ## Export Formats
 
-### Export to PDF
+### PDF
 
 Generates a high-resolution, print-ready streaming **PDF 1.4** document directly in the browser:
 
@@ -34,14 +34,14 @@ Generates a high-resolution, print-ready streaming **PDF 1.4** document directly
 - Streams page by page to stay memory-safe on both desktop browsers and iOS Safari / WebViews.
 - On mobile devices, offers a native **Share / Save / AirPrint** button alongside direct download.
 
-### Export 3D Interactive Viewer (HTML)
+### 3D Instructions: Export (HTML)
 
 Exports a single self-contained, offline `.html` file that anyone can open in a web browser—no installation or internet connection required:
 
 - Deduplicates WebGL part meshes and embeds printed decals so file sizes stay compact.
 - Lets builders freely **orbit, pan, and zoom in 3D** on every step page, Cover page, and Build Complete page, and includes an interactive **Part Finder**.
 
-### Preview 3D Interactive Viewer
+### 3D Instructions: Preview
 
 Launches the exact Interactive 3D Viewer immediately in a full-screen preview overlay inside Brick Instruction Works (also accessible directly from the Side Menu), with a **Download HTML** button in the top-right corner.
 
