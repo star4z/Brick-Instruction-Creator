@@ -1662,34 +1662,29 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
         for (const fn of cbs) fn();
       };
       const origOpen = indexedDB.open.bind(indexedDB);
+      // Keep the REAL IDBOpenDBRequest (the `idb` library requires `instanceof IDBRequest`) and gate only
+      // its 'success' delivery, whether registered via onsuccess or addEventListener.
       indexedDB.open = ((name: string, version?: number) => {
-        const realReq = version !== undefined ? origOpen(name, version) : origOpen(name);
-        const proxy: Record<string, unknown> = {};
+        const req = version !== undefined ? origOpen(name, version) : origOpen(name);
+        const gate = (deliver: () => void) => {
+          if (w.__idbGateReleased) deliver();
+          else (w.__idbPendingCallbacks ||= []).push(deliver);
+        };
+        const origAdd = req.addEventListener.bind(req);
+        req.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject, opts?: boolean | AddEventListenerOptions) => {
+          if (type !== 'success') return origAdd(type, listener, opts);
+          origAdd('success', (ev: Event) => gate(() => (typeof listener === 'function' ? listener.call(req, ev) : listener.handleEvent(ev))), opts);
+        }) as typeof req.addEventListener;
         let userSuccess: ((ev: Event) => void) | null = null;
-        Object.defineProperty(proxy, 'onsuccess', {
+        Object.defineProperty(req, 'onsuccess', {
+          configurable: true,
           get: () => userSuccess,
           set: (fn: ((ev: Event) => void) | null) => {
             userSuccess = fn;
-            realReq.onsuccess = (ev: Event) => {
-              const invoke = () => {
-                if (userSuccess) userSuccess.call(realReq, ev);
-              };
-              if (w.__idbGateReleased) invoke();
-              else (w.__idbPendingCallbacks ||= []).push(invoke);
-            };
+            origAdd('success', (ev: Event) => gate(() => { if (userSuccess === fn && fn) fn.call(req, ev); }));
           },
         });
-        Object.defineProperty(proxy, 'onerror', {
-          get: () => realReq.onerror,
-          set: (fn) => { realReq.onerror = fn; },
-        });
-        Object.defineProperty(proxy, 'onupgradeneeded', {
-          get: () => realReq.onupgradeneeded,
-          set: (fn) => { realReq.onupgradeneeded = fn; },
-        });
-        Object.defineProperty(proxy, 'result', { get: () => realReq.result });
-        Object.defineProperty(proxy, 'error', { get: () => realReq.error });
-        return proxy as unknown as IDBOpenDBRequest;
+        return req;
       }) as typeof indexedDB.open;
     });
 
