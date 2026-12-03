@@ -17,6 +17,8 @@
     "test:e2e": "playwright test",
     "test:e2e:desktop": "playwright test --project=desktop",
     "test:e2e:mobile": "playwright test --project=mobile",
+    "test:visual": "playwright test e2e/visual-regression.spec.ts --project=desktop",
+    "test:visual:update": "playwright test e2e/visual-regression.spec.ts --project=desktop --update-snapshots",
     "check:neocities": "node scripts/check-neocities.mjs",
     "detect:design": "impeccable detect src/",
     "detect:design:dist": "node scripts/detect-design-dist.mjs"

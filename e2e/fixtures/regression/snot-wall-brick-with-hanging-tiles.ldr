@@ -1,0 +1,14 @@
+0 Title: SNOT Wall Brick with Hanging Tiles
+0 Name: snot-wall-brick-with-hanging-tiles.ldr
+0 Author: Regression Test Suite
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+0 // Regression fixture: SNOT brick (11211) embedded inside a capped brick wall with tiles hanging off its side studs.
+0 // Guards against pulling the SNOT brick out of the structural wall into the hanging appendage (leaving an unfillable gap).
+1 72 0 0 0 1 0 0 0 1 0 0 0 1 3020.dat
+1 71 -30 -24 -10 1 0 0 0 1 0 0 0 1 3005.dat
+1 4 0 -24 -10 -1 0 0 0 1 0 0 0 -1 11211.dat
+1 71 30 -24 -10 1 0 0 0 1 0 0 0 1 3005.dat
+1 71 0 -48 -10 1 0 0 0 1 0 0 0 1 3010.dat
+1 72 0 -56 -10 1 0 0 0 1 0 0 0 1 3710.dat
+1 14 0 -12 8 1 0 0 0 0 1 0 -1 0 3023.dat
+1 1 0 -12 16 1 0 0 0 0 1 0 -1 0 2431.dat
