@@ -43,9 +43,9 @@ import {
   normalizeStepGenPacing,
   selectDynamicStepIndices,
   wouldIntroduceAmbiguousCounterpart,
-  areAmbiguousSameColorCounterparts,
   shouldInlineSimpleSubmodel,
 } from '../engine/dynamicStepSizer';
+import { enforceStepPartConstraints, partsConflictInStep } from '../engine/stepConstraints';
 import { computeCameraProximityStepOrder, computeLayoutAlignedCanonicalAzimuth, optimizeStudioStepCameraSequence, partitionMixedVisibilityStepParts, planPostViterbiSmallStepMerges } from '../engine/stepCamera';
 import { computeAutoPlacementOffsetsForSequence, computeSubassemblyAttachmentOffsets } from '../engine/placementArrows';
 import {
@@ -2963,7 +2963,7 @@ function optimizeManualStepCameras(chapters: any, targetAspect = getActivePageLa
             for (const bi of bIdx) {
               for (const pa of stepPartInfos[ai]) {
                 for (const pb of stepPartInfos[bi]) {
-                  if (areAmbiguousSameColorCounterparts(pa, pb)) return false;
+                  if (partsConflictInStep(pa, pb)) return false;
                 }
               }
             }
@@ -2996,6 +2996,44 @@ function optimizeManualStepCameras(chapters: any, targetAspect = getActivePageLa
     }
 
     for (const secKey of mergedSecKeys) {
+      const rebuilt: any[] = [];
+      let num = 0;
+      for (const ch of chapters) {
+        if (ch.kind === 'minifigure') continue;
+        const k = ch.kind === 'submodel'
+          ? `submodel:${ch.sectionId || ch.id}`
+          : `main:${ch.sectionId || ch.id}`;
+        if (k !== secKey) continue;
+        for (const s of ch.steps || []) {
+          num++;
+          s.num = num;
+          rebuilt.push(s);
+        }
+      }
+      optimizeStepList(rebuilt, null);
+    }
+  }
+
+  // 2.6. Final safety net: every earlier pass (sizer, cap pulls, merges, ...) is supposed to
+  //      honor the central step-composition constraints, but if any path ever lets a
+  //      violating combination through, split it here so the invariant holds across the board.
+  {
+    const getInfo = (p: any) => {
+      if (!p || typeof p.p !== 'string' || typeof p.c !== 'number') return null;
+      const def = resolvePart(p.p);
+      return { partId: normId(p.p), colorId: p.c, partName: def?.name || '', shape: def?.shape };
+    };
+    const touchedSecKeys = new Set<string>();
+    for (const ch of chapters) {
+      if (ch.kind === 'minifigure' || !Array.isArray(ch.steps)) continue;
+      const enforced = enforceStepPartConstraints(ch.steps, getInfo);
+      if (!enforced.changed) continue;
+      ch.steps = enforced.steps;
+      touchedSecKeys.add(ch.kind === 'submodel'
+        ? `submodel:${ch.sectionId || ch.id}`
+        : `main:${ch.sectionId || ch.id}`);
+    }
+    for (const secKey of touchedSecKeys) {
       const rebuilt: any[] = [];
       let num = 0;
       for (const ch of chapters) {

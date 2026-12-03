@@ -74,3 +74,15 @@ To prevent disconnected pieces from being grouped into the same step (or placed 
 ## Planned Future Extensions
 
 - **Complex Technic & Mechanical Tiers** (deferred from v1): Distinguish standard Technic bricks/plates (normal brick rules) and parallel pins/bushes inserted along the same axis (batchable parallel sets) from complex mechanical assemblies (gears, liftarms/beams, multi-hole axles, turntables, universal joints → 1 piece at a time).
+
+## Step-composition constraints (single source of truth)
+
+Hard "never in the same step" rules live in [`src/engine/stepConstraints.ts`](../src/engine/stepConstraints.ts)
+(`STEP_PAIR_CONSTRAINTS`), currently the same-color perforated/solid counterpart rule
+(e.g. Technic plate 2×6 vs plate 2×6). Every pass that can group parts consults it via
+`partsConflictInStep` / `wouldIntroduceAmbiguousCounterpart`: the dynamic sizer, cap-attachment
+pulls, post-Viterbi small-step merges (`canMergeGroups` veto), first-step merging, and the legacy
+`stepGenerator`. A final safety net, `enforceStepPartConstraints`, runs over every chapter at the end of
+`optimizeManualStepCameras` (step 2.6) and splits any plain step that still violates a rule, then
+renumbers and re-optimizes cameras. To add a rule, append it to the registry; an architecture test in
+`stepConstraints.test.ts` guards against re-implementing the check elsewhere.

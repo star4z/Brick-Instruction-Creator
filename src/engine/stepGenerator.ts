@@ -19,10 +19,8 @@ import {
   scoreStepVisibility,
 } from './cameraOptimizer';
 import { computePartWorldAabb } from './connectivity';
-import {
-  areAmbiguousSameColorCounterparts,
-  resolveStepPacingBudget,
-} from './dynamicStepSizer';
+import { resolveStepPacingBudget } from './dynamicStepSizer';
+import { partsConflictInStep } from './stepConstraints';
 import {
   IDENTITY_MAT3,
   mat3AlignVectors,
@@ -401,7 +399,7 @@ function generateTopologicalSteps(
         const conflictsWithStep = stepParts.some((sId) => {
           const sp = partsById[sId];
           const sDef = resolvePartDefinition(sp.partId);
-          return areAmbiguousSameColorCounterparts(candInfo, {
+          return partsConflictInStep(candInfo, {
             partId: sp.partId,
             colorId: sp.colorId,
             partName: sDef.name,
