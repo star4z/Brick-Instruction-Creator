@@ -1666,7 +1666,6 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       // Keep the REAL IDBOpenDBRequest (the `idb` library requires `instanceof IDBRequest`) and gate only
       // its 'success' delivery, whether registered via onsuccess or addEventListener.
       indexedDB.open = ((name: string, version?: number) => {
-<<<<<<< HEAD
         const req = version !== undefined ? origOpen(name, version) : origOpen(name);
         const gate = (deliver: () => void) => {
           if (w.__idbGateReleased) deliver();
@@ -1676,18 +1675,6 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
         req.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject, opts?: boolean | AddEventListenerOptions) => {
           if (type !== 'success') return origAdd(type, listener, opts);
           origAdd('success', (ev: Event) => gate(() => (typeof listener === 'function' ? listener.call(req, ev) : listener.handleEvent(ev))), opts);
-=======
-        // Keep the real IDBOpenDBRequest (the `idb` wrapper relies on instanceof) and gate only its success delivery.
-        const req = version !== undefined ? origOpen(name, version) : origOpen(name);
-        const gate = (fn: (ev: Event) => void) => (ev: Event) => {
-          const invoke = () => fn.call(req, ev);
-          if (w.__idbGateReleased) invoke();
-          else (w.__idbPendingCallbacks ||= []).push(invoke);
-        };
-        const origAdd = req.addEventListener.bind(req);
-        req.addEventListener = ((type: string, fn: EventListener, opts?: boolean | AddEventListenerOptions) => {
-          origAdd(type, type === 'success' && typeof fn === 'function' ? gate(fn as (ev: Event) => void) : fn, opts);
->>>>>>> f3963a1 (Add Cancel option to startup loading screen after 10s; cancelling aborts the restore without applying partial state)
         }) as typeof req.addEventListener;
         let userSuccess: ((ev: Event) => void) | null = null;
         Object.defineProperty(req, 'onsuccess', {
@@ -1695,11 +1682,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
           get: () => userSuccess,
           set: (fn: ((ev: Event) => void) | null) => {
             userSuccess = fn;
-<<<<<<< HEAD
             origAdd('success', (ev: Event) => gate(() => { if (userSuccess === fn && fn) fn.call(req, ev); }));
-=======
-            origAdd('success', gate((ev: Event) => { if (userSuccess) userSuccess.call(req, ev); }));
->>>>>>> f3963a1 (Add Cancel option to startup loading screen after 10s; cancelling aborts the restore without applying partial state)
           },
         });
         return req;
