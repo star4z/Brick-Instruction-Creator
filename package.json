@@ -19,7 +19,7 @@
     "test:e2e:mobile": "playwright test --project=mobile",
     "check:neocities": "node scripts/check-neocities.mjs",
     "detect:design": "impeccable detect src/",
-    "detect:design:dist": "impeccable detect dist/index.html"
+    "detect:design:dist": "node scripts/detect-design-dist.mjs"
   },
   "dependencies": {
     "@zip.js/zip.js": "^2.25.0",

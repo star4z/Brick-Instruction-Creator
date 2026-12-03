@@ -27,3 +27,9 @@ jobs:
 
       - name: Run Impeccable design detector on src/
         run: npx impeccable detect --github src/
+
+      - name: Build static bundle
+        run: npm run build
+
+      - name: Design gate on built app (static + rendered desktop/mobile)
+        run: npm run detect:design:dist

@@ -1,7 +1,7 @@
 # AI Agent Instructions
 
 ## Workflow & Verification
-- After making and verifying changes (`npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`, and `npm run detect:design` when changing UI/styles), prefer committing and pushing directly to `main` unless asked otherwise, then deploy to Neocities by updating the `brickworks` submodule pointer in `star4z/cindercube_neocities` (`main`) and pushing so its `Deploy to Neocities` workflow publishes the updated build.
+- After making and verifying changes (`npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`, and `npm run build && npm run detect:design:dist` when changing UI/styles — it must exit 0; CI blocks on it), prefer committing and pushing directly to `main` unless asked otherwise, then deploy to Neocities by updating the `brickworks` submodule pointer in `star4z/cindercube_neocities` (`main`) and pushing so its `Deploy to Neocities` workflow publishes the updated build.
 - When adding or modifying a UI page, modal, drawer, popover, or user-facing feature, keep `e2e/ui-audit.spec.ts` updated so the desktop + mobile UI audit covers it.
 - When making changes to the UI, controls, or user-facing workflows, update the User Guide (`docs/guide/` and localized pages when applicable) and refresh affected screenshots (`scripts/capture-guide-screenshots.mjs`) so instructions and visuals stay accurate.
 - Always include all architecture specs and feature design proposals directly in the repository under `docs/` (and index them in `docs/README.md`). Treat them as living documents and update them as needed when designs or implementation phases change.

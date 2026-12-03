@@ -68,7 +68,7 @@
         <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
           <line x1="4" x2="20" y1="7" y2="7"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="17" y2="17"/>
         </svg>
-        <span id="menuBtnErrorBadge" class="hidden absolute -top-1 -right-1 min-w-[20px] h-[20px] px-1 rounded-full bg-[var(--danger)] text-white font-mono text-xs font-semibold flex items-center justify-center">0</span>
+        <span id="menuBtnErrorBadge" class="hidden absolute -top-1 -right-1 min-w-[20px] h-[20px] px-1 rounded-full bg-[var(--danger)] text-[var(--on-danger)] font-mono text-xs font-semibold flex items-center justify-center">0</span>
       </button>
 
       <!-- Site Title (+ inline Model Name when collapsed on tablet/desktop) — no button or bubble -->
@@ -131,7 +131,7 @@
                 <svg id="menuErrorsIcon" class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
                 <span>Model Issues</span>
               </span>
-              <span id="menuErrorCountBadge" class="px-2 py-0.5 rounded font-mono text-xs font-semibold bg-[var(--danger)] text-white">0</span>
+              <span id="menuErrorCountBadge" class="px-2 py-0.5 rounded font-mono text-xs font-semibold bg-[var(--danger)] text-[var(--on-danger)]">0</span>
             </button>
           </div>
 
@@ -534,7 +534,7 @@
         <div id="themeEditorPreviewHeader" class="shrink-0 px-4 py-2.5 border-b border-[var(--border)] bg-[var(--surface-sunken)] space-y-2">
           <div id="themeEditorPreview" aria-label="Live theme preview" class="h-[80px] rounded-lg border border-black/15 relative overflow-hidden px-3 py-2 flex flex-col justify-between select-none"></div>
           <div class="flex items-center justify-between gap-2">
-            <p id="themeBuiltInHint" class="hidden text-[11px] leading-snug text-[var(--muted-foreground)] min-w-0 flex-1">Built-in — edits create a custom copy.</p>
+            <p id="themeBuiltInHint" class="hidden text-xs leading-snug text-[var(--muted-foreground)] min-w-0 flex-1">Built-in — edits create a custom copy.</p>
             <button id="btnToggleAllStyleSections" type="button" data-action="collapse" title="Collapse all sections" aria-label="Collapse all sections" class="hidden ml-auto btn-toggle-all-style-sections flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[11px] font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer shrink-0">
               <svg class="toggle-all-style-sections-icon w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/></svg>
               <span class="toggle-all-style-sections-label hidden sm:inline">Collapse All</span>
@@ -684,14 +684,14 @@
               <div class="grid grid-cols-1 gap-1.5">
                 <button id="btnThemeHeadingFont" type="button" aria-expanded="false" aria-controls="themeFontPickerPanel" class="theme-font-trigger w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg border border-transparent bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] text-left transition-colors cursor-pointer">
                   <span class="min-w-0 flex-1">
-                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Headings &amp; Numbers</span>
+                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Headings &amp; Numbers</span>
                     <span id="themeHeadingFontLabel" class="block text-sm font-extrabold truncate text-[var(--foreground)] leading-snug mt-0.5">Public Sans</span>
                   </span>
                   <svg id="themeHeadingFontChevron" class="w-3.5 h-3.5 text-[var(--muted-foreground)] transition-transform shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                 </button>
                 <button id="btnThemeBodyFont" type="button" aria-expanded="false" aria-controls="themeFontPickerPanel" class="theme-font-trigger w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg border border-transparent bg-[var(--surface-sunken)] hover:bg-[var(--surface-hover)] text-left transition-colors cursor-pointer">
                   <span class="min-w-0 flex-1">
-                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Body &amp; Labels</span>
+                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Body &amp; Labels</span>
                     <span id="themeBodyFontLabel" class="block text-sm font-semibold truncate text-[var(--foreground)] leading-snug mt-0.5">Public Sans</span>
                   </span>
                   <svg id="themeBodyFontChevron" class="w-3.5 h-3.5 text-[var(--muted-foreground)] transition-transform shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -960,7 +960,7 @@
               <span class="font-medium inline-flex items-center gap-2 min-w-0">
                 <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h8"/><path d="M4 18V6"/><path d="M12 18V6"/><path d="M17 12h3"/><path d="M17 18h3"/><path d="M17 6h3"/></svg>
                 <label for="togglePageTitle" class="truncate cursor-pointer">Model Title on Every Page</label>
-                <button id="pageTitleWordlessNote" type="button" title="Jump to Wordless Instructions setting" class="hidden text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--surface-sunken)] text-[var(--primary-ink)] hover:bg-[var(--primary-soft)] hover:underline underline-offset-2 shrink-0 cursor-pointer">Wordless</button>
+                <button id="pageTitleWordlessNote" type="button" title="Jump to Wordless Instructions setting" class="hidden text-[11px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--surface-sunken)] text-[var(--primary-ink)] hover:bg-[var(--primary-soft)] hover:underline underline-offset-2 shrink-0 cursor-pointer">Wordless</button>
               </span>
               <input id="togglePageTitle" type="checkbox" checked class="w-4 h-4 accent-[var(--primary)] cursor-pointer shrink-0" />
             </div>
@@ -1505,7 +1505,7 @@
           <div id="pageSetupFormatSection" class="space-y-2.5">
             <div class="flex items-center justify-between gap-2">
               <label for="paperFormatSelect" class="block text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Page Format</label>
-              <span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--info-soft)] text-[var(--info)] border border-[var(--info)]/30 whitespace-nowrap">All Pages</span>
+              <span class="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--info-soft)] text-[var(--info)] border border-[var(--info)]/30 whitespace-nowrap">All Pages</span>
             </div>
             <div class="flex items-center gap-3.5 p-3.5 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)]/55">
               <div class="flex-1 min-w-0 space-y-1.5">
@@ -1527,7 +1527,7 @@
               </div>
               <div class="shrink-0 flex flex-col items-center justify-center gap-1 min-w-[92px]">
                 <div id="paperFormatPreview" class="w-[88px] h-[72px] flex items-center justify-center" aria-hidden="true"></div>
-                <span id="paperFormatRatioLabel" class="font-mono text-[10px] font-semibold text-[var(--muted-foreground)]">1.29 : 1</span>
+                <span id="paperFormatRatioLabel" class="font-mono text-[11px] font-semibold text-[var(--muted-foreground)]">1.29 : 1</span>
               </div>
             </div>
           </div>
@@ -1587,7 +1587,7 @@
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
                 <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Default Page Grid</div>
-                <span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--info-soft)] text-[var(--info)] border border-[var(--info)]/30 whitespace-nowrap">All Step Pages</span>
+                <span class="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--info-soft)] text-[var(--info)] border border-[var(--info)]/30 whitespace-nowrap">All Step Pages</span>
               </div>
               <span id="layoutSummaryChip" class="font-mono text-xs font-semibold text-[var(--primary-ink)]">Auto</span>
             </div>
@@ -1597,7 +1597,7 @@
               <div id="layoutGridPreview" class="shrink-0 flex items-center justify-center min-w-[144px] min-h-[100px]" aria-label="Live step grid preview"></div>
               <div class="flex-1 min-w-0 space-y-1 text-center sm:text-left">
                 <div id="layoutGridPreviewTitle" class="font-bold text-xs text-[var(--foreground)]">Smart Auto Grid · Dynamic by Page Size</div>
-                <p id="layoutGridPreviewDesc" class="text-[11px] text-[var(--muted-foreground)] leading-snug">Adapts columns and rows dynamically to the active page size and each step's physical size—keeping at least 1″ × 1″ step area (+ margins) and 1 stud ≥ 0.5 cm. Set Columns × Rows to fix the count, or add page breaks to start new pages.</p>
+                <p id="layoutGridPreviewDesc" class="text-xs text-[var(--muted-foreground)] leading-snug">Adapts columns and rows dynamically to the active page size and each step's physical size—keeping at least 1″ × 1″ step area (+ margins) and 1 stud ≥ 0.5 cm. Set Columns × Rows to fix the count, or add page breaks to start new pages.</p>
               </div>
             </div>
 
@@ -1691,7 +1691,7 @@
               <div>
                 <div class="flex items-center gap-2 flex-wrap">
                   <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Step Range Groups</div>
-                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--warning-soft)] text-[var(--warning)] border border-[var(--warning)]/30 whitespace-nowrap">Step Range</span>
+                  <span class="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--warning-soft)] text-[var(--warning)] border border-[var(--warning)]/30 whitespace-nowrap">Step Range</span>
                 </div>
                 <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Apply custom grids, mixed layouts, or styles to specific step ranges</p>
               </div>
@@ -1717,7 +1717,7 @@
                   <span class="text-xs text-[var(--muted-foreground)]" title="Absolute step numbers or ranges separated by commas (e.g. 1-4, 7, 10-12)">Steps</span>
                   <input id="grpStepsInput" type="text" placeholder="e.g. 1-4, 7, 10-12" value="1-4" class="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono font-semibold outline-none focus:border-[var(--primary)]" />
                 </label>
-                <p id="grpRangeHint" class="sm:col-span-2 text-[11px] text-[var(--muted-foreground)] font-mono -mt-1"></p>
+                <p id="grpRangeHint" class="sm:col-span-2 text-xs text-[var(--muted-foreground)] font-mono -mt-1"></p>
               </div>
               <div class="grid grid-cols-3 gap-2.5">
                 <label class="space-y-1">
@@ -1780,7 +1780,7 @@
           <div class="space-y-2 pt-4 border-t border-[var(--border)]">
             <div class="flex items-center justify-between gap-2">
               <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Page Margins</div>
-              <span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--info-soft)] text-[var(--info)] border border-[var(--info)]/30 whitespace-nowrap">All Pages</span>
+              <span class="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--info-soft)] text-[var(--info)] border border-[var(--info)]/30 whitespace-nowrap">All Pages</span>
             </div>
             <div class="grid grid-cols-3 gap-2">
               <button data-density="compact" type="button" class="dens-btn py-2.5 px-2 rounded-lg border font-semibold flex flex-col items-center gap-1.5 cursor-pointer">
@@ -1815,7 +1815,7 @@
             <label class="flex items-start justify-between gap-3 p-3 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)]/55 cursor-pointer">
               <div class="min-w-0">
                 <div class="font-semibold text-xs text-[var(--foreground)]">Wordless Instructions</div>
-                <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5 leading-snug">Communicate every step with icons, diagrams, and numbers only so no translation is needed. Individual cover, build complete &amp; parts-list text options remain configurable on their own pages.</p>
+                <p class="text-xs text-[var(--muted-foreground)] mt-0.5 leading-snug">Communicate every step with icons, diagrams, and numbers only so no translation is needed. Individual cover, build complete &amp; parts-list text options remain configurable on their own pages.</p>
               </div>
               <input id="toggleWordlessMode" type="checkbox" checked class="mt-0.5 w-4 h-4 accent-[var(--primary)] shrink-0 cursor-pointer" />
             </label>
@@ -1829,11 +1829,11 @@
                 <span class="font-mono text-[11px]">1</span>
               </button>
               <button data-pgnum="page_n" type="button" class="pgnum-btn py-2.5 px-1.5 rounded-lg border font-semibold flex flex-col items-center gap-1 cursor-pointer">
-                <span class="w-9 h-5 rounded border border-current/30 flex items-end justify-end px-1 pb-0.5 text-[7px] leading-none whitespace-nowrap">Pg 1</span>
+                <span class="w-9 h-5 rounded border border-current/30 flex items-end justify-end px-1 pb-0.5 text-[11px] leading-none whitespace-nowrap">Pg 1</span>
                 <span class="text-[11px]">Page 1</span>
               </button>
               <button data-pgnum="n_of_total" type="button" class="pgnum-btn py-2.5 px-1.5 rounded-lg border font-semibold flex flex-col items-center gap-1 cursor-pointer">
-                <span class="w-9 h-5 rounded border border-current/30 flex items-end justify-end px-1 pb-0.5 font-mono text-[8px] leading-none">1/8</span>
+                <span class="w-9 h-5 rounded border border-current/30 flex items-end justify-end px-1 pb-0.5 font-mono text-[11px] leading-none">1/8</span>
                 <span class="font-mono text-[11px]">1 / N</span>
               </button>
               <button data-pgnum="none" type="button" class="pgnum-btn py-2.5 px-1.5 rounded-lg border font-semibold flex flex-col items-center gap-1 cursor-pointer">
@@ -1861,7 +1861,7 @@
                 <span class="text-[11px] leading-tight">Outside Edge (Booklet)</span>
               </button>
             </div>
-            <p id="pageNumPosHint" class="text-[11px] text-[var(--muted-foreground)] leading-snug">Every page number is placed in the bottom-right corner.</p>
+            <p id="pageNumPosHint" class="text-xs text-[var(--muted-foreground)] leading-snug">Every page number is placed in the bottom-right corner.</p>
           </div>
 
           <div class="space-y-2.5 pt-4 border-t border-[var(--border)]">
@@ -1893,7 +1893,7 @@
             <div id="togglePageTitleSetupLabel" class="flex items-center justify-between py-1">
               <span class="font-medium inline-flex items-center gap-1.5 min-w-0">
                 <label for="togglePageTitleSetup" class="truncate cursor-pointer">Model Title on Every Page</label>
-                <button id="pageTitleSetupWordlessNote" type="button" title="Jump to Wordless Instructions setting" class="hidden text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--surface-sunken)] text-[var(--primary-ink)] hover:bg-[var(--primary-soft)] hover:underline underline-offset-2 shrink-0 cursor-pointer">Wordless</button>
+                <button id="pageTitleSetupWordlessNote" type="button" title="Jump to Wordless Instructions setting" class="hidden text-[11px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--surface-sunken)] text-[var(--primary-ink)] hover:bg-[var(--primary-soft)] hover:underline underline-offset-2 shrink-0 cursor-pointer">Wordless</button>
               </span>
               <input id="togglePageTitleSetup" type="checkbox" checked class="w-4 h-4 accent-[var(--primary)] cursor-pointer" />
             </div>
@@ -1918,7 +1918,7 @@
                   <span class="text-[11px] leading-tight">Two Page</span>
                 </button>
               </div>
-              <p id="progressBarSpanHint" class="text-[11px] text-[var(--muted-foreground)] leading-snug">Each step page displays its own complete progress bar.</p>
+              <p id="progressBarSpanHint" class="text-xs text-[var(--muted-foreground)] leading-snug">Each step page displays its own complete progress bar.</p>
             </div>
           </div>
 
@@ -2010,7 +2010,7 @@
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
               <h2 class="text-base font-bold tracking-tight">Parts List Setup</h2>
-              <span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--info-soft)] text-[var(--info)] border border-[var(--info)]/30 whitespace-nowrap">All Parts List Pages</span>
+              <span class="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--info-soft)] text-[var(--info)] border border-[var(--info)]/30 whitespace-nowrap">All Parts List Pages</span>
             </div>
             <p id="bomSetupSubtitle" class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">Format, grid sizing, flow direction, columns, and sorting</p>
           </div>
@@ -2025,7 +2025,7 @@
             <div class="flex items-center gap-1.5 min-w-0">
               <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] shrink-0">Live Layout Preview</span>
               <span class="hidden sm:inline text-[var(--border-strong)] shrink-0" aria-hidden="true">·</span>
-              <span id="bomPreviewCaption" class="hidden sm:inline font-mono text-[11px] text-[var(--muted-foreground)] truncate">Grid · Left → Right · Top → Bottom</span>
+              <span id="bomPreviewCaption" class="hidden sm:inline font-mono text-xs text-[var(--muted-foreground)] truncate">Grid · Left → Right · Top → Bottom</span>
             </div>
             <span id="bomLiveMetrics" class="font-mono text-[11px] font-semibold text-[var(--primary-ink)] shrink-0">Auto</span>
           </div>
@@ -2040,7 +2040,7 @@
           <button id="btnBomOpenStyle" type="button" title="Edit theme" class="group w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--primary)] text-left transition-colors cursor-pointer">
             <span class="flex items-center gap-2 min-w-0">
               <span id="bomThemeSwatch" class="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"></span>
-              <span class="text-[11px] text-[var(--muted-foreground)] truncate">
+              <span class="text-xs text-[var(--muted-foreground)] truncate">
                 Saved with theme: <strong id="bomThemeName" class="text-[var(--foreground)] font-semibold">Classic Blue</strong>
                 <span id="bomThemeBuiltInNote" class="hidden"> · Changes create a custom copy</span>
               </span>
@@ -2067,7 +2067,7 @@
                 </svg>
                 <span class="min-w-0">
                   <span class="block text-xs font-bold">Grid</span>
-                  <span class="block text-[11px] font-normal opacity-75 truncate">Visual tile grid</span>
+                  <span class="block text-xs font-normal opacity-75 truncate">Visual tile grid</span>
                 </span>
               </button>
               <button data-bom-format="table" type="button" class="bom-format-btn p-2.5 rounded-lg border font-semibold flex items-center gap-3 text-left transition cursor-pointer">
@@ -2082,7 +2082,7 @@
                 </svg>
                 <span class="min-w-0">
                   <span class="block text-xs font-bold">Table</span>
-                  <span class="block text-[11px] font-normal opacity-75 truncate">Rows &amp; columns list</span>
+                  <span class="block text-xs font-normal opacity-75 truncate">Rows &amp; columns list</span>
                 </span>
               </button>
             </div>
@@ -2138,7 +2138,7 @@
                     </svg>
                     <span class="flex flex-col items-center leading-tight">
                       <span class="text-[11px] font-semibold whitespace-nowrap">Dense</span>
-                      <span class="text-[10px] font-mono font-normal opacity-75 whitespace-nowrap">0.5&Prime;</span>
+                      <span class="text-[11px] font-mono font-normal opacity-75 whitespace-nowrap">0.5&Prime;</span>
                     </span>
                   </button>
                   <button data-bom-minsize="0.75" type="button" class="bom-minsize-btn py-2 px-1.5 rounded-md border font-semibold flex flex-col items-center gap-1 transition cursor-pointer">
@@ -2148,7 +2148,7 @@
                     </svg>
                     <span class="flex flex-col items-center leading-tight">
                       <span class="text-[11px] font-semibold whitespace-nowrap">Compact</span>
-                      <span class="text-[10px] font-mono font-normal opacity-75 whitespace-nowrap">0.75&Prime;</span>
+                      <span class="text-[11px] font-mono font-normal opacity-75 whitespace-nowrap">0.75&Prime;</span>
                     </span>
                   </button>
                   <button data-bom-minsize="1.0" type="button" class="bom-minsize-btn py-2 px-1.5 rounded-md border font-semibold flex flex-col items-center gap-1 transition cursor-pointer">
@@ -2158,7 +2158,7 @@
                     </svg>
                     <span class="flex flex-col items-center leading-tight">
                       <span class="text-[11px] font-semibold whitespace-nowrap">Medium</span>
-                      <span class="text-[10px] font-mono font-normal opacity-75 whitespace-nowrap">1.0&Prime;</span>
+                      <span class="text-[11px] font-mono font-normal opacity-75 whitespace-nowrap">1.0&Prime;</span>
                     </span>
                   </button>
                   <button data-bom-minsize="1.4" type="button" class="bom-minsize-btn py-2 px-1.5 rounded-md border font-semibold flex flex-col items-center gap-1 transition cursor-pointer">
@@ -2167,12 +2167,12 @@
                     </svg>
                     <span class="flex flex-col items-center leading-tight">
                       <span class="text-[11px] font-semibold whitespace-nowrap">Large</span>
-                      <span class="text-[10px] font-mono font-normal opacity-75 whitespace-nowrap">1.4&Prime;</span>
+                      <span class="text-[11px] font-mono font-normal opacity-75 whitespace-nowrap">1.4&Prime;</span>
                     </span>
                   </button>
                 </div>
                 <input id="bomMinCellSlider" type="range" min="0.5" max="2.0" step="0.05" value="0.5" class="w-full accent-[var(--primary)] cursor-pointer" aria-label="Minimum part cell size in inches" />
-                <p class="text-[11px] text-[var(--muted-foreground)] leading-snug">Uses the fewest pages without shrinking parts below this size, then expands cells to fill any extra space on those pages.</p>
+                <p class="text-xs text-[var(--muted-foreground)] leading-snug">Uses the fewest pages without shrinking parts below this size, then expands cells to fill any extra space on those pages.</p>
               </div>
 
               <!-- Custom mode: Explicit Columns × Rows -->
@@ -2237,7 +2237,7 @@
                   </svg>
                   <span class="min-w-0">
                     <span class="block font-bold">Scale by Part Size</span>
-                    <span class="block text-[11px] font-normal opacity-75 truncate">Strict 2×1, 1×2, 2×2 multiples</span>
+                    <span class="block text-xs font-normal opacity-75 truncate">Strict 2×1, 1×2, 2×2 multiples</span>
                   </span>
                 </button>
               </div>
@@ -2409,10 +2409,10 @@
           <div class="space-y-2.5 pt-4 border-t border-[var(--border)]">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Columns &amp; Displayed Fields</span>
-              <span class="text-[11px] text-[var(--muted-foreground)]">Drag or use arrows to reorder</span>
+              <span class="text-xs text-[var(--muted-foreground)]">Drag or use arrows to reorder</span>
             </div>
-            <p id="bomFieldsHint" class="text-[11px] text-[var(--muted-foreground)] leading-snug">Shared across both formats: controls left-to-right columns in Table mode and the display order of image &amp; labels inside each Grid cell.</p>
-            <div id="bomWordlessFieldsBanner" class="hidden flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] text-[11px]">
+            <p id="bomFieldsHint" class="text-xs text-[var(--muted-foreground)] leading-snug">Shared across both formats: controls left-to-right columns in Table mode and the display order of image &amp; labels inside each Grid cell.</p>
+            <div id="bomWordlessFieldsBanner" class="hidden flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] text-xs">
               <span class="text-[var(--muted-foreground)] leading-snug"><button id="btnBomJumpWordless" type="button" title="Jump to Wordless Instructions setting" class="font-semibold text-[var(--primary-ink)] hover:underline underline-offset-2 cursor-pointer">Wordless mode</button> hides <strong class="text-[var(--foreground)] font-semibold">Part Name</strong> &amp; <strong class="text-[var(--foreground)] font-semibold">Color</strong> text labels.</span>
               <button id="btnBomEnableTextFields" type="button" class="shrink-0 px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:text-[var(--primary-ink)] font-semibold transition-colors cursor-pointer">Show Text</button>
             </div>
@@ -2470,7 +2470,7 @@
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
               <h2 id="applyAngleTitle" class="text-base font-bold tracking-tight">Apply Camera to Steps</h2>
-              <span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--warning-soft)] text-[var(--warning)] border border-[var(--warning)]/30 whitespace-nowrap">Step Range</span>
+              <span class="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--warning-soft)] text-[var(--warning)] border border-[var(--warning)]/30 whitespace-nowrap">Step Range</span>
             </div>
             <p id="applyAngleSubtitle" class="text-xs text-[var(--muted-foreground)] mt-0.5 truncate">Select steps to share this 3D camera</p>
           </div>
@@ -2501,7 +2501,7 @@
           </div>
 
           <div class="flex items-center justify-between gap-2 flex-wrap">
-            <span class="text-[11px] text-[var(--muted-foreground)]">Click to toggle · Shift+click or hold &amp; drag for ranges</span>
+            <span class="text-xs text-[var(--muted-foreground)]">Click to toggle · Shift+click or hold &amp; drag for ranges</span>
             <div class="flex items-center gap-1.5 flex-wrap">
               <button id="btnAnglePresetFollowing" type="button" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[11px] font-semibold cursor-pointer">This Step Onward</button>
               <button id="btnAnglePresetSubmodel" type="button" class="hidden px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-[11px] font-semibold cursor-pointer">This Submodel</button>
@@ -2511,7 +2511,7 @@
           </div>
 
           <label id="applyCameraIncludeFramingWrap" class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)] cursor-pointer">
-            <span id="applyCameraIncludeFramingLabel" class="text-[11px] font-semibold text-[var(--foreground)]">Also copy Zoom &amp; Framing</span>
+            <span id="applyCameraIncludeFramingLabel" class="text-xs font-semibold text-[var(--foreground)]">Also copy Zoom &amp; Framing</span>
             <input id="applyCameraIncludeFraming" type="checkbox" class="w-4 h-4 accent-[var(--primary)] cursor-pointer shrink-0" />
           </label>
         </div>
@@ -2734,7 +2734,7 @@
                     <svg viewBox="0 0 24 24" class="w-7 h-7 opacity-60 animate-pulse" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 7.97"/><path d="M12 12v8"/><path d="m9 17 3 3 3-3"/></svg>
                     <span>Downloading 3D shape…</span>
                   </div>
-                  <div id="libPreviewOrbitHint" class="absolute bottom-1.5 inset-x-0 text-center text-[10px] font-medium text-[var(--muted-foreground)]/75 pointer-events-none transition-opacity">Drag to orbit</div>
+                  <div id="libPreviewOrbitHint" class="absolute bottom-1.5 inset-x-0 text-center text-[11px] font-medium text-[var(--muted-foreground)]/75 pointer-events-none transition-opacity">Drag to orbit</div>
                 </div>
                 <div id="libPreviewMeta" class="space-y-2"></div>
                 <div id="libPreviewActions" class="space-y-2 pt-3 border-t border-[var(--border)]"></div>
@@ -2856,7 +2856,7 @@
         <div class="flex items-start justify-between gap-2 shrink-0">
           <div>
             <div class="text-xs font-bold leading-tight">3D Preview Color</div>
-            <div class="text-[11px] text-[var(--muted-foreground)]">Changes how shapes render — does not filter parts</div>
+            <div class="text-xs text-[var(--muted-foreground)]">Changes how shapes render — does not filter parts</div>
           </div>
           <button id="libColorPopoverClose" type="button" aria-label="Close color picker" class="w-6 h-6 rounded-md hover:bg-[var(--surface-hover)] text-[var(--muted-foreground)] flex items-center justify-center shrink-0 cursor-pointer">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -2868,7 +2868,7 @@
         </div>
         <div id="libColorModelModeWrap" class="hidden shrink-0"></div>
         <div id="libColorPaletteSections" class="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-3 pr-1"></div>
-        <div id="libColorHoverReadout" class="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2 text-[11px] text-[var(--muted-foreground)] shrink-0"></div>
+        <div id="libColorHoverReadout" class="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2 text-xs text-[var(--muted-foreground)] shrink-0"></div>
       </div>
 
       <!-- Available Color Filter Popover (rendered outside .studio-sheet so it is never clipped on mobile or desktop) -->
@@ -2876,7 +2876,7 @@
         <div class="flex items-start justify-between gap-2 shrink-0">
           <div>
             <div class="text-xs font-bold leading-tight">Filter by Available Color</div>
-            <div class="text-[11px] text-[var(--muted-foreground)]">Only show parts actually produced in this color</div>
+            <div class="text-xs text-[var(--muted-foreground)]">Only show parts actually produced in this color</div>
           </div>
           <button id="libColorFilterPopoverClose" type="button" aria-label="Close color filter" class="w-6 h-6 rounded-md hover:bg-[var(--surface-hover)] text-[var(--muted-foreground)] flex items-center justify-center shrink-0 cursor-pointer">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -2894,7 +2894,7 @@
           <span id="libColorFilterAllBadge" class="text-[11px] font-normal text-[var(--muted-foreground)] shrink-0">Active</span>
         </button>
         <div id="libColorFilterSections" class="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-3 pr-1"></div>
-        <div id="libColorFilterReadout" class="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2 text-[11px] text-[var(--muted-foreground)] shrink-0"></div>
+        <div id="libColorFilterReadout" class="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2 text-xs text-[var(--muted-foreground)] shrink-0"></div>
       </div>
     </div>
 
@@ -3047,7 +3047,7 @@
           <div class="space-y-3 pt-4 border-t border-[var(--border)]">
             <div>
               <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">New Manual Defaults</div>
-              <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5 leading-snug">Choose the starting settings when importing a new model.</p>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5 leading-snug">Choose the starting settings when importing a new model.</p>
             </div>
             <div class="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="New manual defaults mode">
               <button type="button" data-settings-defaults-mode="builtin" class="settings-defaults-mode-btn py-2 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Built-in</button>
@@ -3071,8 +3071,8 @@
                   </button>
                 </div>
                 <div id="settingsDefThemeStrip" role="listbox" aria-label="Default theme" class="theme-strip flex gap-2 overflow-x-auto overscroll-x-contain snap-x snap-proximity p-1 -mx-1"></div>
-                <p class="theme-strip-scroll-hint items-center gap-1.5 text-[11px] text-[var(--muted-foreground)] leading-snug">
-                  <kbd class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-[10px] font-semibold text-[var(--foreground)]">Shift</kbd>
+                <p class="theme-strip-scroll-hint items-center gap-1.5 text-xs text-[var(--muted-foreground)] leading-snug">
+                  <kbd class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-[11px] font-semibold text-[var(--foreground)]">Shift</kbd>
                   <span>+ Scroll to browse more themes</span>
                 </p>
               </div>
@@ -3225,7 +3225,7 @@
                 <button type="button" data-settings-wizard-mode="when_needed" class="settings-wizard-mode-btn py-2 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">When Needed</button>
                 <button type="button" data-settings-wizard-mode="never" class="settings-wizard-mode-btn py-2 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Never</button>
               </div>
-              <p class="text-[11px] text-[var(--muted-foreground)] leading-snug">“When Needed” opens the wizard only for models with existing steps, submodels, or suggested sections.</p>
+              <p class="text-xs text-[var(--muted-foreground)] leading-snug">“When Needed” opens the wizard only for models with existing steps, submodels, or suggested sections.</p>
             </div>
           </div>
 
@@ -3233,12 +3233,12 @@
           <div class="space-y-3 pt-4 border-t border-[var(--border)]">
             <div>
               <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Creator &amp; Cover Defaults</div>
-              <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5 leading-snug">Automatically applied to the Front Cover of newly imported manuals.</p>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5 leading-snug">Automatically applied to the Front Cover of newly imported manuals.</p>
             </div>
             <div class="flex items-center justify-between gap-3 p-3 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)]/55">
               <div class="flex items-center gap-3 min-w-0">
                 <div id="settingsLogoPreviewWrap" class="hidden w-12 h-10 rounded-md border border-[var(--border)] bg-[var(--card)] flex items-center justify-center p-1 shrink-0 overflow-hidden">
-                  <img id="settingsLogoPreviewImg" alt="Default creator logo" class="max-w-full max-h-full object-contain" />
+                  <img id="settingsLogoPreviewImg" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E" alt="Default creator logo" class="max-w-full max-h-full object-contain" />
                 </div>
                 <div class="min-w-0">
                   <div class="font-semibold text-xs text-[var(--foreground)]">Default Creator Logo</div>
@@ -3307,7 +3307,7 @@
             <div class="space-y-2">
               <div>
                 <div class="text-xs font-medium text-[var(--foreground)]">Missing Parts on Import</div>
-                <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5 leading-snug">What to do when an imported model references parts not yet in your Bricks Library.</p>
+                <p class="text-xs text-[var(--muted-foreground)] mt-0.5 leading-snug">What to do when an imported model references parts not yet in your Bricks Library.</p>
               </div>
               <div class="grid grid-cols-3 gap-1.5">
                 <button type="button" data-settings-missing-parts="ask" class="settings-missing-parts-btn py-2 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Ask First</button>
@@ -3421,7 +3421,7 @@
             </div>
           </div>
           <div class="space-y-1.5">
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">3D Model (Tap Step or Cover)</div>
+            <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">3D Model (Tap Step or Cover)</div>
             <div class="grid grid-cols-1 gap-1.5">
               <div class="flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg bg-[var(--surface-sunken)]/60">
                 <span class="font-semibold text-[var(--foreground)]">Drag</span>
@@ -3483,7 +3483,7 @@
               </div>
             </div>
             <div id="stepNoteDialogImgPreviewWrap" class="hidden p-2 rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] flex items-center justify-center">
-              <img id="stepNoteDialogImgPreview" src="" alt="Note image preview" class="max-h-32 max-w-full object-contain rounded" />
+              <img id="stepNoteDialogImgPreview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E" alt="Note image preview" class="max-h-32 max-w-full object-contain rounded" />
             </div>
           </div>
           <div class="flex items-center justify-between gap-3 flex-wrap pt-2 border-t border-[var(--border)]">
@@ -3572,7 +3572,7 @@
         <div class="px-5 py-3.5 border-t border-[var(--border)] bg-[var(--chrome)] flex flex-col-reverse sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-end gap-2">
           <button id="confirmActionCancel" type="button" class="px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-xs font-semibold transition-colors cursor-pointer">Cancel</button>
           <button id="confirmActionSecondary" type="button" class="hidden px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-xs font-semibold transition-colors cursor-pointer"></button>
-          <button id="confirmActionConfirm" type="button" class="px-4 py-2 rounded-md bg-[var(--danger)] hover:opacity-95 text-white text-xs font-semibold transition-opacity cursor-pointer">Confirm</button>
+          <button id="confirmActionConfirm" type="button" class="px-4 py-2 rounded-md bg-[var(--danger)] hover:opacity-95 text-[var(--on-danger)] text-xs font-semibold transition-opacity cursor-pointer">Confirm</button>
         </div>
       </div>
     </div>

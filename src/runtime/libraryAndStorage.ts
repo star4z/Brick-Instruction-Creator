@@ -2376,7 +2376,7 @@ function renderLibPreviewInspector() {
   }
   if (item.sources.includes('saved')) {
     actionButtons.push(`
-      <button id="libPreviewRemoveBtn" class="w-full py-2.5 px-3 rounded-md border border-[var(--danger)]/40 bg-[var(--danger-soft)] text-[var(--danger)] hover:bg-[var(--danger)] hover:text-white font-semibold transition-colors cursor-pointer">
+      <button id="libPreviewRemoveBtn" class="w-full py-2.5 px-3 rounded-md border border-[var(--danger)]/40 bg-[var(--danger-soft)] text-[var(--danger)] hover:bg-[var(--danger)] hover:text-[var(--on-danger)] font-semibold transition-colors cursor-pointer">
         Remove ${escHtml(item.id)}.dat from Downloaded Cache
       </button>
     `);
@@ -3144,7 +3144,7 @@ function updateErrorIndicators() {
   }
   if (menuPill) {
     menuPill.textContent = String(totalCount);
-    menuPill.className = `px-2 py-0.5 rounded font-mono text-xs font-semibold text-white ${hasAnyError ? 'bg-[var(--danger)]' : 'bg-[var(--warning)]'}`;
+    menuPill.className = `px-2 py-0.5 rounded font-mono text-xs font-semibold text-[var(--on-danger)] ${hasAnyError ? 'bg-[var(--danger)]' : 'bg-[var(--warning)]'}`;
   }
 }
 
