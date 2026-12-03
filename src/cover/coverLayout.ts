@@ -380,7 +380,7 @@ export interface TightOrthoBounds {
 /**
  * Builds orthonormal camera basis vectors for a given azimuth & elevation looking at the origin.
  */
-export function computeCameraBasis(azDeg: number, elDeg: number): CameraBasis {
+export function computeCameraBasis(azDeg: number, elDeg: number, keepUpright = false): CameraBasis {
   const az = (azDeg * Math.PI) / 180;
   const el = (elDeg * Math.PI) / 180;
   const cosEl = Math.cos(el);
@@ -391,7 +391,7 @@ export function computeCameraBasis(azDeg: number, elDeg: number): CameraBasis {
   // right = normalize(worldUp × forward) where worldUp flips to (0, -1, 0) for underside views
   // so the model turns upside down on the table instead of placing the camera underneath,
   // falling back cleanly to azimuth-aligned horizontal right at ±90° poles.
-  const upSign = elDeg < 0 ? -1 : 1;
+  const upSign = !keepUpright && elDeg < 0 ? -1 : 1;
   let rx = upSign * fz;
   let ry = 0;
   let rz = -upSign * fx;
@@ -429,10 +429,11 @@ export function computeTightCameraBounds(
   canvasH: number,
   zoom = 1.0,
   marginFactor = 1.06,
+  keepUpright = false,
 ): TightOrthoBounds | null {
   const buffers: readonly Float32Array[] = triPos instanceof Float32Array ? [triPos] : triPos;
   if (!buffers || buffers.length === 0) return null;
-  const { right, up, forward } = computeCameraBasis(azDeg, elDeg);
+  const { right, up, forward } = computeCameraBasis(azDeg, elDeg, keepUpright);
   const [ox, oy, oz] = origin;
 
   let minX = Infinity;

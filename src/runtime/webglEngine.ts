@@ -620,6 +620,7 @@ export class WebGLBrickEngine {
           h,
           zoom,
           1.07,
+          keepUpright,
         );
         if (tb) {
           // Reserve a small bottom strip (~3.5%) so the soft studio floor shadow never clips

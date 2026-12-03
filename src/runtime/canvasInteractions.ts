@@ -321,6 +321,7 @@ function bindHeroCameraInteractions(page: any) {
         width: targetSize.width,
         height: targetSize.height,
         zoom: safeZoom,
+        keepUpright: Boolean(interactive),
         darkBackground: darkBg,
         getTextureImage: (texKey: any) => textureStore.getDecodedImage(texKey),
       });
@@ -335,6 +336,7 @@ function bindHeroCameraInteractions(page: any) {
         tightFit: true,
         heroShading: true,
         lineAlpha: 0.32,
+        keepUpright: Boolean(interactive),
         ...(interactive ? { outlineLineWeight: 'light', highlightLineWeight: 'light', boldLines: false } : {}),
       });
       const snapCv = snapshotEngine.canvas || snapshotCanvas;
@@ -445,6 +447,7 @@ function bindHeroCameraInteractions(page: any) {
       elSensitivity: 0.5,
       minElevation: -75,
       maxElevation: 75,
+      flipWorldUpOnUnderside: false,
     });
     rawAz = nextOrbit.rawAz;
     rawEl = nextOrbit.rawEl;
@@ -764,6 +767,7 @@ function bindStepPageInteractions(page: any) {
             panX: effPanX,
             panY: effPanY,
             showFloor: false,
+            keepUpright: Boolean(interactive) || Boolean(liveDrawOpts?.keepUpright),
             lineAlpha: typeof liveDrawOpts?.lineAlpha === 'number' ? liveDrawOpts.lineAlpha : 1.0,
             boldLines: interactive ? false : Boolean(liveDrawOpts?.starkBlackOutlines || liveDrawOpts?.boldLines),
             outlineLineWeight: interactive ? 'light' : (liveDrawOpts?.outlineLineWeight ?? (liveDrawOpts?.starkBlackOutlines ? 'medium' : 'light')),
@@ -791,6 +795,7 @@ function bindStepPageInteractions(page: any) {
             ...(liveDrawOpts || {}),
             panX: effPanX,
             panY: effPanY,
+            ...(interactive ? { keepUpright: true } : {}),
             ...(interactive ? { outlineLineWeight: 'light', highlightLineWeight: 'light', boldLines: false } : {}),
           };
           const liveMvp = snapshotEngine.draw(
@@ -1143,6 +1148,7 @@ function bindStepPageInteractions(page: any) {
             elSensitivity: 0.5,
             minElevation: -75,
             maxElevation: 75,
+            flipWorldUpOnUnderside: false,
           });
           rawAz = nextOrbit.rawAz;
           rawEl = nextOrbit.rawEl;
