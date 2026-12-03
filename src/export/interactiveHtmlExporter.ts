@@ -934,6 +934,13 @@ ${customFontFacesCss}  :root {
     display: none;
   }
   .flat-view.open { display: block; }
+  .flat-jump {
+    position: absolute; right: 14px; z-index: 17; width: 38px; height: 38px; border-radius: 999px;
+    display: flex; align-items: center; justify-content: center; color: var(--accent); cursor: pointer;
+  }
+  .flat-jump[hidden] { display: none; }
+  .flat-jump-top { top: 14px; }
+  .flat-jump-bottom { bottom: 112px; }
   .flat-inner { max-width: 920px; margin: 0 auto; }
   /* Manual-style BOM sheet: a single paper sheet; borderless cells with the quantity in the
      heading font beneath each part, mirroring the printed manual page. */
@@ -1076,6 +1083,12 @@ ${staticFallbackHtml}
       </button>
     </div>
     <div id="flatView" class="flat-view"></div>
+    <button id="btnFlatJumpTop" class="flat-jump flat-jump-top glass" type="button" title="Jump to top" aria-label="Jump to top" hidden>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+    </button>
+    <button id="btnFlatJumpBottom" class="flat-jump flat-jump-bottom glass" type="button" title="Jump to bottom" aria-label="Jump to bottom" hidden>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7 7 7-7"/><path d="M12 5v14"/></svg>
+    </button>
   </main>
 
   <footer id="bottomDock" class="bottom-dock glass">
@@ -2532,6 +2545,8 @@ ${staticFallbackHtml}
     } else {
       pgPicker.textContent = stepText + ' · ' + (curIdx + 1) + ' / ' + viewerItems.length;
     }
+    flatEl.scrollTop = 0;
+    if (window.syncFlatJump) { window.syncFlatJump(); requestAnimationFrame(window.syncFlatJump); }
     const srEl = document.getElementById('srStatus');
     if (srEl) srEl.textContent = stepText + ', ' + (curIdx + 1) + ' of ' + viewerItems.length;
     const scrub = document.getElementById('pageScrubber');
@@ -2669,6 +2684,27 @@ ${staticFallbackHtml}
   document.getElementById('btnCloseDrawer').onclick = closeDrawer;
   document.getElementById('drawerBackdrop').onclick = (e) => { if (e.target.id === 'drawerBackdrop') closeDrawer(); };
   document.getElementById('drawerList').addEventListener('scroll', syncDrawerScrollButtons, { passive: true });
+  (function wireFlatJump() {
+    const flat = document.getElementById('flatView');
+    const topB = document.getElementById('btnFlatJumpTop');
+    const botB = document.getElementById('btnFlatJumpBottom');
+    window.syncFlatJump = function () {
+      const open = flat.classList.contains('open');
+      const max = Math.max(0, flat.scrollHeight - flat.clientHeight);
+      topB.hidden = !(open && max > 8 && flat.scrollTop > 8);
+      botB.hidden = !(open && max > 8 && max - flat.scrollTop > 8);
+    };
+    const go = (top) => {
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const y = top ? 0 : Math.max(0, flat.scrollHeight - flat.clientHeight);
+      if (typeof flat.scrollTo === 'function') flat.scrollTo({ top: y, behavior: reduced ? 'auto' : 'smooth' });
+      else flat.scrollTop = y;
+    };
+    topB.onclick = () => go(true);
+    botB.onclick = () => go(false);
+    flat.addEventListener('scroll', window.syncFlatJump, { passive: true });
+    window.addEventListener('resize', window.syncFlatJump);
+  })();
   document.getElementById('btnDrawerJumpTop').onclick = () => scrollDrawerTo('top');
   document.getElementById('btnDrawerJumpBottom').onclick = () => scrollDrawerTo('bottom');
   document.getElementById('btnResetCam').onclick = resetCameraSmooth;
