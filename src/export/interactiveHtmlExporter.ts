@@ -930,7 +930,7 @@ ${customFontFacesCss}  :root {
   }
 
   .flat-view {
-    position: absolute; inset: 0; z-index: 16; overflow-y: auto; padding: 74px 16px 116px;
+    position: absolute; inset: 0; z-index: 16; overflow-y: auto; padding: 14px 16px 116px;
     display: none;
   }
   .flat-view.open { display: block; }
