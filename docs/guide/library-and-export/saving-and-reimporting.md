@@ -17,7 +17,7 @@ While you work, Brick Instruction Works automatically saves your active manual t
 ## Exporting & Opening `.biw` Projects
 
 1. Open the Side Menu and select **Export Project (.biw)** (or press `Ctrl/⌘+S` on desktop).
-2. To reopen a saved project later, select **Import Project** on the Welcome screen, select **Import Model or Project…** in the Side Menu (`Ctrl/⌘+O`), or drag and drop the `.biw` file onto the window.
+2. To reopen a saved project later, select **Import Project** on the Welcome screen, select **Import** in the Side Menu (`Ctrl/⌘+O`), or drag and drop the `.biw` file onto the window.
    Files you opened recently are listed under **Recent** on the Welcome screen and in the Open dialog (kept in this browser only, up to 6; use × to remove one).
 
 ### What Is Stored Inside a `.biw` File?
@@ -36,7 +36,7 @@ A `.biw` file is a self-contained portable archive containing:
 Discovered a structural tweak in your MOC after spending time polishing camera angles and page breaks? You don't have to start over:
 
 1. Update and save your `.io`, `.ldr`, or `.mpd` file in BrickLink Studio or your LDraw editor.
-2. With your existing manual open in Brick Instruction Works, select **Import Model or Project…** (`Ctrl/⌘+O`) and pick the updated file.
+2. With your existing manual open in Brick Instruction Works, select **Import** (`Ctrl/⌘+O`) and pick the updated file.
 3. Brick Instruction Works matches unchanged steps semantically by their part composition and preserves your camera angles, page breaks, presentation offsets, and theme settings on every matching step.
 
 ---

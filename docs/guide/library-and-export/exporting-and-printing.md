@@ -8,7 +8,7 @@ Export your finished instruction manual as a print-ready PDF, a self-contained o
 
 ## Opening Export & Print
 
-Select **Export** in the top-right action bar (or **Export & Print** in the Side Menu, or press `Ctrl/⌘+P` on desktop):
+Select **Export** in the top-right action bar or in the Side Menu (or press `Ctrl/⌘+P` on desktop):
 
 <!-- platform:desktop -->
 #### Desktop
