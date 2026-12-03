@@ -8780,6 +8780,25 @@ const menuCloseModelBtnEl: any = document.getElementById('menuCloseModelBtn');
 if (menuCloseModelBtnEl) menuCloseModelBtnEl.onclick = closeCurrentModel;
 if (btnHeaderExportEl) btnHeaderExportEl.onclick = toggleExportModal;
 
+const menuModelNameInputEl: any = document.getElementById('menuModelName');
+if (menuModelNameInputEl) {
+  const commitModelName = () => {
+    if (!state.model) return;
+    const next = String(menuModelNameInputEl.value || '').trim();
+    if (!next) { menuModelNameInputEl.value = state.model.title; return; }
+    if (next === state.model.title) return;
+    pushUndo();
+    state.model.title = next;
+    renderAll();
+  };
+  menuModelNameInputEl.addEventListener('change', commitModelName);
+  menuModelNameInputEl.addEventListener('keydown', (e: KeyboardEvent) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') menuModelNameInputEl.blur();
+    else if (e.key === 'Escape') { menuModelNameInputEl.value = state.model?.title || ''; menuModelNameInputEl.blur(); }
+  });
+}
+
 const emptyStateEl: any = document.getElementById('emptyState');
 const emptyDropZoneEl: any = document.getElementById('emptyDropZone');
 if (emptyStateEl) {
