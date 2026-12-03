@@ -1653,6 +1653,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
         __idbPendingCallbacks?: Array<() => void>;
         __releaseStartupIdb?: () => void;
       };
+      (window as unknown as { __biwStartupCancelRevealMs?: number }).__biwStartupCancelRevealMs = 1000;
       w.__idbGateReleased = !localStorage.getItem('biw.lastModelHint.v1');
       w.__idbPendingCallbacks = [];
       w.__releaseStartupIdb = () => {
@@ -1665,6 +1666,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       // Keep the REAL IDBOpenDBRequest (the `idb` library requires `instanceof IDBRequest`) and gate only
       // its 'success' delivery, whether registered via onsuccess or addEventListener.
       indexedDB.open = ((name: string, version?: number) => {
+<<<<<<< HEAD
         const req = version !== undefined ? origOpen(name, version) : origOpen(name);
         const gate = (deliver: () => void) => {
           if (w.__idbGateReleased) deliver();
@@ -1674,6 +1676,18 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
         req.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject, opts?: boolean | AddEventListenerOptions) => {
           if (type !== 'success') return origAdd(type, listener, opts);
           origAdd('success', (ev: Event) => gate(() => (typeof listener === 'function' ? listener.call(req, ev) : listener.handleEvent(ev))), opts);
+=======
+        // Keep the real IDBOpenDBRequest (the `idb` wrapper relies on instanceof) and gate only its success delivery.
+        const req = version !== undefined ? origOpen(name, version) : origOpen(name);
+        const gate = (fn: (ev: Event) => void) => (ev: Event) => {
+          const invoke = () => fn.call(req, ev);
+          if (w.__idbGateReleased) invoke();
+          else (w.__idbPendingCallbacks ||= []).push(invoke);
+        };
+        const origAdd = req.addEventListener.bind(req);
+        req.addEventListener = ((type: string, fn: EventListener, opts?: boolean | AddEventListenerOptions) => {
+          origAdd(type, type === 'success' && typeof fn === 'function' ? gate(fn as (ev: Event) => void) : fn, opts);
+>>>>>>> f3963a1 (Add Cancel option to startup loading screen after 10s; cancelling aborts the restore without applying partial state)
         }) as typeof req.addEventListener;
         let userSuccess: ((ev: Event) => void) | null = null;
         Object.defineProperty(req, 'onsuccess', {
@@ -1681,7 +1695,11 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
           get: () => userSuccess,
           set: (fn: ((ev: Event) => void) | null) => {
             userSuccess = fn;
+<<<<<<< HEAD
             origAdd('success', (ev: Event) => gate(() => { if (userSuccess === fn && fn) fn.call(req, ev); }));
+=======
+            origAdd('success', gate((ev: Event) => { if (userSuccess) userSuccess.call(req, ev); }));
+>>>>>>> f3963a1 (Add Cancel option to startup loading screen after 10s; cancelling aborts the restore without applying partial state)
           },
         });
         return req;
@@ -1697,6 +1715,9 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       activeContainerSelector: '#startupLoadingScreen',
     });
 
+    // After a delay (10s in production, shortened here) a Cancel option appears on the loading screen; it hides again once loading completes
+    await expect(page.locator('#startupLoadingCancelBtn')).toBeVisible({ timeout: 5_000 });
+
     // Release IndexedDB and confirm restore finishes cleanly into the manual stage
     await page.evaluate(() => {
       (window as unknown as { __releaseStartupIdb?: () => void }).__releaseStartupIdb?.();
@@ -1705,6 +1726,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#startupLoadingScreen')).toBeHidden();
     await expect(page.locator('#emptyState')).toBeHidden();
     await expect(page.locator('#operationLoadingOverlay')).toBeHidden();
+    await expect(page.locator('#startupLoadingCancelBtn')).toBeHidden();
     await expect(page.locator('#operationLoadingOverlay')).toHaveAttribute('role', 'status');
     await expect(page.locator('#operationLoadingOverlay')).toHaveAttribute('aria-live', 'polite');
 

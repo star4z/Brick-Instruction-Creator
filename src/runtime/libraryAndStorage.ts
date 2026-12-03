@@ -3800,7 +3800,31 @@ function persistCustomUploadedFonts() {
 
 let startupLoadingActive = false;
 
+const STARTUP_CANCEL_REVEAL_MS = 10000;
+/** E2E hook: lets tests shorten the reveal delay without waiting 10s. */
+function getStartupCancelRevealMs(): number {
+  const override = (globalThis as any).__biwStartupCancelRevealMs;
+  return typeof override === 'number' && override >= 0 ? override : STARTUP_CANCEL_REVEAL_MS;
+}
+let startupCancelTimer: any = null;
+let cancelRestoreHandler: (() => void) | null = null;
+
+function setStartupCancelVisible(visible: boolean) {
+  const btn: any = document.getElementById('startupLoadingCancelBtn');
+  if (!btn) return;
+  if (visible) {
+    // Only offer Cancel while the loading screen is actually on screen.
+    const screenEl: any = document.getElementById('startupLoadingScreen');
+    if (!screenEl || screenEl.classList.contains('hidden')) return;
+  }
+  btn.classList.toggle('hidden', !visible);
+}
+
 function showStartupLoadingScreen(phase: any, hint: any = null, override: any = null) {
+  if (!startupLoadingActive && cancelRestoreHandler) {
+    clearTimeout(startupCancelTimer);
+    startupCancelTimer = setTimeout(() => setStartupCancelVisible(true), getStartupCancelRevealMs());
+  }
   startupLoadingActive = true;
   const vm = getStartupLoadingViewModel(phase, hint, override);
   const screenEl: any = document.getElementById('startupLoadingScreen');
@@ -3818,8 +3842,14 @@ function showStartupLoadingScreen(phase: any, hint: any = null, override: any = 
   if (screenEl) screenEl.classList.remove('hidden');
 }
 
+document.getElementById('startupLoadingCancelBtn')?.addEventListener('click', () => {
+  cancelRestoreHandler?.();
+});
+
 function hideStartupLoadingScreen() {
   startupLoadingActive = false;
+  clearTimeout(startupCancelTimer);
+  setStartupCancelVisible(false);
   const screenEl: any = document.getElementById('startupLoadingScreen');
   if (screenEl) screenEl.classList.add('hidden');
 }
@@ -3856,13 +3886,28 @@ function yieldToBrowserPaint() {
   });
 }
 
-/** Reject with a descriptive error if `promise` does not settle within `ms`. */
+class RestoreCancelledError extends Error {
+  constructor() {
+    super('Cancelled.');
+    this.name = 'RestoreCancelledError';
+  }
+}
+
+/** Per-restore cancel signal; null when no restore is running. */
+let restoreCancelPromise: Promise<never> | null = null;
+
+/**
+ * Reject with a descriptive error if `promise` does not settle within `ms`, or as soon as the
+ * user cancels the restore. The underlying work keeps running in the background (it only warms
+ * caches); the restore itself stops and never applies a partial model.
+ */
 function withDeadline<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(
       () => reject(new Error(`Timed out ${label} while opening the saved session.`)),
       ms,
     );
+    restoreCancelPromise?.catch((e) => { clearTimeout(timer); reject(e); });
     Promise.resolve(promise).then(
       (v) => { clearTimeout(timer); resolve(v); },
       (e) => { clearTimeout(timer); reject(e); },
@@ -3873,16 +3918,23 @@ function withDeadline<T>(promise: Promise<T>, ms: number, label: string): Promis
 const RESTORE_STEP_TIMEOUT_MS = 20000;
 
 async function restoreLastSessionOnStart() {
+  restoreCancelPromise = new Promise<never>((_, reject) => {
+    cancelRestoreHandler = () => reject(new RestoreCancelledError());
+  });
+  restoreCancelPromise.catch(() => {});
+  // The loading screen may already be visible (startup hint) while IndexedDB is still opening.
+  clearTimeout(startupCancelTimer);
+  startupCancelTimer = setTimeout(() => setStartupCancelVisible(true), getStartupCancelRevealMs());
   try {
     const initialHint = readStartupModelHint();
     const initialRoute = typeof window !== 'undefined' ? parseAppRoute(window.location.hash) : null;
 
     // Read all independent session metadata records in a single readonly IndexedDB transaction
     // (avoids multi-transaction contention on Safari/iOS and enforces read timeouts).
-    const sessionMap = await dbGetMany(
+    const sessionMap = await withDeadline(dbGetMany(
       ['lastModel', 'lastProject', 'customUploadedFonts', 'deps.getCustomThemes()', 'prefs'],
       DB_STORE,
-    );
+    ), 60000, 'reading browser storage');
     const rec = sessionMap.get('lastModel') ?? null;
     const savedBiw = sessionMap.get('lastProject') ?? null;
     const dbCustomFonts = sessionMap.get('customUploadedFonts') ?? null;
@@ -4018,7 +4070,7 @@ async function restoreLastSessionOnStart() {
     } else if (rec.kind === 'io' && rec.data) {
       showStartupLoadingScreen('extracting', loadingHint);
       await yieldToBrowserPaint();
-      const { m1Text, m2Text } = await Promise.race([extractIoArchive(rec.data), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Timed out extracting the saved .io file while opening the saved session.')), 60000))]);
+      const { m1Text, m2Text } = await withDeadline<any>(extractIoArchive(rec.data), 60000, 'extracting the saved .io file');
       showStartupLoadingScreen('parsing', loadingHint);
       await yieldToBrowserPaint();
       const parsed = parseImportedModel(m1Text, m2Text, rec.fileName);
@@ -4226,7 +4278,14 @@ async function restoreLastSessionOnStart() {
     deps.getRenderAll()();
     scheduleIdleFullBricksLibraryLoad();
     // Saved data is untouched, so a reload can retry; tell the user instead of silently showing an empty/partial session.
-    showToast(`Could not open the saved session: ${err?.message || 'unknown error'} Reload to try again.`);
+    if (err instanceof RestoreCancelledError) {
+      showToast('Cancelled. Your saved session is kept; reload to open it again.');
+    } else {
+      showToast(`Could not open the saved session: ${err?.message || 'unknown error'} Reload to try again.`);
+    }
+  } finally {
+    cancelRestoreHandler = null;
+    restoreCancelPromise = null;
   }
 }
 

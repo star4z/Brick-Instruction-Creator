@@ -1627,15 +1627,19 @@ describe('studioRuntime safety checks', () => {
     // restoreLastSessionOnStart wraps its entire body in try/catch and batches reads in one transaction
     const restoreIdx = libraryStorage.indexOf('async function restoreLastSessionOnStart()');
     expect(restoreIdx).toBeGreaterThan(-1);
-    const restoreHead = libraryStorage.slice(restoreIdx, restoreIdx + 700);
-    expect(restoreHead).toContain('async function restoreLastSessionOnStart() {\n  try {');
-    expect(restoreHead).toContain("dbGetMany(\n      ['lastModel', 'lastProject', 'customUploadedFonts', 'deps.getCustomThemes()', 'prefs']");
+    const restoreHead = libraryStorage.slice(restoreIdx, restoreIdx + 1200);
+    expect(restoreHead).toContain('  try {\n    const initialHint = readStartupModelHint();');
+    expect(restoreHead).toContain("withDeadline(dbGetMany(\n      ['lastModel', 'lastProject', 'customUploadedFonts', 'deps.getCustomThemes()', 'prefs']");
 
     // Bootstrap start() also clears the startup overlay on any unexpected rejection
     expect(eventWiring).toContain('Promise.resolve(restoreLastSessionOnStart())\n    .catch(() => {\n      libStorage.hideStartupLoadingScreen();\n    })');
     // failed restore is atomic: clears partial model and surfaces an error instead of degrading silently
     expect(libraryStorage).toContain('state.model = null;\n    lastSourceRecord = null;\n    clearTimeout(savePrefsTimer);');
     expect(libraryStorage).toContain('Could not open the saved session:');
+    // Cancel option on the loading screen after 10s; cancelling rejects the restore without applying a model
+    expect(libraryStorage).toContain('STARTUP_CANCEL_REVEAL_MS = 10000');
+    expect(libraryStorage).toContain('RestoreCancelledError');
+    expect(fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8')).toContain('id="startupLoadingCancelBtn"');
   });
 });
 
