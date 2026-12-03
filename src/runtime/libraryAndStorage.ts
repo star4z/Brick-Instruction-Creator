@@ -3856,13 +3856,16 @@ function yieldToBrowserPaint() {
   });
 }
 
-/** Resolve with `fallback` if `promise` does not settle within `ms` (never rejects). */
-function settleWithin<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
-  return new Promise<T>((resolve) => {
-    const timer = setTimeout(() => resolve(fallback), ms);
+/** Reject with a descriptive error if `promise` does not settle within `ms`. */
+function withDeadline<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`Timed out ${label} while opening the saved session.`)),
+      ms,
+    );
     Promise.resolve(promise).then(
       (v) => { clearTimeout(timer); resolve(v); },
-      () => { clearTimeout(timer); resolve(fallback); },
+      (e) => { clearTimeout(timer); reject(e); },
     );
   });
 }
@@ -3930,8 +3933,8 @@ async function restoreLastSessionOnStart() {
     } else if (deps.getCustomThemes().length > 0 && (!Array.isArray(dbThemes) || dbThemes.length === 0)) {
       dbPut('deps.getCustomThemes()', deps.getCustomThemes());
     }
-    const fontHydrationPromise = (Array.isArray(dbCustomFonts) && dbCustomFonts.length > 0)
-      ? settleWithin(hydrateCustomUploadedFonts(dbCustomFonts), RESTORE_STEP_TIMEOUT_MS, undefined as any).then(() => {})
+    const fontHydrationPromise: Promise<void> = (Array.isArray(dbCustomFonts) && dbCustomFonts.length > 0)
+      ? withDeadline(hydrateCustomUploadedFonts(dbCustomFonts), RESTORE_STEP_TIMEOUT_MS, 'loading custom fonts').then(() => {})
       : Promise.resolve();
 
     if (!hasAnyRestorableSession) {
@@ -3980,14 +3983,14 @@ async function restoreLastSessionOnStart() {
         : Promise.resolve(0);
       const leafIds = collectLeafPartIdsFromChapters(savedBiw.chapters);
       const [libTexKeys] = await Promise.all([
-        settleWithin(loadPartsFromLibraryForIds(leafIds, ({ loaded, total }) => {
+        withDeadline(loadPartsFromLibraryForIds(leafIds, ({ loaded, total }) => {
           const ratio = total > 0 ? loaded / total : 1;
           showStartupLoadingScreen('fetching_parts', loadingHint, {
             loadedParts: loaded,
             totalParts: total,
             progressPct: 18 + Math.round(ratio * 60),
           });
-        }), RESTORE_STEP_TIMEOUT_MS, new Set<any>()),
+        }), RESTORE_STEP_TIMEOUT_MS, 'loading parts from the library'),
         fontHydrationPromise,
       ]);
       const pendingTexKeys = textureStore.getPendingKeys([...embeddedTexKeys, ...libTexKeys]);
@@ -4015,7 +4018,7 @@ async function restoreLastSessionOnStart() {
     } else if (rec.kind === 'io' && rec.data) {
       showStartupLoadingScreen('extracting', loadingHint);
       await yieldToBrowserPaint();
-      const { m1Text, m2Text } = await Promise.race([extractIoArchive(rec.data), new Promise<never>((_, rej) => setTimeout(() => rej(new Error("extract timeout")), 60000))]);
+      const { m1Text, m2Text } = await Promise.race([extractIoArchive(rec.data), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Timed out extracting the saved .io file while opening the saved session.')), 60000))]);
       showStartupLoadingScreen('parsing', loadingHint);
       await yieldToBrowserPaint();
       const parsed = parseImportedModel(m1Text, m2Text, rec.fileName);
@@ -4023,17 +4026,17 @@ async function restoreLastSessionOnStart() {
       showStartupLoadingScreen('fetching_parts', loadingHint, { progressPct: 54 });
       const leafIds = collectLeafPartIdsFromParsed(parsed);
       const [libTexKeys] = await Promise.all([
-        settleWithin(loadPartsFromLibraryForIds(leafIds, ({ loaded, total }) => {
+        withDeadline(loadPartsFromLibraryForIds(leafIds, ({ loaded, total }) => {
           const ratio = total > 0 ? loaded / total : 1;
           showStartupLoadingScreen('fetching_parts', loadingHint, {
             loadedParts: loaded,
             totalParts: total,
             progressPct: 54 + Math.round(ratio * 20),
           });
-        }), RESTORE_STEP_TIMEOUT_MS, new Set<any>()),
+        }), RESTORE_STEP_TIMEOUT_MS, 'loading parts from the library'),
         fontHydrationPromise,
       ]);
-      const fetchRes = await settleWithin(autoFetchMissingPartsForIds(leafIds, rec.fileName), 45000, { fetched: 0, texturesFetched: 0, networkBlocked: true, aborted: true, alreadyComplete: false } as any);
+      const fetchRes = await withDeadline(autoFetchMissingPartsForIds(leafIds, rec.fileName), 45000, 'downloading missing parts');
       const pendingTexKeys = textureStore.getPendingKeys([...textureStore.getEmbeddedKeys(), ...libTexKeys]);
       if (pendingTexKeys.length > 0) {
         showStartupLoadingScreen('textures', loadingHint);
@@ -4059,17 +4062,17 @@ async function restoreLastSessionOnStart() {
       showStartupLoadingScreen('fetching_parts', loadingHint, { progressPct: 54 });
       const leafIds = collectLeafPartIdsFromParsed(parsed);
       const [libTexKeys] = await Promise.all([
-        settleWithin(loadPartsFromLibraryForIds(leafIds, ({ loaded, total }) => {
+        withDeadline(loadPartsFromLibraryForIds(leafIds, ({ loaded, total }) => {
           const ratio = total > 0 ? loaded / total : 1;
           showStartupLoadingScreen('fetching_parts', loadingHint, {
             loadedParts: loaded,
             totalParts: total,
             progressPct: 54 + Math.round(ratio * 20),
           });
-        }), RESTORE_STEP_TIMEOUT_MS, new Set<any>()),
+        }), RESTORE_STEP_TIMEOUT_MS, 'loading parts from the library'),
         fontHydrationPromise,
       ]);
-      const fetchRes = await settleWithin(autoFetchMissingPartsForIds(leafIds, rec.fileName), 45000, { fetched: 0, texturesFetched: 0, networkBlocked: true, aborted: true, alreadyComplete: false } as any);
+      const fetchRes = await withDeadline(autoFetchMissingPartsForIds(leafIds, rec.fileName), 45000, 'downloading missing parts');
       const pendingTexKeys = textureStore.getPendingKeys([...textureStore.getEmbeddedKeys(), ...libTexKeys]);
       if (pendingTexKeys.length > 0) {
         showStartupLoadingScreen('textures', loadingHint);
@@ -4211,11 +4214,19 @@ async function restoreLastSessionOnStart() {
     showToast(`Reloaded ${state.model.title}`);
     if (getMenuIconErrorBadgeCount(state.diagnostics, state.seenDiagnosticKeys) > 0) showImportErrorBanner();
     scheduleIdleFullBricksLibraryLoad();
-  } catch (_: any) {
+  } catch (err: any) {
+    // Fail atomically: never leave a half-restored model in memory. The persistence hooks
+    // (scheduleSaveSessionPrefs / persistInternalBiwProject) are no-ops without state.model,
+    // so the untouched saved session in IndexedDB cannot be overwritten by partial state.
+    state.model = null;
+    lastSourceRecord = null;
+    clearTimeout(savePrefsTimer);
     urlRoutingReady = true;
     hideStartupLoadingScreen();
     deps.getRenderAll()();
     scheduleIdleFullBricksLibraryLoad();
+    // Saved data is untouched, so a reload can retry; tell the user instead of silently showing an empty/partial session.
+    showToast(`Could not open the saved session: ${err?.message || 'unknown error'} Reload to try again.`);
   }
 }
 

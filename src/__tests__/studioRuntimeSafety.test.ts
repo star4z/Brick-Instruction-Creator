@@ -1633,6 +1633,9 @@ describe('studioRuntime safety checks', () => {
 
     // Bootstrap start() also clears the startup overlay on any unexpected rejection
     expect(eventWiring).toContain('Promise.resolve(restoreLastSessionOnStart())\n    .catch(() => {\n      libStorage.hideStartupLoadingScreen();\n    })');
+    // failed restore is atomic: clears partial model and surfaces an error instead of degrading silently
+    expect(libraryStorage).toContain('state.model = null;\n    lastSourceRecord = null;\n    clearTimeout(savePrefsTimer);');
+    expect(libraryStorage).toContain('Could not open the saved session:');
   });
 });
 
