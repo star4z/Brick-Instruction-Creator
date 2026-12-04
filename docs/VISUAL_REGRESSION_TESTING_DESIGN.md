@@ -40,3 +40,7 @@ Current regression fixtures (12):
 - `npm test` — Runs all Vitest suites including `src/engine/__tests__/regressionFixtures.test.ts`.
 - `npm run test:visual` — Runs `e2e/visual-regression.spec.ts` on desktop against committed baseline PNGs.
 - `npm run test:visual:update` — Regenerates baseline PNGs in `e2e/visual-regression.spec.ts-snapshots/`.
+
+## CI Integration
+- `.github/workflows/visual-regression.yml` runs `npm run test:visual` on every push to `main` and every pull request (in parallel with `ui-audit.yml`).
+- Checks out `thirdparty` (`parts-chunks/`) with `submodules: true` and `fetch-depth: 1`, reuses the Playwright Chromium cache, and uploads `playwright-report/` + `test-results/` visual diffs only on failure (`retention-days: 7`) to keep Free-plan artifact storage minimal.
