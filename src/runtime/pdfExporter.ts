@@ -615,7 +615,7 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
     const gridH = pxH - gridTop - pad - footerH;
     const cardW = (gridW - gapPx) / 2;
     const cardH = (gridH - gapPx) / 2;
-    const captionAreaH = wordless ? Math.round(typo.pt(22)) : Math.round(typo.pt(34));
+    const captionAreaH = wordless ? 0 : Math.round(typo.pt(34));
     const cardPad = Math.round(typo.pt(8));
     if (sepBorderStyle === 'lines') {
       ctx.save();
@@ -658,16 +658,16 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
       }
       const img = await resolveRenderDrawable(snap);
       drawContain(ctx, img, cx + cardPad, cy + cardPad, boxW, boxH);
-      ctx.textAlign = 'center';
-      ctx.fillStyle = theme.text;
-      ctx.font = themeCanvasFont(theme, 800, Math.round(typo.pt(10.5)));
-      ctx.fillText(wordless ? String(idx + 1) : `${idx + 1}. ${pn.title}`, cx + cardW / 2, cy + cardH - Math.round(typo.pt(24)));
       if (!wordless) {
+        ctx.textAlign = 'center';
+        ctx.fillStyle = theme.text;
+        ctx.font = themeCanvasFont(theme, 800, Math.round(typo.pt(10.5)));
+        ctx.fillText(pn.title, cx + cardW / 2, cy + cardH - Math.round(typo.pt(24)));
         ctx.fillStyle = theme.muted;
         ctx.font = themeCanvasFont(theme, 500, Math.round(typo.pt(8.5)));
         ctx.fillText(pn.caption, cx + cardW / 2, cy + cardH - Math.round(typo.pt(11)));
+        ctx.textAlign = 'left';
       }
-      ctx.textAlign = 'left';
     }
   } else if (page.kind === 'roadmap') {
     const rp = page.roadmapPage || { cols: 2, rows: 1, stages: [] };

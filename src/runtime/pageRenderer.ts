@@ -1064,14 +1064,14 @@ function renderAll(renderOpts: any = {}) {
           </div>`}
         <div class="relative flex-1 min-h-0 grid grid-cols-2 grid-rows-2" style="gap:${sepGapPx}px">
           ${sepCrosshairHtml}
-          ${BRICK_SEPARATOR_PANELS.map((pn: any, idx: any) => `
+          ${BRICK_SEPARATOR_PANELS.map((pn: any) => `
             <div class="${sepBorderStyle === 'boxes' ? 'rounded-lg' : ''} overflow-hidden flex flex-col items-center p-2.5 text-center" style="${sepCardStyle}">
               <div class="flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden">
                 <div data-canvas-mount="sep_${pn.id}"></div>
               </div>
-              ${wordless ? `<span class="shrink-0 font-extrabold tabular-nums" style="font-size:${Math.round(typo.pt(11))}px;color:${theme.text}">${idx + 1}</span>` : `
+              ${wordless ? '' : `
                 <div class="shrink-0">
-                  <div class="font-extrabold leading-tight" style="font-size:${Math.round(typo.pt(10.5))}px;color:${theme.text}">${idx + 1}. ${escHtml(pn.title)}</div>
+                  <div class="font-extrabold leading-tight" style="font-size:${Math.round(typo.pt(10.5))}px;color:${theme.text}">${escHtml(pn.title)}</div>
                   <div class="opacity-75 leading-tight" style="font-size:${Math.round(typo.pt(8.5))}px;color:${theme.muted}">${escHtml(pn.caption)}</div>
                 </div>`}
             </div>

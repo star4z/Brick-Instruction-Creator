@@ -2107,10 +2107,14 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
 
     const frame = page.locator('#pageFrame');
     await expect(frame).toContainText('Brick Separator Guide');
-    await expect(frame).toContainText('1. Lift Plates');
-    await expect(frame).toContainText('2. Pry Tiles');
-    await expect(frame).toContainText('3. Push Axles');
-    await expect(frame).toContainText('4. Separate Below');
+    await expect(frame).toContainText('Lift Plates');
+    await expect(frame).toContainText('Pry Tiles');
+    await expect(frame).toContainText('Push Axles');
+    await expect(frame).toContainText('Separate Below');
+    await expect(frame).not.toContainText('1. Lift Plates');
+    await expect(frame).not.toContainText('2. Pry Tiles');
+    await expect(frame).not.toContainText('3. Push Axles');
+    await expect(frame).not.toContainText('4. Separate Below');
 
     // All 4 panels must render as 3D canvases/images (not 2D SVG illustrations)
     await expect(frame.locator('canvas, img')).toHaveCount(4);
@@ -2121,6 +2125,18 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       checkWorkspaceChrome: true,
       hasModel: true,
     });
+
+    // Re-enable wordless mode and verify the 4 panels render without standalone step numbers
+    await page.evaluate(() => {
+      const wl = document.getElementById('toggleWordlessMode') as HTMLInputElement | null;
+      if (wl && !wl.checked) {
+        wl.checked = true;
+        wl.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+    const gridText = await frame.locator('.grid').innerText();
+    expect(gridText.trim()).toBe('');
+    await expect(frame.locator('canvas, img')).toHaveCount(4);
 
     runtime.assertClean(`${testInfo.project.name}: Brick Separator Guide (3D LDraw)`);
   });
