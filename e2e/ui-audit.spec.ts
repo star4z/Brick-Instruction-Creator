@@ -492,18 +492,62 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     const moreBtnHeight = await page.evaluate(() => Math.round(document.querySelector('#btnContextMenu')?.getBoundingClientRect().height || 0));
     expect(moreBtnHeight).toBe(btnHeights.menu);
     if (isDesktop) {
-      // Three-dot menu is open & docked by default on desktop step pages
+      const expectBottomDockCentered = async () => {
+        const metrics = await page.evaluate(() => {
+          const dock = document.getElementById('bottomDock')?.getBoundingClientRect();
+          const menu = document.getElementById('menuDrawer');
+          const menuRect = menu && menu.getAttribute('data-expanded') === 'true' ? menu.getBoundingClientRect() : null;
+          const ctx = document.getElementById('contextOverflowMenu');
+          const ctxRect = ctx && !ctx.classList.contains('hidden') ? ctx.getBoundingClientRect() : null;
+          return {
+            vw: window.innerWidth,
+            dockCenter: dock ? (dock.left + dock.right) / 2 : -1,
+            dockLeft: dock ? dock.left : -1,
+            dockRight: dock ? dock.right : -1,
+            dockTop: dock ? dock.top : -1,
+            menuRight: menuRect ? menuRect.right : -1,
+            menuBottom: menuRect ? menuRect.bottom : -1,
+            ctxLeft: ctxRect ? ctxRect.left : -1,
+            ctxBottom: ctxRect ? ctxRect.bottom : -1,
+          };
+        });
+        expect(Math.abs(metrics.dockCenter - metrics.vw / 2)).toBeLessThanOrEqual(2);
+        if (metrics.menuRight > 0 && metrics.menuBottom > metrics.dockTop + 2) {
+          expect(metrics.dockLeft).toBeGreaterThanOrEqual(metrics.menuRight - 1);
+        }
+        if (metrics.ctxLeft > 0 && metrics.ctxBottom > metrics.dockTop + 2) {
+          expect(metrics.dockRight).toBeLessThanOrEqual(metrics.ctxLeft + 1);
+        }
+      };
+
+      // Three-dot menu is open & docked by default on desktop step pages (both menus open)
       await expect(page.locator('#contextOverflowMenu')).toBeVisible();
       await expect(page.locator('#contextOverflowMenu')).toHaveAttribute('data-mode', 'docked');
       await expect(page.locator('#stageViewport')).toHaveAttribute('data-context-menu-docked', 'true');
       await expect(page.locator('#btnContextMenu')).toHaveAttribute('aria-expanded', 'true');
-      // Clicking ⋯ collapses and reopens it cleanly on desktop
+      await expectBottomDockCentered();
+
+      // Main menu open, 3-dot menu closed -> nav bar stays centered
       await page.locator('#btnContextMenu').click();
       await expect(page.locator('#contextOverflowMenu')).toBeHidden();
       await expect(page.locator('#stageViewport')).toHaveAttribute('data-context-menu-docked', 'false');
+      await expectBottomDockCentered();
+
+      // Both menus closed -> nav bar stays centered
+      await page.locator('#btnOpenMenu').click();
+      await expect(page.locator('#menuDrawer')).toHaveAttribute('data-expanded', 'false');
+      await expectBottomDockCentered();
+
+      // Main menu closed, 3-dot menu open -> nav bar stays centered
       await page.locator('#btnContextMenu').click();
       await expect(page.locator('#contextOverflowMenu')).toBeVisible();
       await expect(page.locator('#stageViewport')).toHaveAttribute('data-context-menu-docked', 'true');
+      await expectBottomDockCentered();
+
+      // Reopen main menu so desktop workspace continues in its default both-docked state
+      await page.locator('#btnOpenMenu').click();
+      await expect(page.locator('#menuDrawer')).toHaveAttribute('data-expanded', 'true');
+      await expectBottomDockCentered();
     } else {
       await expect(page.locator('#contextOverflowMenu')).toBeHidden();
       await expect(page.locator('#btnContextMenu')).toHaveAttribute('aria-expanded', 'false');
