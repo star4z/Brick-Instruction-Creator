@@ -1443,3 +1443,12 @@ html[dir="rtl"] #menuDrawer svg[viewBox="0 0 24 24"] path[d="m9 18 6-6-6-6"] {
 }
 
 
+
+/* Prevent iOS Safari from auto-zooming the page when a text field is focused. */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+}
