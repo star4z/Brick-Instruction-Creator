@@ -904,7 +904,6 @@ export function detectHangingSubassembly(
 
   const cluster = new Set<number>([anchor]);
   const hangingRoots = new Set<number>([anchor]);
-  const anchorMinY = anchorBox.min[1];
 
   const sortedCandidates = Array.from(remainingSet)
     .filter((p) => p !== anchor && isEligible(p))
@@ -915,8 +914,6 @@ export function detectHangingSubassembly(
     changed = false;
     for (const p of sortedCandidates) {
       if (cluster.has(p)) continue;
-      const bp = boxes[p];
-      if (bp.min[1] < anchorMinY - 2.0) continue;
 
       const nbs = adj[p] ?? [];
       // Any direct contact with already-placed parts means `p` anchors to the main body.
@@ -925,20 +922,41 @@ export function detectHangingSubassembly(
       if (hasPlacedBelow(p)) continue;
 
       const sitsOnCluster = nbs.some((nb) => cluster.has(nb) && isStrictlyBelow(nb, p));
+      const hangsUnderCluster =
+        !sitsOnCluster && nbs.some((nb) => cluster.has(nb) && isStrictlyBelow(p, nb));
       const touchesClusterSide =
-        !sitsOnCluster && nbs.some((nb) => cluster.has(nb) && !isStrictlyBelow(p, nb));
-      if (!sitsOnCluster && !touchesClusterSide) continue;
+        !sitsOnCluster && !hangsUnderCluster && nbs.some((nb) => cluster.has(nb) && !isStrictlyBelow(p, nb));
+      if (!sitsOnCluster && !hangsUnderCluster && !touchesClusterSide) continue;
 
       const peerHangingToPull: number[] = [];
       let anchorsToNonHanging = false;
       for (const nb of nbs) {
         if (!remainingSet.has(nb) || cluster.has(nb)) continue;
-        // Neighbors strictly above `p` do not disqualify `p` (they may be added later or anchor above `p`).
-        if (isStrictlyBelow(p, nb)) continue;
+        // Neighbor strictly above `p`
+        if (isStrictlyBelow(p, nb)) {
+          if (hangsUnderCluster) {
+            // A lower hanging plate (e.g. round base plate under hanging corner bricks) may
+            // bridge to a peer hanging root also hanging from `placedSet` — pull it in too!
+            if (isHangingPeer(nb)) {
+              peerHangingToPull.push(nb);
+            } else if ((adj[nb] ?? []).some((w) => placedSet.has(w))) {
+              anchorsToNonHanging = true;
+              break;
+            }
+          }
+          continue;
+        }
         // Lower neighbor outside `cluster`
         if (isStrictlyBelow(nb, p)) {
           if (isHangingPeer(nb)) {
             peerHangingToPull.push(nb);
+          } else if (hangsUnderCluster) {
+            // Allow further hanging parts strictly below `p` only if they do not anchor to `placedSet`
+            const nbNbs = adj[nb] ?? [];
+            if (nbNbs.some((w) => placedSet.has(w)) || hasPlacedBelow(nb)) {
+              anchorsToNonHanging = true;
+              break;
+            }
           } else {
             anchorsToNonHanging = true;
             break;
@@ -978,12 +996,12 @@ export function detectHangingSubassembly(
     }
   }
 
-  // Must include at least one actual non-anchoring upper part above the hanging root(s).
-  let upperCount = 0;
+  // Must include at least one actual non-anchoring part (above or below) beyond the hanging root(s).
+  let nonRootCount = 0;
   for (const m of cluster) {
-    if (!hangingRoots.has(m)) upperCount++;
+    if (!hangingRoots.has(m)) nonRootCount++;
   }
-  if (cluster.size < 2 || upperCount === 0) return null;
+  if (cluster.size < 2 || nonRootCount === 0) return null;
 
   return Array.from(cluster).sort((a, b) => a - b);
 }

@@ -190,6 +190,17 @@ test.describe('3D Visual Regression Fixtures', () => {
     await loadRegressionFixtureToFirstStep(page, 'hanging-cantilever-subassembly.ldr');
     await expectManualPageScreenshot(page, 'hanging-cantilever-step-page-1.png');
 
+    // Capture the standalone hanging submodel page and its attachment page
+    const nextBtn = page.locator('#nextPage');
+    for (let p = 2; p <= 3; p++) {
+      if (!(await nextBtn.isEnabled())) break;
+      await nextBtn.click();
+      await waitForManualPageSettled(page);
+      if ((await page.locator('#pageFrame [data-step-visual]').count()) > 0) {
+        await expectManualPageScreenshot(page, `hanging-cantilever-step-page-${p}.png`);
+      }
+    }
+
     runtime.assertClean('Visual: Hanging cantilever subassembly');
   });
 });

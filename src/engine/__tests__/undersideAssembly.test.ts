@@ -798,6 +798,28 @@ describe('Hanging brick & non-anchoring upper stack submodel extraction', () => 
     ).toBeNull();
   });
 
+  it('collects a lower hanging base plate and bridged peer hanging roots into a single standalone hanging submodel', () => {
+    // 0: Overhanging top anchor plate (already placed) at Y=[56..64], X=[20..100]
+    // 1: Hanging corner brick A under top anchor at Y=[32..56], X=[60..100], Z=[-20..0]
+    // 2: Hanging corner brick B under top anchor at Y=[32..56], X=[60..100], Z=[0..20]
+    // 3: Unsupported lower round plate hanging below bricks A & B at Y=[24..32], X=[60..140], Z=[-40..40]
+    const boxes: WorldBox[] = [
+      makeBox(20, 56, -20, 100, 64, 20),
+      makeBox(60, 32, -20, 100, 56, 0),
+      makeBox(60, 32, 0, 100, 56, 20),
+      makeBox(60, 24, -40, 140, 32, 40),
+    ];
+    const adj: number[][] = [
+      [1, 2],
+      [0, 3],
+      [0, 3],
+      [1, 2],
+    ];
+    const placed = new Set<number>([0]);
+    const remaining = new Set<number>([1, 2, 3]);
+    expect(detectHangingSubassembly(1, boxes, adj, placed, remaining)).toEqual([1, 2, 3]);
+  });
+
   it('co-places upper retaining half-bush washer with downward-headed vertical shaft so towball never hangs unretained', () => {
     // 0: 1x4 thin liftarm at Y=[16..24]
     // 1: downward-headed towball axle (ball at bottom Y=[0..16], shaft Y=[16..32], hd=[0, -1, 0])

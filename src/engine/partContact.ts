@@ -879,19 +879,54 @@ export function buildPhysicalVerticalPrereqMap(
   }
   if (!Number.isFinite(baseMinY)) baseMinY = 0;
 
-  // True ONLY when `u` has at least one genuine non-upper structural neighbor in `adj[u]`
-  // (something below with real studs or horizontally supporting `u`, NOT merely resting on top of `u`
-  // or resting loosely on a smooth studless tile).
-  // Pure top-hung / underside-attached pieces return false so they attach AFTER the upper
-  // plate that holds them up, instead of floating in mid-air before it.
+  // Transitive bottom-up grounding:
+  // A part `u` is genuinely bottom-supported (and therefore a vertical prerequisite for parts
+  // resting on top of it) ONLY when `u` connects to the scope's ground band (`baseMinY`)
+  // through a chain of lower or same-layer structural supports (never via a smooth studless
+  // tile strictly underneath). Purely top-hung multi-part clusters (e.g. a hanging lower plate
+  // plus bricks sitting on it, anchored ONLY from above by a bridging deck/plate) remain
+  // ungrounded so their upper anchor is placed first and `detectHangingSubassembly` can build
+  // the hanging cluster together as a standalone submodel.
+  const isSupportRole = (idx: number): boolean =>
+    roles[idx] !== 'wheel' &&
+    roles[idx] !== 'pin' &&
+    roles[idx] !== 'axle_collar' &&
+    roles[idx] !== 'figure' &&
+    !claddingFlags[idx];
+
+  const bottomGrounded = new Set<number>();
+  const groundQueue: number[] = [];
+  for (const i of idxList) {
+    if (!isSupportRole(i)) continue;
+    if (boxes[i].min[1] <= baseMinY + 6.0) {
+      bottomGrounded.add(i);
+      groundQueue.push(i);
+    }
+  }
+  let qHead = 0;
+  while (qHead < groundQueue.length) {
+    const w = groundQueue[qHead++];
+    const bw = boxes[w];
+    for (const u of adj[w] ?? []) {
+      if (!activeSet.has(u) || bottomGrounded.has(u) || !isSupportRole(u)) continue;
+      const bu = boxes[u];
+      // `w` cannot support `u` from below/laterally if `w` sits strictly on top of `u`
+      if (bw.min[1] >= bu.max[1] - 4.5 && bw.center[1] > bu.center[1] + 2.0) continue;
+      // Smooth studless tile strictly underneath `u` provides zero stud clutch
+      if (smoothTopFlags?.[w] && bw.max[1] <= bu.min[1] + 4.5 && bw.center[1] < bu.center[1] - 1.0) continue;
+      if (bw.min[1] < bu.max[1] - 4.0 && bw.center[1] <= bu.center[1] + 4.0) {
+        bottomGrounded.add(u);
+        groundQueue.push(u);
+      }
+    }
+  }
+
   const hasLowerOrSideSupport = (u: number): boolean => {
     const bu = boxes[u];
     for (const w of adj[u] ?? []) {
-      if (!activeSet.has(w) || roles[w] === 'wheel' || roles[w] === 'pin' || roles[w] === 'axle_collar' || roles[w] === 'figure' || claddingFlags[w]) continue;
+      if (!activeSet.has(w) || !isSupportRole(w)) continue;
       const bw = boxes[w];
-      // Exclude neighbors sitting strictly on top of `u`
       if (bw.min[1] >= bu.max[1] - 4.5 && bw.center[1] > bu.center[1] + 2.0) continue;
-      // Exclude smooth studless tiles sitting strictly underneath `u` (no top studs -> no structural clutch)
       if (smoothTopFlags?.[w] && bw.max[1] <= bu.min[1] + 4.5 && bw.center[1] < bu.center[1] - 1.0) continue;
       if (bw.min[1] < bu.max[1] - 4.0 && bw.center[1] <= bu.center[1] + 4.0) return true;
     }
@@ -900,11 +935,11 @@ export function buildPhysicalVerticalPrereqMap(
 
   const belowMap: number[][] = Array.from({ length: boxes.length }, () => []);
   for (const i of idxList) {
-    if (roles[i] === 'wheel' || roles[i] === 'pin' || roles[i] === 'axle_collar' || roles[i] === 'figure' || claddingFlags[i]) continue;
+    if (!isSupportRole(i)) continue;
     const bi = boxes[i];
     const subI = subBoxes ? subBoxes[i] : null;
     for (const u of idxList) {
-      if (u === i || roles[u] === 'wheel' || roles[u] === 'pin' || roles[u] === 'axle_collar' || roles[u] === 'figure' || claddingFlags[u]) continue;
+      if (u === i || !isSupportRole(u)) continue;
       const bu = boxes[u];
       if (bu.min[1] >= bi.min[1] - 2.0) continue;
       if (bu.center[1] >= bi.center[1] - 2.0) continue;
@@ -912,7 +947,7 @@ export function buildPhysicalVerticalPrereqMap(
       if (bi.min[1] - bu.max[1] > 36) continue;
       const subU = subBoxes ? subBoxes[u] : null;
       if (!hasSolidHorizontalOverlap(bu, bi, subU, subI)) continue;
-      if (!hasLowerOrSideSupport(u)) continue;
+      if (!hasLowerOrSideSupport(u) || !bottomGrounded.has(u)) continue;
       belowMap[i].push(u);
     }
   }
