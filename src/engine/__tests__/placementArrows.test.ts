@@ -2244,7 +2244,7 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
     expect(directSkipped?.['side_pin']).toBeDefined();
   });
 
-  it('gives clean opposing coaxial arrows when a deferred headless vertical axle and its underside retaining bush are installed together in Step 2', () => {
+  it('keeps a deferred headless vertical through-axle and its retaining bush seated without offsets so relative depth is clear, while still offsetting headed stop-axle + bush pairs', () => {
     const YELLOW: [number, number, number] = [242, 205, 55];
     const steps: PlacementStepInput[] = [
       {
@@ -2264,7 +2264,7 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
         id: 's2',
         camera: { az: 38, el: 30, side: 'top' },
         parts: [
-          // Deferred headless vertical 5L axle at x = -30, y = [0..100]
+          // Deferred headless vertical 5L axle at x = -30, y = [0..100] (protrudes both sides — ambiguous depth)
           makePart('yellow_axle', -30, 0, 0, 8, 100, 8, YELLOW),
           // Underside retaining bush spaced partway down the axle at x = -30, y = [20..40]
           makePart('black_bush', -30, 20, 0, 16, 20, 16, BLACK),
@@ -2275,18 +2275,11 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
     ];
 
     const s2 = computeAutoPlacementOffsetsForSequence(steps).get('s2');
-    expect(s2).toBeDefined();
-    // Yellow axle withdraws UPWARD (+Y, ↓ arrow from above into liftarm)
-    expect(s2!['yellow_axle']).toBeDefined();
-    expect(s2!['yellow_axle'].y).toBeGreaterThan(20);
-    expect(s2!['yellow_axle'].x).toBe(0);
-    expect(s2!['yellow_axle'].z).toBe(0);
-    // Black bush withdraws DOWNWARD (-Y, ↑ arrow from below)
-    expect(s2!['black_bush']).toBeDefined();
-    expect(s2!['black_bush'].y).toBeLessThan(-10);
-    expect(s2!['black_bush'].x).toBe(0);
-    expect(s2!['black_bush'].z).toBe(0);
-    // And verify the same opposing arrows when the retaining bush sits flush under the liftarm (y = [40..60])
+    // Both headless through-axle and its retaining bush stay cleanly seated without offsets
+    expect(s2?.['yellow_axle']).toBeUndefined();
+    expect(s2?.['black_bush']).toBeUndefined();
+
+    // Same seated behavior when the retaining bush sits flush under the liftarm (y = [40..60])
     const flushSteps: PlacementStepInput[] = [
       steps[0],
       {
@@ -2298,8 +2291,26 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
       },
     ];
     const s2Flush = computeAutoPlacementOffsetsForSequence(flushSteps).get('s2');
-    expect(s2Flush?.['yellow_axle']?.y).toBeGreaterThan(20);
-    expect(s2Flush?.['black_bush']?.y).toBeLessThan(-10);
+    expect(s2Flush?.['yellow_axle']).toBeUndefined();
+    expect(s2Flush?.['black_bush']).toBeUndefined();
+
+    // Headed stop-axle (unambiguous depth) + underside retaining bush still get opposing arrows
+    const headedSteps: PlacementStepInput[] = [
+      steps[0],
+      {
+        ...steps[1],
+        parts: [
+          {
+            ...makePart('headed_axle', -30, 0, 0, 8, 100, 8, YELLOW),
+            headedShaftDir: [0, 1, 0],
+          },
+          makePart('black_bush', -30, 40, 0, 16, 20, 16, BLACK),
+        ],
+      },
+    ];
+    const s2Headed = computeAutoPlacementOffsetsForSequence(headedSteps).get('s2');
+    expect(s2Headed?.['headed_axle']?.y).toBeGreaterThan(20);
+    expect(s2Headed?.['black_bush']?.y).toBeLessThan(-10);
   });
 
   it('inserts a flat vertical window pane from the front of its frame rather than sideways through the frame posts', () => {

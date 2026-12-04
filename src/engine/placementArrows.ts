@@ -2349,6 +2349,7 @@ function computeSubsequentStepOffsets(
   // directions along Y, so neither forms a floating cluster and both get clean opposing arrows.
   const oppositeCoaxialPartners = new Map<string, Set<string>>();
   const oppositeCoaxialCollarIds = new Set<string>();
+  const ambiguousShaftCollarIds = new Set<string>();
   const linkOppositeCoaxial = (aId: string, bId: string) => {
     let sa = oppositeCoaxialPartners.get(aId);
     if (!sa) {
@@ -2378,6 +2379,7 @@ function computeSubsequentStepOffsets(
       if (ss[1] <= Math.max(ss[0], ss[2]) * 1.3) continue;
       const hostParts = prevParts.filter((p) => sc.coaxialHostIds.has(p.id));
       if (hostParts.length === 0) continue;
+      const shaftIsAmbiguousDepth = isAmbiguousDepthThroughShaft(shaft, 1, sc.coaxialHostIds, hostParts);
       let hostMinY = Infinity;
       let hostMaxY = -Infinity;
       for (const h of hostParts) {
@@ -2403,6 +2405,10 @@ function computeSubsequentStepOffsets(
           continue;
         }
         if (overlap1D(collar.box.min[1], collar.box.max[1], shaft.box.min[1], shaft.box.max[1]) <= 3.0) {
+          continue;
+        }
+        if (shaftIsAmbiguousDepth) {
+          ambiguousShaftCollarIds.add(collar.id);
           continue;
         }
         const isOppositeSide =
@@ -2503,10 +2509,11 @@ function computeSubsequentStepOffsets(
         : contacts.horizontalCoaxial
           ? contacts.horizontalCoaxialAxis
           : null;
-    const hasOppositeCollar = (oppositeCoaxialPartners.get(part.id)?.size ?? 0) > 0;
+    if (ambiguousShaftCollarIds.has(part.id)) {
+      continue;
+    }
     const hostPool = extraHosts ? [...prevParts, ...extraHosts] : prevParts;
     if (
-      !hasOppositeCollar &&
       isAmbiguousDepthThroughShaft(part, partCoaxialAxis, contacts.coaxialHostIds, hostPool)
     ) {
       continue;
