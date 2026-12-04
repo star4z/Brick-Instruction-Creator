@@ -16,6 +16,7 @@ import {
   type PlacementPartInput,
   type PlacementStepInput,
 } from '../placementArrows';
+import { compileDatEntry } from '../datCompiler';
 
 function makeBox(cx: number, minY: number, cz: number, sx: number, sy: number, sz: number): PlacementAABB {
   return {
@@ -3187,6 +3188,85 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
 
     expect(offsets.get('bogie_frame')).toEqual([0, -40, 0]);
     expect(offsets.get('bogie_wheel')).toEqual([0, -40, 0]);
+  });
+
+  it('anchors underside submodel placement arrows to the outer overhang stud of compiled inverted slopes (3665 stud2a)', () => {
+    // Compile a 3665a-accurate inverted slope whose outer overhanging stud uses LDraw y=+4, sy=2 stud2a.dat
+    const compiledSlope = compileDatEntry(
+      {
+        key: '3665_test',
+        lines: [
+          '1 16 0 0 0 1 0 0 0 1 0 0 0 1 stud.dat',
+          '1 16 0 4 -20 1 0 0 0 2 0 0 0 1 stud2a.dat',
+        ],
+      },
+      () => null,
+    );
+    expect(compiledSlope?.studs).toHaveLength(2);
+    const shiftStuds = (ox: number, oy: number, oz: number, rotZSign: 1 | -1) =>
+      compiledSlope!.studs!.map(
+        (st) => [ox + st[0], oy + st[1], oz + st[2] * rotZSign, st[3], st[4], st[5] * rotZSign] as const,
+      );
+
+    // Overhead red floor plate sitting at y = 73..85 (bottom mating face at y = 73)
+    const floorPlate = makePart('floor', 0, 73, 0, 120, 12, 200, RED);
+
+    // Underside dark-gray submodel: central 2x4 brick + four 3665 inverted slopes at the 4 corners
+    // whose outer studs extend to z = ±50 (one stud past the central brick at z = ±30)
+    const centerBrick: PlacementPartInput = {
+      ...makePart('center_brick', 0, 49, 0, 80, 28, 80, DARK_GRAY),
+      studs: [
+        [-30, 73, -30, 0, 1, 0],
+        [30, 73, -30, 0, 1, 0],
+        [-30, 73, 30, 0, 1, 0],
+        [30, 73, 30, 0, 1, 0],
+      ],
+    };
+    const slopeFR: PlacementPartInput = {
+      ...makePart('slope_fr', 50, 49, 40, 20, 28, 40, DARK_GRAY),
+      studs: shiftStuds(50, 73, 30, 1), // inner z=30, outer overhang stud z=50
+    };
+    const slopeFL: PlacementPartInput = {
+      ...makePart('slope_fl', -50, 49, 40, 20, 28, 40, DARK_GRAY),
+      studs: shiftStuds(-50, 73, 30, 1),
+    };
+    const slopeBR: PlacementPartInput = {
+      ...makePart('slope_br', 50, 49, -40, 20, 28, 40, DARK_GRAY),
+      studs: shiftStuds(50, 73, -30, -1), // inner z=-30, outer overhang stud z=-50
+    };
+    const slopeBL: PlacementPartInput = {
+      ...makePart('slope_bl', -50, 49, -40, 20, 28, 40, DARK_GRAY),
+      studs: shiftStuds(-50, 73, -30, -1),
+    };
+
+    const res = computeSubassemblyAttachmentOffsets(
+      [centerBrick, slopeFR, slopeFL, slopeBR, slopeBL],
+      [floorPlate],
+      [0, -1, 0],
+      44,
+      { az: 38, el: -30 },
+    );
+
+    const lead = Object.values(res.offsets).find((o) => o.arrow);
+    expect(lead).toBeDefined();
+    expect(lead!.arrowBox).toBeDefined();
+    // Engaged stud bounding box must span all the way to the outer inverted-slope studs (z = -60..+60)
+    expect(lead!.arrowBox!.min[2]).toBeCloseTo(-60, 2);
+    expect(lead!.arrowBox!.max[2]).toBeCloseTo(60, 2);
+
+    const segs = computePlacementArrowSegments(
+      lead!.arrowBox!,
+      [lead!.x, lead!.y, lead!.z],
+      lead!.arrowTo,
+      null,
+      38,
+    );
+    expect(segs.length).toBe(2);
+    // Near arrow must sit on the outer stud at the end of the front-right inverted slope (x=+50, z=+50)
+    const nearSeg = segs.find((s) => s.to[0] > 0)!;
+    expect(nearSeg.to[0]).toBeCloseTo(50, 2);
+    expect(nearSeg.to[2]).toBeCloseTo(50, 2);
+    expect(nearSeg.to[1]).toBeCloseTo(73, 2);
   });
 });
 

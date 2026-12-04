@@ -920,7 +920,18 @@ export function compileDatEntry(
     const ddz = topGl[2] - baseGl[2];
     const dLen = Math.hypot(ddx, ddy, ddz);
     if (dLen > 0.5) {
-      localStuds.push([baseGl[0], baseGl[1], baseGl[2], ddx / dLen, ddy / dLen, ddz / dLen]);
+      const ux = ddx / dLen;
+      const uy = ddy / dLen;
+      const uz = ddz / dLen;
+      // Official LDraw inverted slopes and thin-walled hollow parts (e.g. 3665, 3660,
+      // 4287, 4871, 42023) stretch stud2a/stud2 downward into an underside cavity
+      // (e.g. y=+4, sy=2 or y=+12, sy=4) while keeping the stud tip flush at standard
+      // height (topGl). Anchor stretched studs at their effective 4 LDU seating plane
+      // (topGl - 4*dir) so downstream stud-engagement and arrow placement match reality.
+      const bx = dLen > 4.0 ? topGl[0] - ux * 4.0 : baseGl[0];
+      const by = dLen > 4.0 ? topGl[1] - uy * 4.0 : baseGl[1];
+      const bz = dLen > 4.0 ? topGl[2] - uz * 4.0 : baseGl[2];
+      localStuds.push([bx, by, bz, ux, uy, uz]);
     }
   };
 

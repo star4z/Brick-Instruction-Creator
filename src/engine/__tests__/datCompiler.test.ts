@@ -1260,6 +1260,56 @@ describe('compileDatEntry — smooth circular studs & crease-angle vertex normal
     expect(compiled!.studs![1][5]).toBeCloseTo(1, 4);
   });
 
+  it('normalizes Y-stretched LDraw stud primitives (inverted slopes like 3665/4287) to their 4 LDU mating base behind the stud tip', () => {
+    const invertedSlope: DatEntrySource = {
+      key: 'inverted_slope_3665_like',
+      lines: [
+        // Standard top stud at LDraw (0, 0, 0): base y=0, tip y=-4 => WebGL base (0, 0, 0), dir (0, +1, 0)
+        '1 16 0 0 0 1 0 0 0 1 0 0 0 1 stud.dat',
+        // Overhanging inverted-slope hollow stud (exact 3665a/s/3665as01 pattern: y=+4, sy=2 => tip at y=-4)
+        '1 16 0 4 -20 1 0 0 0 2 0 0 0 1 stud2a.dat',
+        // Deeply stretched hollow stud (exact 4287a pattern: y=+12, sy=4 => tip at y=-4)
+        '1 16 0 12 -40 1 0 0 0 4 0 0 0 1 stud2a.dat',
+        // Short decorative stud (sy=0.5, dLen=2 < 4) keeps its actual base rather than shifting backward
+        '1 16 20 0 0 1 0 0 0 0.5 0 0 0 1 stud.dat',
+      ],
+    };
+    const compiled = compileDatEntry(invertedSlope, () => null);
+    expect(compiled).not.toBeNull();
+    expect(compiled!.studs).toBeDefined();
+    expect(compiled!.studs).toHaveLength(4);
+
+    // 1. Normal stud: WebGL (0, 0, 0), dir (0, +1, 0)
+    expect(compiled!.studs![0][0]).toBeCloseTo(0, 4);
+    expect(compiled!.studs![0][1]).toBeCloseTo(0, 4);
+    expect(compiled!.studs![0][2]).toBeCloseTo(0, 4);
+    expect(compiled!.studs![0][3]).toBeCloseTo(0, 4);
+    expect(compiled!.studs![0][4]).toBeCloseTo(1, 4);
+    expect(compiled!.studs![0][5]).toBeCloseTo(0, 4);
+
+    // 2. 3665 overhanging stud (LDraw y=+4, sy=2 -> tip WebGL y=+4 -> effective base WebGL y=0, z=+20)
+    expect(compiled!.studs![1][0]).toBeCloseTo(0, 4);
+    expect(compiled!.studs![1][1]).toBeCloseTo(0, 4);
+    expect(compiled!.studs![1][2]).toBeCloseTo(20, 4);
+    expect(compiled!.studs![1][3]).toBeCloseTo(0, 4);
+    expect(compiled!.studs![1][4]).toBeCloseTo(1, 4);
+    expect(compiled!.studs![1][5]).toBeCloseTo(0, 4);
+
+    // 3. 4287a deeply stretched stud (LDraw y=+12, sy=4 -> tip WebGL y=+4 -> effective base WebGL y=0, z=+40)
+    expect(compiled!.studs![2][0]).toBeCloseTo(0, 4);
+    expect(compiled!.studs![2][1]).toBeCloseTo(0, 4);
+    expect(compiled!.studs![2][2]).toBeCloseTo(40, 4);
+    expect(compiled!.studs![2][3]).toBeCloseTo(0, 4);
+    expect(compiled!.studs![2][4]).toBeCloseTo(1, 4);
+    expect(compiled!.studs![2][5]).toBeCloseTo(0, 4);
+
+    // 4. Short decorative stud stays at its unshifted base WebGL (20, 0, 0)
+    expect(compiled!.studs![3][0]).toBeCloseTo(20, 4);
+    expect(compiled!.studs![3][1]).toBeCloseTo(0, 4);
+    expect(compiled!.studs![3][2]).toBeCloseTo(0, 4);
+    expect(compiled!.studs![3][4]).toBeCloseTo(1, 4);
+  });
+
   it('detects asymmetric headed shafts (towball/stop-axle) via 3D cross-section while ignoring symmetric axles and bricks', () => {
     // Towball-like shaft along X: narrow 12x12 shaft on +X (x=0..20), wide 16x16 ball on -X (x=-17..0)
     const headedTris = new Float32Array([

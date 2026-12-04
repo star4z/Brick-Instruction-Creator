@@ -148,4 +148,38 @@ test.describe('3D Visual Regression Fixtures', () => {
 
     runtime.assertClean('Visual: Inline micro-subassembly prop');
   });
+
+  test('Inverted-slope underside submodel anchors placement arrow on outer overhanging stud', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'inverted-slope-submodel-arrow.ldr');
+
+    // Step through until we reach the upside-down underside pod attachment step (shows yellow ×1 submodel callout)
+    const nextBtn = page.locator('#nextPage');
+    let foundSubmodelAttach = false;
+    for (let i = 0; i < 15; i++) {
+      await waitForManualPageSettled(page);
+      const isAttachPage = await page.evaluate(() => {
+        const pf = document.getElementById('pageFrame');
+        if (!pf) return false;
+        const txt = pf.textContent?.replace(/\s+/g, ' ').trim() || '';
+        // Attached submodel pill shows `×1` (leading ×), distinct from PLI `1×` (trailing ×)
+        return /(?:^|\s)×\s*1(?:\s|$)/.test(txt);
+      });
+      if (isAttachPage) {
+        foundSubmodelAttach = true;
+        break;
+      }
+      if (!(await nextBtn.isEnabled())) break;
+      await nextBtn.click();
+    }
+
+    if (!foundSubmodelAttach) {
+      throw new Error('Expected inverted-slope-submodel-arrow.ldr to produce an underside submodel attachment step');
+    }
+    await expectManualPageScreenshot(page, 'inverted-slope-submodel-arrow-attach.png');
+
+    runtime.assertClean('Visual: Inverted-slope underside submodel arrow');
+  });
 });

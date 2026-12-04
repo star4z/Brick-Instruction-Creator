@@ -197,4 +197,19 @@ describe('Regression Fixture Engine Invariants (e2e/fixtures/regression/)', () =
     const chestLid = model.parts.find((p) => p.partId.toLowerCase() === '4739a')!;
     expect(stepOrderByPartId.get(chestBase.id)!).toBeLessThanOrEqual(stepOrderByPartId.get(chestLid.id)!);
   });
+
+  it('inverted-slope-submodel-arrow.ldr: all parts connect with zero floating warnings and preserve 3665 inverted slopes', () => {
+    const { model, graph, plan, stepOrderByPartId } = loadAndPlan('inverted-slope-submodel-arrow.ldr');
+
+    expect(model.hasExistingSteps).toBe(false);
+    expect(graph.floatingWarnings).toHaveLength(0);
+    expect(plan.chapters.length).toBeGreaterThan(0);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+
+    const slopes = model.parts.filter((p) => p.partId.toLowerCase() === '3665');
+    expect(slopes).toHaveLength(8);
+    for (const s of slopes) {
+      expect(stepOrderByPartId.has(s.id)).toBe(true);
+    }
+  });
 });

@@ -1,0 +1,42 @@
+0 FILE inverted-slope-submodel-arrow.ldr
+0 Title: Inverted Slope Underside Submodel Arrow
+0 Name: inverted-slope-submodel-arrow.ldr
+0 Author: Regression Test Suite
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+0 // Regression fixture: repeated 25-part deck module (car_deck.ldr) containing a localized
+0 // dark-gray underside pod built with four 3665 inverted slopes (stretched stud2a.dat at
+0 // y=+4, sy=2). Triggers buildLocalSubmodelSteps -> analyzeUndersideAssembly -> upside-down
+0 // submodel attachment, guarding that the green offset arrow anchors to the outer overhanging
+0 // stud at the end of the inverted slope rather than stopping one stud inward.
+1 16 0 0 -170 1 0 0 0 1 0 0 0 1 car_deck.ldr
+1 16 0 0 170 1 0 0 0 1 0 0 0 1 car_deck.ldr
+1 15 0 -80 0 0 0 1 0 1 0 -1 0 0 3020.dat
+0 NOFILE
+0 FILE car_deck.ldr
+0 Name: car_deck.ldr
+1 4 0 -40 -120 1 0 0 0 1 0 0 0 1 3032.dat
+1 4 0 -40 -40 1 0 0 0 1 0 0 0 1 3032.dat
+1 4 0 -40 40 1 0 0 0 1 0 0 0 1 3032.dat
+1 4 0 -40 120 1 0 0 0 1 0 0 0 1 3032.dat
+1 4 0 -48 -140 1 0 0 0 1 0 0 0 1 3795.dat
+1 4 0 -48 -80 1 0 0 0 1 0 0 0 1 3032.dat
+1 4 0 -48 0 1 0 0 0 1 0 0 0 1 3032.dat
+1 4 0 -48 80 1 0 0 0 1 0 0 0 1 3032.dat
+1 4 0 -48 140 1 0 0 0 1 0 0 0 1 3795.dat
+1 15 -50 -72 -120 0 0 1 0 1 0 -1 0 0 3010.dat
+1 15 -50 -72 -40 0 0 1 0 1 0 -1 0 0 3010.dat
+1 15 -50 -72 40 0 0 1 0 1 0 -1 0 0 3010.dat
+1 15 -50 -72 120 0 0 1 0 1 0 -1 0 0 3010.dat
+1 15 50 -72 -120 0 0 1 0 1 0 -1 0 0 3010.dat
+1 15 50 -72 -40 0 0 1 0 1 0 -1 0 0 3010.dat
+1 15 50 -72 40 0 0 1 0 1 0 -1 0 0 3010.dat
+1 15 50 -72 120 0 0 1 0 1 0 -1 0 0 3010.dat
+1 15 0 -72 -150 1 0 0 0 1 0 0 0 1 3010.dat
+1 15 0 -72 150 1 0 0 0 1 0 0 0 1 3010.dat
+1 72 0 -8 0 1 0 0 0 1 0 0 0 1 3020.dat
+1 72 0 -32 0 1 0 0 0 1 0 0 0 1 3003.dat
+1 72 30 -32 10 -1 0 0 0 1 0 0 0 -1 3665.dat
+1 72 -30 -32 10 -1 0 0 0 1 0 0 0 -1 3665.dat
+1 72 30 -32 -10 1 0 0 0 1 0 0 0 1 3665.dat
+1 72 -30 -32 -10 1 0 0 0 1 0 0 0 1 3665.dat
+0 NOFILE
