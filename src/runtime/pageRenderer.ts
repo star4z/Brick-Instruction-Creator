@@ -2248,7 +2248,7 @@ function renderAll(renderOpts: any = {}) {
                   const isMultiStepCallout = Boolean(inlineCallout && Array.isArray(subStepSnaps) && subStepSnaps.length >= 2);
                   const hasInlineCalloutCard = Boolean(inlineCallout && (subSnap || isMultiStepCallout));
                   const inlineLeaderHtml = hasInlineCalloutCard
-                    ? `<div data-callout-leaders="${step.id}" class="absolute inset-0 pointer-events-none z-10 opacity-90"></div>`
+                    ? `<div data-callout-leaders="${step.id}" class="absolute inset-0 pointer-events-none z-10"></div>`
                     : '';
                   return `
                 <div data-callout-stage="${step.id}" class="relative flex-1 min-h-0 flex ${effCalloutDir === 'vertical' ? 'flex-col' : 'flex-row'} items-center justify-center overflow-hidden" style="gap:${Math.round(typo.pt(6))}px;margin-top:${(isOfficialMfStyle || useOverlayPli) ? 0 : Math.round(typo.pt(4))}px">

@@ -62,6 +62,16 @@ export interface HingeArticulationCue {
   radius: number;
 }
 
+export interface RouteOrthogonalLeadersOptions {
+  /**
+   * When true, routes callout arrows to descend vertically downward onto targets
+   * whenever the callout box is above or beside the targets and there is headroom
+   * above the highest target (preventing side-mounted arrows from slashing across
+   * foreground bricks when pointing at floating stud anchors).
+   */
+  preferTopApproach?: boolean;
+}
+
 /**
  * Routes clean orthogonal L-shaped or multi-forked leader lines from a callout box
  * (`calloutRect`) to one or more projected 2D target anchor points on the step render.
@@ -75,9 +85,11 @@ export interface HingeArticulationCue {
 export function routeOrthogonalLeaders(
   calloutRect: Rect2D,
   targets: ReadonlyArray<Point2D>,
+  opts?: RouteOrthogonalLeadersOptions,
 ): OrthogonalLeaderPath[] {
   if (targets.length === 0) return [];
 
+  const preferTop = Boolean(opts?.preferTopApproach);
   const cx = calloutRect.x + calloutRect.w / 2;
   const cy = calloutRect.y + calloutRect.h / 2;
 
@@ -111,6 +123,18 @@ export function routeOrthogonalLeaders(
           tipDir: { x: 0, y: exitBottom ? 1 : -1 },
         }];
       }
+      if (preferTop && exitBottom && t.y >= exitY + 18) {
+        const busY = Math.max(exitY + 8, Math.min(t.y - 12, exitY + (t.y - exitY) * 0.45));
+        return [{
+          points: [
+            { x: cx, y: exitY },
+            { x: cx, y: busY },
+            { x: t.x, y: busY },
+            { x: t.x, y: t.y },
+          ],
+          tipDir: { x: 0, y: 1 },
+        }];
+      }
       // L-elbow: drop vertically from center, then turn horizontally to target
       const elbowY = t.y;
       return [{
@@ -123,6 +147,30 @@ export function routeOrthogonalLeaders(
       }];
     } else {
       const exitX = exitRight ? calloutRect.x + calloutRect.w : calloutRect.x;
+      if (preferTop && t.y >= 18) {
+        const busY = Math.min(cy, t.y - 14);
+        if (busY >= calloutRect.y + 6 && busY <= calloutRect.y + calloutRect.h - 6) {
+          return [{
+            points: [
+              { x: exitX, y: busY },
+              { x: t.x, y: busY },
+              { x: t.x, y: t.y },
+            ],
+            tipDir: { x: 0, y: 1 },
+          }];
+        }
+        if (busY >= 6 && busY < calloutRect.y + 6) {
+          return [{
+            points: [
+              { x: cx, y: calloutRect.y },
+              { x: cx, y: busY },
+              { x: t.x, y: busY },
+              { x: t.x, y: t.y },
+            ],
+            tipDir: { x: 0, y: 1 },
+          }];
+        }
+      }
       if (t.y >= calloutRect.y + 8 && t.y <= calloutRect.y + calloutRect.h - 8) {
         return [{
           points: [{ x: exitX, y: t.y }, { x: t.x, y: t.y }],
@@ -146,9 +194,14 @@ export function routeOrthogonalLeaders(
     const nearestTargetY = exitBottom
       ? Math.min(...targets.map((t) => t.y))
       : Math.max(...targets.map((t) => t.y));
+    const spanY = Math.abs(nearestTargetY - exitY);
     const busY = exitBottom
-      ? Math.max(exitY + 8, Math.min(nearestTargetY - 12, exitY + (nearestTargetY - exitY) * 0.45))
-      : Math.min(exitY - 8, Math.max(nearestTargetY + 12, exitY + (nearestTargetY - exitY) * 0.45));
+      ? (spanY >= 20
+          ? Math.max(exitY + 8, Math.min(nearestTargetY - 12, exitY + (nearestTargetY - exitY) * 0.45))
+          : exitY + (nearestTargetY - exitY) * 0.35)
+      : (spanY >= 20
+          ? Math.min(exitY - 8, Math.max(nearestTargetY + 12, exitY + (nearestTargetY - exitY) * 0.45))
+          : exitY + (nearestTargetY - exitY) * 0.35);
 
     return targets.map((t) => ({
       points: [
@@ -161,6 +214,33 @@ export function routeOrthogonalLeaders(
     }));
   } else {
     const exitX = exitRight ? calloutRect.x + calloutRect.w : calloutRect.x;
+    if (preferTop) {
+      const minTargetY = Math.min(...targets.map((t) => t.y));
+      const busY = Math.min(cy, minTargetY - 14);
+      if (busY >= 6) {
+        if (busY >= calloutRect.y + 6 && busY <= calloutRect.y + calloutRect.h - 6) {
+          return targets.map((t) => ({
+            points: [
+              { x: exitX, y: busY },
+              { x: t.x, y: busY },
+              { x: t.x, y: t.y },
+            ],
+            tipDir: { x: 0, y: 1 },
+          }));
+        }
+        if (busY < calloutRect.y + 6) {
+          return targets.map((t) => ({
+            points: [
+              { x: cx, y: calloutRect.y },
+              { x: cx, y: busY },
+              { x: t.x, y: busY },
+              { x: t.x, y: t.y },
+            ],
+            tipDir: { x: 0, y: 1 },
+          }));
+        }
+      }
+    }
     const nearestTargetX = exitRight
       ? Math.min(...targets.map((t) => t.x))
       : Math.max(...targets.map((t) => t.x));
@@ -1232,6 +1312,334 @@ export function resolveUndersideTechnicPlateCallout(
   };
 }
 
+export interface InlineCalloutPartLike {
+  id: string;
+  p: string;
+  c: number;
+  box: AttachmentStarburstBox3D;
+}
+
+export interface InlineCalloutDescriptorLike {
+  instancePartIds?: ReadonlyArray<ReadonlyArray<string>> | null;
+  targetPartIds?: ReadonlyArray<string> | null;
+  buildParts?: ReadonlyArray<{ p: string; c: number }> | null;
+  repeatCount?: number | null;
+}
+
+export interface InlineCalloutWorldStud {
+  base: readonly [number, number, number];
+  normal: readonly [number, number, number];
+  partId?: string;
+}
+
+export interface InlineCalloutStepPartBox {
+  partId?: string;
+  min: [number, number, number];
+  max: [number, number, number];
+}
+
+export interface InlineCalloutTargetInstance {
+  /** World-space bounding box of this submodel instance (with active offsets applied). */
+  box: AttachmentStarburstBox3D;
+  /** World-space external studs belonging to this instance's parts (with active offsets applied). */
+  studs?: ReadonlyArray<InlineCalloutWorldStud>;
+}
+
+function normalizeCalloutSkuKey(partId: string, colorId: number): string {
+  const norm = String(partId || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^.*[\\/]/, '')
+    .replace(/\.dat$/i, '')
+    .replace(/^bl_/, '');
+  return `${norm}:${colorId}`;
+}
+
+function boxCenter3D(box: AttachmentStarburstBox3D): [number, number, number] {
+  return [
+    (box.min[0] + box.max[0]) * 0.5,
+    (box.min[1] + box.max[1]) * 0.5,
+    (box.min[2] + box.max[2]) * 0.5,
+  ];
+}
+
+function boxesWithinCalloutMargin(
+  a: AttachmentStarburstBox3D,
+  b: AttachmentStarburstBox3D,
+  margin: number,
+): boolean {
+  return (
+    a.min[0] <= b.max[0] + margin &&
+    a.max[0] >= b.min[0] - margin &&
+    a.min[1] <= b.max[1] + margin &&
+    a.max[1] >= b.min[1] - margin &&
+    a.min[2] <= b.max[2] + margin &&
+    a.max[2] >= b.min[2] - margin
+  );
+}
+
+/**
+ * Resolves the step's parts into one part group per submodel instance shown in an inline
+ * callout box, so repeated submodels (`2×`, `3×`, …) emit one callout arrow per instance
+ * even when companion bricks (such as a merged single-part Step 1 base) share the step.
+ */
+export function resolveInlineCalloutInstanceGroups<T extends InlineCalloutPartLike>(
+  stepParts: ReadonlyArray<T>,
+  inlineCallout: InlineCalloutDescriptorLike | null | undefined,
+): T[][] {
+  if (!inlineCallout || stepParts.length === 0) return [];
+
+  const byId = new Map<string, T>();
+  for (const part of stepParts) {
+    byId.set(part.id, part);
+  }
+
+  // 1. Explicit per-instance part IDs recorded during submodel extraction
+  if (Array.isArray(inlineCallout.instancePartIds) && inlineCallout.instancePartIds.length > 0) {
+    const groups: T[][] = [];
+    for (const idGroup of inlineCallout.instancePartIds) {
+      if (!Array.isArray(idGroup) || idGroup.length === 0) continue;
+      const resolved: T[] = [];
+      for (const id of idGroup) {
+        const found = byId.get(id);
+        if (found) resolved.push(found);
+      }
+      if (resolved.length > 0) groups.push(resolved);
+    }
+    if (groups.length > 0) return groups;
+  }
+
+  // 2. Explicit single-part target IDs (e.g., synthetic underside Technic plate highlight callouts)
+  if (Array.isArray(inlineCallout.targetPartIds) && inlineCallout.targetPartIds.length > 0) {
+    const groups: T[][] = [];
+    for (const id of inlineCallout.targetPartIds) {
+      const found = byId.get(id);
+      if (found) groups.push([found]);
+    }
+    if (groups.length > 0) return groups;
+  }
+
+  // 3. Geometric/SKU fallback for legacy saved sessions or manually created callouts
+  let candidates: T[] = [...stepParts];
+  if (Array.isArray(inlineCallout.buildParts) && inlineCallout.buildParts.length > 0) {
+    const buildSkus = new Set(
+      inlineCallout.buildParts.map((bp) => normalizeCalloutSkuKey(bp.p, bp.c)),
+    );
+    const skuMatched = candidates.filter((p) => buildSkus.has(normalizeCalloutSkuKey(p.p, p.c)));
+    if (skuMatched.length >= inlineCallout.buildParts.length) {
+      candidates = skuMatched;
+    }
+  }
+
+  const repeatCount = Math.max(1, Math.round(Number(inlineCallout.repeatCount) || 1));
+  if (repeatCount <= 1 || candidates.length <= 1) {
+    return candidates.length > 0 ? [candidates] : [];
+  }
+
+  // First try spatial connected-component clustering (handles cleanly separated repeated submodels)
+  const visited = new Array<boolean>(candidates.length).fill(false);
+  const components: T[][] = [];
+  for (let i = 0; i < candidates.length; i++) {
+    if (visited[i]) continue;
+    const queue = [i];
+    visited[i] = true;
+    const comp: T[] = [];
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      comp.push(candidates[cur]);
+      for (let j = 0; j < candidates.length; j++) {
+        if (visited[j]) continue;
+        if (boxesWithinCalloutMargin(candidates[cur].box, candidates[j].box, 4.0)) {
+          visited[j] = true;
+          queue.push(j);
+        }
+      }
+    }
+    components.push(comp);
+  }
+  if (components.length === repeatCount) {
+    return components;
+  }
+
+  // Balanced farthest-point spatial partitioning when instances touch or split into sub-fragments
+  const k = Math.min(repeatCount, candidates.length);
+  const centers = candidates.map((p) => boxCenter3D(p.box));
+  const seedIndices: number[] = [0];
+  while (seedIndices.length < k) {
+    let bestIdx = -1;
+    let bestMinDistSq = -1;
+    for (let i = 0; i < candidates.length; i++) {
+      if (seedIndices.includes(i)) continue;
+      let minDistSq = Infinity;
+      for (const si of seedIndices) {
+        const dx = centers[i][0] - centers[si][0];
+        const dy = centers[i][1] - centers[si][1];
+        const dz = centers[i][2] - centers[si][2];
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < minDistSq) minDistSq = d2;
+      }
+      if (minDistSq > bestMinDistSq) {
+        bestMinDistSq = minDistSq;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx < 0) break;
+    seedIndices.push(bestIdx);
+  }
+
+  const maxPerCluster = Math.ceil(candidates.length / seedIndices.length);
+  const clusters: T[][] = seedIndices.map((si) => [candidates[si]]);
+  const assigned = new Set<number>(seedIndices);
+  for (let i = 0; i < candidates.length; i++) {
+    if (assigned.has(i)) continue;
+    let bestCluster = 0;
+    let bestDistSq = Infinity;
+    for (let c = 0; c < seedIndices.length; c++) {
+      if (clusters[c].length >= maxPerCluster) continue;
+      const si = seedIndices[c];
+      const dx = centers[i][0] - centers[si][0];
+      const dy = centers[i][1] - centers[si][1];
+      const dz = centers[i][2] - centers[si][2];
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < bestDistSq) {
+        bestDistSq = d2;
+        bestCluster = c;
+      }
+    }
+    clusters[bestCluster].push(candidates[i]);
+  }
+  return clusters.filter((g) => g.length > 0);
+}
+
+function parseHexToRgbTuple(hex: string | undefined, fallback: string): [number, number, number] {
+  const raw = String(hex || fallback).replace('#', '').trim();
+  const valid = /^[0-9a-f]{3}$|^[0-9a-f]{6}$/i.test(raw) ? raw : fallback.replace('#', '');
+  const full = valid.length === 3
+    ? `${valid[0]}${valid[0]}${valid[1]}${valid[1]}${valid[2]}${valid[2]}`
+    : valid.slice(0, 6);
+  return [
+    parseInt(full.slice(0, 2), 16) || 0,
+    parseInt(full.slice(2, 4), 16) || 0,
+    parseInt(full.slice(4, 6), 16) || 0,
+  ];
+}
+
+function redmeanRgbDistance(
+  a: readonly [number, number, number],
+  b: readonly [number, number, number],
+): number {
+  const rMean = (a[0] + b[0]) * 0.5;
+  const dr = a[0] - b[0];
+  const dg = a[1] - b[1];
+  const db = a[2] - b[2];
+  return Math.sqrt(
+    ((2 + rMean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rMean) / 256) * db * db) / 9,
+  );
+}
+
+export interface CalloutLeaderColorInput {
+  /** Default leader color (typically `theme.text`, e.g. `#0f172a` on light pages, `#f8fafc` on dark pages). */
+  defaultColor?: string;
+  /** Page background hex color (e.g. `#dbeafe`, `#ffffff`, `#000000`). */
+  pageBgColor?: string;
+  /** Preferred high-contrast arrow hex color (typically `state.arrowColor`, default `#dc2626`). */
+  preferredArrowColor?: string;
+  /** Fallback high-contrast arrow hex color (typically `state.arrowFallbackColor`, default `#16a34a`). */
+  fallbackArrowColor?: string;
+  /** RGB [0..255] colors of the target submodel pieces (and step/companion pieces). */
+  pieceRgbs?: ReadonlyArray<readonly [number, number, number]>;
+  /** Optional hex colors of the target submodel pieces (converted automatically alongside `pieceRgbs`). */
+  pieceHexColors?: ReadonlyArray<string>;
+}
+
+const CALLOUT_ARROW_CONTRAST_THRESHOLD = 75;
+
+/**
+ * Selects a callout leader arrow color that contrasts crisply with both the rendered pieces
+ * and the manual page background (preventing illegible black-on-black or white-on-white arrows).
+ *
+ * - Keeps the theme's canonical text ink (`defaultColor`) when it already has high perceptual
+ *   contrast against all pieces and the page background.
+ * - Otherwise selects the first candidate from the high-contrast arrow palette (`preferredArrowColor`,
+ *   `fallbackArrowColor`, royal blue, amber/gold, teal/sky, magenta) that clears contrast against
+ *   both the pieces and page background, or maximizes minimum contrast if every hue is present.
+ */
+export function resolveCalloutLeaderColor(input: CalloutLeaderColorInput): string {
+  const defaultHex = input.defaultColor || '#111827';
+  const bgHex = input.pageBgColor || '#ffffff';
+  const bgRgb = parseHexToRgbTuple(bgHex, '#ffffff');
+  const bgLuma = 0.299 * bgRgb[0] + 0.587 * bgRgb[1] + 0.114 * bgRgb[2];
+  const isDarkBg = bgLuma < 96;
+
+  const pieceSamples: Array<[number, number, number]> = [];
+  if (input.pieceRgbs) {
+    for (const rgb of input.pieceRgbs) {
+      if (rgb && rgb.length >= 3) pieceSamples.push([rgb[0], rgb[1], rgb[2]]);
+    }
+  }
+  if (input.pieceHexColors) {
+    for (const hex of input.pieceHexColors) {
+      if (hex) pieceSamples.push(parseHexToRgbTuple(hex, '#888888'));
+    }
+  }
+
+  if (pieceSamples.length === 0) {
+    return defaultHex;
+  }
+
+  const scoreCandidate = (hex: string): { minPiece: number; bgDist: number; combined: number } => {
+    const rgb = parseHexToRgbTuple(hex, '#111827');
+    let minPiece = Infinity;
+    for (const p of pieceSamples) {
+      const d = redmeanRgbDistance(rgb, p);
+      if (d < minPiece) minPiece = d;
+    }
+    const bgDist = redmeanRgbDistance(rgb, bgRgb);
+    return { minPiece, bgDist, combined: Math.min(minPiece, bgDist * 0.92) };
+  };
+
+  const defScore = scoreCandidate(defaultHex);
+  if (defScore.minPiece >= CALLOUT_ARROW_CONTRAST_THRESHOLD && defScore.bgDist >= CALLOUT_ARROW_CONTRAST_THRESHOLD) {
+    return defaultHex;
+  }
+
+  const rawCandidates = [
+    input.preferredArrowColor || '#dc2626',
+    input.fallbackArrowColor || '#16a34a',
+    '#2563eb',
+    isDarkBg ? '#facc15' : '#d97706',
+    isDarkBg ? '#38bdf8' : '#0891b2',
+    '#db2777',
+    defaultHex,
+  ];
+  const seen = new Set<string>();
+  const candidates: string[] = [];
+  for (const hex of rawCandidates) {
+    const key = String(hex || '').trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    candidates.push(hex);
+  }
+
+  for (const hex of candidates) {
+    const sc = scoreCandidate(hex);
+    if (sc.minPiece >= CALLOUT_ARROW_CONTRAST_THRESHOLD && sc.bgDist >= CALLOUT_ARROW_CONTRAST_THRESHOLD) {
+      return hex;
+    }
+  }
+
+  let bestHex = candidates[0] || defaultHex;
+  let bestCombined = -1;
+  for (const hex of candidates) {
+    const sc = scoreCandidate(hex);
+    if (sc.combined > bestCombined) {
+      bestCombined = sc.combined;
+      bestHex = hex;
+    }
+  }
+  return bestHex;
+}
+
 export interface InlineCalloutLeaderTargetInput {
   /** Rectangle of the step visual canvas container in the shared callout+visual coordinate frame. */
   visualRect: Rect2D;
@@ -1243,24 +1651,120 @@ export interface InlineCalloutLeaderTargetInput {
   snapH?: number;
   /** Column-major 4x4 MVP matrix from the step snapshot or live WebGL camera. */
   mvp?: ArrayLike<number> | null;
-  /** World-space 3D boxes of the target parts (with any active step/part offsets already applied). */
+  /**
+   * Per-instance 3D targets (preferred). Each entry produces one callout arrow ending
+   * floating slightly above that instance's stud furthest from the camera.
+   */
+  targetInstances?: ReadonlyArray<InlineCalloutTargetInstance> | null;
+  /** World-space boxes of all parts in the step (used to skip studs covered by another part). */
+  stepPartBoxes?: ReadonlyArray<InlineCalloutStepPartBox> | null;
+  /** World-space 3D boxes of the target parts when `targetInstances` is not provided. */
   targetBoxes?: ReadonlyArray<AttachmentStarburstBox3D> | null;
   /** Number of fallback targets when 3D projection is unavailable. */
   fallbackCount?: number;
 }
 
+function rayIntersectsBoxPositive(
+  origin: readonly [number, number, number],
+  dir: readonly [number, number, number],
+  box: InlineCalloutStepPartBox,
+  eps = 0.5,
+): boolean {
+  let tMin = -Infinity;
+  let tMax = Infinity;
+  for (let k = 0; k < 3; k++) {
+    const o = origin[k];
+    const d = dir[k];
+    const bMin = box.min[k] + eps;
+    const bMax = box.max[k] - eps;
+    if (bMin >= bMax) return false;
+    if (Math.abs(d) < 1e-7) {
+      if (o < bMin || o > bMax) return false;
+    } else {
+      let t1 = (bMin - o) / d;
+      let t2 = (bMax - o) / d;
+      if (t1 > t2) {
+        const tmp = t1;
+        t1 = t2;
+        t2 = tmp;
+      }
+      if (t1 > tMin) tMin = t1;
+      if (t2 < tMax) tMax = t2;
+      if (tMin > tMax) return false;
+    }
+  }
+  return tMax > 1.5;
+}
+
+function isStudOccludedFromCamera(
+  stud: InlineCalloutWorldStud,
+  tip: readonly [number, number, number],
+  camForward: readonly [number, number, number],
+  stepPartBoxes: ReadonlyArray<InlineCalloutStepPartBox> | null | undefined,
+): boolean {
+  if (!stepPartBoxes || stepPartBoxes.length === 0) return false;
+  const origin: [number, number, number] = [
+    tip[0] + stud.normal[0] * 1.5,
+    tip[1] + stud.normal[1] * 1.5,
+    tip[2] + stud.normal[2] * 1.5,
+  ];
+  for (let i = 0; i < stepPartBoxes.length; i++) {
+    const ob = stepPartBoxes[i];
+    if (!ob?.min || !ob?.max) continue;
+    if (rayIntersectsBoxPositive(origin, camForward, ob, 0.5)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isStudCoveredByStepPart(
+  stud: InlineCalloutWorldStud,
+  stepPartBoxes: ReadonlyArray<InlineCalloutStepPartBox> | null | undefined,
+): boolean {
+  if (!stepPartBoxes || stepPartBoxes.length === 0) return false;
+  const [bx, by, bz] = stud.base;
+  const [nx, ny, nz] = stud.normal;
+  const mx = bx + nx * 2.2;
+  const my = by + ny * 2.2;
+  const mz = bz + nz * 2.2;
+  const tx = bx + nx * 4.0;
+  const ty = by + ny * 4.0;
+  const tz = bz + nz * 4.0;
+  for (let i = 0; i < stepPartBoxes.length; i++) {
+    const ob = stepPartBoxes[i];
+    if (!ob?.min || !ob?.max) continue;
+    if (stud.partId && ob.partId && stud.partId === ob.partId) continue;
+    const midIn =
+      mx >= ob.min[0] + 1.0 && mx <= ob.max[0] - 1.0 &&
+      my >= ob.min[1] + 1.0 && my <= ob.max[1] - 1.0 &&
+      mz >= ob.min[2] + 1.0 && mz <= ob.max[2] - 1.0;
+    if (!midIn) continue;
+    const tipIn =
+      tx >= ob.min[0] + 0.5 && tx <= ob.max[0] - 0.5 &&
+      ty >= ob.min[1] + 0.5 && ty <= ob.max[1] - 0.5 &&
+      tz >= ob.min[2] + 0.5 && tz <= ob.max[2] - 0.5;
+    if (tipIn) return true;
+  }
+  return false;
+}
+
 /**
- * Projects 3D target part boxes through the step camera's MVP matrix into exact 2D pixel
- * coordinates inside `visualRect` (accounting for `object-contain` letterboxing), so
- * orthogonal callout leader arrows point directly to the highlighted part(s) on the model.
+ * Projects 3D target submodel instances (or legacy target part boxes) through the step camera's
+ * MVP matrix into exact 2D pixel coordinates inside `visualRect` (accounting for `object-contain`
+ * letterboxing), so orthogonal callout leader arrows point cleanly to every instance.
+ *
+ * When `targetInstances` with studs are supplied, each instance's arrow ends floating slightly
+ * above the top rim of that instance's stud furthest from the camera (maximum `ndcZ`), keeping
+ * the arrowhead clear of the brick silhouette and preventing lines from crossing foreground parts.
  */
 export function projectInlineCalloutLeaderTargets(
   input: InlineCalloutLeaderTargetInput,
 ): Point2D[] {
-  const { visualRect, calloutRect, mvp, targetBoxes } = input;
+  const { visualRect, calloutRect, mvp, targetInstances, targetBoxes, stepPartBoxes } = input;
   const vw = Math.max(1, visualRect.w || 1);
   const vh = Math.max(1, visualRect.h || 1);
-  const fallbackCount = Math.min(4, Math.max(1, input.fallbackCount || 1));
+  const fallbackCount = Math.min(8, Math.max(1, input.fallbackCount || 1));
 
   const buildFallback = (): Point2D[] =>
     fallbackCount === 1
@@ -1270,7 +1774,9 @@ export function projectInlineCalloutLeaderTargets(
           y: visualRect.y + vh * (0.46 + (idx % 2) * 0.08),
         }));
 
-  if (!mvp || mvp.length < 16 || !targetBoxes || targetBoxes.length === 0) {
+  const hasInstances = Array.isArray(targetInstances) && targetInstances.length > 0;
+  const hasBoxes = Array.isArray(targetBoxes) && targetBoxes.length > 0;
+  if (!mvp || mvp.length < 16 || (!hasInstances && !hasBoxes)) {
     return buildFallback();
   }
 
@@ -1295,30 +1801,188 @@ export function projectInlineCalloutLeaderTargets(
   const maxX = visualRect.x + vw - pad;
   const minY = visualRect.y + pad;
   const maxY = visualRect.y + vh - pad;
+  const calloutIsAboveVisual = Boolean(calloutRect && calloutRect.y + calloutRect.h <= visualRect.y + 12);
+  const floatMinY = calloutIsAboveVisual && calloutRect
+    ? Math.max(4, Math.min(minY, calloutRect.y + calloutRect.h + 12))
+    : Math.max(4, Math.min(minY, visualRect.y + 4));
   const callCx = calloutRect ? calloutRect.x + calloutRect.w * 0.5 : null;
   const callCy = calloutRect ? calloutRect.y + calloutRect.h * 0.5 : null;
 
-  const projectPoint = (x: number, y: number, z: number): Point2D | null => {
+  const projectPoint3D = (x: number, y: number, z: number): { x: number; y: number; ndcZ: number } | null => {
     const clipX = mvp[0] * x + mvp[4] * y + mvp[8] * z + mvp[12];
     const clipY = mvp[1] * x + mvp[5] * y + mvp[9] * z + mvp[13];
+    const clipZ = mvp[2] * x + mvp[6] * y + mvp[10] * z + mvp[14];
     const clipW = mvp[3] * x + mvp[7] * y + mvp[11] * z + mvp[15];
     if (!Number.isFinite(clipW) || Math.abs(clipW) < 1e-6) return null;
     const ndcX = clipX / clipW;
     const ndcY = clipY / clipW;
-    if (!Number.isFinite(ndcX) || !Number.isFinite(ndcY)) return null;
+    const ndcZ = clipZ / clipW;
+    if (!Number.isFinite(ndcX) || !Number.isFinite(ndcY) || !Number.isFinite(ndcZ)) return null;
     return {
       x: visualRect.x + ox + (ndcX * 0.5 + 0.5) * drawW,
       y: visualRect.y + oy + (0.5 - ndcY * 0.5) * drawH,
+      ndcZ,
     };
   };
 
+  if (hasInstances && targetInstances) {
+    // Extract camera basis directly from MVP (works identically for static snapshots and live orbit):
+    // In WebGL ortho/perspective MVP, row 2 points away from camera (increasing ndcZ), row 1 points screen-up.
+    const awayLen = Math.hypot(mvp[2], mvp[6], mvp[10]) || 1;
+    const camForward: [number, number, number] = [
+      -mvp[2] / awayLen,
+      -mvp[6] / awayLen,
+      -mvp[10] / awayLen,
+    ];
+    const upLen = Math.hypot(mvp[1], mvp[5], mvp[9]) || 1;
+    const screenUpWorld: [number, number, number] = [
+      mvp[1] / upLen,
+      mvp[5] / upLen,
+      mvp[9] / upLen,
+    ];
+
+    const projected: Point2D[] = [];
+    for (const inst of targetInstances) {
+      if (!inst?.box?.min || !inst?.box?.max) continue;
+
+      const studs = inst.studs || [];
+      if (studs.length > 0) {
+        type StudCandidate = {
+          stud: InlineCalloutWorldStud;
+          tip: [number, number, number];
+          proj: { x: number; y: number; ndcZ: number };
+          cameraFacing: boolean;
+          exposed: boolean;
+          unoccluded: boolean;
+        };
+        const candidates: StudCandidate[] = [];
+        for (let i = 0; i < studs.length; i++) {
+          const st = studs[i];
+          const tip: [number, number, number] = [
+            st.base[0] + st.normal[0] * 4.0,
+            st.base[1] + st.normal[1] * 4.0,
+            st.base[2] + st.normal[2] * 4.0,
+          ];
+          const proj = projectPoint3D(tip[0], tip[1], tip[2]);
+          if (!proj) continue;
+          const camDot =
+            st.normal[0] * camForward[0] +
+            st.normal[1] * camForward[1] +
+            st.normal[2] * camForward[2];
+          const cameraFacing = camDot > -0.05;
+          const exposed = !isStudCoveredByStepPart(st, stepPartBoxes);
+          const unoccluded = exposed && !isStudOccludedFromCamera(st, tip, camForward, stepPartBoxes);
+          candidates.push({ stud: st, tip, proj, cameraFacing, exposed, unoccluded });
+        }
+
+        if (candidates.length > 0) {
+          const clearVisible = candidates.filter((c) => c.unoccluded && c.cameraFacing);
+          const exposedVisible = clearVisible.length > 0
+            ? clearVisible
+            : candidates.filter((c) => c.exposed && c.cameraFacing);
+          const visiblePool = exposedVisible.length > 0
+            ? exposedVisible
+            : candidates.filter((c) => c.cameraFacing);
+          const pool = visiblePool.length > 0 ? visiblePool : candidates;
+
+          // Pick the stud furthest from the camera (maximum ndcZ; tie-break higher on screen)
+          let best = pool[0];
+          for (let i = 1; i < pool.length; i++) {
+            const c = pool[i];
+            if (
+              c.proj.ndcZ > best.proj.ndcZ + 1e-4 ||
+              (Math.abs(c.proj.ndcZ - best.proj.ndcZ) <= 1e-4 && c.proj.y < best.proj.y)
+            ) {
+              best = c;
+            }
+          }
+
+          // Measure screen scale (px/LDU) at the chosen stud and compute the stud top rim's
+          // upward screen extent + a crisp floating air gap above the rim
+          const upRef = projectPoint3D(
+            best.tip[0] + screenUpWorld[0] * 4.0,
+            best.tip[1] + screenUpWorld[1] * 4.0,
+            best.tip[2] + screenUpWorld[2] * 4.0,
+          );
+          const pxPerLdu = upRef
+            ? Math.hypot(upRef.x - best.proj.x, upRef.y - best.proj.y) / 4.0
+            : 1.0;
+          const upDot = Math.max(
+            -1,
+            Math.min(
+              1,
+              best.stud.normal[0] * screenUpWorld[0] +
+                best.stud.normal[1] * screenUpWorld[1] +
+                best.stud.normal[2] * screenUpWorld[2],
+            ),
+          );
+          const rimUpPx = 6.0 * Math.sqrt(Math.max(0, 1 - upDot * upDot)) * pxPerLdu;
+          const floatAirPx = Math.max(5, Math.min(11, 3.5 * pxPerLdu));
+          const tx = Math.max(minX, Math.min(maxX, best.proj.x));
+          const ty = Math.max(floatMinY, Math.min(maxY, best.proj.y - rimUpPx - floatAirPx));
+          projected.push({ x: tx, y: ty });
+          continue;
+        }
+      }
+
+      // Studless instance fallback: pick the furthest-from-camera top corner and float slightly above it
+      const xs = [inst.box.min[0], inst.box.max[0]];
+      const ys = [inst.box.min[1], inst.box.max[1]];
+      const zs = [inst.box.min[2], inst.box.max[2]];
+      let bestCorner: { x: number; y: number; ndcZ: number; world: [number, number, number] } | null = null;
+      let minCornerY = Infinity;
+      const corners: Array<{ x: number; y: number; ndcZ: number; world: [number, number, number] }> = [];
+      for (let ix = 0; ix < 2; ix++) {
+        for (let iy = 0; iy < 2; iy++) {
+          for (let iz = 0; iz < 2; iz++) {
+            const pt = projectPoint3D(xs[ix], ys[iy], zs[iz]);
+            if (!pt) continue;
+            if (pt.y < minCornerY) minCornerY = pt.y;
+            corners.push({ ...pt, world: [xs[ix], ys[iy], zs[iz]] });
+          }
+        }
+      }
+      if (corners.length > 0) {
+        // Prefer upper silhouette corners near the top of the instance, picking the furthest from camera
+        const topSpan = Math.max(1, Math.max(...corners.map((c) => c.y)) - minCornerY);
+        const upperCorners = corners.filter((c) => c.y <= minCornerY + topSpan * 0.55);
+        const pool = upperCorners.length > 0 ? upperCorners : corners;
+        bestCorner = pool[0];
+        for (let i = 1; i < pool.length; i++) {
+          const c = pool[i];
+          if (
+            c.ndcZ > bestCorner.ndcZ + 1e-4 ||
+            (Math.abs(c.ndcZ - bestCorner.ndcZ) <= 1e-4 && c.y < bestCorner.y)
+          ) {
+            bestCorner = c;
+          }
+        }
+        const upRef = projectPoint3D(
+          bestCorner.world[0] + screenUpWorld[0] * 4.0,
+          bestCorner.world[1] + screenUpWorld[1] * 4.0,
+          bestCorner.world[2] + screenUpWorld[2] * 4.0,
+        );
+        const pxPerLdu = upRef
+          ? Math.hypot(upRef.x - bestCorner.x, upRef.y - bestCorner.y) / 4.0
+          : 1.0;
+        const floatAirPx = Math.max(5, Math.min(11, 3.5 * pxPerLdu));
+        projected.push({
+          x: Math.max(minX, Math.min(maxX, bestCorner.x)),
+          y: Math.max(floatMinY, Math.min(maxY, bestCorner.y - floatAirPx)),
+        });
+      }
+    }
+
+    return projected.length > 0 ? projected : buildFallback();
+  }
+
   const projected: Point2D[] = [];
-  for (const box of targetBoxes) {
+  for (const box of targetBoxes || []) {
     if (!box?.min || !box?.max) continue;
     const cx = (box.min[0] + box.max[0]) * 0.5;
     const cy = (box.min[1] + box.max[1]) * 0.5;
     const cz = (box.min[2] + box.max[2]) * 0.5;
-    const centerPt = projectPoint(cx, cy, cz);
+    const centerPt = projectPoint3D(cx, cy, cz);
     if (!centerPt) continue;
 
     let tx = centerPt.x;
@@ -1331,7 +1995,7 @@ export function projectInlineCalloutLeaderTargets(
       for (let ix = 0; ix < 2; ix++) {
         for (let iy = 0; iy < 2; iy++) {
           for (let iz = 0; iz < 2; iz++) {
-            const pt = projectPoint(xs[ix], ys[iy], zs[iz]);
+            const pt = projectPoint3D(xs[ix], ys[iy], zs[iz]);
             if (!pt) continue;
             if (pt.x < bMinX) bMinX = pt.x;
             if (pt.x > bMaxX) bMaxX = pt.x;

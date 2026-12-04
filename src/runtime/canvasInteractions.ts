@@ -7,6 +7,8 @@ import {
   buildOrthogonalLeadersSvg,
   computeAttachmentStarburstPlacement,
   projectInlineCalloutLeaderTargets,
+  resolveCalloutLeaderColor,
+  resolveInlineCalloutInstanceGroups,
   routeOrthogonalLeaders,
 } from '../engine/calloutCraft';
 import { clampStepModelScale } from '../engine/stepToolbar';
@@ -33,11 +35,13 @@ import {
 import { getRotationCueDisplay } from '../engine/wordlessMode';
 import { computeRotationBadgeMetrics, computeRotationBadgePlacement } from '../engine/rotationBadgeLayout';
 import { matchesDesktopGestureModifier } from '../engine/appSettings';
+import { COLORS, resolveColorInfo } from './catalog';
 import { projectWorldToNdc } from './math3d';
 
 
 export interface CanvasInteractionsDeps {
   buildMeshBuffers: (...args: any[]) => any;
+  computePartWorldStuds?: (part: any) => Array<[number, number, number, number, number, number]>;
   computeWorldBox: (part: any) => any;
   getAppSettings?: () => any;
   getCurrentCoverHeroInfo: () => any;
@@ -67,6 +71,7 @@ export interface CanvasInteractionsDeps {
 export function createCanvasInteractions(deps: CanvasInteractionsDeps) {
   const {
     buildMeshBuffers,
+    computePartWorldStuds,
     computeWorldBox,
     deviceGpuBudget,
     getBaseDefaultPartOffsets,
@@ -204,28 +209,115 @@ function positionStepCalloutLeaders(sid: any, sInfo: any, frame: any) {
 
   const activeMvp = sInfo.liveMvp || sInfo.snap?.mvp || null;
   const effOffsets = getEffectivePartOffsets(sInfo.step, sInfo.ov || {});
-  const targetIdSet = Array.isArray(sInfo.inlineCallout.targetPartIds) && sInfo.inlineCallout.targetPartIds.length > 0
-    ? new Set(sInfo.inlineCallout.targetPartIds)
-    : null;
   const stepParts = Array.isArray(sInfo.step?.parts) ? sInfo.step.parts : [];
-  const targetParts = targetIdSet
-    ? stepParts.filter((p: any) => targetIdSet.has(p.id))
-    : [];
-
-  let targetBoxes: Array<{ min: [number, number, number]; max: [number, number, number] }> | null = null;
-  if (targetParts.length > 0) {
-    targetBoxes = targetParts.map((p: any) => {
-      const b = computeWorldBox(p);
-      const off = effOffsets?.[p.id];
-      const dx = (Number(off?.x) || 0) + (Number(sInfo.ov?.offX) || 0);
-      const dy = (Number(off?.y) || 0) + (Number(sInfo.ov?.offY) || 0);
-      const dz = (Number(off?.z) || 0) + (Number(sInfo.ov?.offZ) || 0);
-      return {
+  const prevParts = Array.isArray(sInfo.prev) ? sInfo.prev : [];
+  const stepPartMeta: Array<{
+    id: string;
+    p: string;
+    c: number;
+    part: any;
+    dx: number;
+    dy: number;
+    dz: number;
+    box: { min: [number, number, number]; max: [number, number, number] };
+  }> = stepParts.map((p: any) => {
+    const b = computeWorldBox(p);
+    const off = effOffsets?.[p.id];
+    const dx = (Number(off?.x) || 0) + (Number(sInfo.ov?.offX) || 0);
+    const dy = (Number(off?.y) || 0) + (Number(sInfo.ov?.offY) || 0);
+    const dz = (Number(off?.z) || 0) + (Number(sInfo.ov?.offZ) || 0);
+    return {
+      id: p.id,
+      p: p.p,
+      c: p.c,
+      part: p,
+      dx,
+      dy,
+      dz,
+      box: {
         min: [b.min[0] + dx, b.min[1] + dy, b.min[2] + dz] as [number, number, number],
         max: [b.max[0] + dx, b.max[1] + dy, b.max[2] + dz] as [number, number, number],
-      };
-    });
-  } else if (Array.isArray(sInfo.snap?.mesh?.newPartBoxes) && sInfo.snap.mesh.newPartBoxes.length > 0) {
+      },
+    };
+  });
+
+  const instanceGroups = resolveInlineCalloutInstanceGroups(stepPartMeta, sInfo.inlineCallout);
+  const stepPartBoxes: Array<{ partId?: string; min: [number, number, number]; max: [number, number, number] }> =
+    stepPartMeta.map((m: any) => ({
+      partId: m.id,
+      min: m.box.min,
+      max: m.box.max,
+    }));
+
+  const targetInstances = instanceGroups.map((grp: any[]) => {
+    let mnX = Infinity, mnY = Infinity, mnZ = Infinity;
+    let mxX = -Infinity, mxY = -Infinity, mxZ = -Infinity;
+    const studs: Array<{ base: [number, number, number]; normal: [number, number, number]; partId: string }> = [];
+    for (const m of grp) {
+      if (m.box.min[0] < mnX) mnX = m.box.min[0]; if (m.box.max[0] > mxX) mxX = m.box.max[0];
+      if (m.box.min[1] < mnY) mnY = m.box.min[1]; if (m.box.max[1] > mxY) mxY = m.box.max[1];
+      if (m.box.min[2] < mnZ) mnZ = m.box.min[2]; if (m.box.max[2] > mxZ) mxZ = m.box.max[2];
+      const partStuds = computePartWorldStuds ? computePartWorldStuds(m.part) : [];
+      for (let si = 0; si < partStuds.length; si++) {
+        const st = partStuds[si];
+        studs.push({
+          base: [st[0] + m.dx, st[1] + m.dy, st[2] + m.dz],
+          normal: [st[3], st[4], st[5]],
+          partId: m.id,
+        });
+      }
+    }
+    return {
+      box: {
+        min: [mnX, mnY, mnZ] as [number, number, number],
+        max: [mxX, mxY, mxZ] as [number, number, number],
+      },
+      studs,
+    };
+  });
+
+  const pieceHexColors: string[] = [];
+  const seenHex = new Set<string>();
+  const addPartColors = (p: any) => {
+    if (!p) return;
+    const ci = resolveColorInfo(p.c) || COLORS[71];
+    if (ci?.hex && !seenHex.has(ci.hex)) {
+      seenHex.add(ci.hex);
+      pieceHexColors.push(ci.hex);
+    }
+    if (Array.isArray(p.children)) {
+      for (const ch of p.children) {
+        if (ch && typeof ch.c === 'number' && ch.c !== 16 && ch.c !== 24) {
+          const cci = resolveColorInfo(ch.c);
+          if (cci?.hex && !seenHex.has(cci.hex)) {
+            seenHex.add(cci.hex);
+            pieceHexColors.push(cci.hex);
+          }
+        }
+      }
+    }
+  };
+  for (const grp of instanceGroups) {
+    for (const m of grp) addPartColors(m.part);
+  }
+  for (const p of stepParts) addPartColors(p);
+  for (const prevP of prevParts) {
+    const pb = computeWorldBox(prevP);
+    stepPartBoxes.push({ partId: prevP.id, min: pb.min, max: pb.max });
+    for (const inst of targetInstances) {
+      if (
+        pb.min[0] <= inst.box.max[0] + 6 && pb.max[0] >= inst.box.min[0] - 6 &&
+        pb.min[1] <= inst.box.max[1] + 6 && pb.max[1] >= inst.box.min[1] - 6 &&
+        pb.min[2] <= inst.box.max[2] + 6 && pb.max[2] >= inst.box.min[2] - 6
+      ) {
+        addPartColors(prevP);
+        break;
+      }
+    }
+  }
+
+  let fallbackTargetBoxes: Array<{ min: [number, number, number]; max: [number, number, number] }> | null = null;
+  if (targetInstances.length === 0 && Array.isArray(sInfo.snap?.mesh?.newPartBoxes) && sInfo.snap.mesh.newPartBoxes.length > 0) {
     const nb = sInfo.snap.mesh.newPartBoxes;
     let mnX = Infinity, mnY = Infinity, mnZ = Infinity;
     let mxX = -Infinity, mxY = -Infinity, mxZ = -Infinity;
@@ -235,7 +327,7 @@ function positionStepCalloutLeaders(sid: any, sInfo: any, frame: any) {
       if (b.min[2] < mnZ) mnZ = b.min[2]; if (b.max[2] > mxZ) mxZ = b.max[2];
     }
     if (Number.isFinite(mnX)) {
-      targetBoxes = [{ min: [mnX, mnY, mnZ], max: [mxX, mxY, mxZ] }];
+      fallbackTargetBoxes = [{ min: [mnX, mnY, mnZ], max: [mxX, mxY, mxZ] }];
     }
   }
 
@@ -245,11 +337,19 @@ function positionStepCalloutLeaders(sid: any, sInfo: any, frame: any) {
     snapW: sInfo.liveW || sInfo.snap?.w || visualRect.w,
     snapH: sInfo.liveH || sInfo.snap?.h || visualRect.h,
     mvp: activeMvp,
-    targetBoxes,
-    fallbackCount: Math.min(4, Math.max(1, sInfo.inlineCallout.repeatCount || 1)),
+    targetInstances: targetInstances.length > 0 ? targetInstances : null,
+    stepPartBoxes,
+    targetBoxes: fallbackTargetBoxes,
+    fallbackCount: Math.max(1, sInfo.inlineCallout.repeatCount || 1),
   });
-  const paths = routeOrthogonalLeaders(callRect, targets);
-  const stroke = sInfo.theme?.text || '#111827';
+  const paths = routeOrthogonalLeaders(callRect, targets, { preferTopApproach: true });
+  const stroke = resolveCalloutLeaderColor({
+    defaultColor: sInfo.theme?.text || '#111827',
+    pageBgColor: toHexColor(sInfo.theme?.bgColor || '#ffffff', '#ffffff'),
+    preferredArrowColor: state.arrowColor,
+    fallbackArrowColor: state.arrowFallbackColor,
+    pieceHexColors,
+  });
   const sw = Math.max(1.4, Math.min(2.3, (sInfo.typo?.pt?.(1.5)) || 1.6));
   const ah = Math.max(8, Math.min(11.5, (sInfo.typo?.pt?.(8.4)) || 9));
   leaderHost.innerHTML = buildOrthogonalLeadersSvg(paths, Math.round(stageW), Math.round(stageH), {

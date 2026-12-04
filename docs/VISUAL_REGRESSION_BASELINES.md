@@ -168,3 +168,12 @@ Each baseline captures **only `#pageFrame`** (with local `thirdparty/parts-chunk
 
 ![32x32 baseplate complete studs](../e2e/visual-regression.spec.ts-snapshots/baseplate-32x32-complete-studs-step-page-1-desktop-linux.png)
 
+---
+
+## 19. Repeated Black Submodel Callout Arrows
+- **Fixture**: [`repeated-black-submodel-callout-arrows.ldr`](../e2e/fixtures/regression/repeated-black-submodel-callout-arrows.ldr)
+- **What it shows**: A single black `2×10` base brick (`3006`) joined with two identical black 3-piece train wheel-holder submodels (`38339` + `2× 38340`) via a `2×` inline callout box, with one high-contrast crimson callout arrow per submodel instance ending floating slightly above each instance's stud furthest from the camera.
+- **Guards against**: Collapsing repeated inline submodel instances into a single merged callout arrow, illegible black-on-black callout arrows on dark pieces, and arrowheads terminating inside brick geometry instead of floating cleanly above each instance's furthest-from-camera stud.
+
+![Repeated black submodel callout arrows](../e2e/visual-regression.spec.ts-snapshots/repeated-black-submodel-callout-arrows-step-page-1-desktop-linux.png)
+

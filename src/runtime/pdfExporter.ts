@@ -5,7 +5,7 @@
 import { MINIFIG_BUILD_CAMERA } from '../engine/minifigPose';
 import { collectStep1to1RulerRows, computeRulerCardLayout, detectCoaxialPositionCallout, draw1to1RulerCardCanvas, draw1to1RulerCardPillCanvas, drawLengthBadgeCanvas, shouldShowCoaxialPositionCallout } from '../engine/lengthBadges';
 import { drawProgressBarCanvas } from '../engine/buildRoadmap';
-import { computeAttachmentStarburstPlacement, detectConfusablePliColors, detectNonOrthogonalArticulationAngle, drawAttachmentStarburstCanvas, drawCalmCelebrationCanvas, drawCurvedMotionArrowCanvas, drawOrthogonalLeadersCanvas, projectInlineCalloutLeaderTargets, routeOrthogonalLeaders } from '../engine/calloutCraft';
+import { computeAttachmentStarburstPlacement, detectConfusablePliColors, detectNonOrthogonalArticulationAngle, drawAttachmentStarburstCanvas, drawCalmCelebrationCanvas, drawCurvedMotionArrowCanvas, drawOrthogonalLeadersCanvas, projectInlineCalloutLeaderTargets, resolveCalloutLeaderColor, resolveInlineCalloutInstanceGroups, routeOrthogonalLeaders } from '../engine/calloutCraft';
 import { detectRadialSymmetricCompletion } from '../engine/substepStrips';
 import {
   applyPlayFeaturePoseToParts,
@@ -34,6 +34,7 @@ import { isRenderEntryUsable } from './renderCache';
 import { BRAND_LOGO_PATHS, BRAND_LOGO_ROTATION_DEG } from './catalog';
 
 export interface PdfExporterDeps {
+  computePartWorldStuds?: (part: any) => Array<[number, number, number, number, number, number]>;
   computeWorldBox: (part: any) => any;
   drawFireworksCanvas: (...args: any[]) => any;
   drawRotationCueBadgeCanvasAt: (...args: any[]) => any;
@@ -78,6 +79,7 @@ export interface PdfExporterDeps {
 
 export function createPdfExporter(deps: PdfExporterDeps) {
   const {
+    computePartWorldStuds,
     computeWorldBox,
     drawFireworksCanvas,
     drawRotationCueBadgeCanvasAt,
@@ -2277,27 +2279,113 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
           drawContain(ctx, stepImg, modelDrawX, modelDrawY, modelDrawW, modelDrawH);
         }
         if (hasPdfInlineCallout && pdfCallBox) {
-          const targetIdSet = Array.isArray(pdfInlineCallout.targetPartIds) && pdfInlineCallout.targetPartIds.length > 0
-            ? new Set(pdfInlineCallout.targetPartIds)
-            : null;
           const stepPartsList = Array.isArray(step.parts) ? step.parts : [];
-          const targetParts = targetIdSet
-            ? stepPartsList.filter((p: any) => targetIdSet.has(p.id))
-            : [];
-          let pdfTargetBoxes: Array<{ min: [number, number, number]; max: [number, number, number] }> | null = null;
-          if (targetParts.length > 0) {
-            pdfTargetBoxes = targetParts.map((p: any) => {
-              const b = computeWorldBox(p);
-              const off = effectivePartOffsets?.[p.id];
-              const dx = (Number(off?.x) || 0) + (Number(ov.offX) || 0);
-              const dy = (Number(off?.y) || 0) + (Number(ov.offY) || 0);
-              const dz = (Number(off?.z) || 0) + (Number(ov.offZ) || 0);
-              return {
+          const prevPartsList = Array.isArray(prev) ? prev : [];
+          const stepPartMeta: Array<{
+            id: string;
+            p: string;
+            c: number;
+            part: any;
+            dx: number;
+            dy: number;
+            dz: number;
+            box: { min: [number, number, number]; max: [number, number, number] };
+          }> = stepPartsList.map((p: any) => {
+            const b = computeWorldBox(p);
+            const off = effectivePartOffsets?.[p.id];
+            const dx = (Number(off?.x) || 0) + (Number(ov.offX) || 0);
+            const dy = (Number(off?.y) || 0) + (Number(ov.offY) || 0);
+            const dz = (Number(off?.z) || 0) + (Number(ov.offZ) || 0);
+            return {
+              id: p.id,
+              p: p.p,
+              c: p.c,
+              part: p,
+              dx,
+              dy,
+              dz,
+              box: {
                 min: [b.min[0] + dx, b.min[1] + dy, b.min[2] + dz] as [number, number, number],
                 max: [b.max[0] + dx, b.max[1] + dy, b.max[2] + dz] as [number, number, number],
-              };
-            });
-          } else if (Array.isArray(renderedStepSnap?.mesh?.newPartBoxes) && renderedStepSnap.mesh.newPartBoxes.length > 0) {
+              },
+            };
+          });
+          const pdfInstanceGroups = resolveInlineCalloutInstanceGroups(stepPartMeta, pdfInlineCallout);
+          const pdfStepPartBoxes: Array<{ partId?: string; min: [number, number, number]; max: [number, number, number] }> =
+            stepPartMeta.map((m: any) => ({
+              partId: m.id,
+              min: m.box.min,
+              max: m.box.max,
+            }));
+          const pdfTargetInstances = pdfInstanceGroups.map((grp: any[]) => {
+            let mnX = Infinity, mnY = Infinity, mnZ = Infinity;
+            let mxX = -Infinity, mxY = -Infinity, mxZ = -Infinity;
+            const studs: Array<{ base: [number, number, number]; normal: [number, number, number]; partId: string }> = [];
+            for (const m of grp) {
+              if (m.box.min[0] < mnX) mnX = m.box.min[0]; if (m.box.max[0] > mxX) mxX = m.box.max[0];
+              if (m.box.min[1] < mnY) mnY = m.box.min[1]; if (m.box.max[1] > mxY) mxY = m.box.max[1];
+              if (m.box.min[2] < mnZ) mnZ = m.box.min[2]; if (m.box.max[2] > mxZ) mxZ = m.box.max[2];
+              const partStuds = computePartWorldStuds ? computePartWorldStuds(m.part) : [];
+              for (let si = 0; si < partStuds.length; si++) {
+                const st = partStuds[si];
+                studs.push({
+                  base: [st[0] + m.dx, st[1] + m.dy, st[2] + m.dz],
+                  normal: [st[3], st[4], st[5]],
+                  partId: m.id,
+                });
+              }
+            }
+            return {
+              box: {
+                min: [mnX, mnY, mnZ] as [number, number, number],
+                max: [mxX, mxY, mxZ] as [number, number, number],
+              },
+              studs,
+            };
+          });
+
+          const pdfPieceHexColors: string[] = [];
+          const pdfSeenHex = new Set<string>();
+          const addPdfPartColors = (p: any) => {
+            if (!p) return;
+            const ci = resolveColorInfo(p.c) || COLORS[71];
+            if (ci?.hex && !pdfSeenHex.has(ci.hex)) {
+              pdfSeenHex.add(ci.hex);
+              pdfPieceHexColors.push(ci.hex);
+            }
+            if (Array.isArray(p.children)) {
+              for (const ch of p.children) {
+                if (ch && typeof ch.c === 'number' && ch.c !== 16 && ch.c !== 24) {
+                  const cci = resolveColorInfo(ch.c);
+                  if (cci?.hex && !pdfSeenHex.has(cci.hex)) {
+                    pdfSeenHex.add(cci.hex);
+                    pdfPieceHexColors.push(cci.hex);
+                  }
+                }
+              }
+            }
+          };
+          for (const grp of pdfInstanceGroups) {
+            for (const m of grp) addPdfPartColors(m.part);
+          }
+          for (const p of stepPartsList) addPdfPartColors(p);
+          for (const prevP of prevPartsList) {
+            const pb = computeWorldBox(prevP);
+            pdfStepPartBoxes.push({ partId: prevP.id, min: pb.min, max: pb.max });
+            for (const inst of pdfTargetInstances) {
+              if (
+                pb.min[0] <= inst.box.max[0] + 6 && pb.max[0] >= inst.box.min[0] - 6 &&
+                pb.min[1] <= inst.box.max[1] + 6 && pb.max[1] >= inst.box.min[1] - 6 &&
+                pb.min[2] <= inst.box.max[2] + 6 && pb.max[2] >= inst.box.min[2] - 6
+              ) {
+                addPdfPartColors(prevP);
+                break;
+              }
+            }
+          }
+
+          let pdfFallbackBoxes: Array<{ min: [number, number, number]; max: [number, number, number] }> | null = null;
+          if (pdfTargetInstances.length === 0 && Array.isArray(renderedStepSnap?.mesh?.newPartBoxes) && renderedStepSnap.mesh.newPartBoxes.length > 0) {
             const nb = renderedStepSnap.mesh.newPartBoxes;
             let mnX = Infinity, mnY = Infinity, mnZ = Infinity;
             let mxX = -Infinity, mxY = -Infinity, mxZ = -Infinity;
@@ -2307,7 +2395,7 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
               if (b.min[2] < mnZ) mnZ = b.min[2]; if (b.max[2] > mxZ) mxZ = b.max[2];
             }
             if (Number.isFinite(mnX)) {
-              pdfTargetBoxes = [{ min: [mnX, mnY, mnZ], max: [mxX, mxY, mxZ] }];
+              pdfFallbackBoxes = [{ min: [mnX, mnY, mnZ], max: [mxX, mxY, mxZ] }];
             }
           }
           const targets = projectInlineCalloutLeaderTargets({
@@ -2316,10 +2404,19 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
             snapW: stepImg?.width || renderedStepSnap?.w || modelDrawW,
             snapH: stepImg?.height || renderedStepSnap?.h || modelDrawH,
             mvp: renderedStepSnap?.mvp || null,
-            targetBoxes: pdfTargetBoxes,
-            fallbackCount: Math.min(4, Math.max(1, pdfInlineCallout.repeatCount || 1)),
+            targetInstances: pdfTargetInstances.length > 0 ? pdfTargetInstances : null,
+            stepPartBoxes: pdfStepPartBoxes,
+            targetBoxes: pdfFallbackBoxes,
+            fallbackCount: Math.max(1, pdfInlineCallout.repeatCount || 1),
           });
-          drawOrthogonalLeadersCanvas(ctx, routeOrthogonalLeaders(pdfCallBox, targets), { stroke: theme.text, strokeWidth: 1.6, arrowSize: 9 });
+          const pdfLeaderStroke = resolveCalloutLeaderColor({
+            defaultColor: theme.text || '#111827',
+            pageBgColor: toHexColor(theme.bgColor || '#ffffff', '#ffffff'),
+            preferredArrowColor: state.arrowColor,
+            fallbackArrowColor: state.arrowFallbackColor,
+            pieceHexColors: pdfPieceHexColors,
+          });
+          drawOrthogonalLeadersCanvas(ctx, routeOrthogonalLeaders(pdfCallBox, targets, { preferTopApproach: true }), { stroke: pdfLeaderStroke, strokeWidth: 1.6, arrowSize: 9 });
           const cPad = Math.round(typo.pt(5));
           drawRRect(pdfCallBox.x, pdfCallBox.y, pdfCallBox.w, pdfCallBox.h, Math.round(typo.pt(8)));
           ctx.fillStyle = theme.calloutBg;

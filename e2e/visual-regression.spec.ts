@@ -254,6 +254,33 @@ test.describe('3D Visual Regression Fixtures', () => {
 
     runtime.assertClean('Visual: 32x32 baseplate complete studs');
   });
+
+  test('Repeated black submodel callout renders one contrasting arrow per instance floating above furthest stud', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'repeated-black-submodel-callout-arrows.ldr');
+
+    // Verify 2 distinct callout arrows with high-contrast (non-black) stroke on black pieces
+    const leaderStats = await page.evaluate(() => {
+      const host = document.querySelector('#pageFrame [data-callout-leaders]');
+      if (!host) return null;
+      const polys = Array.from(host.querySelectorAll('polyline'));
+      const heads = Array.from(host.querySelectorAll('polygon'));
+      const strokes = polys.map((p) => p.getAttribute('stroke') || '');
+      return { polylineCount: polys.length, arrowHeadCount: heads.length, strokes };
+    });
+    if (!leaderStats || leaderStats.polylineCount !== 2 || leaderStats.arrowHeadCount !== 2) {
+      throw new Error(`Expected 2 callout leader arrows for 2x repeated submodel, got: ${JSON.stringify(leaderStats)}`);
+    }
+    if (leaderStats.strokes.some((s) => /^#(?:0|1|2)/i.test(s))) {
+      throw new Error(`Expected high-contrast non-black callout arrow stroke against black pieces, got: ${JSON.stringify(leaderStats)}`);
+    }
+
+    await expectManualPageScreenshot(page, 'repeated-black-submodel-callout-arrows-step-page-1.png');
+
+    runtime.assertClean('Visual: Repeated black submodel callout arrows');
+  });
 });
 
 

@@ -277,6 +277,15 @@ describe('Regression Fixture Engine Invariants (e2e/fixtures/regression/)', () =
     const baseplate = model.parts.find((p) => p.partId.toLowerCase() === '3811')!;
     expect(stepOrderByPartId.get(baseplate.id)).toBe(0);
   });
+
+  it('repeated-black-submodel-callout-arrows.ldr: places black base brick and both identical black wheel-holder submodels cleanly', () => {
+    const { model, stepOrderByPartId } = loadAndPlan('repeated-black-submodel-callout-arrows.ldr');
+    expect(model.hasExistingSteps).toBe(false);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+    expect(model.parts.filter((p) => p.partId.toLowerCase() === '38339')).toHaveLength(2);
+    expect(model.parts.filter((p) => p.partId.toLowerCase() === '38340')).toHaveLength(4);
+    expect(model.parts.filter((p) => p.partId.toLowerCase() === '3006')).toHaveLength(1);
+  });
 });
 
 

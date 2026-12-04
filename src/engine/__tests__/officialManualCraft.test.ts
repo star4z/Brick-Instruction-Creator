@@ -1020,6 +1020,204 @@ describe('Official Manual Craft Pass 2 — Substep Strips, Vertical Stacks, Cele
     expect(fallback[0].x).toBeGreaterThan(120);
     expect(fallback[1].x).toBeLessThan(320);
   });
+
+  it('resolves one callout instance group per repeated submodel instance even with a merged companion base brick', async () => {
+    const { resolveInlineCalloutInstanceGroups } = await import('../calloutCraft');
+
+    const stepParts = [
+      { id: 'base_2x10', p: '3006', c: 0, box: { min: [-100, 0, -20] as [number, number, number], max: [100, 24, 20] as [number, number, number] } },
+      { id: 'b1_holder', p: '38339', c: 0, box: { min: [-90, 24, -20] as [number, number, number], max: [-30, 48, 20] as [number, number, number] } },
+      { id: 'b1_w1', p: '38340', c: 0, box: { min: [-85, 8, -24] as [number, number, number], max: [-65, 36, 24] as [number, number, number] } },
+      { id: 'b1_w2', p: '38340', c: 0, box: { min: [-55, 8, -24] as [number, number, number], max: [-35, 36, 24] as [number, number, number] } },
+      { id: 'b2_holder', p: '38339', c: 0, box: { min: [30, 24, -20] as [number, number, number], max: [90, 48, 20] as [number, number, number] } },
+      { id: 'b2_w1', p: '38340', c: 0, box: { min: [35, 8, -24] as [number, number, number], max: [55, 36, 24] as [number, number, number] } },
+      { id: 'b2_w2', p: '38340', c: 0, box: { min: [65, 8, -24] as [number, number, number], max: [85, 36, 24] as [number, number, number] } },
+    ];
+
+    // Explicit instancePartIds: returns exactly the 2 bogie groups without the base brick
+    const explicit = resolveInlineCalloutInstanceGroups(stepParts, {
+      repeatCount: 2,
+      instancePartIds: [
+        ['b1_holder', 'b1_w1', 'b1_w2'],
+        ['b2_holder', 'b2_w1', 'b2_w2'],
+      ],
+      buildParts: [{ p: '38339', c: 0 }, { p: '38340', c: 0 }, { p: '38340', c: 0 }],
+    });
+    expect(explicit).toHaveLength(2);
+    expect(explicit[0].map((p) => p.id)).toEqual(['b1_holder', 'b1_w1', 'b1_w2']);
+    expect(explicit[1].map((p) => p.id)).toEqual(['b2_holder', 'b2_w1', 'b2_w2']);
+
+    // Legacy fallback without instancePartIds: SKU filtering excludes base_2x10 and connected components split the 2 bogies
+    const fallback = resolveInlineCalloutInstanceGroups(stepParts, {
+      repeatCount: 2,
+      buildParts: [{ p: '38339', c: 0 }, { p: '38340', c: 0 }, { p: '38340', c: 0 }],
+    });
+    expect(fallback).toHaveLength(2);
+    expect(fallback.flat().some((p) => p.id === 'base_2x10')).toBe(false);
+    expect(fallback[0]).toHaveLength(3);
+    expect(fallback[1]).toHaveLength(3);
+  });
+
+  it('selects callout arrow colors that contrast with both the pieces and the page background', async () => {
+    const { resolveCalloutLeaderColor } = await import('../calloutCraft');
+
+    // Black pieces on light sky-blue page: black text ink clashes -> switches to high-contrast crimson red
+    expect(
+      resolveCalloutLeaderColor({
+        defaultColor: '#0f172a',
+        pageBgColor: '#d6ecff',
+        preferredArrowColor: '#dc2626',
+        fallbackArrowColor: '#16a34a',
+        pieceHexColors: ['#1e2126'],
+      }),
+    ).toBe('#dc2626');
+
+    // Black + Red pieces on light sky-blue page: both black and red clash -> switches to emerald green
+    expect(
+      resolveCalloutLeaderColor({
+        defaultColor: '#0f172a',
+        pageBgColor: '#d6ecff',
+        preferredArrowColor: '#dc2626',
+        fallbackArrowColor: '#16a34a',
+        pieceHexColors: ['#1e2126', '#c91a09'],
+      }),
+    ).toBe('#16a34a');
+
+    // Bright yellow / light bluish gray pieces on light sky-blue page: crisp dark ink already contrasts well
+    expect(
+      resolveCalloutLeaderColor({
+        defaultColor: '#0f172a',
+        pageBgColor: '#d6ecff',
+        preferredArrowColor: '#dc2626',
+        fallbackArrowColor: '#16a34a',
+        pieceHexColors: ['#f2cd37', '#a0a5a9'],
+      }),
+    ).toBe('#0f172a');
+
+    // White pieces on Collector Black dark theme: white ink clashes -> switches to high-contrast crimson
+    expect(
+      resolveCalloutLeaderColor({
+        defaultColor: '#ffffff',
+        pageBgColor: '#000000',
+        preferredArrowColor: '#dc2626',
+        fallbackArrowColor: '#16a34a',
+        pieceHexColors: ['#f6f7f9'],
+      }),
+    ).toBe('#dc2626');
+
+    // Dark pieces on Collector Black dark theme: crisp white ink contrasts with both black bg and black pieces
+    expect(
+      resolveCalloutLeaderColor({
+        defaultColor: '#ffffff',
+        pageBgColor: '#000000',
+        preferredArrowColor: '#dc2626',
+        fallbackArrowColor: '#16a34a',
+        pieceHexColors: ['#1e2126'],
+      }),
+    ).toBe('#ffffff');
+  });
+
+  it('targets each submodel instance floating slightly above its stud furthest from the camera', async () => {
+    const { projectInlineCalloutLeaderTargets, routeOrthogonalLeaders } = await import('../calloutCraft');
+    const { lookAtMat4, mulMat4, orthoMat4 } = await import('../../runtime/math3d');
+
+    // Isometric camera at az=35 deg, el=30 deg looking at origin
+    const az = (35 * Math.PI) / 180;
+    const el = (30 * Math.PI) / 180;
+    const dist = 400;
+    const eye = [dist * Math.sin(az) * Math.cos(el), dist * Math.sin(el), dist * Math.cos(az) * Math.cos(el)];
+    const mvp = mulMat4(orthoMat4(-200, 200, -150, 150, 10, 900), lookAtMat4(eye, [0, 0, 0], [0, 1, 0]));
+
+    const visualRect = { x: 0, y: 120, w: 400, h: 300 };
+    const calloutRect = { x: 120, y: 10, w: 160, h: 90 };
+
+    // Two submodel instances, each with a front stud (+X,+Z, closer to camera) and a back stud (-X,-Z, furthest from camera)
+    const inst1BackStud = { base: [-90, 24, -30] as [number, number, number], normal: [0, 1, 0] as [number, number, number], partId: 'i1' };
+    const inst1FrontStud = { base: [-50, 24, 30] as [number, number, number], normal: [0, 1, 0] as [number, number, number], partId: 'i1' };
+    const inst2BackStud = { base: [50, 24, -30] as [number, number, number], normal: [0, 1, 0] as [number, number, number], partId: 'i2' };
+    const inst2FrontStud = { base: [90, 24, 30] as [number, number, number], normal: [0, 1, 0] as [number, number, number], partId: 'i2' };
+
+    const targets = projectInlineCalloutLeaderTargets({
+      visualRect,
+      calloutRect,
+      snapW: 400,
+      snapH: 300,
+      mvp,
+      targetInstances: [
+        {
+          box: { min: [-100, 0, -40], max: [-40, 28, 40] },
+          studs: [inst1FrontStud, inst1BackStud],
+        },
+        {
+          box: { min: [40, 0, -40], max: [100, 28, 40] },
+          studs: [inst2FrontStud, inst2BackStud],
+        },
+      ],
+    });
+
+    expect(targets).toHaveLength(2);
+
+    // Helper to project a 3D stud tip to visualRect screen coords
+    const projTip = (st: { base: [number, number, number]; normal: [number, number, number] }) => {
+      const x = st.base[0] + st.normal[0] * 4;
+      const y = st.base[1] + st.normal[1] * 4;
+      const z = st.base[2] + st.normal[2] * 4;
+      const cx = mvp[0] * x + mvp[4] * y + mvp[8] * z + mvp[12];
+      const cy = mvp[1] * x + mvp[5] * y + mvp[9] * z + mvp[13];
+      const cw = mvp[3] * x + mvp[7] * y + mvp[11] * z + mvp[15];
+      return {
+        x: visualRect.x + ((cx / cw) * 0.5 + 0.5) * visualRect.w,
+        y: visualRect.y + (0.5 - (cy / cw) * 0.5) * visualRect.h,
+      };
+    };
+
+    const tip1Back = projTip(inst1BackStud);
+    const tip2Back = projTip(inst2BackStud);
+
+    // Each target aligns horizontally with its back-most (furthest from camera) stud and floats strictly above the stud top
+    expect(targets[0].x).toBeCloseTo(tip1Back.x, 1);
+    expect(targets[0].y).toBeLessThan(tip1Back.y - 4);
+    expect(targets[1].x).toBeCloseTo(tip2Back.x, 1);
+    expect(targets[1].y).toBeLessThan(tip2Back.y - 4);
+
+    // Routing from both a top-mounted and side-mounted callout produces 2 downward-pointing arrows
+    const topPaths = routeOrthogonalLeaders(calloutRect, targets, { preferTopApproach: true });
+    expect(topPaths).toHaveLength(2);
+    expect(topPaths[0].tipDir).toEqual({ x: 0, y: 1 });
+    expect(topPaths[1].tipDir).toEqual({ x: 0, y: 1 });
+
+    const sideCallout = { x: 0, y: 140, w: 80, h: 100 };
+    const sideTargets = targets.map((t) => ({ x: t.x + 120, y: t.y }));
+    const sidePaths = routeOrthogonalLeaders(sideCallout, sideTargets, { preferTopApproach: true });
+    expect(sidePaths).toHaveLength(2);
+    expect(sidePaths[0].tipDir).toEqual({ x: 0, y: 1 });
+    expect(sidePaths[1].tipDir).toEqual({ x: 0, y: 1 });
+
+    // Camera-occluded interior stud under a lid (e.g. inside a treasure chest) must be skipped in favor of visible lid stud
+    const occludedBaseStud = { base: [0, 4, -20] as [number, number, number], normal: [0, 1, 0] as [number, number, number], partId: 'chest_base' };
+    const visibleLidStud = { base: [0, 32, -10] as [number, number, number], normal: [0, 1, 0] as [number, number, number], partId: 'chest_lid' };
+    const chestTargets = projectInlineCalloutLeaderTargets({
+      visualRect,
+      calloutRect,
+      snapW: 400,
+      snapH: 300,
+      mvp,
+      targetInstances: [
+        {
+          box: { min: [-20, 0, -30], max: [20, 36, 30] },
+          studs: [occludedBaseStud, visibleLidStud],
+        },
+      ],
+      stepPartBoxes: [
+        { partId: 'chest_base', min: [-20, 0, -30], max: [20, 20, 30] },
+        { partId: 'chest_lid', min: [-20, 20, -30], max: [20, 36, 30] },
+      ],
+    });
+    const tipLid = projTip(visibleLidStud);
+    expect(chestTargets).toHaveLength(1);
+    expect(chestTargets[0].x).toBeCloseTo(tipLid.x, 1);
+    expect(chestTargets[0].y).toBeLessThan(tipLid.y - 4);
+  });
 });
 
 

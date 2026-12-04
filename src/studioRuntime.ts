@@ -65,7 +65,7 @@ import { computePageTypography } from './engine/pageTypography';
 import { assignAbsoluteStepNumbers, getAbsStepNum, migrateLegacyLayoutGroups } from './engine/stepNumbering';
 import { DEFAULT_WORDLESS_MODE, formatManualPageNumber, getWordlessSurfaceDefaults, resolveEffectiveBomConfig, resolvePageNumberFormatForMode } from './engine/wordlessMode';
 import { KNOWN_EXTRA_PART_NAMES, PARTS_CATALOG, getPartIdFallbacks, isBrickLinkTorsoAssemblyId, normId, resolveColorInfo } from './runtime/catalog';
-import { projectWorldToNdc } from './runtime/math3d';
+import { R_ID, projectWorldToNdc, xformNorm, xformPt } from './runtime/math3d';
 import { WebGLBrickEngine } from './runtime/webglEngine';
 import { buildMeshBuffers as buildMeshBuffersCore } from './runtime/meshBuilder';
 import { createModelParser } from './runtime/modelParser';
@@ -2510,6 +2510,54 @@ function getPartLocalDimsLdu(part: any) {
   ];
 }
 
+function computePartWorldStuds(part: any): Array<[number, number, number, number, number, number]> {
+  const out: Array<[number, number, number, number, number, number]> = [];
+  const addLeaf = (leaf: any) => {
+    if (!leaf) return;
+    const m = leaf.m || R_ID;
+    const ox = leaf.x || 0;
+    const oy = leaf.y || 0;
+    const oz = leaf.z || 0;
+    const compiled = compileEmbeddedDat(leaf.p);
+    if (compiled) {
+      if (compiled.studs && compiled.studs.length > 0 && compiled.studs.length <= 512) {
+        for (let i = 0; i < compiled.studs.length; i++) {
+          const st = compiled.studs[i];
+          const wb = xformPt([st[0], st[1], st[2]], m, ox, oy, oz, 0);
+          const wn = xformNorm([st[3], st[4], st[5]], m, 0);
+          out.push([wb[0], wb[1], wb[2], wn[0], wn[1], wn[2]]);
+        }
+      }
+      return;
+    }
+    const def = resolvePart(leaf.p);
+    if (def && def.studs) {
+      const wn = xformNorm([0, 1, 0], m, 0);
+      if (def.studLayout === 'center') {
+        const wb = xformPt([0, 0, 0], m, ox, oy, oz, 0);
+        out.push([wb[0], wb[1], wb[2], wn[0], wn[1], wn[2]]);
+        return;
+      }
+      const cols = Math.min(16, Math.max(1, Math.round(def.topStudsX || def.sx || 1)));
+      const rows = Math.min(16, Math.max(1, Math.round(def.sz || 1)));
+      for (let ix = 0; ix < cols; ix++) {
+        const lx = (ix - (cols - 1) / 2) * 20;
+        for (let iz = 0; iz < rows; iz++) {
+          const lz = (iz - (rows - 1) / 2) * 20;
+          const wb = xformPt([lx, 0, lz], m, ox, oy, oz, 0);
+          out.push([wb[0], wb[1], wb[2], wn[0], wn[1], wn[2]]);
+        }
+      }
+    }
+  };
+  if (Array.isArray(part?.children) && part.children.length > 0) {
+    for (const ch of part.children) addLeaf(ch);
+  } else {
+    addLeaf(part);
+  }
+  return out;
+}
+
 function getDisplayPartIdForPart(part: any) {
   const raw = String(part?.p || '');
   if (compositePartDefs.has(normId(raw)) && Array.isArray(part?.children) && part.children.length > 0) {
@@ -3471,6 +3519,7 @@ const {
   bindStepPageInteractions,
 } = createCanvasInteractions({
   buildMeshBuffers,
+  computePartWorldStuds,
   computeWorldBox,
   getAppSettings: () => appSettings,
   getCurrentCoverHeroInfo: () => stageZoomPan.getCurrentCoverHeroInfo(),
@@ -3905,6 +3954,7 @@ const {
   runPdfExport,
   getLastGeneratedPdf,
 } = createPdfExporter({
+  computePartWorldStuds,
   computeWorldBox,
   drawFireworksCanvas,
   drawRotationCueBadgeCanvasAt,

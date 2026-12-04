@@ -1241,7 +1241,7 @@ function renderContextOverflowMenu(page: any) {
       const name = rawName ? rawName.trim() : '';
       if (!name) return;
       pushUndo();
-      step.subassembly = { name, repeatCount: 1, direction: 'horizontal', asPages: false, buildParts: picked };
+      step.subassembly = { name, repeatCount: 1, direction: 'horizontal', asPages: false, buildParts: picked, instancePartIds: [picked.map((p: any) => p.id)] };
       step.manuallyEdited = true;
       state.selectedPartIds.clear();
       state.selectionKind = 'none';

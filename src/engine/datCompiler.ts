@@ -140,7 +140,7 @@ export function normalizeDatRef(raw: string): string {
 // 2736 Technic Axle Towball, 32062, 32209 as well as axle holes), beamhol*/npeghol*
 // (visible Technic liftarm faces), or stud10/stud15 (visible top studs on 2x2 round parts).
 const FAST_ANTI_STUD_RE = /^(stud3|stud3a|stud4|stud4a)$/;
-const EXTRA_OUTER_STUD_RE = /^(stud10|stud15|stud20|studel|stud2el)$/;
+const EXTRA_OUTER_STUD_RE = /^(studa|stud10|stud15|stud20|studel|stud2el)$/;
 const CLH_PRIM_RE = /^clh(?:\d|[-a-z])/;
 const PEGHOL_PRIM_RE = /^(peghol|npeghol|beamhol|connect)/;
 const AXLEHOL_PRIM_RE = /^axlehol/;
