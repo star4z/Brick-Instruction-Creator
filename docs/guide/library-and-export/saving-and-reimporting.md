@@ -8,7 +8,7 @@ Keep your work safe automatically in your browser, archive portable `.biw` proje
 
 ## Automatic Browser Autosave
 
-While you work, Brick Instruction Works automatically saves your active manual to your browser's local **IndexedDB** storage. If you refresh the page or close and reopen your browser tab, your manual reopens right where you left off.
+While you work, Brick Instruction Works automatically saves your active manual to your browser's local **IndexedDB** storage. If you refresh the page, reopen your browser tab, or open another model, your project is saved automatically in **Recent Projects** so you can switch back right where you left off.
 
 > **Tip:** Browser autosave is convenient for active sessions, but always export a `.biw` project file for long-term backups or transferring between desktop and mobile.
 

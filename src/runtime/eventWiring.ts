@@ -64,7 +64,7 @@ import {
   stepCanonicalAzimuth,
 } from '../engine/cameraSnap';
 import { computePdfPagePixelDimensions } from '../engine/stepRenderResolution';
-import { getCloseModelConfirmDialog, getDeleteThemeConfirmDialog, getLibraryClearSavedConfirmDialog, getReplaceModelConfirmDialog, getStepGenerationDestructiveNotice, getStepRegenerationPageBreakDialog } from '../engine/destructiveActions';
+import { getCloseModelConfirmDialog, getDeleteThemeConfirmDialog, getLibraryClearSavedConfirmDialog, getStepGenerationDestructiveNotice, getStepRegenerationPageBreakDialog } from '../engine/destructiveActions';
 import { SHORTCUT_ACTION_MAP, SHORTCUT_CATEGORIES, countCustomizedShortcuts, eventToCanonicalCombo, filterShortcutActions, findShortcutConflict, formatShortcutCombo, formatShortcutTooltip, getEffectiveShortcut, getResetAllShortcutsNotice, isEditableEventTarget, isInteractiveActivationTarget, isShortcutCustomized, resetAllShortcutOverrides, resetShortcutOverride, resolveShortcutActionForEvent, saveShortcutOverridesToStorage, setShortcutOverride, validateRecordedCombo } from '../engine/keyboardShortcuts';
 import {
   DEFAULT_EDITOR_URL,
@@ -5290,20 +5290,9 @@ async function loadProjectData(
   const fileName = String(opts.fileName || buildProjectFileName(data?.title || 'manual'));
   const isRecentRestore = Boolean(opts.isRecentRestore);
   try {
-    const replaceConfirm = getReplaceModelConfirmDialog({
-      hasOpenModel: Boolean(state.model),
-      openModelTitle: state.model?.title,
-      incomingLabel: data.title || fileName,
-      editsSummary: getCurrentManualEditsSummary(),
-      undoHistoryCount: state.undoStack.length,
-    });
-    if (replaceConfirm) {
-      hideOperationLoadingOverlay();
-      if (!(await openConfirmActionDialog(replaceConfirm))) return;
-    }
     if (state.model) {
       // Flush latest state of outgoing project to Recent Projects before switching
-      persistInternalBiwProject(true);
+      await libStorage.flushCurrentProjectSnapshot();
     }
     const projLabel = data.title || fileName;
     const resolvedProjectId = opts.projectId
@@ -8365,15 +8354,10 @@ async function handleIncomingModelFile(file: any) {
   if (!lower.endsWith('.io') && !lower.endsWith('.ldr') && !lower.endsWith('.mpd')) {
     showToast('Please select a BrickLink Studio (.io) or LDraw (.ldr / .mpd) file.'); return;
   }
-  const replaceConfirm = getReplaceModelConfirmDialog({
-    hasOpenModel: Boolean(state.model),
-    openModelTitle: state.model?.title,
-    incomingLabel: file.name,
-    editsSummary: getCurrentManualEditsSummary(),
-    undoHistoryCount: state.undoStack.length,
-  });
-  if (replaceConfirm && !(await openConfirmActionDialog(replaceConfirm))) return;
   closeOpenModelModal();
+  if (state.model) {
+    await libStorage.flushCurrentProjectSnapshot();
+  }
   showOperationLoadingOverlay('import_reading', { label: file.name });
   try {
     await yieldToBrowserPaint();

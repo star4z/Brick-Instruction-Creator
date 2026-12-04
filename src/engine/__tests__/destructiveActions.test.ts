@@ -10,7 +10,6 @@ import {
   getLibraryRemovePartConfirmDialog,
   getMergeStepDestructiveNotice,
   getPartsMoveStepDestructiveNotice,
-  getReplaceModelConfirmDialog,
   getStepGenerationDestructiveNotice,
   getStepRegenerationPageBreakDialog,
   getWordlessToggleDestructiveNotice,
@@ -481,48 +480,6 @@ describe('destructiveActions engine', () => {
       expect(clean.title).toBe('Close "Speedster"?');
       expect(clean.message).toContain('cannot be undone');
       expect(clean.confirmLabel).toBe('Close Model');
-    });
-
-    it('Replace Model returns null when untouched or no model open, and confirms when unsaved edits or Undo exist', () => {
-      expect(
-        getReplaceModelConfirmDialog({
-          hasOpenModel: false,
-          editsSummary,
-          undoHistoryCount: 2,
-        }),
-      ).toBeNull();
-
-      expect(
-        getReplaceModelConfirmDialog({
-          hasOpenModel: true,
-          openModelTitle: 'Speedster',
-          incomingLabel: 'spaceship.io',
-          editsSummary: cleanEdits,
-          undoHistoryCount: 0,
-        }),
-      ).toBeNull();
-
-      const withEdits = getReplaceModelConfirmDialog({
-        hasOpenModel: true,
-        openModelTitle: 'Speedster',
-        incomingLabel: 'spaceship.io',
-        editsSummary,
-      });
-      expect(withEdits?.title).toBe('Replace "Speedster"?');
-      expect(withEdits?.message).toContain('Opening "spaceship.io"');
-      expect(withEdits?.message).toContain('1 camera override');
-      expect(withEdits?.detail).toContain('.biw');
-      expect(withEdits?.confirmLabel).toBe('Replace Manual');
-
-      const withUndoOnly = getReplaceModelConfirmDialog({
-        hasOpenModel: true,
-        openModelTitle: 'Speedster',
-        incomingLabel: 'other.biw',
-        editsSummary: cleanEdits,
-        undoHistoryCount: 1,
-      });
-      expect(withUndoOnly?.message).toContain('unsaved session changes');
-      expect(withUndoOnly?.confirmLabel).toBe('Replace Manual');
     });
 
     it('Delete Theme returns null for built-in themes and confirms for custom themes with referencing groups', () => {

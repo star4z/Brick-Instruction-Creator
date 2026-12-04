@@ -3618,6 +3618,27 @@ function persistInternalBiwProject(immediate: any = false) {
   else saveInternalBiwTimer = setTimeout(run, 600);
 }
 
+async function flushCurrentProjectSnapshot() {
+  clearTimeout(saveInternalBiwTimer);
+  saveInternalBiwTimer = null;
+  if (!state.model || !Array.isArray(state.model.chapters) || state.model.chapters.length === 0 || importWizardState.active) return;
+  try {
+    const biw = buildBiwProjectPayload({ includeSessionMeta: true });
+    if (!biw) return;
+    await Promise.all([
+      dbPut('lastProject', biw).catch(() => {}),
+      saveRecentProject(biw, {
+        id: biw.projectId,
+        title: biw.title,
+        fileName: biw._sessionMeta?.fileName || undefined,
+      }).catch(() => null),
+    ]);
+    if (typeof deps.onRecentProjectsChanged === 'function') deps.onRecentProjectsChanged();
+  } catch (_: any) {
+    // Ignore serialization / quota errors
+  }
+}
+
 async function ensureParsedModelHydrated() {
   if (state.model?._parsed) return state.model._parsed;
   if (!isRestorableModelRecord(lastSourceRecord)) return null;
@@ -4388,6 +4409,7 @@ async function restoreLastSessionOnStart() {
     getSaveInternalBiwTimer: () => saveInternalBiwTimer,
     setSaveInternalBiwTimer: (v: any) => { saveInternalBiwTimer = v; },
     persistInternalBiwProject,
+    flushCurrentProjectSnapshot,
     ensureParsedModelHydrated,
     syncAppUrlHash,
     persistCustomUploadedFonts,

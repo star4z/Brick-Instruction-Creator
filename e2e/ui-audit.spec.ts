@@ -2917,6 +2917,55 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
 
     runtime.assertClean(`${testInfo.project.name}: Recent Projects`);
   });
+
+  test('Opening another model saves the current project to Recent Projects without a Replace dialog', async ({
+    page,
+  }, testInfo) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await page.goto('/');
+
+    // 1. Open Project Alpha and make an edit (rename manual title + push Undo)
+    await uploadLdrFile(page, 'project-alpha.ldr', CLEAN_MULTI_STEP_LDR);
+    await expect(page.locator('#importWizardModal')).toBeVisible();
+    await page.locator('#impWizBtnGenerate').click();
+    await expect(page.locator('#importWizardModal')).toBeHidden();
+    await expect(page.locator('#stageViewport')).toBeVisible();
+
+    await ensureMenuOpen(page);
+    const nameInput = page.locator('#menuModelName');
+    await expect(nameInput).toBeVisible();
+    await nameInput.fill('Alpha Edited Manual');
+    await nameInput.press('Enter');
+    await expect(nameInput).toHaveValue('Alpha Edited Manual');
+    await closeMenuOnMobile(page);
+
+    // 2. Open Project Beta while Alpha has edits — must NOT show a "Replace Manual?" confirmation dialog
+    await uploadLdrFile(page, 'project-beta.ldr', CLEAN_MULTI_STEP_LDR);
+    await expect(page.locator('#confirmActionModal')).toBeHidden();
+    await expect(page.locator('#importWizardModal')).toBeVisible();
+    await page.locator('#impWizBtnGenerate').click();
+    await expect(page.locator('#importWizardModal')).toBeHidden();
+    await expect(page.locator('#confirmActionModal')).toBeHidden();
+
+    // 3. Reopen Alpha from Recent Projects — no Replace dialog, no Import Wizard, edits preserved
+    await ensureMenuOpen(page);
+    await page.locator('#menuImportBtn').click();
+    await expect(page.locator('#openModelModal')).toBeVisible();
+    const alphaInRecent = page.locator('#openModelModal .recent-projects .recent-project-open', {
+      hasText: 'Alpha Edited Manual',
+    });
+    await expect(alphaInRecent).toBeVisible();
+    await expect(page.locator('#openModelModal .recent-projects .recent-project-open')).toHaveCount(2);
+    await alphaInRecent.click();
+
+    await expect(page.locator('#openModelModal')).toBeHidden();
+    await expect(page.locator('#confirmActionModal')).toBeHidden();
+    await expect(page.locator('#importWizardModal')).toBeHidden();
+    await ensureMenuOpen(page);
+    await expect(page.locator('#menuModelName')).toHaveValue('Alpha Edited Manual');
+
+    runtime.assertClean(`${testInfo.project.name}: Open Another Model Without Replace Dialog`);
+  });
 });
 
 

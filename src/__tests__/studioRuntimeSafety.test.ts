@@ -415,11 +415,11 @@ describe('studioRuntime safety checks', () => {
       'remapPageBreaksAfterRegeneration(',
       'getLayoutGroupOverlapDestructiveNotice(',
       'getCloseModelConfirmDialog(',
-      'getReplaceModelConfirmDialog(',
       'getDeleteThemeConfirmDialog(',
       'getDocumentLinkConfirmDialog(',
       'getLibraryRemovePartConfirmDialog(',
       'getLibraryClearSavedConfirmDialog(',
+      'flushCurrentProjectSnapshot(',
     ]) {
       expect(runtime).toContain(fnName);
     }
@@ -434,6 +434,7 @@ describe('studioRuntime safety checks', () => {
       'getPartsActionDestructiveNotices',
       'getLayoutGroupDestructiveNotices',
       'getCloseModelDestructiveNotice',
+      'getReplaceModelConfirmDialog',
       'getReplaceModelModalDestructiveNotice',
       'getDeleteThemeDestructiveNotice',
       'getLibraryRemovePartDestructiveNotice',

@@ -642,8 +642,8 @@ export function getPartsMoveStepDestructiveNotice(input: {
 /**
  * 5. Step Generation / Import Assistant Modal (`#importModal` → `#impBtnAuto` & `#impBtnKeep`):
  *    Post-import (undoable) ONLY: warns when existing step/layout overrides or custom Wordless
- *    text overrides made elsewhere will be cleared or shifted. New-import replacement is handled
- *    by the "Are you sure?" confirmation dialog (`getReplaceModelConfirmDialog`) before import starts.
+ *    text overrides made elsewhere will be cleared or shifted. Opening another model saves the
+ *    previous project automatically to Recent Projects without prompting.
  */
 export function getStepGenerationDestructiveNotice(input: {
   isPostImport: boolean;
@@ -777,44 +777,7 @@ export function getCloseModelConfirmDialog(input: {
 }
 
 /**
- * Permanent 2: Importing another model or `.biw` project while a manual is already open.
- * Returns null when no model is open or the open manual has no unsaved edits / Undo history.
- */
-export function getReplaceModelConfirmDialog(input: {
-  hasOpenModel: boolean;
-  openModelTitle?: string | null;
-  incomingLabel?: string | null;
-  editsSummary: ManualEditsSummary;
-  undoHistoryCount?: number;
-}): PermanentActionConfirmSpec | null {
-  if (!input.hasOpenModel) return null;
-  const openTitle = (input.openModelTitle || 'current manual').trim();
-  const incoming = (input.incomingLabel || '').trim();
-  const opener = incoming ? `Opening "${incoming}"` : 'Opening another file';
-
-  if (input.editsSummary.hasAnyEdits) {
-    return {
-      title: `Replace "${openTitle}"?`,
-      message: `${opener} replaces "${openTitle}" and permanently clears unsaved edits (${formatCompactList(input.editsSummary.items, 4)}) and Undo history. This cannot be undone.`,
-      detail: 'Export a .biw project file first if you want to keep your edits.',
-      confirmLabel: 'Replace Manual',
-      cancelLabel: 'Cancel',
-    };
-  }
-  if ((input.undoHistoryCount || 0) > 0) {
-    return {
-      title: `Replace "${openTitle}"?`,
-      message: `${opener} replaces "${openTitle}" and permanently discards unsaved session changes and Undo history. This cannot be undone.`,
-      detail: 'Export a .biw project file first if you want to keep your edits.',
-      confirmLabel: 'Replace Manual',
-      cancelLabel: 'Cancel',
-    };
-  }
-  return null;
-}
-
-/**
- * Permanent 3: Style Popover → Delete Custom Theme (`#btnDeleteTheme`).
+ * Permanent 2: Style Popover → Delete Custom Theme (`#btnDeleteTheme`).
  * Built-in themes return null (button disabled). Custom themes always ask for confirmation
  * and list any Step Range Groups whose theme override will also be cleared.
  */
