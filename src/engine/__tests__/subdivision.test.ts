@@ -13,6 +13,7 @@ import {
   classifySubdivisionPartFlags,
   computeHorizontalPrincipalAxis,
   computeRadialExplodeOffsets,
+  deriveCompiledPartStudHints,
   isConnectedSubgraph,
   mergeProposedSections,
   planFreestandingScenePlacements,
@@ -1958,6 +1959,203 @@ describe('Large & Elongated Model Subdivision Analyzer', () => {
       expect(capSecs.length).toBe(2);
       expect(capSecs.some((s) => s.partIndices.includes(leftCar.roofParts[0]))).toBe(true);
       expect(capSecs.some((s) => s.partIndices.includes(rightCar.roofParts[0]))).toBe(true);
+    });
+
+    it('derives top-stud flags and studFraction from compiled .dat geometry so non-catalog plates like 3456 never fracture roofs', () => {
+      // 1. Non-catalog 6x14 plate (3456): catalog returns missing_error with studs:false placeholder,
+      //    but compiled .dat geometry has 84 upward studs across a 280x120 footprint.
+      const studs6x14: number[][] = [];
+      for (let gx = 0; gx < 14; gx++) {
+        for (let gz = 0; gz < 6; gz++) {
+          studs6x14.push([-130 + gx * 20, 8, -50 + gz * 20, 0, 1, 0]);
+        }
+      }
+      const plate6x14Hints = deriveCompiledPartStudHints(
+        'Plate 6 x 14',
+        { min: [-140, 0, -60], max: [140, 12, 60], studs: studs6x14 },
+        { studs: false, h: 20, shape: 'missing_error' },
+      );
+      expect(plate6x14Hints).toEqual({ hasTopStuds: true, isTile: false, studFraction: 1 });
+
+      const plate6x14Flags = classifySubdivisionPartFlags(
+        '3456',
+        'Plate 6 x 14',
+        { min: [-140, 217, -60], max: [140, 229, 60], center: [0, 223, 0] },
+        plate6x14Hints,
+      );
+      expect(plate6x14Flags.hasTopStuds).toBe(true);
+      expect(plate6x14Flags.isTile).toBe(false);
+      expect(plate6x14Flags.studFraction).toBe(1);
+
+      // 2. Non-catalog partial-stud tile (6179 Tile 4x4 with 4 studs on one edge)
+      const studs6179 = [
+        [-30, 8, -30, 0, 1, 0],
+        [-10, 8, -30, 0, 1, 0],
+        [10, 8, -30, 0, 1, 0],
+        [30, 8, -30, 0, 1, 0],
+      ];
+      const partialHints = deriveCompiledPartStudHints(
+        'Tile, Modified 4 x 4 with Studs on Edge',
+        { min: [-40, 0, -40], max: [40, 12, 40], studs: studs6179 },
+        { studs: false, h: 20, shape: 'missing_error' },
+      );
+      expect(partialHints).toEqual({ hasTopStuds: true, isTile: false, studFraction: 0.25 });
+
+      // 3. Non-catalog smooth tile (3069 Tile 1x2, 0 studs, height 8) -> smooth tile
+      const smoothTileHints = deriveCompiledPartStudHints(
+        'Tile 1 x 2',
+        { min: [-20, 0, -10], max: [20, 8, 10], studs: [] },
+        { studs: false, h: 20, shape: 'missing_error' },
+      );
+      expect(smoothTileHints).toEqual({ hasTopStuds: false, isTile: true, studFraction: 0 });
+
+      // 4. Non-catalog tall studless panel (30413 Panel 1x4x1, 0 studs, height 24) -> not a tile, no top studs
+      const panelHints = deriveCompiledPartStudHints(
+        'Panel 1 x 4 x 1',
+        { min: [-40, 0, -10], max: [40, 24, 10], studs: [] },
+        { studs: false, h: 20, shape: 'missing_error' },
+      );
+      expect(panelHints).toEqual({ hasTopStuds: false, isTile: false, studFraction: 0 });
+
+      // 5. Missing catalog entry WITHOUT compiled geometry must not force hasTopStuds:false
+      const uncompiledHints = deriveCompiledPartStudHints(
+        'Plate 6 x 14',
+        null,
+        { studs: false, h: 20, shape: 'missing_error' },
+      );
+      expect(uncompiledHints).toEqual({});
+      const uncompiledFlags = classifySubdivisionPartFlags(
+        '3456',
+        'Plate 6 x 14',
+        { min: [-140, 0, -60], max: [140, 12, 60], center: [0, 6, 0] },
+        uncompiledHints,
+      );
+      expect(uncompiledFlags.hasTopStuds).toBe(true);
+
+      // 6. Explicit catalog part with studs:false (e.g. 4079 Chair with recessed seat studs) stays hasTopStuds:false
+      const seatHints = deriveCompiledPartStudHints(
+        'Minifigure Seat 2x2',
+        { min: [-20, 0, -20], max: [20, 48, 20], studs: [[-10, 12, 0, 0, 1, 0], [10, 12, 0, 0, 1, 0]] },
+        { studs: false, h: 48, shape: 'seat' },
+      );
+      expect(seatHints).toEqual({ hasTopStuds: false, isTile: false });
+    });
+
+    it('keeps a removable roof built from a non-catalog 6x14 plate + 6x12 plate + rooftop units as ONE single cap', () => {
+      const parts: SubdivisionPartInput[] = [];
+      const adj: number[][] = [];
+      const link = (a: number, b: number) => {
+        if (a === b) return;
+        if (!adj[a].includes(b)) adj[a].push(b);
+        if (!adj[b].includes(a)) adj[b].push(a);
+      };
+      const addPart = (
+        id: string,
+        partId: string,
+        partName: string,
+        min: [number, number, number],
+        max: [number, number, number],
+        compiled?: { min: [number, number, number]; max: [number, number, number]; studs?: number[][] },
+        catalogDef?: { studs?: boolean; h?: number; shape?: string },
+      ) => {
+        const index = parts.length;
+        const box = {
+          min,
+          max,
+          center: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2] as [number, number, number],
+        };
+        const studHints = deriveCompiledPartStudHints(partName, compiled, catalogDef);
+        const flags = classifySubdivisionPartFlags(partId, partName, box, studHints);
+        parts.push({ index, id, partId, partName, colorId: 72, box, ...flags });
+        adj.push([]);
+        return index;
+      };
+
+      // Body: floor + 2 side walls + smooth-tile seam with 2 minimal jumper anchor plates
+      const floor1 = addPart('fl1', '3028', 'Plate 6 x 12', [-60, 0, -240], [60, 8, 0], undefined, { studs: true, h: 8 });
+      const floor2 = addPart('fl2', '3028', 'Plate 6 x 12', [-60, 0, 0], [60, 8, 240], undefined, { studs: true, h: 8 });
+      const floorTie = addPart('fl_tie', '3020', 'Plate 2 x 4', [-20, 8, -40], [20, 16, 40], undefined, { studs: true, h: 8 });
+      link(floor1, floorTie);
+      link(floor2, floorTie);
+
+      const wallTops: number[] = [];
+      for (const side of [-1, 1]) {
+        const x0 = side < 0 ? -60 : 40;
+        const x1 = side < 0 ? -40 : 60;
+        let prevWall = -1;
+        for (let z = -200; z <= 160; z += 80) {
+          const w1 = addPart(`w1_${side}_${z}`, '3010', 'Brick 1 x 4', [x0, 8, z], [x1, 32, z + 80], undefined, { studs: true, h: 24 });
+          const w2 = addPart(`w2_${side}_${z}`, '3010', 'Brick 1 x 4', [x0, 32, z], [x1, 56, z + 80], undefined, { studs: true, h: 24 });
+          link(z < 0 ? floor1 : floor2, w1);
+          link(w1, w2);
+          if (prevWall >= 0) link(prevWall, w2);
+          prevWall = w2;
+          wallTops.push(w2);
+        }
+      }
+
+      // Tile-majority rim at y = 56..64: mostly smooth tiles + 2 minimal 1x4 2-stud jumpers
+      const seamJumpers: number[] = [];
+      for (let i = 0; i < wallTops.length; i++) {
+        const wb = parts[wallTops[i]].box;
+        if (i === 2 || i === 7) {
+          const jp = addPart(`jp_${i}`, '41740', 'Plate 1 x 4 (2 Studs)', [wb.min[0], 56, wb.min[2]], [wb.max[0], 64, wb.max[2]], undefined, { studs: true, h: 8 });
+          link(wallTops[i], jp);
+          seamJumpers.push(jp);
+        } else {
+          const tl = addPart(`tl_${i}`, '2431', 'Tile 1 x 4', [wb.min[0], 56, wb.min[2]], [wb.max[0], 64, wb.max[2]], undefined, { studs: false, h: 8 });
+          link(wallTops[i], tl);
+        }
+      }
+
+      // Roof: non-catalog 3456 (Plate 6x14) + catalog 3028 (Plate 6x12) bridged by 4x4 plate + 2x4 plate + rooftop HVAC units
+      const studs3456: number[][] = [];
+      for (let gx = 0; gx < 6; gx++) {
+        for (let gz = 0; gz < 14; gz++) {
+          studs3456.push([-50 + gx * 20, 8, -130 + gz * 20, 0, 1, 0]);
+        }
+      }
+      const roofA = addPart(
+        'roof_3456',
+        '3456',
+        'Plate 6 x 14',
+        [-60, 64, -240],
+        [60, 72, 40],
+        { min: [-60, 0, -140], max: [60, 12, 140], studs: studs3456 },
+        { studs: false, h: 20, shape: 'missing_error' },
+      );
+      const roofB = addPart('roof_3028', '3028', 'Plate 6 x 12', [-60, 64, 40], [60, 72, 240], undefined, { studs: true, h: 8 });
+      const bridgeTop = addPart('roof_bridge', '3031', 'Plate 4 x 4', [-40, 72, 0], [40, 80, 80], undefined, { studs: true, h: 8 });
+      const hvacBase = addPart('hvac_base', '3031', 'Plate 4 x 4', [-40, 72, -180], [40, 80, -100], undefined, { studs: true, h: 8 });
+      const hvacGrille1 = addPart('hvac_g1', '2412b', 'Tile 1 x 2 Grille', [-40, 80, -180], [0, 88, -140], undefined, { studs: false, h: 8 });
+      const hvacGrille2 = addPart('hvac_g2', '2412b', 'Tile 1 x 2 Grille', [0, 80, -180], [40, 88, -140], undefined, { studs: false, h: 8 });
+      const hvacGrille3 = addPart('hvac_g3', '2412b', 'Tile 1 x 2 Grille', [-40, 80, -140], [0, 88, -100], undefined, { studs: false, h: 8 });
+      const hvacGrille4 = addPart('hvac_g4', '2412b', 'Tile 1 x 2 Grille', [0, 80, -140], [40, 88, -100], undefined, { studs: false, h: 8 });
+      const roofTile1 = addPart('rt1', '87079', 'Tile 2 x 4', [-40, 72, 120], [40, 80, 160], undefined, { studs: false, h: 8 });
+      const roofTile2 = addPart('rt2', '87079', 'Tile 2 x 4', [-40, 72, 160], [40, 80, 200], undefined, { studs: false, h: 8 });
+
+      link(seamJumpers[0], roofA);
+      link(seamJumpers[1], roofB);
+      link(roofA, bridgeTop);
+      link(roofB, bridgeTop);
+      link(roofA, hvacBase);
+      link(hvacBase, hvacGrille1);
+      link(hvacBase, hvacGrille2);
+      link(hvacBase, hvacGrille3);
+      link(hvacBase, hvacGrille4);
+      link(roofB, roofTile1);
+      link(roofB, roofTile2);
+
+      const { proposals } = analyzeModelSubdivisions(parts, adj);
+      const detProp = proposals.find((p) => p.strategy === 'structural_modules')!;
+      expect(detProp).toBeDefined();
+
+      const capSecs = detProp.sections.filter((s) => s.isDetachableCap);
+      expect(capSecs.length).toBe(1);
+      expect(capSecs[0].partIndices).toContain(roofA);
+      expect(capSecs[0].partIndices).toContain(roofB);
+      expect(capSecs[0].partIndices).toContain(bridgeTop);
+      expect(capSecs[0].partIndices).toContain(hvacBase);
     });
   });
 });

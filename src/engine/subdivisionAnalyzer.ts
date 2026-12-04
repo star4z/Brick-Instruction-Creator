@@ -165,6 +165,69 @@ export function normalizeSubdivisionPartKey(rawPartId: string): { key: string; b
   return { key, baseNum: baseNum || key };
 }
 
+export interface CompiledPartStudSource {
+  min: readonly [number, number, number];
+  max: readonly [number, number, number];
+  studs?: ReadonlyArray<readonly number[]>;
+}
+
+export interface CompiledPartStudHints {
+  hasTopStuds?: boolean;
+  isTile?: boolean;
+  studFraction?: number;
+}
+
+/**
+ * Derives physical top-stud presence, smooth-tile classification, and stud coverage
+ * fraction from compiled official LDraw `.dat` stud primitives (`compiled.studs`).
+ *
+ * When a part is absent from the small built-in catalog (`shape === 'missing_error'`),
+ * `resolvePart` sets `studs: false` purely as a placeholder. Inspecting the real compiled
+ * `.dat` stud primitives prevents thousands of studded LEGO plates, bricks, wedges, and
+ * modified parts (such as 3456 Plate 6x14 or 11211 SNOT bricks) from being misclassified
+ * as smooth studless tiles that fracture roofs and sub-assemblies.
+ */
+export function deriveCompiledPartStudHints(
+  partName: string | undefined,
+  compiled: CompiledPartStudSource | null | undefined,
+  catalogDef?: { studs?: boolean; h?: number; shape?: string } | null,
+): CompiledPartStudHints {
+  const hasCatalogEntry = Boolean(catalogDef && catalogDef.shape !== 'missing_error');
+  if (hasCatalogEntry) {
+    const hasTopStuds = catalogDef!.studs !== false;
+    const isTile = catalogDef!.studs === false && (catalogDef!.h ?? 0) <= 10;
+    return { hasTopStuds, isTile };
+  }
+
+  if (!compiled) {
+    return {};
+  }
+
+  const sx = compiled.max[0] - compiled.min[0];
+  const sy = compiled.max[1] - compiled.min[1];
+  const sz = compiled.max[2] - compiled.min[2];
+  const topUpStuds = (compiled.studs ?? []).filter(
+    (s) => s.length >= 5 && s[4] >= 0.7 && s[1] >= compiled.max[1] - 12,
+  );
+  if (topUpStuds.length > 0) {
+    const gridCells = Math.max(1, Math.round((sx * sz) / 400));
+    return {
+      hasTopStuds: true,
+      isTile: false,
+      studFraction: Math.min(1, topUpStuds.length / gridCells),
+    };
+  }
+
+  const isTile =
+    sy <= 10.5 &&
+    !/clip|hinge|bar|holder|handle|turntable|wheel|axle|pin/i.test(partName || '');
+  return {
+    hasTopStuds: false,
+    isTile,
+    studFraction: 0,
+  };
+}
+
 export function classifySubdivisionPartFlags(
   partId: string,
   partName: string | undefined,
@@ -172,6 +235,7 @@ export function classifySubdivisionPartFlags(
   hints?: {
     isTile?: boolean;
     hasTopStuds?: boolean;
+    studFraction?: number;
     hasEmbeddedAxleHole?: boolean;
     isSidewaysCapable?: boolean;
     isUpright?: boolean;
@@ -294,6 +358,7 @@ export function classifySubdivisionPartFlags(
   if (hasTopStuds) {
     if (PARTIAL_STUD_FRACTION[key] !== undefined) studFraction = PARTIAL_STUD_FRACTION[key];
     else if (PARTIAL_STUD_FRACTION[baseNum] !== undefined) studFraction = PARTIAL_STUD_FRACTION[baseNum];
+    else if (hints?.studFraction !== undefined) studFraction = Math.max(0, Math.min(1, hints.studFraction));
     else if (/\bjumper\b|1\s*stud|2\s*studs/i.test(name)) studFraction = 0.5;
   }
 

@@ -2,7 +2,11 @@
 // Brick Instruction Works — Interactive WebGL Manual Studio Runtime
 // Compiled & bundled locally by Vite for GitHub Pages and Neocities deployment.
 
-import { classifySubdivisionPartFlags, planFreestandingScenePlacements } from '../engine/subdivisionAnalyzer';
+import {
+  classifySubdivisionPartFlags,
+  deriveCompiledPartStudHints,
+  planFreestandingScenePlacements,
+} from '../engine/subdivisionAnalyzer';
 import {
   detectInlineSubassemblies,
 } from '../engine/inlineSubassemblies';
@@ -2465,9 +2469,10 @@ function prepareSubdivisionData(parsed: any) {
     const isUpright = Math.abs(m[4]) >= 0.7;
     const isInverted = m[4] <= -0.7;
     const lastSub = p.subChain && p.subChain.length > 0 ? p.subChain[p.subChain.length - 1] : null;
+    const compiled = compileEmbeddedDat(p.p);
+    const studHints = deriveCompiledPartStudHints(def.name, compiled, def);
     const flags = classifySubdivisionPartFlags(normId(p.p), def.name, boxes[index], {
-      isTile: def.studs === false && def.h <= 10,
-      hasTopStuds: def.studs !== false,
+      ...studHints,
       hasEmbeddedAxleHole: hasEmbeddedAxleHole(p.p),
       isSidewaysCapable: sideCaps[index] !== 'none',
       isUpright,
