@@ -234,6 +234,16 @@ test.describe('3D Visual Regression Fixtures', () => {
 
     runtime.assertClean('Visual: Recessed pocket arrow tip shortening');
   });
+
+  test('Technic coupler keeps headless through-axle and retaining bush seated with dead-on 1:1 axle callout', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'technic-coupler-seated-axle.ldr');
+    await expectManualPageScreenshot(page, 'technic-coupler-seated-axle-step-page-1.png');
+
+    runtime.assertClean('Visual: Technic coupler seated headless axle');
+  });
 });
 
 

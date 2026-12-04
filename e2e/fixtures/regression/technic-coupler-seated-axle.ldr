@@ -1,0 +1,13 @@
+0 Title: Technic Coupler Seated Headless Axle
+0 Name: technic-coupler-seated-axle.ldr
+0 Author: Regression Test Suite
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+0 // Regression fixture: Horizontal Technic liftarm (32523) with an upright headed towball-axle
+0 // (2736) and a headless vertical 4L through-axle (3705) paired with an underside retaining bush (3713).
+0 // Guards: (1) upright headed towball-axle inserts cleanly from above, (2) headless through-axle
+0 // + retaining bush render cleanly seated without ambiguous opposing offsets, and (3) dead-on 1:1
+0 // Technic axle callout shows 2 crisp center lines with tapered ends.
+1 0 0 0 0 1 0 0 0 1 0 0 0 1 32523.dat
+1 72 0 -10 20 0 -1 0 1 0 0 0 0 1 2736.dat
+1 14 0 -10 -20 0 -1 0 1 0 0 0 0 1 3705.dat
+1 72 0 20 -20 1 0 0 0 0 -1 0 1 0 3713.dat

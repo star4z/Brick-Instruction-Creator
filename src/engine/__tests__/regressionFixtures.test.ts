@@ -261,6 +261,13 @@ describe('Regression Fixture Engine Invariants (e2e/fixtures/regression/)', () =
     expect(graph.floatingWarnings).toHaveLength(0);
     expect(stepOrderByPartId.size).toBe(model.parts.length);
   });
+
+  it('technic-coupler-seated-axle.ldr: connects liftarm, towball-axle, headless 4L axle, and retaining bush cleanly', () => {
+    const { model, graph, stepOrderByPartId } = loadAndPlan('technic-coupler-seated-axle.ldr');
+    expect(model.hasExistingSteps).toBe(false);
+    expect(graph.floatingWarnings).toHaveLength(0);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+  });
 });
 
 

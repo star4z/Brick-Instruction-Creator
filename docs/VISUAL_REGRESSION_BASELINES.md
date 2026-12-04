@@ -149,3 +149,12 @@ Each baseline captures **only `#pageFrame`** (with local `thirdparty/parts-chunk
 - **Guards against**: Vertical placement arrowheads disappearing behind foreground walls or overhangs.
 
 ![Recessed pocket arrow tip shortening](../e2e/visual-regression.spec.ts-snapshots/arrow-tip-shortened-recessed-pocket-step-page-1-desktop-linux.png)
+
+---
+
+## 17. Technic Coupler Seated Headless Axle
+- **Fixture**: [`technic-coupler-seated-axle.ldr`](../e2e/fixtures/regression/technic-coupler-seated-axle.ldr)
+- **What it shows**: A horizontal `1×3` Technic liftarm (`32523`) with a headless vertical 4L yellow through-axle (`3705`) cleanly seated without ambiguous offsets in Step 1 (paired with its `1:1` guide), followed in Step 2 by an upright headed towball-axle (`2736`) dropping from above with a red arrow and an underside retaining bush (`3713`) seated flush underneath the liftarm.
+- **Guards against**: Offsetting headless ambiguous-depth through-axles and their retaining bushes away from the liftarm (hiding their relative seated depth) or dropping upright gravity-respecting headed towball arrows.
+
+![Technic coupler seated headless axle](../e2e/visual-regression.spec.ts-snapshots/technic-coupler-seated-axle-step-page-1-desktop-linux.png)
