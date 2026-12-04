@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MINIFIG_PREVIEW_COLOR,
   applyMinifigPlacementToChapters,
   assignMinifigsToHostSections,
   normalizeMinifigPlacementMode,
+  resolveMinifigPreviewAssignments,
   type PlacementChapterLike,
   type PlacementStepLike,
 } from '../minifigPlacement';
@@ -332,5 +334,95 @@ describe('applyMinifigPlacementToChapters', () => {
       expect(out[0].kind).toBe('minifigure');
       expect(out[0].steps.map((s) => s.id)).toEqual(['mf_s1', 'mf_s2']);
     }
+  });
+});
+
+describe('resolveMinifigPreviewAssignments', () => {
+  const boxes: WorldBox[] = [
+    // 0: Car 1 body (x = -200..-40)
+    makeBox(-200, 0, -40, -40, 120, 40),
+    // 1: Car 1 removable roof right above driver 1
+    makeBox(-200, 120, -40, -40, 140, 40),
+    // 2: Car 2 body (x = 40..200)
+    makeBox(40, 0, -40, 200, 120, 40),
+    // 3: Center articulated join bogie (x = -30..30)
+    makeBox(-30, 0, -30, 30, 40, 30),
+    // 4: Driver 1 seated inside Car 1 (head near Car 1 roof!)
+    makeBox(-140, 20, -15, -110, 118, 15),
+    // 5: Passenger 2 seated inside Car 2
+    makeBox(100, 20, -15, 130, 112, 15),
+  ];
+
+  const renderedGroups = [
+    { id: 'car1_0', indices: [0], color: '#2563eb', offset: [-100, 0, 0] as const, isCap: false, isJoin: false },
+    { id: 'roof1_0', indices: [1], color: '#f97316', offset: [-100, 120, 0] as const, isCap: true, isJoin: false },
+    { id: 'car2_0', indices: [2], color: '#10b981', offset: [100, 0, 0] as const, isCap: false, isJoin: false },
+    { id: 'join_0', indices: [3], color: '#e11d48', offset: [0, 0, 0] as const, isCap: false, isJoin: true },
+  ];
+
+  const minifigGroups = [
+    { indices: [4] },
+    { indices: [5] },
+  ];
+
+  it('colors all minifigures with standalone MINIFIG_PREVIEW_COLOR in beginning mode while keeping host explode offsets', () => {
+    const out = resolveMinifigPreviewAssignments(minifigGroups, renderedGroups, boxes, 'beginning');
+    expect(out).toHaveLength(2);
+    expect(out[0]).toEqual({
+      groupIndex: 0,
+      hostGroupId: 'car1_0',
+      color: MINIFIG_PREVIEW_COLOR,
+      offset: [-100, 0, 0],
+    });
+    expect(out[1]).toEqual({
+      groupIndex: 1,
+      hostGroupId: 'car2_0',
+      color: MINIFIG_PREVIEW_COLOR,
+      offset: [100, 0, 0],
+    });
+  });
+
+  it('matches each minifigure color to its non-cap host section in section_start and before_placement modes', () => {
+    for (const mode of ['section_start', 'before_placement'] as const) {
+      const out = resolveMinifigPreviewAssignments(minifigGroups, renderedGroups, boxes, mode);
+      expect(out[0].hostGroupId).toBe('car1_0');
+      expect(out[0].color).toBe('#2563eb');
+      expect(out[0].offset).toEqual([-100, 0, 0]);
+      expect(out[1].hostGroupId).toBe('car2_0');
+      expect(out[1].color).toBe('#10b981');
+      expect(out[1].offset).toEqual([100, 0, 0]);
+    }
+  });
+
+  it('handles Single Continuous Build (empty renderedGroups): standalone color for beginning, singleBuildColor otherwise', () => {
+    const atStart = resolveMinifigPreviewAssignments(minifigGroups, [], boxes, 'beginning', {
+      singleBuildColor: '#2563eb',
+    });
+    expect(atStart.map((a) => a.color)).toEqual([MINIFIG_PREVIEW_COLOR, MINIFIG_PREVIEW_COLOR]);
+    expect(atStart.map((a) => a.offset)).toEqual([[0, 0, 0], [0, 0, 0]]);
+
+    const inline = resolveMinifigPreviewAssignments(minifigGroups, [], boxes, 'before_placement', {
+      singleBuildColor: '#2563eb',
+    });
+    expect(inline.map((a) => a.color)).toEqual(['#2563eb', '#2563eb']);
+  });
+
+  it('skips 1-part freestanding props as hosts so nearby exterior minifigures match their multi-part section', () => {
+    const sceneBoxes: WorldBox[] = [
+      // 0, 1: Multi-part rear car body
+      makeBox(40, 0, -40, 200, 40, 40),
+      makeBox(40, 40, -40, 200, 120, 40),
+      // 2: 1-part freestanding trash can right next to exterior minifigure
+      makeBox(225, 0, -10, 245, 40, 10),
+      // 3: Exterior minifigure standing next to the trash can & rear car
+      makeBox(210, 0, -15, 224, 80, 15),
+    ];
+    const groups = [
+      { id: 'rear_0', indices: [0, 1], color: '#10b981', offset: [100, 0, 0] as const, isCap: false, isJoin: false },
+      { id: 'trash_0', indices: [2], color: '#06b6d4', offset: [140, 0, 20] as const, isCap: false, isJoin: false },
+    ];
+    const out = resolveMinifigPreviewAssignments([{ indices: [3] }], groups, sceneBoxes, 'section_start');
+    expect(out[0].hostGroupId).toBe('rear_0');
+    expect(out[0].color).toBe('#10b981');
   });
 });

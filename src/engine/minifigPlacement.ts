@@ -2,6 +2,13 @@ import type { WorldBox } from './minifigPose';
 
 export type MinifigPlacementMode = 'beginning' | 'section_start' | 'before_placement';
 
+/**
+ * Distinct preview color used for standalone Minifigures chapters in Step Generation's
+ * 3D Section Colors view (when built together at the beginning of the manual).
+ * Chosen to remain distinct from all 8 `SECTION_PREVIEW_PALETTE` hues and `JOIN_PREVIEW_COLOR`.
+ */
+export const MINIFIG_PREVIEW_COLOR = '#84cc16';
+
 export function normalizeMinifigPlacementMode(raw: unknown): MinifigPlacementMode {
   if (raw === 'beginning' || raw === 'section_start' || raw === 'before_placement') {
     return raw;
@@ -376,4 +383,115 @@ export function applyMinifigPlacementToChapters<
   });
 
   return out;
+}
+
+export interface MinifigPreviewGroupInput {
+  indices: ReadonlyArray<number>;
+}
+
+export interface MinifigPreviewSectionGroup {
+  id: string;
+  indices: ReadonlyArray<number>;
+  color: string;
+  offset: readonly [number, number, number];
+  isCap?: boolean;
+  isJoin?: boolean;
+}
+
+export interface MinifigPreviewAssignment {
+  groupIndex: number;
+  hostGroupId: string | null;
+  color: string;
+  offset: readonly [number, number, number];
+}
+
+/**
+ * Computes 3D preview section colors and exploded-view offsets for every minifigure group
+ * so minifigures visually reflect WHERE in the manual they are built:
+ * - `beginning`: all minifigures share their own standalone color (`MINIFIG_PREVIEW_COLOR`),
+ *   matching the dedicated Minifigures chapter built at the start of the manual.
+ * - `section_start` / `before_placement`: each minifigure matches the color of its host
+ *   section (or `singleBuildColor` in Single Continuous Build), using baseplate-aware,
+ *   cap-deprioritizing host matching (`assignMinifigsToHostSections`).
+ *
+ * In exploded view, each minifigure always rides with its host section offset so seated
+ * drivers and passengers stay inside their car/room instead of floating in empty space.
+ */
+export function resolveMinifigPreviewAssignments(
+  minifigGroups: ReadonlyArray<MinifigPreviewGroupInput>,
+  renderedGroups: ReadonlyArray<MinifigPreviewSectionGroup>,
+  boxes: ReadonlyArray<WorldBox>,
+  rawPlacementMode: unknown,
+  options?: {
+    singleBuildColor?: string;
+    standaloneMinifigColor?: string;
+  },
+): MinifigPreviewAssignment[] {
+  if (minifigGroups.length === 0) return [];
+
+  const mode = normalizeMinifigPlacementMode(rawPlacementMode);
+  const singleBuildColor = options?.singleBuildColor || '#2563eb';
+  const standaloneMinifigColor = options?.standaloneMinifigColor || MINIFIG_PREVIEW_COLOR;
+
+  const targets: MinifigPlacementTarget[] = [];
+  for (let gi = 0; gi < minifigGroups.length; gi++) {
+    const mg = minifigGroups[gi];
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (const idx of mg.indices) {
+      const b = boxes[idx];
+      if (!b) continue;
+      if (b.min[0] < minX) minX = b.min[0];
+      if (b.max[0] > maxX) maxX = b.max[0];
+      if (b.min[1] < minY) minY = b.min[1];
+      if (b.max[1] > maxY) maxY = b.max[1];
+      if (b.min[2] < minZ) minZ = b.min[2];
+      if (b.max[2] > maxZ) maxZ = b.max[2];
+    }
+    if (!Number.isFinite(minX)) continue;
+    targets.push({
+      id: `mf_${gi}`,
+      worldBox: {
+        min: [minX, minY, minZ],
+        max: [maxX, maxY, maxZ],
+        center: [(minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5],
+      },
+    });
+  }
+
+  const nonJoinGroups = renderedGroups.filter((g) => !g.isJoin && g.indices.length > 0);
+  const substantiveNonJoinGroups = nonJoinGroups.filter((g) => g.indices.length > 1);
+  const hostCandidates: MinifigHostCandidate[] = (
+    substantiveNonJoinGroups.length > 0
+      ? substantiveNonJoinGroups
+      : nonJoinGroups.length > 0
+        ? nonJoinGroups
+        : renderedGroups.filter((g) => g.indices.length > 0)
+  ).map((g) => ({
+    id: g.id,
+    partIndices: Array.from(g.indices),
+    isCap: Boolean(g.isCap),
+  }));
+
+  const hostMap =
+    hostCandidates.length > 0
+      ? assignMinifigsToHostSections(targets, hostCandidates, boxes)
+      : new Map<string, string>();
+  const groupById = new Map<string, MinifigPreviewSectionGroup>(
+    renderedGroups.map((g) => [g.id, g]),
+  );
+
+  const zeroOffset: readonly [number, number, number] = [0, 0, 0];
+  return minifigGroups.map((_mg, groupIndex) => {
+    const hostGroupId = hostMap.get(`mf_${groupIndex}`) ?? null;
+    const hostGroup = hostGroupId ? groupById.get(hostGroupId) ?? null : null;
+    const offset = hostGroup ? hostGroup.offset : zeroOffset;
+    const color =
+      mode === 'beginning'
+        ? standaloneMinifigColor
+        : hostGroup
+          ? hostGroup.color
+          : singleBuildColor;
+    return { groupIndex, hostGroupId, color, offset };
+  });
 }

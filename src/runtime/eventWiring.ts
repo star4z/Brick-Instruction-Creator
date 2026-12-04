@@ -46,7 +46,11 @@ import { MINIFIG_BUILD_CAMERA } from '../engine/minifigPose';
 import { build1to1RulerCardSvg, collectStep1to1RulerRows, detectCoaxialPositionCallout, shouldShowCoaxialPositionCallout } from '../engine/lengthBadges';
 import { computeAnimatedStepOffsets, filterAutoPartOffsets } from '../engine/placementArrows';
 import { normalizeMinifigStepStyle } from '../engine/minifigSteps';
-import { normalizeMinifigPlacementMode } from '../engine/minifigPlacement';
+import {
+  MINIFIG_PREVIEW_COLOR,
+  normalizeMinifigPlacementMode,
+  resolveMinifigPreviewAssignments,
+} from '../engine/minifigPlacement';
 import { analyzePageBreakChangesOnRegeneration, clearAllStepPageBreaks, remapPageBreaksAfterRegeneration } from '../engine/pageBreaks';
 import { createDefaultPageLayoutSpec, describePageLayoutSpec, DEFAULT_PAGE_NUMBER_POSITION, normalizeLayoutGroups, normalizePageLayoutSpec, normalizePageNumberPosition, withDerivedStepsPerPage } from '../engine/pageLayout';
 import { applyExtraPagesConfig, canOpenExtraPageSettings, getExtraPageSettingsAction, pickExtraPagesConfig } from '../engine/extraPages';
@@ -3712,11 +3716,13 @@ document.querySelectorAll('.mf-style-btn').forEach((b: any) => {
 document.querySelectorAll('.mf-placement-btn').forEach((b: any) => {
   b.onclick = () => {
     const nextPlacement = normalizeMinifigPlacementMode(b.getAttribute('data-mf-placement'));
+    const changed = nextPlacement !== impState.minifigPlacement;
     impState.minifigPlacement = nextPlacement;
     if (impState.isWizardSubpage) {
       state.minifigPlacement = nextPlacement;
     }
     renderImportAssistantUI();
+    if (changed) rebuildAndDrawImportPreview();
   };
 });
 const applyStepBorderStyle = (mode: any, useEdited: any = false) => {
@@ -5959,14 +5965,23 @@ function getPreviewPartMaps() {
   const prop = impState.activeProposal;
   const partOffsets: any = {};
   const partColorOverrides: Record<string, any> | null = impState.colorMode === 'sections' ? {} : null;
+  const singleColor = SECTION_PREVIEW_PALETTE[0] || '#2563eb';
+  const renderedGroups: Array<{
+    id: string;
+    indices: number[];
+    color: string;
+    offset: [number, number, number];
+    isCap?: boolean;
+    isJoin?: boolean;
+  }> = [];
+  const coveredIndices = new Set<any>();
+  let explodeDist = 0;
 
   if (prop && prop.sections?.length) {
     const spanRef = Math.max(160, activeAssessment?.longestSpanLdu || 320);
-    const explodeDist = Math.min(340, Math.max(88, spanRef * 0.44)) * (impState.explodePct / 100);
-    const renderedGroups: any[] = [];
-    const coveredIndices = new Set<any>();
+    explodeDist = Math.min(340, Math.max(88, spanRef * 0.44)) * (impState.explodePct / 100);
 
-    prop.sections.forEach((sec: any) => {
+    prop.sections.forEach((sec: any, sIdx: number) => {
       const groups = sec.repeatPartIndexGroups && sec.repeatPartIndexGroups.length > 1
         ? sec.repeatPartIndexGroups
         : [sec.partIndices];
@@ -5978,7 +5993,14 @@ function getPreviewPartMaps() {
         const oz = (sec.explodeOffset?.[2] || 0) * explodeDist * sign;
         const colHex = groups.length === 2 && gIdx === 1 ? '#38bdf8' : sec.previewColor;
 
-        renderedGroups.push({ indices: grp, ox, oy, oz });
+        renderedGroups.push({
+          id: `${sec.id || `sec_${sIdx}`}_${gIdx}`,
+          indices: grp,
+          color: colHex,
+          offset: [ox, oy, oz],
+          isCap: Boolean(sec.isDetachableCap),
+          isJoin: sec.role === 'join',
+        });
 
         for (const pi of grp) {
           coveredIndices.add(pi);
@@ -5989,50 +6011,44 @@ function getPreviewPartMaps() {
         }
       });
     });
-
-    // Move each minifigure assembly together with its closest host section so seated drivers &
-    // passengers ride inside their car in the 3D exploded preview instead of floating in empty space!
-    const boxes = activePrep?.boxes;
-    const minifigGroups = activePrep?.minifigGroups || [];
-    if (boxes && renderedGroups.length > 0 && minifigGroups.length > 0) {
-      for (const mg of minifigGroups) {
-        let minX = Infinity, minY = Infinity, minZ = Infinity;
-        let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
-        for (const idx of mg.indices) {
-          const b = boxes[idx];
-          if (!b) continue;
-          if (b.min[0] < minX) minX = b.min[0]; if (b.max[0] > maxX) maxX = b.max[0];
-          if (b.min[1] < minY) minY = b.min[1]; if (b.max[1] > maxY) maxY = b.max[1];
-          if (b.min[2] < minZ) minZ = b.min[2]; if (b.max[2] > maxZ) maxZ = b.max[2];
-        }
-        if (!isFinite(minX)) continue;
-        let bestGrp = renderedGroups[0], bestD = Infinity;
-        for (const rg of renderedGroups) {
-          for (const pi of rg.indices) {
-            const b = boxes[pi];
-            if (!b) continue;
-            const gx = Math.max(0, minX - b.max[0], b.min[0] - maxX);
-            const gy = Math.max(0, minY - b.max[1], b.min[1] - maxY);
-            const gz = Math.max(0, minZ - b.max[2], b.min[2] - maxZ);
-            const d = Math.hypot(gx, gy, gz);
-            if (d < bestD) { bestD = d; bestGrp = rg; }
-          }
-        }
-        for (const idx of mg.indices) {
-          if (coveredIndices.has(idx)) continue;
-          const p = parts[idx];
-          if (!p) continue;
-          if (explodeDist > 1) {
-            partOffsets[p.id] = { x: bestGrp.ox, y: bestGrp.oy, z: bestGrp.oz, arrow: false };
-          }
-        }
-      }
-    }
   } else if (partColorOverrides) {
     // Single Continuous Build: tint the entire model in one unified section color
-    const singleColor = SECTION_PREVIEW_PALETTE[0] || '#2563eb';
     for (const p of parts) {
       if (p) partColorOverrides[p.id] = singleColor;
+    }
+  }
+
+  // Position and color each minifigure assembly according to where it is built:
+  // - Exploded offsets keep seated drivers & passengers riding inside their host car/section.
+  // - Section colors tint minifigs in their own color when built At Beginning, or match their
+  //   host section when built per Bag / Section or Before Placing.
+  const boxes = activePrep?.boxes;
+  const minifigGroups = activePrep?.minifigGroups || [];
+  if (boxes && minifigGroups.length > 0) {
+    const mfAssignments = resolveMinifigPreviewAssignments(
+      minifigGroups,
+      renderedGroups,
+      boxes,
+      impState.minifigPlacement,
+      {
+        singleBuildColor: singleColor,
+        standaloneMinifigColor: MINIFIG_PREVIEW_COLOR,
+      },
+    );
+    for (const a of mfAssignments) {
+      const mg = minifigGroups[a.groupIndex];
+      if (!mg) continue;
+      for (const idx of mg.indices) {
+        if (coveredIndices.has(idx)) continue;
+        const p = parts[idx];
+        if (!p) continue;
+        if (explodeDist > 1 && renderedGroups.length > 0) {
+          partOffsets[p.id] = { x: a.offset[0], y: a.offset[1], z: a.offset[2], arrow: false };
+        }
+        if (partColorOverrides) {
+          partColorOverrides[p.id] = a.color;
+        }
+      }
     }
   }
   return { prevParts, parts, partOffsets, partColorOverrides };
@@ -6341,30 +6357,58 @@ function getImportPickerOptions() {
   const isSubset = impState.isPostImport && impState.scope === 'selected';
   const activeProposals = isSubset ? (impState.subsetProposals || []) : (impState.proposals || []);
   const activeAssessment = isSubset ? impState.subsetAssessment : impState.assessment;
+  const activePrep = isSubset ? impState.subsetPrep : impState.prep;
   const totalPartsCount = isSubset
     ? (impState.subsetParsed?.parts?.length || 0)
     : (impState.parsed?.parts?.length || 0);
   const shouldPrompt = Boolean(activeAssessment?.shouldPrompt);
+  const minifigGroups = activePrep?.minifigGroups || [];
+  const mfPartIndices = minifigGroups.flatMap((mg: any) => mg?.indices || []);
+  const isBeginningMf = minifigGroups.length > 0 && normalizeMinifigPlacementMode(impState.minifigPlacement) === 'beginning';
+  const minifigChip = isBeginningMf
+    ? {
+        id: 'sec_minifigs',
+        name: minifigGroups.length === 1 ? 'Minifigure' : 'Minifigures',
+        partIndices: mfPartIndices,
+        previewColor: MINIFIG_PREVIEW_COLOR,
+      }
+    : null;
+
   const opts = activeProposals.map((prop: any, idx: any) => {
-    const secs = (prop.sections || []).filter((s: any) => s.role !== 'join');
+    const baseSecs = (prop.sections || []).filter((s: any) => s.role !== 'join');
+    const secs = minifigChip ? [minifigChip, ...baseSecs] : baseSecs;
+    const sectionParts = (prop.sections || []).reduce((acc: any, s: any) => {
+      const groups = s.repeatPartIndexGroups && s.repeatPartIndexGroups.length > 1 ? s.repeatPartIndexGroups : [s.partIndices || []];
+      return acc + groups.reduce((a: any, g: any) => a + g.length, 0);
+    }, 0);
     return {
       id: prop.id,
       title: prop.title,
       description: prop.rationale,
       isRec: idx === 0 && shouldPrompt,
       sections: secs,
-      totalParts: (prop.sections || []).reduce((acc: any, s: any) => {
-        const groups = s.repeatPartIndexGroups && s.repeatPartIndexGroups.length > 1 ? s.repeatPartIndexGroups : [s.partIndices || []];
-        return acc + groups.reduce((a: any, g: any) => a + g.length, 0);
-      }, 0),
+      totalParts: sectionParts + (mfPartIndices.length > 0 ? mfPartIndices.length : 0),
     };
   });
+  const nonMinifigCount = Math.max(0, totalPartsCount - mfPartIndices.length);
+  const singleSections =
+    minifigChip && nonMinifigCount > 0
+      ? [
+          minifigChip,
+          {
+            id: 'sec_main_build',
+            name: 'Main Model',
+            partIndices: new Array(nonMinifigCount),
+            previewColor: SECTION_PREVIEW_PALETTE[0] || '#2563eb',
+          },
+        ]
+      : [];
   opts.push({
     id: 'none',
     title: 'Single Continuous Build',
     description: SINGLE_BUILD_DESCRIPTION,
     isRec: !shouldPrompt,
-    sections: [],
+    sections: singleSections,
     totalParts: totalPartsCount,
   });
   return opts;
