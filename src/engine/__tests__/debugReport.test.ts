@@ -396,15 +396,17 @@ describe('debugReport engine', () => {
     expect(built.truncated).toBe(false);
     const parsed = new URL(built.url);
     expect(parsed.origin + parsed.pathname).toBe('https://github.com/star4z/Brick-Instruction-Creator/issues/new');
-    expect(parsed.searchParams.get('template')).toBe('bug_report.yml');
-    expect(parsed.searchParams.get('file_type')).toBe('BrickLink Studio (.io)');
-    expect(parsed.searchParams.get('environment')).toContain('Safari 18.1 on iPhone (iOS 18.1, Portrait');
-    const reportParam = parsed.searchParams.get('debug_report') || '';
-    expect(reportParam).toContain('Device:         iPhone');
-    expect(reportParam).toContain('OS:             iOS 18.1');
-    expect(reportParam).toContain('Browser:        Safari 18.1');
-    expect(reportParam).toContain('Orientation:    Portrait (portrait-primary, 0°)');
-    expect(reportParam).toContain('train.io');
+    expect(parsed.searchParams.get('labels')).toBe('bug');
+    expect(parsed.searchParams.get('title')).toBe('[Bug]: ');
+    const bodyParam = parsed.searchParams.get('body') || '';
+    expect(bodyParam).toContain('### What happened?');
+    expect(bodyParam).toContain('- **Model / File Type:** BrickLink Studio (.io)');
+    expect(bodyParam).toContain('- **Browser & Device:** Safari 18.1 on iPhone (iOS 18.1, Portrait)');
+    expect(bodyParam).toContain('Device:         iPhone');
+    expect(bodyParam).toContain('OS:             iOS 18.1');
+    expect(bodyParam).toContain('Browser:        Safari 18.1');
+    expect(bodyParam).toContain('Orientation:    Portrait (portrait-primary, 0°)');
+    expect(bodyParam).toContain('train.io');
 
     // Add many entries to verify URL length capping preserves #1 and latest entries
     for (let i = 0; i < 60; i++) {
@@ -422,9 +424,9 @@ describe('debugReport engine', () => {
     }, 3500);
     expect(capped.truncated).toBe(true);
     expect(capped.url.length).toBeLessThanOrEqual(3500);
-    const cappedReport = new URL(capped.url).searchParams.get('debug_report') || '';
-    expect(cappedReport).toContain('Imported train.io');
-    expect(cappedReport).toContain('Camera adjustment #60');
+    const cappedBody = new URL(capped.url).searchParams.get('body') || '';
+    expect(cappedBody).toContain('Imported train.io');
+    expect(cappedBody).toContain('Camera adjustment #60');
 
     // iOS standalone PWA User-Agent omits Safari/Version tokens — should report Safari (PWA), not Unknown Browser
     const iosPwaEnv = parseDebugEnvironmentInfo({
@@ -448,8 +450,9 @@ describe('debugReport engine', () => {
     const chooserUrl = new URL(chooser.url);
     expect(chooserUrl.origin + chooserUrl.pathname).toBe('https://github.com/star4z/Brick-Instruction-Creator/issues/new/choose');
     expect(chooserUrl.searchParams.get('template')).toBeNull();
-    expect(chooserUrl.searchParams.get('environment')).toBe('Safari (PWA) on iPhone (iOS 18.3, Portrait)');
-    expect(chooserUrl.searchParams.get('file_type')).toBe('BrickLink Studio (.io)');
-    expect(chooserUrl.searchParams.get('debug_report') || '').toContain('Safari (PWA)');
+    const chooserBody = chooserUrl.searchParams.get('body') || '';
+    expect(chooserBody).toContain('- **Browser & Device:** Safari (PWA) on iPhone (iOS 18.3, Portrait)');
+    expect(chooserBody).toContain('- **Model / File Type:** BrickLink Studio (.io)');
+    expect(chooserBody).toContain('Safari (PWA)');
   });
 });

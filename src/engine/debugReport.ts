@@ -1524,11 +1524,34 @@ export function formatGitHubEnvironmentSummary(env: DebugEnvironmentInfo | undef
     : `${env.browser} on ${env.deviceModel}`;
 }
 
+export function formatGitHubBugReportBody(
+  reportText: string,
+  options: { fileType?: string; envSummary?: string } = {},
+): string {
+  const fileTypeLine = options.fileType || '<!-- .io, .ldr / .mpd, .biw, or None -->';
+  const envLine = options.envSummary || '<!-- e.g. Safari on iPhone, Chrome on macOS -->';
+  const safeReport = reportText.replace(/```/g, '~~~');
+  return [
+    '### What happened?',
+    '<!-- Describe what went wrong, how to reproduce it, and what you expected. Paste or drag screenshots directly here. -->',
+    '',
+    '',
+    '### Environment',
+    `- **Model / File Type:** ${fileTypeLine}`,
+    `- **Browser & Device:** ${envLine}`,
+    '',
+    '### Debug Report',
+    '```text',
+    safeReport,
+    '```',
+  ].join('\n');
+}
+
 function buildPrefilledGitHubUrl(
   log: DebugReportLog,
   context: DebugReportContext,
   maxUrlLength: number,
-  options: { baseUrl: string; template?: string },
+  options: { baseUrl: string; includeBugMetadata?: boolean },
 ): { url: string; truncated: boolean; omittedCount: number } {
   const hasModel = Boolean(context.modelTitle || context.fileName || (typeof context.totalSteps === 'number' && context.totalSteps > 0));
   const fileType = mapFileKindToGitHubOption(context.fileKind, hasModel);
@@ -1536,10 +1559,11 @@ function buildPrefilledGitHubUrl(
 
   const buildUrlWithReport = (reportText: string): string => {
     const params = new URLSearchParams();
-    if (options.template) params.set('template', options.template);
-    params.set('file_type', fileType);
-    if (envSummary) params.set('environment', envSummary);
-    params.set('debug_report', reportText);
+    if (options.includeBugMetadata) {
+      params.set('labels', 'bug');
+      params.set('title', '[Bug]: ');
+    }
+    params.set('body', formatGitHubBugReportBody(reportText, { fileType, envSummary }));
     return `${options.baseUrl}?${params.toString()}`;
   };
 
@@ -1592,10 +1616,12 @@ function buildPrefilledGitHubUrl(
 }
 
 /**
- * Builds a pre-filled GitHub Bug Report URL using `.github/ISSUE_TEMPLATE/bug_report.yml`
- * query parameters (`file_type`, `environment`, `debug_report`). Automatically trims
- * middle log entries (preserving entry #1 import settings + latest entries) if needed
- * to stay safely under GitHub's URL length limit.
+ * Builds a pre-filled single-box GitHub Bug Report URL matching
+ * `.github/ISSUE_TEMPLATE/bug_report.md` (`labels=bug`, `title=[Bug]: `,
+ * and `body` containing the template headings, Model / File Type,
+ * Browser & Device, and Debug Report). Automatically trims middle log entries
+ * (preserving entry #1 import settings + latest entries) if needed to stay
+ * safely under GitHub's URL length limit.
  */
 export function buildGitHubBugReportUrl(
   log: DebugReportLog,
@@ -1604,14 +1630,14 @@ export function buildGitHubBugReportUrl(
 ): { url: string; truncated: boolean; omittedCount: number } {
   return buildPrefilledGitHubUrl(log, context, maxUrlLength, {
     baseUrl: GITHUB_BUG_REPORT_BASE_URL,
-    template: 'bug_report.yml',
+    includeBugMetadata: true,
   });
 }
 
 /**
  * Builds a GitHub issue template chooser URL (`/issues/new/choose`) carrying
- * `file_type`, `environment`, and `debug_report` so choosing Bug Report from
- * Side Menu -> Provide Feedback also pre-fills Browser & Device and Debug Report.
+ * a pre-filled `body` matching `bug_report.md` so choosing Bug Report from
+ * Side Menu -> Provide Feedback pre-fills Browser & Device and Debug Report.
  */
 export function buildGitHubFeedbackChooserUrl(
   log: DebugReportLog,

@@ -2389,10 +2389,13 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     });
     const ghParsed = new URL(openedGithubUrl);
     expect(ghParsed.origin + ghParsed.pathname).toBe('https://github.com/star4z/Brick-Instruction-Creator/issues/new');
-    expect(ghParsed.searchParams.get('template')).toBe('bug_report.yml');
-    expect(ghParsed.searchParams.get('file_type')).toBe('LDraw (.ldr / .mpd)');
-    expect(ghParsed.searchParams.get('environment') || '').toMatch(/.+ on .+/);
-    expect(ghParsed.searchParams.get('debug_report') || '').toContain('PARTIAL STEP REGENERATION');
+    expect(ghParsed.searchParams.get('labels')).toBe('bug');
+    expect(ghParsed.searchParams.get('title')).toBe('[Bug]: ');
+    const ghBody = ghParsed.searchParams.get('body') || '';
+    expect(ghBody).toContain('### What happened?');
+    expect(ghBody).toContain('- **Model / File Type:** LDraw (.ldr / .mpd)');
+    expect(ghBody).toMatch(/- \*\*Browser & Device:\*\* .+ on .+/);
+    expect(ghBody).toContain('PARTIAL STEP REGENERATION');
     await page.locator('#btnBackDebugReportSettings').click();
     await expect(page.locator('#debugReportModal')).toBeHidden();
     await expect(page.locator('#settingsModal')).toBeVisible();
@@ -2550,9 +2553,12 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     expect(openedUrls.length).toBe(1);
     const parsedGh = new URL(openedUrls[0]);
     expect(parsedGh.origin + parsedGh.pathname).toBe('https://github.com/star4z/Brick-Instruction-Creator/issues/new');
-    expect(parsedGh.searchParams.get('template')).toBe('bug_report.yml');
-    expect(parsedGh.searchParams.get('environment') || '').toMatch(/.+ on .+/);
-    expect(parsedGh.searchParams.get('debug_report') || '').toContain('test-tower.ldr');
+    expect(parsedGh.searchParams.get('labels')).toBe('bug');
+    expect(parsedGh.searchParams.get('title')).toBe('[Bug]: ');
+    const ghBody = parsedGh.searchParams.get('body') || '';
+    expect(ghBody).toContain('### What happened?');
+    expect(ghBody).toMatch(/- \*\*Browser & Device:\*\* .+ on .+/);
+    expect(ghBody).toContain('test-tower.ldr');
 
     // Side Menu -> Provide Feedback link also carries pre-filled Browser & Device + Debug Report
     await ensureMenuOpen(page);
@@ -2562,8 +2568,9 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     });
     const parsedFeedback = new URL(feedbackHref);
     expect(parsedFeedback.origin + parsedFeedback.pathname).toBe('https://github.com/star4z/Brick-Instruction-Creator/issues/new/choose');
-    expect(parsedFeedback.searchParams.get('environment') || '').toMatch(/.+ on .+/);
-    expect(parsedFeedback.searchParams.get('debug_report') || '').toContain('test-tower.ldr');
+    const feedbackBody = parsedFeedback.searchParams.get('body') || '';
+    expect(feedbackBody).toMatch(/- \*\*Browser & Device:\*\* .+ on .+/);
+    expect(feedbackBody).toContain('test-tower.ldr');
 
     // Switch back to Off -> floating bug button disappears
     await ensureMenuOpen(page);
