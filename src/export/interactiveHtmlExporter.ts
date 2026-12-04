@@ -2124,7 +2124,7 @@ ${staticFallbackHtml}
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.0, 1.0);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0.0, 1.0);
 
     const az = viewCam.az * Math.PI / 180;
     const el = viewCam.el * Math.PI / 180;
@@ -2280,7 +2280,7 @@ ${staticFallbackHtml}
     }
 
     // 2. Textured decal triangles
-    gl.polygonOffset(0.5, 0.5);
+    gl.polygonOffset(0.0, 0.0);
     gl.useProgram(progs.tex.p);
     gl.uniformMatrix4fv(progs.tex.vp, false, vp);
     gl.uniform1f(progs.tex.hero, isHero);
@@ -2314,7 +2314,7 @@ ${staticFallbackHtml}
         }
       }
     }
-    gl.polygonOffset(1.0, 1.0);
+    gl.polygonOffset(0.0, 1.0);
 
     // 3. Transparent triangles
     gl.depthMask(false);

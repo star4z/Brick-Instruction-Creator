@@ -1642,7 +1642,7 @@ export class StudioPhotoRenderer {
       const prog = this.pbrProg!;
       gl.useProgram(prog);
       gl.enable(gl.POLYGON_OFFSET_FILL);
-      gl.polygonOffset(1.0, 1.0);
+      gl.polygonOffset(0.0, 1.0);
       gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'uMVP'), false, cam.mvp);
       gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'uKeyMVP'), false, keyMvp);
       gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'uFillMVP'), false, fillMvp);
@@ -1702,7 +1702,7 @@ export class StudioPhotoRenderer {
       if (mesh.opaqueCount > 0) gl.drawArrays(gl.TRIANGLES, 0, mesh.opaqueCount);
 
       if (mesh.texDraws && mesh.texDraws.length > 0) {
-        gl.polygonOffset(0.5, 0.5);
+        gl.polygonOffset(0.0, 0.0);
         const useDecalLoc = gl.getUniformLocation(prog, 'uUseDecal');
         const fadeMixLoc = gl.getUniformLocation(prog, 'uFadeMix');
         if (uvLoc >= 0) gl.enableVertexAttribArray(uvLoc);
@@ -1741,7 +1741,7 @@ export class StudioPhotoRenderer {
           gl.vertexAttrib2f(uvLoc, 0, 0);
         }
         // Rebind main buffers for transparent pass
-        gl.polygonOffset(1.0, 1.0);
+        gl.polygonOffset(0.0, 1.0);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.bTriPos);
         gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 0, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.bTriNorm);

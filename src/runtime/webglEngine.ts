@@ -705,7 +705,7 @@ export class WebGLBrickEngine {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.0, 1.0);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0.0, 1.0);
 
     const tightFit = Boolean(drawOpts?.tightFit);
     const heroShading = Boolean(drawOpts?.heroShading);
@@ -744,7 +744,7 @@ export class WebGLBrickEngine {
     if (mesh.opaqueCount > 0) gl.drawArrays(gl.TRIANGLES, 0, mesh.opaqueCount);
 
     if (hasTexDraws) {
-      gl.polygonOffset(0.5, 0.5);
+      gl.polygonOffset(0.0, 0.0);
       gl.useProgram(this.texProg);
       gl.uniformMatrix4fv(this.loc.xMVP, false, mvp);
       gl.uniform1f(this.loc.xHeroMode, heroShading ? 1.0 : 0.0);
@@ -789,7 +789,7 @@ export class WebGLBrickEngine {
       if (this.loc.xCol >= 0 && this.loc.xCol !== this.loc.tPos && this.loc.xCol !== this.loc.tNorm && this.loc.xCol !== this.loc.tCol) {
         gl.disableVertexAttribArray(this.loc.xCol);
       }
-      gl.polygonOffset(1.0, 1.0);
+      gl.polygonOffset(0.0, 1.0);
     }
 
     if (lineAlpha > 0.01) {
