@@ -66,21 +66,21 @@ describe('Wordless Instructions Mode Engine', () => {
     expect(formatManualPageNumber(3, 12, 'none', false)).toBe('');
   });
 
-  it('formats rotation cues with degree numerals or icon-only medallions in wordless mode', () => {
+  it('formats rotation cues as pure icon-only medallions in wordless mode and numberless labels otherwise', () => {
     expect(getRotationCueDisplay('yaw_90_cw', true)).toEqual({
-      text: '90°',
-      iconOnly: false,
-      ariaLabel: 'Rotate 90°',
+      text: '',
+      iconOnly: true,
+      ariaLabel: 'Rotate',
     });
     expect(getRotationCueDisplay('yaw_90_ccw', true)).toEqual({
-      text: '90°',
-      iconOnly: false,
-      ariaLabel: 'Rotate 90° CCW',
+      text: '',
+      iconOnly: true,
+      ariaLabel: 'Rotate CCW',
     });
     expect(getRotationCueDisplay('yaw_180', true)).toEqual({
-      text: '180°',
-      iconOnly: false,
-      ariaLabel: 'Turn 180°',
+      text: '',
+      iconOnly: true,
+      ariaLabel: 'Turn Around',
     });
     expect(getRotationCueDisplay('flip_vertical', true)).toEqual({
       text: '',
@@ -88,8 +88,8 @@ describe('Wordless Instructions Mode Engine', () => {
       ariaLabel: 'Flip Over',
     });
 
-    expect(getRotationCueDisplay('yaw_90_cw', false).text).toBe('Rotate 90°');
-    expect(getRotationCueDisplay('yaw_180', false).text).toBe('Turn 180°');
+    expect(getRotationCueDisplay('yaw_90_cw', false).text).toBe('Rotate');
+    expect(getRotationCueDisplay('yaw_180', false).text).toBe('Turn Around');
     expect(getRotationCueDisplay('flip_vertical', false)).toEqual({
       text: 'Flip Over',
       iconOnly: false,

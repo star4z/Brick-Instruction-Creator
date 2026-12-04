@@ -132,9 +132,10 @@ export interface RotationCueDisplay {
 
 /**
  * Resolves the label and badge style for a camera rotation cue.
- * - Labeled mode: "Rotate 90°", "Turn 180°", "Flip Over"
- * - Wordless mode: universal degree numerals "90°" / "180°" alongside directional
- *   curved arrows for horizontal turns, and a pure icon-only medallion for vertical flips.
+ * - Wordless mode: pure circular icon-only medallion with zero numbers or words
+ *   (matching official LEGO manuals).
+ * - Labeled mode: concise action labels ("Rotate", "Turn Around", "Flip Over")
+ *   without confusing numeric degree readouts.
  */
 export function getRotationCueDisplay(
   cue: RotationCueKind | string | undefined,
@@ -149,15 +150,15 @@ export function getRotationCueDisplay(
   }
   if (cue === 'yaw_180') {
     return {
-      text: wordless ? '180°' : 'Turn 180°',
-      iconOnly: false,
-      ariaLabel: 'Turn 180°',
+      text: wordless ? '' : 'Turn Around',
+      iconOnly: wordless,
+      ariaLabel: 'Turn Around',
     };
   }
-  const aria = cue === 'yaw_90_ccw' ? 'Rotate 90° CCW' : 'Rotate 90°';
+  const aria = cue === 'yaw_90_ccw' ? 'Rotate CCW' : 'Rotate';
   return {
-    text: wordless ? '90°' : 'Rotate 90°',
-    iconOnly: false,
+    text: wordless ? '' : 'Rotate',
+    iconOnly: wordless,
     ariaLabel: aria,
   };
 }
