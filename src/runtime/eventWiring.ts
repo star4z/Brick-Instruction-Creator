@@ -8740,6 +8740,28 @@ async function copyDebugReportToClipboard() {
   showToast(ok ? t('Debug report copied to clipboard.') : t('Could not copy debug report to clipboard.'));
 }
 
+function writePngBlobPromiseToClipboard(blobPromise: Promise<Blob | null>): Promise<boolean> {
+  try {
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.clipboard ||
+      typeof navigator.clipboard.write !== 'function' ||
+      typeof ClipboardItem !== 'function'
+    ) {
+      return Promise.resolve(false);
+    }
+    const nonNullBlobPromise = blobPromise.then((blob) => {
+      if (!blob || blob.size <= 0) throw new Error('empty-screenshot');
+      return blob;
+    });
+    nonNullBlobPromise.catch(() => {});
+    const item = new ClipboardItem({ 'image/png': nonNullBlobPromise });
+    return navigator.clipboard.write([item]).then(() => true, () => false);
+  } catch (_: any) {
+    return Promise.resolve(false);
+  }
+}
+
 function syncDebugCaptureButtonUI() {
   const btn: any = document.getElementById('btnDebugCapture');
   if (!btn) return;
@@ -8748,7 +8770,7 @@ function syncDebugCaptureButtonUI() {
   btn.classList.toggle('hidden', !enabled);
   btn.dataset.mode = mode;
   const label = mode === 'github'
-    ? t('Report Bug on GitHub')
+    ? t('Copy Screenshot & Report Bug on GitHub')
     : t('Capture Screenshot & Copy Debug Report');
   btn.title = label;
   btn.setAttribute('aria-label', label);
@@ -8758,12 +8780,6 @@ async function runQuickDebugCapture() {
   if (debugCaptureInFlight) return;
   const mode = deps.getAppSettings().debugCaptureMode || 'off';
   if (mode === 'off') return;
-  if (mode === 'github') {
-    // Open GitHub directly and synchronously inside the click gesture so iOS PWA / Safari
-    // never blocks the navigation or hijacks it with an "Open in Preview" download sheet.
-    openGitHubBugReport();
-    return;
-  }
   debugCaptureInFlight = true;
   const btn: any = document.getElementById('btnDebugCapture');
   if (btn) {
@@ -8772,20 +8788,43 @@ async function runQuickDebugCapture() {
   }
   try {
     const payload = buildDebugReportPayload();
+    const renderActivePageFallback = async () => {
+      const activePage = state.model && Array.isArray(state.pages) ? state.pages[state.pageIdx] : null;
+      if (!activePage) return null;
+      const [pageWpt, pageHpt] = getPdfPaperPts();
+      const pgDims = computePdfPagePixelDimensions(pageWpt, pageHpt, activePage.kind);
+      const rendered = await renderPageToJpegBytes(activePage, pgDims.width, pgDims.height, pageWpt, pageHpt, 'png');
+      return rendered?.bytes?.length ? new Blob([rendered.bytes], { type: 'image/png' }) : null;
+    };
+
+    if (mode === 'github') {
+      // Copy PNG screenshot to clipboard synchronously via ClipboardItem(Promise<Blob>)
+      // with NO file download (avoiding iOS PWA's "Open in Preview" sheet), then open
+      // the pre-filled GitHub Bug Report within the user-activation window so the user
+      // can paste the screenshot straight into GitHub.
+      const capturePromise = captureDebugScreenshotBlob({ renderActivePageFallback });
+      const imageCopiedPromise = writePngBlobPromiseToClipboard(capturePromise.then((c) => c.blob));
+      const imageCopied = await Promise.race<boolean>([
+        imageCopiedPromise,
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 2500)),
+      ]);
+      window.open(payload.githubIssue.url, '_blank', 'noopener,noreferrer');
+      if (imageCopied) {
+        showToast(t('Screenshot copied to clipboard — paste it into the GitHub Bug Report.'));
+      } else if (payload.githubIssue.truncated) {
+        void writeTextToClipboard(payload.text);
+        showToast(t('Opened GitHub Bug Report (full report copied to clipboard).'));
+      } else {
+        showToast(t('Opened GitHub Bug Report.'));
+      }
+      return;
+    }
+
     // Kick off clipboard copy immediately inside the user click gesture so
     // Safari/iOS and Chrome never reject clipboard access after async capture.
     const copyPromise = writeTextToClipboard(payload.text);
 
-    const capture = await captureDebugScreenshotBlob({
-      renderActivePageFallback: async () => {
-        const activePage = state.model && Array.isArray(state.pages) ? state.pages[state.pageIdx] : null;
-        if (!activePage) return null;
-        const [pageWpt, pageHpt] = getPdfPaperPts();
-        const pgDims = computePdfPagePixelDimensions(pageWpt, pageHpt, activePage.kind);
-        const rendered = await renderPageToJpegBytes(activePage, pgDims.width, pgDims.height, pageWpt, pageHpt, 'png');
-        return rendered?.bytes?.length ? new Blob([rendered.bytes], { type: 'image/png' }) : null;
-      },
-    });
+    const capture = await captureDebugScreenshotBlob({ renderActivePageFallback });
 
     const savedScreenshot = Boolean(capture.blob && capture.blob.size > 0);
     if (savedScreenshot && capture.blob) {

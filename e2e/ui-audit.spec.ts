@@ -2449,15 +2449,28 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
 
     await auditSurface(page, `${testInfo.project.name}: Manual Workspace with Quick Bug Capture Enabled`);
 
-    // Spy on clipboard.writeText and window.open inside the page
+    // Spy on clipboard.writeText, clipboard.write, and window.open inside the page
     await page.evaluate(() => {
       (window as any).__capturedClipboard = [];
+      (window as any).__capturedClipboardImages = [];
       (window as any).__capturedOpenedUrls = [];
       Object.defineProperty(navigator, 'clipboard', {
         configurable: true,
         value: {
           writeText: async (text: string) => {
             (window as any).__capturedClipboard.push(text);
+          },
+          write: async (items: ClipboardItem[]) => {
+            for (const item of items) {
+              if (item.types.includes('image/png')) {
+                const blob = await item.getType('image/png');
+                const buf = new Uint8Array(await blob.arrayBuffer());
+                (window as any).__capturedClipboardImages.push({
+                  size: buf.length,
+                  magic: Array.from(buf.slice(0, 4)),
+                });
+              }
+            }
           },
         },
       });
@@ -2502,7 +2515,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await page.locator('#btnClosePageSetup').click();
     await expect(page.locator('#pageSetupModal')).toBeHidden();
 
-    // Switch to GitHub mode -> opens pre-filled GitHub Bug Report directly (no screenshot download popup)
+    // Switch to GitHub mode -> copies PNG screenshot to clipboard (no download popup) and opens GitHub Bug Report
     await ensureMenuOpen(page);
     await page.locator('#menuSettingsBtn').click();
     await expect(page.locator('#settingsModal')).toBeVisible();
@@ -2511,7 +2524,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await ghModeBtn.click();
     await expect(ghModeBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(bugBtn).toHaveAttribute('data-mode', 'github');
-    await expect(bugBtn).toHaveAttribute('aria-label', 'Report Bug on GitHub');
+    await expect(bugBtn).toHaveAttribute('aria-label', 'Copy Screenshot & Report Bug on GitHub');
     await page.locator('#btnCloseSettings').click();
     await expect(page.locator('#settingsModal')).toBeHidden();
 
@@ -2519,9 +2532,19 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     const onDownload = () => { unexpectedDownload = true; };
     page.on('download', onDownload);
     await bugBtn.click();
-    await page.waitForTimeout(250);
+    await expect.poll(async () => page.evaluate(() => (window as any).__capturedOpenedUrls.length)).toBe(1);
     page.off('download', onDownload);
     expect(unexpectedDownload).toBe(false);
+
+    const copiedImages: Array<{ size: number; magic: number[] }> = await page.evaluate(
+      () => (window as any).__capturedClipboardImages,
+    );
+    expect(copiedImages.length).toBe(1);
+    expect(copiedImages[0].size).toBeGreaterThan(500);
+    expect(copiedImages[0].magic).toEqual([0x89, 0x50, 0x4e, 0x47]);
+
+    await expect(page.locator('#toast')).toBeVisible();
+    await expect(page.locator('#toast')).toContainText('Screenshot copied to clipboard');
 
     const openedUrls: string[] = await page.evaluate(() => (window as any).__capturedOpenedUrls);
     expect(openedUrls.length).toBe(1);
