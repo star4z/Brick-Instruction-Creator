@@ -268,6 +268,15 @@ describe('Regression Fixture Engine Invariants (e2e/fixtures/regression/)', () =
     expect(graph.floatingWarnings).toHaveLength(0);
     expect(stepOrderByPartId.size).toBe(model.parts.length);
   });
+
+  it('baseplate-32x32-complete-studs.ldr: connects bricks cleanly onto 32x32 baseplate with zero floating warnings', () => {
+    const { model, graph, stepOrderByPartId } = loadAndPlan('baseplate-32x32-complete-studs.ldr');
+    expect(model.hasExistingSteps).toBe(false);
+    expect(graph.floatingWarnings).toHaveLength(0);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+    const baseplate = model.parts.find((p) => p.partId.toLowerCase() === '3811')!;
+    expect(stepOrderByPartId.get(baseplate.id)).toBe(0);
+  });
 });
 
 

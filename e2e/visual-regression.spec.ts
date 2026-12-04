@@ -244,6 +244,16 @@ test.describe('3D Visual Regression Fixtures', () => {
 
     runtime.assertClean('Visual: Technic coupler seated headless axle');
   });
+
+  test('32x32 baseplate renders all 1,024 hierarchical stug8 studs without dropping any', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'baseplate-32x32-complete-studs.ldr');
+    await expectManualPageScreenshot(page, 'baseplate-32x32-complete-studs-step-page-1.png');
+
+    runtime.assertClean('Visual: 32x32 baseplate complete studs');
+  });
 });
 
 

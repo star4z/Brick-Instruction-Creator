@@ -820,6 +820,120 @@ describe('compileDatEntry — smooth circular studs & crease-angle vertex normal
     expect(baseplate!.tris.length / 9).toBe(256 * 48);
   });
 
+  it('renders 100% of studs on hierarchical stug-nested 32x32 and 48x48 baseplates and multi-rib 16x16 plates', () => {
+    const stugDb = new Map<string, DatEntrySource>([
+      [
+        'stug-2x2',
+        {
+          key: 'stug-2x2',
+          lines: [
+            '1 16 -10 0 -10 1 0 0 0 1 0 0 0 1 stud.dat',
+            '1 16 10 0 -10 1 0 0 0 1 0 0 0 1 stud.dat',
+            '1 16 -10 0 10 1 0 0 0 1 0 0 0 1 stud.dat',
+            '1 16 10 0 10 1 0 0 0 1 0 0 0 1 stud.dat',
+          ],
+        },
+      ],
+      [
+        'stug-4x4',
+        {
+          key: 'stug-4x4',
+          lines: [
+            '1 16 -20 0 -20 1 0 0 0 1 0 0 0 1 stug-2x2.dat',
+            '1 16 -20 0 20 1 0 0 0 1 0 0 0 1 stug-2x2.dat',
+            '1 16 20 0 20 1 0 0 0 1 0 0 0 1 stug-2x2.dat',
+            '1 16 20 0 -20 1 0 0 0 1 0 0 0 1 stug-2x2.dat',
+          ],
+        },
+      ],
+      [
+        'stug-8x8',
+        {
+          key: 'stug-8x8',
+          lines: [
+            '1 16 -40 0 -40 1 0 0 0 1 0 0 0 1 stug-4x4.dat',
+            '1 16 -40 0 40 1 0 0 0 1 0 0 0 1 stug-4x4.dat',
+            '1 16 40 0 -40 1 0 0 0 1 0 0 0 1 stug-4x4.dat',
+            '1 16 40 0 40 1 0 0 0 1 0 0 0 1 stug-4x4.dat',
+          ],
+        },
+      ],
+      ['stug8', { key: 'stug8', lines: ['1 16 0 0 0 1 0 0 0 1 0 0 0 1 stug-8x8.dat'] }],
+      [
+        'stug-16x16',
+        {
+          key: 'stug-16x16',
+          lines: [
+            '1 16 -80 0 -80 1 0 0 0 1 0 0 0 1 stug-8x8.dat',
+            '1 16 -80 0 80 1 0 0 0 1 0 0 0 1 stug-8x8.dat',
+            '1 16 80 0 -80 1 0 0 0 1 0 0 0 1 stug-8x8.dat',
+            '1 16 80 0 80 1 0 0 0 1 0 0 0 1 stug-8x8.dat',
+          ],
+        },
+      ],
+      [
+        's/rib_sub',
+        {
+          key: 's/rib_sub',
+          lines: [
+            '4 16 -10 4 -1 -10 4 1 10 4 1 10 4 -1',
+            '1 16 -20 4 0 4 0 0 0 1 0 0 0 4 1-4edge.dat',
+            '1 16 -20 4 0 4 0 0 0 4 0 0 0 4 1-4cyli.dat',
+          ],
+        },
+      ],
+    ]);
+    const lookup = (ref: string) => stugDb.get(normalizeDatRef(ref)) ?? null;
+
+    // 32x32 baseplate (3811 layout: 16 x stug8 = 1,024 studs -> 12 segments/stud)
+    const bp32Lines: string[] = [];
+    for (const x of [-240, -80, 80, 240]) {
+      for (const z of [-240, -80, 80, 240]) {
+        bp32Lines.push(`1 16 ${x} 0 ${z} 1 0 0 0 1 0 0 0 1 stug8.dat`);
+      }
+    }
+    const bp32 = compileDatEntry({ key: '3811_hier', lines: bp32Lines }, lookup, { skipCavityAo: true });
+    expect(bp32).not.toBeNull();
+    expect(bp32!.studs?.length).toBe(1024);
+    expect(bp32!.tris.length / 9).toBe(1024 * 36);
+    expect(bp32!.edges.length / 6).toBe(1024 * 24);
+
+    // 48x48 baseplate (4186 layout: 9 x stug-16x16 = 2,304 studs -> 8 segments/stud)
+    const bp48Lines: string[] = [];
+    for (const x of [-320, 0, 320]) {
+      for (const z of [-320, 0, 320]) {
+        bp48Lines.push(`1 16 ${x} 0 ${z} 1 0 0 0 1 0 0 0 1 stug-16x16.dat`);
+      }
+    }
+    const bp48 = compileDatEntry({ key: '4186_hier', lines: bp48Lines }, lookup, { skipCavityAo: true });
+    expect(bp48).not.toBeNull();
+    expect(bp48!.studs?.length).toBe(2304);
+    expect(bp48!.tris.length / 9).toBe(2304 * 24);
+    expect(bp48!.edges.length / 6).toBe(2304 * 16);
+
+    // 16x16 plate with 4 x stug8 followed by 112 small underside rib subfiles (91405 pattern):
+    // small rib subfiles must never starve the earlier stug8 stud blocks.
+    const plate16Lines: string[] = [
+      '1 16 -80 0 -80 1 0 0 0 1 0 0 0 1 stug8.dat',
+      '1 16 80 0 -80 1 0 0 0 1 0 0 0 1 stug8.dat',
+      '1 16 -80 0 80 1 0 0 0 1 0 0 0 1 stug8.dat',
+      '1 16 80 0 80 1 0 0 0 1 0 0 0 1 stug8.dat',
+    ];
+    for (let i = 0; i < 112; i++) {
+      plate16Lines.push(`1 16 ${((i % 14) - 7) * 20} 4 ${(Math.floor(i / 14) - 4) * 20} 1 0 0 0 1 0 0 0 1 s/rib_sub.dat`);
+    }
+    const plate16 = compileDatEntry({ key: '91405_hier', lines: plate16Lines }, lookup, { skipCavityAo: true });
+    expect(plate16).not.toBeNull();
+    expect(plate16!.studs?.length).toBe(256);
+    let topCapTris = 0;
+    for (let i = 0; i < plate16!.tris.length; i += 9) {
+      if (plate16!.tris[i + 1] > 3.9 && plate16!.tris[i + 4] > 3.9 && plate16!.tris[i + 7] > 3.9) {
+        topCapTris++;
+      }
+    }
+    expect(topCapTris).toBe(256 * 16);
+  });
+
   it('synthesizes underside stud3/stud3a pins and hollow stud4/stud4a anti-stud tubes matching official LDraw y=-4..0 geometry', () => {
     // Official LDraw 1x2 plate (3023b): stud3 at y=4 scaled by -1 -> LDraw y=4..8 -> GL y=-8..-4
     const antiPin = compileDatEntry(

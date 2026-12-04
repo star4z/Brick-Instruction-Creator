@@ -158,3 +158,13 @@ Each baseline captures **only `#pageFrame`** (with local `thirdparty/parts-chunk
 - **Guards against**: Offsetting headless ambiguous-depth through-axles and their retaining bushes away from the liftarm (hiding their relative seated depth) or dropping upright gravity-respecting headed towball arrows.
 
 ![Technic coupler seated headless axle](../e2e/visual-regression.spec.ts-snapshots/technic-coupler-seated-axle-step-page-1-desktop-linux.png)
+
+---
+
+## 18. 32×32 Baseplate Complete Studs
+- **Fixture**: [`baseplate-32x32-complete-studs.ldr`](../e2e/fixtures/regression/baseplate-32x32-complete-studs.ldr)
+- **What it shows**: A green `32×32` baseplate (`3811`, composed hierarchically of `16 × stug8 → stug-8x8 → stug-4x4 → stug-2x2 → stud`) with a tan `1×8` brick (`3008`) and `2×2` brick (`3003`) attaching cleanly on top while all 1,024 baseplate studs render uniformly across every quadrant.
+- **Guards against**: Per-file stud counting failing to step down stud segment LOD across nested `stug*` stud-group hierarchies and sibling triangle/edge reservations starving later baseplate quadrants or multi-rib plate stud blocks.
+
+![32x32 baseplate complete studs](../e2e/visual-regression.spec.ts-snapshots/baseplate-32x32-complete-studs-step-page-1-desktop-linux.png)
+

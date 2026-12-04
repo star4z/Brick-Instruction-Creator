@@ -98,9 +98,9 @@ export interface TextureLookupResult {
 }
 
 export interface CompileDatOptions {
-  /** Maximum triangle float entries (9 floats per triangle). Default: 450,000 (50,000 triangles). */
+  /** Maximum triangle float entries (9 floats per triangle). Default: 600,000 (66,666 triangles). */
   maxTriFloats?: number;
-  /** Maximum edge float entries (6 floats per edge). Default: 240,000 (40,000 edges). */
+  /** Maximum edge float entries (6 floats per edge). Default: 300,000 (50,000 edges). */
   maxEdgeFloats?: number;
   /** Maximum conditional edge float entries (12 floats per segment). Default: 360,000 (30,000 segments). */
   maxCondFloats?: number;
@@ -116,8 +116,8 @@ export interface CompileDatOptions {
   skipCavityAo?: boolean;
 }
 
-export const DEFAULT_MAX_TRI_FLOATS = 450000; // 50,000 triangles (9 floats each)
-export const DEFAULT_MAX_EDGE_FLOATS = 240000; // 40,000 edges (6 floats each) — supports 48x48 baseplates without clipping stud tops
+export const DEFAULT_MAX_TRI_FLOATS = 600000; // 66,666 triangles (9 floats each) — supports 32x32 & 48x48 baseplates with zero missing studs
+export const DEFAULT_MAX_EDGE_FLOATS = 300000; // 50,000 edges (6 floats each) — supports 48x48 baseplates without clipping stud tops
 export const DEFAULT_MAX_COND_FLOATS = 360000; // 30,000 conditional silhouette lines (12 floats each)
 export const DEFAULT_MAX_DEPTH = 16;
 export const DEFAULT_SUB_TRI_RESERVE = 18000; // 2,000 triangles reserved per heavy sibling
@@ -1603,6 +1603,166 @@ export function compileDatEntry(
     return resolved !== 16 && resolved !== 24 ? resolved : curColor;
   };
 
+  // Pre-scan the entire part hierarchy once (memoized per unique subfile ref) to:
+  // 1) Count total fast studs & anti-studs across nested stud-group hierarchies
+  //    (e.g. stug-16x16 -> stug-8x8 -> stug-4x4 -> stug-2x2 -> stud.dat) so adaptive
+  //    segment LOD applies uniformly to the whole part instead of per-leaf.
+  // 2) Estimate each subfile's triangle & edge cost so sibling budget reservation
+  //    reserves only what remaining siblings actually need (preventing dozens of tiny
+  //    underside ribs like s/91405s01 from starving earlier stug8 stud blocks).
+  interface SubfileBudgetStats {
+    solidStuds: number;
+    hollowStuds: number;
+    solidAntiStuds: number;
+    hollowAntiStuds: number;
+    otherTris: number;
+    otherEdges: number;
+  }
+  const subfileStatsCache = new Map<string, SubfileBudgetStats>();
+  const subfileStatsVisiting = new Set<string>();
+  const estimateLinesStats = (rawLines: string[], depth: number): SubfileBudgetStats => {
+    if (depth > maxDepth) {
+      return { solidStuds: 0, hollowStuds: 0, solidAntiStuds: 0, hollowAntiStuds: 0, otherTris: 0, otherEdges: 0 };
+    }
+    let solidStuds = 0;
+    let hollowStuds = 0;
+    let solidAntiStuds = 0;
+    let hollowAntiStuds = 0;
+    let otherTris = 0;
+    let otherEdges = 0;
+    for (let i = 0; i < rawLines.length; i++) {
+      let raw = rawLines[i].trim();
+      if (!raw) continue;
+      if (raw[0] === '0' && /^0\s+!:\s*/.test(raw)) {
+        raw = raw.replace(/^0\s+!:\s*/, '');
+      }
+      const ch = raw[0];
+      if (ch === '3' && (raw[1] === ' ' || raw[1] === '\t')) {
+        otherTris += 9;
+        continue;
+      }
+      if (ch === '4' && (raw[1] === ' ' || raw[1] === '\t')) {
+        otherTris += 18;
+        continue;
+      }
+      if (ch === '2' && (raw[1] === ' ' || raw[1] === '\t')) {
+        otherEdges += 6;
+        continue;
+      }
+      if (!isLineKind(raw, '1')) continue;
+      const t = raw.split(/\s+/);
+      if (t.length < 15) continue;
+      const ref = normalizeDatRef(t.slice(14).join(' '));
+      const base = ref.split('/').pop() || '';
+      if (isFastStudBase(base)) {
+        if (base.startsWith('stud2')) hollowStuds++;
+        else solidStuds++;
+        continue;
+      }
+      if (FAST_ANTI_STUD_RE.test(base)) {
+        if (base.startsWith('stud4')) hollowAntiStuds++;
+        else solidAntiStuds++;
+        continue;
+      }
+      if (canSynthesizePrim(base)) {
+        if (base === 'rect' || base === 'rect2p') {
+          otherTris += 18;
+          otherEdges += base === 'rect2p' ? 12 : 24;
+        } else {
+          const mArc = base.match(SYNTH_ARC_RE);
+          if (mArc) {
+            const num = +mArc[1], den = +mArc[2], kind = mArc[3];
+            const arcRes = ref.startsWith('8/') ? 8 : 48;
+            const segs = Math.max(1, Math.round(arcRes * Math.min(1, num / den)));
+            if (kind === 'edge') {
+              otherEdges += segs * 6;
+            } else if (kind === 'disc' || kind === 'ndis') {
+              otherTris += segs * 9;
+            } else if (kind === 'chrd') {
+              otherTris += Math.max(0, segs - 1) * 9;
+            } else if (kind === 'cyli' || kind.startsWith('ring') || kind.startsWith('rin')) {
+              otherTris += segs * 18;
+            } else if (kind === 'cylo') {
+              otherTris += segs * 18;
+              otherEdges += segs * 12;
+            } else if (kind === 'cylc') {
+              otherTris += segs * 27;
+              otherEdges += segs * 12;
+            }
+          }
+        }
+        continue;
+      }
+      if (depth >= maxDepth) continue;
+      const cached = subfileStatsCache.get(ref);
+      if (cached) {
+        solidStuds += cached.solidStuds;
+        hollowStuds += cached.hollowStuds;
+        solidAntiStuds += cached.solidAntiStuds;
+        hollowAntiStuds += cached.hollowAntiStuds;
+        otherTris += cached.otherTris;
+        otherEdges += cached.otherEdges;
+        continue;
+      }
+      if (subfileStatsVisiting.has(ref)) continue;
+      const sub = lookupSubfile(ref);
+      if (!sub) {
+        if (isLightweightPrimitiveBase(base)) {
+          otherTris += 1800;
+          otherEdges += 600;
+        }
+        continue;
+      }
+      subfileStatsVisiting.add(ref);
+      const subStats = estimateLinesStats(sub.lines, depth + 1);
+      subfileStatsVisiting.delete(ref);
+      if (depth + 2 < maxDepth) {
+        subfileStatsCache.set(ref, subStats);
+      }
+      solidStuds += subStats.solidStuds;
+      hollowStuds += subStats.hollowStuds;
+      solidAntiStuds += subStats.solidAntiStuds;
+      hollowAntiStuds += subStats.hollowAntiStuds;
+      otherTris += subStats.otherTris;
+      otherEdges += subStats.otherEdges;
+    }
+    return { solidStuds, hollowStuds, solidAntiStuds, hollowAntiStuds, otherTris, otherEdges };
+  };
+
+  const totalPartStats = estimateLinesStats(found.lines, 0);
+  const effectiveStudLoad = totalPartStats.solidStuds + totalPartStats.hollowStuds * 2;
+  const totalAntiStudCount = totalPartStats.solidAntiStuds + totalPartStats.hollowAntiStuds;
+  const studSegs =
+    effectiveStudLoad > 1200
+      ? 8
+      : effectiveStudLoad > 384
+        ? 12
+        : effectiveStudLoad > 128
+          ? 16
+          : 24;
+  const antiStudSegs =
+    totalAntiStudCount > 512
+      ? 8
+      : totalAntiStudCount > 256
+        ? 12
+        : totalAntiStudCount > 96
+          ? 16
+          : 24;
+
+  const estTriFloatsFromStats = (s: SubfileBudgetStats): number =>
+    s.otherTris +
+    s.solidStuds * studSegs * 27 +
+    s.hollowStuds * studSegs * 63 +
+    s.solidAntiStuds * antiStudSegs * 27 +
+    s.hollowAntiStuds * antiStudSegs * 54;
+
+  const estEdgeFloatsFromStats = (s: SubfileBudgetStats): number =>
+    s.otherEdges +
+    s.solidStuds * studSegs * 12 +
+    s.hollowStuds * studSegs * 18 +
+    s.solidAntiStuds * antiStudSegs * 12 +
+    s.hollowAntiStuds * antiStudSegs * 24;
+
   const walk = (
     rawLines: string[],
     px: number,
@@ -1648,12 +1808,15 @@ export function compileDatEntry(
       }
     }
 
-    // Count recursive type-1 subfile references in this file so direct print decals
-    // or early subparts can never starve later siblings (e.g. torso sides, arms, hands, head toruses).
+    // Count recursive type-1 subfile references in this file and pull their memoized
+    // triangle/edge estimates so direct print decals or early subparts never starve later
+    // siblings while tiny repeated ribs/primitives never over-reserve budget.
     let heavySubCount = 0;
     let lightSubCount = 0;
-    let fastStudCount = 0;
-    let fastAntiStudCount = 0;
+    const childEstTrisList: number[] = [];
+    const childEstEdgesList: number[] = [];
+    let totalChildEstTris = 0;
+    let totalChildEstEdges = 0;
     for (const item of lines) {
       const raw = item.text;
       if (!isLineKind(raw, '1')) continue;
@@ -1661,31 +1824,40 @@ export function compileDatEntry(
       if (t.length < 15) continue;
       const ref = normalizeDatRef(t.slice(14).join(' '));
       const base = ref.split('/').pop() || '';
-      if (isFastStudBase(base)) { fastStudCount++; continue; }
-      if (FAST_ANTI_STUD_RE.test(base)) { fastAntiStudCount++; continue; }
+      if (isFastStudBase(base)) continue;
+      if (FAST_ANTI_STUD_RE.test(base)) continue;
       if (canSynthesizePrim(base)) continue;
-      if (isLightweightPrimitiveBase(base)) lightSubCount++;
+      const isLight = isLightweightPrimitiveBase(base);
+      if (isLight) lightSubCount++;
       else heavySubCount++;
+      const cached = subfileStatsCache.get(ref);
+      const estT = cached ? estTriFloatsFromStats(cached) : isLight ? 1800 : subTriReserve;
+      const estE = cached ? estEdgeFloatsFromStats(cached) : isLight ? 600 : subEdgeReserve;
+      childEstTrisList.push(estT);
+      childEstEdgesList.push(estE);
+      totalChildEstTris += estT;
+      totalChildEstEdges += estE;
     }
-    const studSegs = fastStudCount > 384 ? 12 : fastStudCount > 128 ? 16 : 24;
-    const antiStudSegs = fastAntiStudCount > 256 ? 12 : fastAntiStudCount > 96 ? 16 : 24;
 
     const totalSubCount = heavySubCount + lightSubCount;
     const availTriStart = Math.max(0, triLimit - totalTriFloats);
-    const neededReserve = heavySubCount * subTriReserve + lightSubCount * 1800; // 200 tris per torus/cone/box
+    const neededReserve = Math.min(totalChildEstTris, heavySubCount * subTriReserve + lightSubCount * 1800);
     const directTriReserve =
       totalSubCount > 0 ? Math.min(neededReserve, Math.floor(availTriStart * 0.4)) : 0;
     const directTriLimit = Math.max(totalTriFloats, triLimit - directTriReserve);
 
     const availEdgeStart = Math.max(0, edgeLimit - edges.length);
+    const neededEdgeReserve = Math.min(totalChildEstEdges, heavySubCount * subEdgeReserve + lightSubCount * 600);
     const directEdgeReserve =
-      heavySubCount > 0 ? Math.min(heavySubCount * subEdgeReserve, Math.floor(availEdgeStart * 0.4)) : 0;
+      totalSubCount > 0 ? Math.min(neededEdgeReserve, Math.floor(availEdgeStart * 0.4)) : 0;
     const directEdgeLimit = Math.max(edges.length, edgeLimit - directEdgeReserve);
 
     let pendingPePath: number[] | null = null;
     let pendingNextShear = false;
     let subfileLineIndex = 0;
     let subIdx = 0;
+    let remainingEstTris = totalChildEstTris;
+    let remainingEstEdges = totalChildEstEdges;
 
     for (const item of lines) {
       const raw = item.text;
@@ -1982,12 +2154,17 @@ export function compileDatEntry(
           continue;
         }
 
+        const curEstTris = childEstTrisList[subIdx] ?? subTriReserve;
+        const curEstEdges = childEstEdgesList[subIdx] ?? subEdgeReserve;
+        remainingEstTris = Math.max(0, remainingEstTris - curEstTris);
+        remainingEstEdges = Math.max(0, remainingEstEdges - curEstEdges);
         const remainingSiblings = Math.max(0, totalSubCount - 1 - subIdx);
         subIdx++;
         const availTriNow = Math.max(0, triLimit - totalTriFloats);
         const reserveTriForRest =
           remainingSiblings > 0
             ? Math.min(
+                remainingEstTris,
                 remainingSiblings * subTriReserve,
                 Math.floor(availTriNow * (remainingSiblings / (remainingSiblings + 1))),
               )
@@ -1998,6 +2175,7 @@ export function compileDatEntry(
         const reserveEdgeForRest =
           remainingSiblings > 0
             ? Math.min(
+                remainingEstEdges,
                 remainingSiblings * subEdgeReserve,
                 Math.floor(availEdgeNow * (remainingSiblings / (remainingSiblings + 1))),
               )
