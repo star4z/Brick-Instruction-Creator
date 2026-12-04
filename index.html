@@ -408,7 +408,7 @@
       <!-- ================================================================ -->
       <div id="bottomDock" role="region" aria-label="Manual navigation" class="no-print hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-[41] flex flex-col items-center gap-2 max-w-[calc(100vw-24px)]">
         <!-- Page & Desktop Zoom Pill -->
-        <nav aria-label="Page navigation" class="studio-pill h-[52px] w-[min(calc(100vw-24px),440px)] md:w-[min(calc(100vw-24px),560px)] max-w-full min-w-0 px-1 rounded-full flex items-center gap-1 text-xs sm:text-[13px] font-semibold">
+        <nav aria-label="Page navigation" class="studio-pill h-[52px] w-[min(calc(100vw-24px),440px)] md:w-[min(calc(100vw-24px),560px)] lg:w-[min(calc(100vw-24px),680px)] max-w-full min-w-0 px-1 rounded-full flex items-center gap-1 text-xs sm:text-[13px] font-semibold">
           <button id="firstPage" type="button" title="First Page" aria-label="First Page" class="h-11 w-11 rounded-full enabled:hover:bg-[var(--surface-hover)] text-[var(--foreground)] flex items-center justify-center disabled:opacity-35 transition-colors shrink-0 cursor-pointer disabled:cursor-default">
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 18-6-6 6-6"/><path d="M7 6v12"/></svg>
           </button>
@@ -429,13 +429,13 @@
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 18 6-6-6-6"/><path d="M17 6v12"/></svg>
           </button>
 
-          <div id="zoomControlsBar" class="hidden md:inline-flex items-center gap-1 shrink-0">
-            <div class="w-px h-6 bg-[var(--border)] mx-0.5 shrink-0" aria-hidden="true"></div>
-            <button id="btnZoomOut" type="button" title="Zoom Page View Out" aria-label="Zoom Page View Out" class="h-11 w-11 rounded-full flex items-center justify-center hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer">
+          <div id="zoomControlsBar" class="hidden md:inline-flex items-center gap-0 pr-0.5 shrink-0">
+            <div class="w-px h-6 bg-[var(--border)] mr-1 shrink-0" aria-hidden="true"></div>
+            <button id="btnZoomOut" type="button" title="Zoom Page View Out" aria-label="Zoom Page View Out" class="h-9 w-9 rounded-full flex items-center justify-center hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="5" x2="19" y1="12" y2="12"/></svg>
             </button>
-            <button id="btnZoomFit" type="button" title="Reset Page View Zoom" aria-label="Reset Page View Zoom, 100%" class="h-11 w-14 rounded-full font-mono text-xs font-semibold flex items-center justify-center hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer">100%</button>
-            <button id="btnZoomIn" type="button" title="Zoom Page View In" aria-label="Zoom Page View In" class="h-11 w-11 rounded-full flex items-center justify-center hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer">
+            <button id="btnZoomFit" type="button" title="Reset Page View Zoom" aria-label="Reset Page View Zoom, 100%" class="h-9 min-w-[42px] px-1.5 rounded-full font-mono text-xs font-semibold flex items-center justify-center hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer">100%</button>
+            <button id="btnZoomIn" type="button" title="Zoom Page View In" aria-label="Zoom Page View In" class="h-9 w-9 rounded-full flex items-center justify-center hover:bg-[var(--surface-hover)] transition-colors shrink-0 cursor-pointer">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>
             </button>
           </div>

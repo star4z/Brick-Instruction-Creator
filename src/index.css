@@ -627,16 +627,16 @@ body {
   padding-right: calc(312px + var(--safe-right));
 }
 
-/* On narrow desktop widths where a viewport-centered #bottomDock (560px) would
+/* On desktop widths where a viewport-centered #bottomDock (680px) would
    reach the docked left/right panel columns, stop the docked panels cleanly
    above the navigation bar so they never overlap. */
-@media (min-width: 1024px) and (max-width: 1263px) {
+@media (min-width: 1024px) and (max-width: 1383px) {
   .side-menu-shell[data-mode="docked"][data-has-model="true"] {
     bottom: calc(76px + max(0.75rem, var(--safe-bottom)));
   }
 }
 
-@media (min-width: 1024px) and (max-width: 1183px) {
+@media (min-width: 1024px) and (max-width: 1303px) {
   #contextOverflowMenu[data-mode="docked"] .context-popover-body {
     max-height: calc(100dvh - 180px - var(--safe-top) - var(--safe-bottom));
   }
