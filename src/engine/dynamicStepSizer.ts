@@ -1696,7 +1696,7 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
       //   the active camera, allow layer-by-layer multi-wall building (with a soft
       //   same-wall preference in scoring below).
       const isConnectorOrSpecialRole = (role: string) =>
-        role === 'pin' || role === 'axle' || role === 'wheel' || role === 'figure';
+        role === 'pin' || role === 'axle' || role === 'axle_collar' || role === 'wheel' || role === 'figure';
       const isCompactUnobstructedWall =
         !isFirstStep &&
         !anchorPart.isCladding &&

@@ -551,6 +551,10 @@ function classifyPartRole(part: any) {
       (/\bpin\b/.test(name) && !/hole|slot|brick|plate|tile|beam|liftarm|bogie|wheel|holder|connector|hub|frame|turntable|hinge|panel|slope|bracket|arch|wedge|motor|gear|pulley|steering|bar\s+holder|minifig/.test(name))) {
     return 'pin';
   }
+  if (/^(?:bl_)?(?:3713|6590|4265|32123|6575|3647|3648|3649|3650|32269|32270|32198|10928|6589|32072|4185|3736)[a-z]?$/.test(k) ||
+      (/\b(?:technic\s+)?(?:half\s+)?(?:bush|pulley|cam)\b/.test(name) && !/brick|plate|tile|beam|liftarm|frame|holder|wheel|motor|turntable|steering|connector|axle|pin|foliage|plant|tree|flower|leaf/.test(name))) {
+    return 'axle_collar';
+  }
   if (classifyMinifigGroupKind(part, (pid: any) => resolvePart(pid).name) !== null) return 'figure';
   if (/plate|brick|tile|frame|base|beam|liftarm|chassis|slope|panel|bracket|hinge|turntable/.test(name)) return 'structural';
   return 'detail';
@@ -616,7 +620,7 @@ function canConnectSideways(part: any, role: any) {
 function isSmoothStudlessTopPart(part: any, box: any, role: any, sideCap = 'none') {
   if (!part || !box) return false;
   if (part.children && part.children.length > 0) return false;
-  if (role === 'figure' || role === 'wheel' || role === 'axle' || role === 'pin' || role === 'wheel_holder') {
+  if (role === 'figure' || role === 'wheel' || role === 'axle' || role === 'pin' || role === 'axle_collar' || role === 'wheel_holder') {
     return false;
   }
   if (sideCap && sideCap !== 'none') return false;
@@ -649,7 +653,7 @@ function isSmoothStudlessTopPart(part: any, box: any, role: any, sideCap = 'none
 function computePartUpwardStuds(part: any, box: any, role: any) {
   if (!part || !box) return null;
   if (part.children && part.children.length > 0) return null;
-  if (role === 'figure' || role === 'wheel' || role === 'axle' || role === 'pin' || role === 'wheel_holder') {
+  if (role === 'figure' || role === 'wheel' || role === 'axle' || role === 'pin' || role === 'axle_collar' || role === 'wheel_holder') {
     return null;
   }
   const m = part.m || R_ID;
@@ -694,7 +698,7 @@ function computePartUpwardStuds(part: any, box: any, role: any) {
 function computePartBottomFootprint(part: any, box: any, role: any) {
   if (!part || !box) return null;
   if (part.children && part.children.length > 0) return null;
-  if (role === 'figure' || role === 'wheel' || role === 'axle' || role === 'pin' || role === 'wheel_holder') {
+  if (role === 'figure' || role === 'wheel' || role === 'axle' || role === 'pin' || role === 'axle_collar' || role === 'wheel_holder') {
     return null;
   }
   const m = part.m || R_ID;

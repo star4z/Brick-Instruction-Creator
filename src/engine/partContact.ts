@@ -491,7 +491,7 @@ export interface SidewaysCapInput {
 export function classifySidewaysCapability(input: SidewaysCapInput): Exclude<SidewaysCap, boolean> {
   const { role, isSideways, hasCompiledMesh } = input;
   if (role === 'wheel_holder') return 'none';
-  if (role === 'wheel' || role === 'axle' || role === 'pin' || role === 'figure') return 'articulated';
+  if (role === 'wheel' || role === 'axle' || role === 'pin' || role === 'axle_collar' || role === 'figure') return 'articulated';
 
   const k = (input.partId || '').toLowerCase();
   const shape = input.shape || '';
@@ -582,6 +582,15 @@ export function boxesPhysicallyTouchBasic(
     return Math.max(gx, gy, gz) <= 6.0;
   }
   if (isWheelPair && !otherIsHolder) return false;
+
+  // Shaft-mounted Technic collars (bushes, half-bushes, pulleys, cams, gears) have no
+  // stud/anti-stud clutch on their outer rim and attach ONLY to axles or pins threading
+  // through them — never by hovering above baseplate studs or grazing brick side walls.
+  const isAxleCollarPair = roleA === 'axle_collar' || roleB === 'axle_collar';
+  const otherIsShaft =
+    roleA === 'axle' || roleB === 'axle' ||
+    roleA === 'pin' || roleB === 'pin';
+  if (isAxleCollarPair && !otherIsShaft) return false;
 
   const tol = 2.8;
   const gx = Math.max(0, a.min[0] - b.max[0], b.min[0] - a.max[0]);
@@ -865,7 +874,7 @@ export function buildPhysicalVerticalPrereqMap(
 
   let baseMinY = Infinity;
   for (const i of idxList) {
-    if (roles[i] === 'wheel' || roles[i] === 'pin' || roles[i] === 'figure' || claddingFlags[i]) continue;
+    if (roles[i] === 'wheel' || roles[i] === 'pin' || roles[i] === 'axle_collar' || roles[i] === 'figure' || claddingFlags[i]) continue;
     if (boxes[i].min[1] < baseMinY) baseMinY = boxes[i].min[1];
   }
   if (!Number.isFinite(baseMinY)) baseMinY = 0;
@@ -878,7 +887,7 @@ export function buildPhysicalVerticalPrereqMap(
   const hasLowerOrSideSupport = (u: number): boolean => {
     const bu = boxes[u];
     for (const w of adj[u] ?? []) {
-      if (!activeSet.has(w) || roles[w] === 'wheel' || roles[w] === 'pin' || roles[w] === 'figure' || claddingFlags[w]) continue;
+      if (!activeSet.has(w) || roles[w] === 'wheel' || roles[w] === 'pin' || roles[w] === 'axle_collar' || roles[w] === 'figure' || claddingFlags[w]) continue;
       const bw = boxes[w];
       // Exclude neighbors sitting strictly on top of `u`
       if (bw.min[1] >= bu.max[1] - 4.5 && bw.center[1] > bu.center[1] + 2.0) continue;
@@ -891,11 +900,11 @@ export function buildPhysicalVerticalPrereqMap(
 
   const belowMap: number[][] = Array.from({ length: boxes.length }, () => []);
   for (const i of idxList) {
-    if (roles[i] === 'wheel' || roles[i] === 'pin' || roles[i] === 'figure' || claddingFlags[i]) continue;
+    if (roles[i] === 'wheel' || roles[i] === 'pin' || roles[i] === 'axle_collar' || roles[i] === 'figure' || claddingFlags[i]) continue;
     const bi = boxes[i];
     const subI = subBoxes ? subBoxes[i] : null;
     for (const u of idxList) {
-      if (u === i || roles[u] === 'wheel' || roles[u] === 'pin' || roles[u] === 'figure' || claddingFlags[u]) continue;
+      if (u === i || roles[u] === 'wheel' || roles[u] === 'pin' || roles[u] === 'axle_collar' || roles[u] === 'figure' || claddingFlags[u]) continue;
       const bu = boxes[u];
       if (bu.min[1] >= bi.min[1] - 2.0) continue;
       if (bu.center[1] >= bi.center[1] - 2.0) continue;
@@ -984,7 +993,7 @@ export function createHorizontalFastenerGuards(
   const cantileverHostToPins = new Map<number, number[]>();
 
   const isStructuralHostRole = (r: string): boolean =>
-    r !== 'pin' && r !== 'axle' && r !== 'wheel' && r !== 'figure';
+    r !== 'pin' && r !== 'axle' && r !== 'wheel' && r !== 'axle_collar' && r !== 'figure';
 
   const isVerticallySeated = (h: number): boolean => {
     if ((belowMap[h]?.length ?? 0) > 0) return true;

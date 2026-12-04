@@ -1395,5 +1395,41 @@ describe('createVerticalRodHostGuards', () => {
   });
 });
 
+describe('axle_collar — shaft-only attachment and horizontal axle ordering', () => {
+  it('prevents a Technic bush hovering over a baseplate or grazing a Technic brick from attaching without an axle', () => {
+    const basePlate = makeWorldBox(-40, 0, -40, 40, 8, 40);
+    const technicBrick = makeWorldBox(-20, 8, -40, 20, 32, -20);
+    const horizontalAxle = makeWorldBox(-3, 19, -50, 3, 25, 30);
+    // Bush hovering 1 LDU above baseplate studs and flush beside the Technic brick
+    const bush = makeWorldBox(-9, 10, -55, 9, 28, -35);
+
+    expect(
+      partsPhysicallyTouch(basePlate, bush, null, null, 'structural', 'axle_collar', 'none', 'articulated'),
+    ).toBe(false);
+    expect(
+      partsPhysicallyTouch(technicBrick, bush, null, null, 'structural', 'axle_collar', 'none', 'articulated'),
+    ).toBe(false);
+    expect(
+      partsPhysicallyTouch(horizontalAxle, bush, null, null, 'axle', 'axle_collar', 'articulated', 'articulated'),
+    ).toBe(true);
+
+    const boxes = [basePlate, technicBrick, horizontalAxle, bush];
+    const roles = ['structural', 'structural', 'axle', 'axle_collar'];
+    const cladding = [false, false, false, false];
+    const adj: number[][] = [
+      [1],       // 0: basePlate -> technicBrick only
+      [0, 2],    // 1: technicBrick -> basePlate, axle
+      [1, 3],    // 2: axle -> technicBrick, bush
+      [2],       // 3: bush -> axle only
+    ];
+    const { belowMap } = buildPhysicalVerticalPrereqMap(boxes, adj, roles, cladding);
+    const guards = createHorizontalFastenerGuards(boxes, adj, roles, belowMap);
+
+    // Once basePlate + technicBrick are placed, the axle is unblocked (never waits for the outer bush!)
+    expect(guards.isBlocked(2, new Set([0, 1]), new Set(), new Set([2, 3]))).toBe(false);
+  });
+});
+
+
 
 
