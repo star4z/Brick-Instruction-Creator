@@ -1134,36 +1134,59 @@ describe('dynamicStepSizer', () => {
     }
   });
 
-  it('promotes simple 1-step submodels (2..6 parts, no nested chapters) to inline callouts', () => {
+  it('promotes compact 1..3-step submodels (2..8 parts, no nested chapters) to inline callouts', () => {
     const merged3 = mergeSinglePartFirstStep([
       { id: 'sub_s1', num: 1, parts: ['brick_1x3'] },
       { id: 'sub_s2', num: 2, parts: ['plate_1x2', 'plate_1x3'] },
     ]);
     expect(shouldInlineSimpleSubmodel(merged3, ['brick_1x3', 'plate_1x2', 'plate_1x3'])).toBe(true);
 
-    // Rejects multi-step submodels
+    // Promotes compact 2..3-step submodels (e.g. a 5-piece Technic coupler) to multi-step inline callouts
+    expect(
+      shouldInlineSimpleSubmodel(
+        [
+          { id: 's1', num: 1, parts: ['a', 'b', 'c'] },
+          { id: 's2', num: 2, parts: ['d', 'e'] },
+        ],
+        ['a', 'b', 'c', 'd', 'e'],
+      ),
+    ).toBe(true);
     expect(
       shouldInlineSimpleSubmodel(
         [
           { id: 's1', num: 1, parts: ['a', 'b'] },
           { id: 's2', num: 2, parts: ['c', 'd'] },
+          { id: 's3', num: 3, parts: ['e', 'f'] },
+        ],
+        ['a', 'b', 'c', 'd', 'e', 'f'],
+      ),
+    ).toBe(true);
+
+    // Rejects 4+ step submodels
+    expect(
+      shouldInlineSimpleSubmodel(
+        [
+          { id: 's1', num: 1, parts: ['a'] },
+          { id: 's2', num: 2, parts: ['b'] },
+          { id: 's3', num: 3, parts: ['c'] },
+          { id: 's4', num: 4, parts: ['d'] },
         ],
         ['a', 'b', 'c', 'd'],
       ),
     ).toBe(false);
 
-    // Rejects > 6 parts even if 1 step
+    // Rejects > 8 parts even if 1 step
     expect(
       shouldInlineSimpleSubmodel(
-        [{ id: 's1', num: 1, parts: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] }],
-        ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
+        [{ id: 's1', num: 1, parts: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9'] }],
+        ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9'],
       ),
     ).toBe(false);
 
     // Rejects submodels with nested sub-chapters
     expect(shouldInlineSimpleSubmodel(merged3, ['a', 'b', 'c'], [{ id: 'nested' }])).toBe(false);
 
-    // Rejects 1-step submodels that themselves attach another submodel
+    // Rejects submodels that themselves attach another submodel
     expect(
       shouldInlineSimpleSubmodel(
         [{ id: 's1', num: 1, parts: ['a', 'b', 'c'], attachedSubmodel: { id: 'other' } }],

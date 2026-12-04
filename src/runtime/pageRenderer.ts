@@ -1839,14 +1839,54 @@ function renderAll(renderOpts: any = {}) {
         3_800_000,
         300,
       );
-      const subAutoOffs = (inlineCallout && state.autoPlacementArrows !== false && inlineCallout.autoPartOffsets && Object.keys(inlineCallout.autoPartOffsets).length > 0)
+      const inlineBuildSteps = (inlineCallout && Array.isArray(inlineCallout.buildSteps) && inlineCallout.buildSteps.length >= 2)
+        ? inlineCallout.buildSteps
+        : null;
+      const subStepSnaps = inlineBuildSteps
+        ? (() => {
+            const subStepDims = clampRenderDimensions(
+              Math.round(400 * resScale),
+              Math.round(280 * resScale),
+              Math.min(snapshotEngine.maxDim || 2400, 2400),
+              2_400_000,
+              240,
+            );
+            const accPrev: any[] = [];
+            return inlineBuildSteps.map((bs: any, bi: number) => {
+              const bsParts = Array.isArray(bs.parts) ? bs.parts : [];
+              const bsAutoOffs = (state.autoPlacementArrows !== false && bs.autoPartOffsets && Object.keys(bs.autoPartOffsets).length > 0)
+                ? bs.autoPartOffsets
+                : undefined;
+              const bsShowArrows = Boolean(state.showArrows && bsAutoOffs);
+              const bsAz = typeof bs.az === 'number' ? bs.az : (typeof inlineCallout?.az === 'number' ? inlineCallout.az : 38);
+              const bsEl = typeof bs.el === 'number' ? bs.el : (typeof inlineCallout?.el === 'number' ? inlineCallout.el : 30);
+              const bsSnap = renderSnapshot(accPrev.slice(), bsParts, bsAz, bsEl, subStepDims.width, subStepDims.height, 1.0, {
+                highlightNew: false,
+                fadePrev: false,
+                showArrows: bsShowArrows,
+                ...(bsAutoOffs ? { partOffsets: bsAutoOffs } : {}),
+                arrowColor: state.arrowColor,
+                arrowFallbackColor: state.arrowFallbackColor,
+                accent: theme.accent,
+                stepLighting: state.stepLighting,
+                highQualityStepRender: state.highQualityStepRender,
+                starkBlackOutlines: state.starkBlackOutlines,
+                outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+                darkBackground: darkThemeBg,
+              });
+              accPrev.push(...bsParts);
+              return { num: bs.num || bi + 1, snap: bsSnap };
+            });
+          })()
+        : null;
+      const subAutoOffs = (!inlineBuildSteps && inlineCallout && state.autoPlacementArrows !== false && inlineCallout.autoPartOffsets && Object.keys(inlineCallout.autoPartOffsets).length > 0)
         ? inlineCallout.autoPartOffsets
         : undefined;
       const showSubArrows = Boolean(state.showArrows && subAutoOffs);
       const subAz = typeof inlineCallout?.az === 'number' ? inlineCallout.az : 38;
       const subEl = typeof inlineCallout?.el === 'number' ? inlineCallout.el : 30;
       const subCacheId = `${step.id}${inlineCallout?.isSynthetic ? '_tp' : ''}${showSubArrows ? `_a_${state.arrowColor || ''}_${state.arrowFallbackColor || ''}` : ''}${inlineCallout?.side === 'bottom' ? '_b' : ''}`;
-      const subSnap = inlineCallout
+      const subSnap = (inlineCallout && !inlineBuildSteps)
         ? getCachedStaticPageSnap('sub_callout', subCacheId, inlineCallout.buildParts, subAz, subEl, subCalloutDims.width, subCalloutDims.height, {
             highlightNew: false,
             fadePrev: false,
@@ -1894,7 +1934,7 @@ function renderAll(renderOpts: any = {}) {
           item.qty++; item.ids.push(p.id);
         }
       }
-      return { ch, step, slotIdx, minifigSeqSlice, slotRect, estSlotW, estSlotH, prev, cam, ov, snap, inlineCallout, isMfBuild, isMfExploded, isMfSeq, mfExploded, mfSeqStages, subSnap, attSubImg, mfPrepImg, attMfImg, mf1to1, useOverlayPli, slotPadPx, estVisualW, estVisualH, pli: Array.from(pliMap.values()) };
+      return { ch, step, slotIdx, minifigSeqSlice, slotRect, estSlotW, estSlotH, prev, cam, ov, snap, inlineCallout, isMfBuild, isMfExploded, isMfSeq, mfExploded, mfSeqStages, subSnap, subStepSnaps, attSubImg, mfPrepImg, attMfImg, mf1to1, useOverlayPli, slotPadPx, estVisualW, estVisualH, pli: Array.from(pliMap.values()) };
     });
 
     const effectiveBorderStyle = resolveEffectiveStepBorderStyle(
@@ -1936,7 +1976,7 @@ function renderAll(renderOpts: any = {}) {
         })() : ''}
         <div class="relative flex-1 min-h-0">
           ${dividerLinesSvg}
-          ${slotData.map(({ ch, step, slotIdx, minifigSeqSlice, slotRect, estSlotW, estSlotH, prev, ov, snap, inlineCallout, isMfExploded, isMfSeq, mfExploded, mfSeqStages, subSnap, attSubImg, mfPrepImg, attMfImg, mf1to1, useOverlayPli, slotPadPx, pli }: any) => {
+          ${slotData.map(({ ch, step, slotIdx, minifigSeqSlice, slotRect, estSlotW, estSlotH, prev, ov, snap, inlineCallout, isMfExploded, isMfSeq, mfExploded, mfSeqStages, subSnap, subStepSnaps, attSubImg, mfPrepImg, attMfImg, mf1to1, useOverlayPli, slotPadPx, pli }: any) => {
             const isTightSlot = slotRect.isCompact || estSlotH < typo.pt(250) || estSlotW < typo.pt(230);
             const stepNumPx = (slots.length === 1 || slotRect.isFeatured) ? st.stepNum1Up : (isTightSlot ? st.stepNumTight : st.stepNum2Up);
             const pliThumbPx = isTightSlot ? st.pliThumbTight : st.pliThumb;
@@ -2205,7 +2245,8 @@ function renderAll(renderOpts: any = {}) {
                   const effCalloutDir = (ov.calloutDir === 'vertical' || ov.calloutDir === 'horizontal')
                     ? ov.calloutDir
                     : (estSlotH > estSlotW * 1.15 ? 'vertical' : 'horizontal');
-                  const hasInlineCalloutCard = Boolean(inlineCallout && subSnap);
+                  const isMultiStepCallout = Boolean(inlineCallout && Array.isArray(subStepSnaps) && subStepSnaps.length >= 2);
+                  const hasInlineCalloutCard = Boolean(inlineCallout && (subSnap || isMultiStepCallout));
                   const inlineLeaderHtml = hasInlineCalloutCard
                     ? `<div data-callout-leaders="${step.id}" class="absolute inset-0 pointer-events-none z-10 opacity-90"></div>`
                     : '';
@@ -2215,8 +2256,17 @@ function renderAll(renderOpts: any = {}) {
                   ${hasInlineCalloutCard ? (() => {
                     const hasSubRep = (inlineCallout.repeatCount || 1) > 1;
                     const showCalloutHeader = !wordless || showGhostCalloutCue || hasSubRep;
+                    const baseCallW = isTightSlot ? st.calloutWTight : st.calloutW;
+                    const multiRow = isMultiStepCallout && effCalloutDir === 'vertical';
+                    const callW = multiRow
+                      ? Math.min(Math.round(estSlotW * 0.88), Math.round(baseCallW * Math.min(2.4, 0.88 * subStepSnaps.length)))
+                      : baseCallW;
+                    const sizeClass = effCalloutDir === 'vertical'
+                      ? (isMultiStepCallout ? 'max-w-[94%] max-h-[36%]' : 'max-w-full max-h-[30%]')
+                      : (isMultiStepCallout ? 'max-w-[44%] max-h-[86%]' : 'max-w-[44%] max-h-[72%]');
+                    const subNumFont = Math.max(10, Math.round(st.calloutFont * 1.05));
                     return `
-                    <div data-drag="callout" data-step="${step.id}" data-callout-kind="${escHtml(inlineCallout.kind || 'subassembly')}" class="draggable-el relative z-10 shrink-0 ${effCalloutDir === 'vertical' ? 'max-w-full max-h-[30%]' : 'max-w-[44%] max-h-[72%]'} flex flex-col overflow-hidden ${isArrangeMode ? 'cursor-move' : ''}" style="width:${isTightSlot ? st.calloutWTight : st.calloutW}px;padding:${Math.round(typo.pt(5))}px;border-radius:${Math.round(typo.pt(8))}px;background:${theme.calloutBg};border:${calloutSel ? `2px solid ${theme.accent}` : `1.5px solid ${theme.calloutBorder}`};transform:translate(${calloutPos.x}px,${calloutPos.y}px)">
+                    <div data-drag="callout" data-step="${step.id}" data-callout-kind="${escHtml(inlineCallout.kind || 'subassembly')}" class="draggable-el relative z-10 shrink-0 ${sizeClass} flex flex-col overflow-hidden ${isArrangeMode ? 'cursor-move' : ''}" style="width:${callW}px;padding:${Math.round(typo.pt(5))}px;border-radius:${Math.round(typo.pt(8))}px;background:${theme.calloutBg};border:${calloutSel ? `2px solid ${theme.accent}` : `1.5px solid ${theme.calloutBorder}`};transform:translate(${calloutPos.x}px,${calloutPos.y}px)">
                       ${showCalloutHeader ? `<div class="flex items-center ${wordless ? 'justify-end' : 'justify-between'} font-bold shrink-0 min-w-0" style="gap:${Math.round(typo.pt(4))}px;font-size:${st.calloutFont}px">
                         ${wordless ? '' : `<span class="min-w-0 truncate">${escHtml(inlineCallout.name)}</span>`}
                         ${(showGhostCalloutCue || hasSubRep) ? `<span class="shrink-0 flex items-center" style="gap:${Math.round(typo.pt(3))}px">
@@ -2224,7 +2274,14 @@ function renderAll(renderOpts: any = {}) {
                           ${hasSubRep ? `<span class="rounded-full text-white shrink-0" style="background:${theme.accent};padding:${Math.round(typo.pt(1))}px ${Math.round(typo.pt(4.5))}px">${inlineCallout.repeatCount}×</span>` : ''}
                         </span>` : ''}
                       </div>` : ''}
-                      <span data-canvas-mount="sub_${slotIdx}"></span>
+                      ${isMultiStepCallout
+                        ? `<div class="flex-1 min-h-0 flex ${multiRow ? 'flex-row' : 'flex-col'} items-stretch" style="gap:${Math.round(typo.pt(3))}px">${subStepSnaps.map((bs: any, bi: number) => `
+                            <div class="relative flex-1 min-w-0 min-h-0 flex flex-col items-center justify-center" style="${bi > 0 ? (multiRow ? `border-left:1px solid ${theme.calloutBorder};padding-left:${Math.round(typo.pt(3))}px` : `border-top:1px solid ${theme.calloutBorder};padding-top:${Math.round(typo.pt(3))}px`) : ''}">
+                              <span class="self-start font-extrabold leading-none" style="font-size:${subNumFont}px;color:${theme.text}">${bs.num}</span>
+                              <span data-canvas-mount="sub_${slotIdx}_${bi}"></span>
+                            </div>`).join('')}
+                          </div>`
+                        : `<span data-canvas-mount="sub_${slotIdx}"></span>`}
                     </div>`;
                   })() : ''}
 
@@ -2334,9 +2391,20 @@ function renderAll(renderOpts: any = {}) {
 
     // Mount cached high-resolution canvases directly into the step slots (zero PNG encode/decode!)
     for (const slotItem of slotData) {
-      const { step, slotIdx, snap, inlineCallout, isMfExploded, isMfSeq, mfExploded, mfSeqStages, subSnap, mf1to1 } = slotItem;
+      const { step, slotIdx, snap, inlineCallout, isMfExploded, isMfSeq, mfExploded, mfSeqStages, subSnap, subStepSnaps, mf1to1 } = slotItem;
       const showLive3D = isLiveStepCamera && state.selectedStepId === step.id;
-      if (subSnap) {
+      if (Array.isArray(subStepSnaps) && subStepSnaps.length >= 2) {
+        for (let bi = 0; bi < subStepSnaps.length; bi++) {
+          const bs = subStepSnaps[bi];
+          if (!bs?.snap) continue;
+          mountRenderedCanvas(
+            frame.querySelector(`[data-canvas-mount="sub_${slotIdx}_${bi}"]`),
+            bs.snap,
+            { className: 'w-full flex-1 min-h-0 object-contain pointer-events-none', alt: `${inlineCallout?.name || 'Subassembly'} step ${bs.num}` },
+            mountedCanvases,
+          );
+        }
+      } else if (subSnap) {
         mountRenderedCanvas(
           frame.querySelector(`[data-canvas-mount="sub_${slotIdx}"]`),
           subSnap,

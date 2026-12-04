@@ -199,6 +199,7 @@ export interface InteractiveStepScene extends InteractiveSceneSpec {
   submodelThumbKey?: string;
   submodelRepeat?: number;
   inlineCalloutThumbKey?: string;
+  inlineCalloutStepThumbKeys?: string[];
   inlineCalloutRepeat?: number;
   previewUrl?: string; // Static preview fallback image for JS-disabled viewers (e.g., iOS Quick Look)
 }
@@ -2934,14 +2935,27 @@ ${staticFallbackHtml}
             (subRep > 1 ? '<span class="submodel-rep">' + subRep + '×</span>' : '') +
           '</span>'
         : '';
+      const inlineCalloutStepUrls = Array.isArray(step.inlineCalloutStepThumbKeys) && DATA.submodelThumbs
+        ? step.inlineCalloutStepThumbKeys.map((k) => safeImgSrc(DATA.submodelThumbs[k])).filter(Boolean)
+        : [];
       const inlineCalloutUrl = step.inlineCalloutThumbKey && DATA.submodelThumbs ? safeImgSrc(DATA.submodelThumbs[step.inlineCalloutThumbKey]) : '';
       const inlineCalloutRep = Number(step.inlineCalloutRepeat) || 0;
-      const inlineCalloutHtml = inlineCalloutUrl
-        ? '<span class="submodel-pill" aria-label="Inline Submodel">' +
-            '<img src="' + inlineCalloutUrl + '" alt="" />' +
+      const inlineCalloutHtml = inlineCalloutStepUrls.length >= 2
+        ? '<span class="submodel-pill" aria-label="Inline Submodel" style="display:inline-flex;align-items:center;gap:6px">' +
+            inlineCalloutStepUrls.map((u, bi) =>
+              '<span style="display:inline-flex;align-items:center;gap:3px;' + (bi > 0 ? 'border-left:1px solid rgba(180,150,90,0.45);padding-left:5px' : '') + '">' +
+                '<strong style="font-size:11px;line-height:1">' + (bi + 1) + '</strong>' +
+                '<img src="' + u + '" alt="" />' +
+              '</span>'
+            ).join('') +
             (inlineCalloutRep > 1 ? '<span class="submodel-rep">' + inlineCalloutRep + '×</span>' : '') +
           '</span>'
-        : '';
+        : (inlineCalloutUrl
+          ? '<span class="submodel-pill" aria-label="Inline Submodel">' +
+              '<img src="' + inlineCalloutUrl + '" alt="" />' +
+              (inlineCalloutRep > 1 ? '<span class="submodel-rep">' + inlineCalloutRep + '×</span>' : '') +
+            '</span>'
+          : '');
       const pliHtml = showPli && step.pli && step.pli.length > 0
         ? (() => {
             const pliScale = typeof DATA.pliScale === 'number' && Number.isFinite(DATA.pliScale) && DATA.pliScale > 0

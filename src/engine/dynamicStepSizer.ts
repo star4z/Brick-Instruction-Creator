@@ -2321,15 +2321,17 @@ export function mergeSinglePartFirstStep<T extends FirstStepMergeCandidate>(step
   return [mergedFirst, ...rest];
 }
 
-export const MAX_INLINE_SIMPLE_SUBMODEL_PARTS = 6;
+export const MAX_INLINE_SIMPLE_SUBMODEL_PARTS = 8;
+export const MAX_INLINE_SIMPLE_SUBMODEL_STEPS = 3;
 
 /**
- * Returns true when a submodel is compact enough to render as an inline callout box
- * on the parent attachment step rather than occupying a dedicated submodel page:
+ * Returns true when a submodel is compact enough to render as a single-step or
+ * multi-step inline callout box on the parent attachment step rather than occupying
+ * a dedicated full submodel page:
  * - No nested sub-chapters
  * - 2..MAX_INLINE_SIMPLE_SUBMODEL_PARTS parts per canonical copy
- * - Builds in a single plain loose-parts step (naturally including 2-3 piece submodels
- *   once `mergeSinglePartFirstStep` eliminates any redundant 1-piece Step 1)
+ * - 1..MAX_INLINE_SIMPLE_SUBMODEL_STEPS plain loose-parts steps (each adding >= 1 part;
+ *   for 1-step submodels, >= 2 parts)
  */
 export function shouldInlineSimpleSubmodel(
   steps: readonly FirstStepMergeCandidate[],
@@ -2340,9 +2342,11 @@ export function shouldInlineSimpleSubmodel(
   if (canonicalParts.length < 2 || canonicalParts.length > MAX_INLINE_SIMPLE_SUBMODEL_PARTS) {
     return false;
   }
-  if (steps.length !== 1) return false;
-  const onlyStep = steps[0];
-  if (!isPlainLoosePartsStep(onlyStep) || (onlyStep.parts?.length ?? 0) < 2) return false;
+  if (steps.length < 1 || steps.length > MAX_INLINE_SIMPLE_SUBMODEL_STEPS) return false;
+  for (const s of steps) {
+    if (!isPlainLoosePartsStep(s) || (s.parts?.length ?? 0) < 1) return false;
+  }
+  if (steps.length === 1 && (steps[0].parts?.length ?? 0) < 2) return false;
   return true;
 }
 

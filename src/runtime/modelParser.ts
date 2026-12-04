@@ -93,6 +93,17 @@ import { COLORS, isBrickLinkTorsoAssemblyId, normId, resolveColorInfo } from './
 import { R_ID, hexToRgb255, m3v, mat3Mul, xformNorm, xformPt } from './math3d';
 
 
+function serializeInlineBuildSteps(steps: readonly any[] | null | undefined) {
+  if (!Array.isArray(steps) || steps.length < 2) return undefined;
+  return steps.map((s: any, idx: number) => ({
+    num: idx + 1,
+    parts: Array.isArray(s?.parts) ? s.parts : [],
+    ...(typeof s?.az === 'number' ? { az: s.az } : {}),
+    ...(typeof s?.el === 'number' ? { el: s.el } : {}),
+    ...(s?.side ? { side: s.side } : {}),
+  }));
+}
+
 export interface ModelParserDeps {
   clearMinifigDiagramCaches: () => void;
   compileEmbeddedDat: (partId: string) => any;
@@ -1316,7 +1327,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
           repeatCount: 1,
           totalRepeatCount: 1,
           canonicalParts: mechCanonical,
-          ...(mechInline ? { isInline: true, inlineCam: mechSteps[0] } : {}),
+          ...(mechInline ? { isInline: true, inlineCam: mechSteps[0], inlineSteps: serializeInlineBuildSteps(mechSteps) } : {}),
         });
       }
 
@@ -1348,7 +1359,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
           totalRepeatCount: 1,
           attachVerb: 'Attach',
           canonicalParts: modCanonical,
-          ...(modInline ? { isInline: true, inlineCam: modSteps[0] } : {}),
+          ...(modInline ? { isInline: true, inlineCam: modSteps[0], inlineSteps: serializeInlineBuildSteps(modSteps) } : {}),
         });
       }
     }
@@ -1625,6 +1636,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
                   direction: 'horizontal',
                   asPages: false,
                   buildParts: attachedSub.canonicalParts,
+                  ...(attachedSub.inlineSteps ? { buildSteps: attachedSub.inlineSteps } : {}),
                   ...(typeof attachedSub.inlineCam?.az === 'number' ? { az: attachedSub.inlineCam.az } : {}),
                   ...(typeof attachedSub.inlineCam?.el === 'number' ? { el: attachedSub.inlineCam.el } : {}),
                   ...(attachedSub.inlineCam?.side ? { side: attachedSub.inlineCam.side } : {}),
@@ -1693,6 +1705,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
                   direction: 'horizontal',
                   asPages: false,
                   buildParts: attachedMod.canonicalParts,
+                  ...(attachedMod.inlineSteps ? { buildSteps: attachedMod.inlineSteps } : {}),
                   ...(typeof attachedMod.inlineCam?.az === 'number' ? { az: attachedMod.inlineCam.az } : {}),
                   ...(typeof attachedMod.inlineCam?.el === 'number' ? { el: attachedMod.inlineCam.el } : {}),
                   ...(attachedMod.inlineCam?.side ? { side: attachedMod.inlineCam.side } : {}),
@@ -1775,7 +1788,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
         subId: nestedSubId,
         canonicalParts: nestedCanonical,
         batchSeq: 0,
-        ...(isInlineNested ? { isInline: true, inlineCam: previewSteps[0] } : {}),
+        ...(isInlineNested ? { isInline: true, inlineCam: previewSteps[0], inlineSteps: serializeInlineBuildSteps(previewSteps) } : {}),
       });
       g.instances.forEach((inst: any, instIdx: any) => {
         for (const pi of inst) localPartToDup.set(pi, { group: g, instIdx });
@@ -1981,6 +1994,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
                 direction: 'horizontal',
                 asPages: false,
                 buildParts: meta.canonicalParts,
+                ...(meta.inlineSteps ? { buildSteps: meta.inlineSteps } : {}),
                 ...(typeof meta.inlineCam?.az === 'number' ? { az: meta.inlineCam.az } : {}),
                 ...(typeof meta.inlineCam?.el === 'number' ? { el: meta.inlineCam.el } : {}),
                 ...(meta.inlineCam?.side ? { side: meta.inlineCam.side } : {}),
@@ -2093,6 +2107,7 @@ function buildLocalSubmodelSteps(rawCanonicalParts: any, groupId: any, repeatCou
                 direction: 'horizontal',
                 asPages: false,
                 buildParts: hangCanonical,
+                ...(serializeInlineBuildSteps(hangSteps) ? { buildSteps: serializeInlineBuildSteps(hangSteps) } : {}),
                 ...(typeof hangSteps[0]?.az === 'number' ? { az: hangSteps[0].az } : {}),
                 ...(typeof hangSteps[0]?.el === 'number' ? { el: hangSteps[0].el } : {}),
                 ...(hangSteps[0]?.side ? { side: hangSteps[0].side } : {}),
@@ -3187,6 +3202,30 @@ function assignAutoPlacementOffsets(chapters: any) {
         }
       }
       if (
+        step.subassembly &&
+        Array.isArray(step.subassembly.buildSteps) &&
+        step.subassembly.buildSteps.length >= 2
+      ) {
+        const subStepInputs = step.subassembly.buildSteps.map((bs: any, bi: number) => ({
+          id: `${step.id}_sub_${bi}`,
+          parts: (bs.parts || []).map(partToInput),
+          camera: {
+            az: typeof bs.az === 'number' ? bs.az : (typeof step.subassembly.az === 'number' ? step.subassembly.az : 38),
+            el: typeof bs.el === 'number' ? bs.el : (typeof step.subassembly.el === 'number' ? step.subassembly.el : 30),
+            side: ((bs.side || step.subassembly.side) === 'bottom' ? 'bottom' : 'top') as 'top' | 'bottom',
+          },
+        }));
+        const subOffsetMap = computeAutoPlacementOffsetsForSequence(subStepInputs);
+        step.subassembly.buildSteps.forEach((bs: any, bi: number) => {
+          const bsOffs = subOffsetMap.get(`${step.id}_sub_${bi}`);
+          if (bsOffs && Object.keys(bsOffs).length > 0) {
+            bs.autoPartOffsets = bsOffs;
+          } else {
+            delete bs.autoPartOffsets;
+          }
+        });
+        delete step.subassembly.autoPartOffsets;
+      } else if (
         step.subassembly &&
         Array.isArray(step.subassembly.buildParts) &&
         step.subassembly.buildParts.length >= 2
@@ -5694,7 +5733,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           const subNested: any[] = [];
           const subSteps = buildLocalSubmodelSteps(g.canonicalParts, g.id, g.repeatCount, subNested);
           if (shouldInlineSimpleSubmodel(subSteps, g.canonicalParts, subNested)) {
-            inlineMeta = { inlineCam: subSteps[0] };
+            inlineMeta = { inlineCam: subSteps[0], inlineSteps: serializeInlineBuildSteps(subSteps) };
             inlineDupSubmodels.set(g.id, inlineMeta);
           } else {
             const firstCur = curSteps[0];
@@ -5755,6 +5794,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
                   direction: 'horizontal',
                   asPages: false,
                   buildParts: g.canonicalParts,
+                  ...(inlineMeta.inlineSteps ? { buildSteps: inlineMeta.inlineSteps } : {}),
                   ...(typeof inlineMeta.inlineCam?.az === 'number' ? { az: inlineMeta.inlineCam.az } : {}),
                   ...(typeof inlineMeta.inlineCam?.el === 'number' ? { el: inlineMeta.inlineCam.el } : {}),
                   ...(inlineMeta.inlineCam?.side ? { side: inlineMeta.inlineCam.side } : {}),
@@ -5833,6 +5873,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
                   direction: 'horizontal',
                   asPages: false,
                   buildParts: hangCanonical,
+                  ...(serializeInlineBuildSteps(hangSteps) ? { buildSteps: serializeInlineBuildSteps(hangSteps) } : {}),
                   ...(typeof hangSteps[0]?.az === 'number' ? { az: hangSteps[0].az } : {}),
                   ...(typeof hangSteps[0]?.el === 'number' ? { el: hangSteps[0].el } : {}),
                   ...(hangSteps[0]?.side ? { side: hangSteps[0].side } : {}),

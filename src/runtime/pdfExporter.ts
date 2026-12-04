@@ -2349,31 +2349,95 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
             }
             imgTopY += hdrH + Math.round(typo.pt(2));
           }
-          const subAutoOffsPdf = (state.autoPlacementArrows !== false && pdfInlineCallout.autoPartOffsets && Object.keys(pdfInlineCallout.autoPartOffsets).length > 0)
-            ? pdfInlineCallout.autoPartOffsets
-            : undefined;
-          const showSubArrowsPdf = Boolean(state.showArrows && subAutoOffsPdf);
-          const subAzPdf = typeof pdfInlineCallout.az === 'number' ? pdfInlineCallout.az : 38;
-          const subElPdf = typeof pdfInlineCallout.el === 'number' ? pdfInlineCallout.el : 30;
-          const subSnapPdf = renderSnapshot([], pdfInlineCallout.buildParts, subAzPdf, subElPdf, 520, 360, 1.0, {
-            highlightNew: false,
-            fadePrev: false,
-            showArrows: showSubArrowsPdf,
-            ...(subAutoOffsPdf ? { partOffsets: subAutoOffsPdf } : {}),
-            arrowColor: state.arrowColor,
-            arrowFallbackColor: state.arrowFallbackColor,
-            accent: theme.accent,
-            stepLighting: state.stepLighting,
-            unlit: state.stepLighting === 'none',
-            highQualityStepRender: state.highQualityStepRender,
-            starkBlackOutlines: state.starkBlackOutlines,
-            outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
-            darkBackground: isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff')),
-          });
-          const subImgPdf = await resolveRenderDrawable(subSnapPdf);
+          const pdfBuildSteps = Array.isArray(pdfInlineCallout.buildSteps) && pdfInlineCallout.buildSteps.length >= 2
+            ? pdfInlineCallout.buildSteps
+            : null;
           const imgAvailH = Math.max(16, pdfCallBox.y + pdfCallBox.h - cPad - imgTopY);
-          drawContain(ctx, subImgPdf, pdfCallBox.x + cPad, imgTopY, Math.max(16, pdfCallBox.w - cPad * 2), imgAvailH);
-          releaseTransientCanvas(subSnapPdf);
+          const imgAvailW = Math.max(16, pdfCallBox.w - cPad * 2);
+          if (pdfBuildSteps) {
+            const stackVert = imgAvailH >= imgAvailW * 0.85;
+            const nSub = pdfBuildSteps.length;
+            const cellGap = Math.round(typo.pt(4));
+            const cellW = stackVert ? imgAvailW : Math.max(16, (imgAvailW - cellGap * (nSub - 1)) / nSub);
+            const cellH = stackVert ? Math.max(16, (imgAvailH - cellGap * (nSub - 1)) / nSub) : imgAvailH;
+            const subNumFont = Math.max(9, Math.round(st.calloutFont * 1.05));
+            const accPrevPdf: any[] = [];
+            for (let bi = 0; bi < nSub; bi++) {
+              const bs = pdfBuildSteps[bi];
+              const bsParts = Array.isArray(bs.parts) ? bs.parts : [];
+              const cx = pdfCallBox.x + cPad + (stackVert ? 0 : bi * (cellW + cellGap));
+              const cy = imgTopY + (stackVert ? bi * (cellH + cellGap) : 0);
+              if (bi > 0) {
+                ctx.strokeStyle = theme.calloutBorder;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                if (stackVert) {
+                  const divY = cy - cellGap * 0.5;
+                  ctx.moveTo(pdfCallBox.x + cPad, divY);
+                  ctx.lineTo(pdfCallBox.x + pdfCallBox.w - cPad, divY);
+                } else {
+                  const divX = cx - cellGap * 0.5;
+                  ctx.moveTo(divX, imgTopY);
+                  ctx.lineTo(divX, imgTopY + imgAvailH);
+                }
+                ctx.stroke();
+              }
+              ctx.fillStyle = theme.text;
+              ctx.font = themeCanvasFont(theme, 800, subNumFont);
+              ctx.fillText(String(bs.num || bi + 1), cx + 1, cy + 1);
+              const bsAutoOffsPdf = (state.autoPlacementArrows !== false && bs.autoPartOffsets && Object.keys(bs.autoPartOffsets).length > 0)
+                ? bs.autoPartOffsets
+                : undefined;
+              const bsShowArrowsPdf = Boolean(state.showArrows && bsAutoOffsPdf);
+              const bsAzPdf = typeof bs.az === 'number' ? bs.az : (typeof pdfInlineCallout.az === 'number' ? pdfInlineCallout.az : 38);
+              const bsElPdf = typeof bs.el === 'number' ? bs.el : (typeof pdfInlineCallout.el === 'number' ? pdfInlineCallout.el : 30);
+              const bsSnapPdf = renderSnapshot(accPrevPdf.slice(), bsParts, bsAzPdf, bsElPdf, 400, 280, 1.0, {
+                highlightNew: false,
+                fadePrev: false,
+                showArrows: bsShowArrowsPdf,
+                ...(bsAutoOffsPdf ? { partOffsets: bsAutoOffsPdf } : {}),
+                arrowColor: state.arrowColor,
+                arrowFallbackColor: state.arrowFallbackColor,
+                accent: theme.accent,
+                stepLighting: state.stepLighting,
+                unlit: state.stepLighting === 'none',
+                highQualityStepRender: state.highQualityStepRender,
+                starkBlackOutlines: state.starkBlackOutlines,
+                outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+                darkBackground: isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff')),
+              });
+              const bsImgPdf = await resolveRenderDrawable(bsSnapPdf);
+              const numOffset = Math.round(subNumFont * 1.15);
+              drawContain(ctx, bsImgPdf, cx, cy + numOffset, cellW, Math.max(12, cellH - numOffset));
+              releaseTransientCanvas(bsSnapPdf);
+              accPrevPdf.push(...bsParts);
+            }
+          } else {
+            const subAutoOffsPdf = (state.autoPlacementArrows !== false && pdfInlineCallout.autoPartOffsets && Object.keys(pdfInlineCallout.autoPartOffsets).length > 0)
+              ? pdfInlineCallout.autoPartOffsets
+              : undefined;
+            const showSubArrowsPdf = Boolean(state.showArrows && subAutoOffsPdf);
+            const subAzPdf = typeof pdfInlineCallout.az === 'number' ? pdfInlineCallout.az : 38;
+            const subElPdf = typeof pdfInlineCallout.el === 'number' ? pdfInlineCallout.el : 30;
+            const subSnapPdf = renderSnapshot([], pdfInlineCallout.buildParts, subAzPdf, subElPdf, 520, 360, 1.0, {
+              highlightNew: false,
+              fadePrev: false,
+              showArrows: showSubArrowsPdf,
+              ...(subAutoOffsPdf ? { partOffsets: subAutoOffsPdf } : {}),
+              arrowColor: state.arrowColor,
+              arrowFallbackColor: state.arrowFallbackColor,
+              accent: theme.accent,
+              stepLighting: state.stepLighting,
+              unlit: state.stepLighting === 'none',
+              highQualityStepRender: state.highQualityStepRender,
+              starkBlackOutlines: state.starkBlackOutlines,
+              outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+              darkBackground: isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff')),
+            });
+            const subImgPdf = await resolveRenderDrawable(subSnapPdf);
+            drawContain(ctx, subImgPdf, pdfCallBox.x + cPad, imgTopY, imgAvailW, imgAvailH);
+            releaseTransientCanvas(subSnapPdf);
+          }
         }
         const pdfHasHinge = !isOfficialMfStyle && !step.isHingePoseStep && (Math.abs(ov.hingeAngleDeg || 0) >= 10 || (step.parts || []).some((p: any) => p.m && detectNonOrthogonalArticulationAngle(p.m) !== null));
         if (pdfHasHinge) {

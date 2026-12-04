@@ -163,6 +163,7 @@ test.describe('3D Visual Regression Fixtures', () => {
       const isAttachPage = await page.evaluate(() => {
         const pf = document.getElementById('pageFrame');
         if (!pf) return false;
+        if (pf.querySelector('[data-drag="callout"][data-callout-kind="subassembly"]')) return true;
         const txt = pf.textContent?.replace(/\s+/g, ' ').trim() || '';
         // Attached submodel pill shows `×1` (leading ×), distinct from PLI `1×` (trailing ×)
         return /(?:^|\s)×\s*1(?:\s|$)/.test(txt);

@@ -4705,37 +4705,76 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
           const rawSubRep = Number(step.submodelRepeat || ch.repeatCount || 1);
           const submodelRepeat = (isSubmodelStep && rawSubRep > 1) ? rawSubRep : undefined;
           let inlineCalloutThumbKey: any;
+          let inlineCalloutStepThumbKeys: string[] | undefined;
           let inlineCalloutRepeat: any;
           const htmlInlineCallout = resolveStepInlineCallout(step, cam, ov, false);
           if (htmlInlineCallout && Array.isArray(htmlInlineCallout.buildParts) && htmlInlineCallout.buildParts.length > 0) {
             const icKey = `ic_${step.id}${htmlInlineCallout.isSynthetic ? '_tp' : ''}`;
-            if (!submodelThumbs[icKey]) {
-              const subAutoOffsHtml = (state.autoPlacementArrows !== false && htmlInlineCallout.autoPartOffsets && Object.keys(htmlInlineCallout.autoPartOffsets).length > 0)
-                ? htmlInlineCallout.autoPartOffsets
-                : undefined;
-              const showSubArrowsHtml = Boolean(state.showArrows && subAutoOffsHtml);
-              const subAzHtml = typeof htmlInlineCallout.az === 'number' ? htmlInlineCallout.az : 38;
-              const subElHtml = typeof htmlInlineCallout.el === 'number' ? htmlInlineCallout.el : 30;
-              const icSnap = renderSnapshot([], htmlInlineCallout.buildParts, subAzHtml, subElHtml, 240, 180, 1.0, {
-                highlightNew: false,
-                fadePrev: false,
-                showArrows: showSubArrowsHtml,
-                ...(subAutoOffsHtml ? { partOffsets: subAutoOffsHtml } : {}),
-                arrowColor: state.arrowColor,
-                accent: theme.accent,
-                stepLighting: state.stepLighting,
-                highQualityStepRender: state.highQualityStepRender,
-                starkBlackOutlines: state.starkBlackOutlines,
-                outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
-              });
-              const icUrl = icSnap?.url || getSubmodelThumb(
-                { id: `ih_${icKey}`, name: htmlInlineCallout.name || 'Submodel', canonicalParts: htmlInlineCallout.buildParts },
-                180,
-                135,
-              );
-              if (icUrl) submodelThumbs[icKey] = icUrl;
+            const htmlBuildSteps = Array.isArray(htmlInlineCallout.buildSteps) && htmlInlineCallout.buildSteps.length >= 2
+              ? htmlInlineCallout.buildSteps
+              : null;
+            if (htmlBuildSteps) {
+              const stepKeys: string[] = [];
+              const accPrevHtml: any[] = [];
+              for (let bi = 0; bi < htmlBuildSteps.length; bi++) {
+                const bs = htmlBuildSteps[bi];
+                const bsParts = Array.isArray(bs.parts) ? bs.parts : [];
+                const bsKey = `${icKey}_s${bi}`;
+                if (!submodelThumbs[bsKey]) {
+                  const bsAutoOffs = (state.autoPlacementArrows !== false && bs.autoPartOffsets && Object.keys(bs.autoPartOffsets).length > 0)
+                    ? bs.autoPartOffsets
+                    : undefined;
+                  const bsShowArrows = Boolean(state.showArrows && bsAutoOffs);
+                  const bsAz = typeof bs.az === 'number' ? bs.az : (typeof htmlInlineCallout.az === 'number' ? htmlInlineCallout.az : 38);
+                  const bsEl = typeof bs.el === 'number' ? bs.el : (typeof htmlInlineCallout.el === 'number' ? htmlInlineCallout.el : 30);
+                  const bsSnap = renderSnapshot(accPrevHtml.slice(), bsParts, bsAz, bsEl, 220, 160, 1.0, {
+                    highlightNew: false,
+                    fadePrev: false,
+                    showArrows: bsShowArrows,
+                    ...(bsAutoOffs ? { partOffsets: bsAutoOffs } : {}),
+                    arrowColor: state.arrowColor,
+                    accent: theme.accent,
+                    stepLighting: state.stepLighting,
+                    highQualityStepRender: state.highQualityStepRender,
+                    starkBlackOutlines: state.starkBlackOutlines,
+                    outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+                  });
+                  if (bsSnap?.url) submodelThumbs[bsKey] = bsSnap.url;
+                }
+                if (submodelThumbs[bsKey]) stepKeys.push(bsKey);
+                accPrevHtml.push(...bsParts);
+              }
+              if (stepKeys.length >= 2) inlineCalloutStepThumbKeys = stepKeys;
             }
-            if (submodelThumbs[icKey]) inlineCalloutThumbKey = icKey;
+            if (!inlineCalloutStepThumbKeys) {
+              if (!submodelThumbs[icKey]) {
+                const subAutoOffsHtml = (state.autoPlacementArrows !== false && htmlInlineCallout.autoPartOffsets && Object.keys(htmlInlineCallout.autoPartOffsets).length > 0)
+                  ? htmlInlineCallout.autoPartOffsets
+                  : undefined;
+                const showSubArrowsHtml = Boolean(state.showArrows && subAutoOffsHtml);
+                const subAzHtml = typeof htmlInlineCallout.az === 'number' ? htmlInlineCallout.az : 38;
+                const subElHtml = typeof htmlInlineCallout.el === 'number' ? htmlInlineCallout.el : 30;
+                const icSnap = renderSnapshot([], htmlInlineCallout.buildParts, subAzHtml, subElHtml, 240, 180, 1.0, {
+                  highlightNew: false,
+                  fadePrev: false,
+                  showArrows: showSubArrowsHtml,
+                  ...(subAutoOffsHtml ? { partOffsets: subAutoOffsHtml } : {}),
+                  arrowColor: state.arrowColor,
+                  accent: theme.accent,
+                  stepLighting: state.stepLighting,
+                  highQualityStepRender: state.highQualityStepRender,
+                  starkBlackOutlines: state.starkBlackOutlines,
+                  outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+                });
+                const icUrl = icSnap?.url || getSubmodelThumb(
+                  { id: `ih_${icKey}`, name: htmlInlineCallout.name || 'Submodel', canonicalParts: htmlInlineCallout.buildParts },
+                  180,
+                  135,
+                );
+                if (icUrl) submodelThumbs[icKey] = icUrl;
+              }
+              if (submodelThumbs[icKey]) inlineCalloutThumbKey = icKey;
+            }
             const icRep = Number(htmlInlineCallout.repeatCount || 1);
             if (icRep > 1) inlineCalloutRepeat = icRep;
           }
@@ -4780,6 +4819,7 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
             submodelThumbKey,
             submodelRepeat,
             inlineCalloutThumbKey,
+            ...(inlineCalloutStepThumbKeys ? { inlineCalloutStepThumbKeys } : {}),
             inlineCalloutRepeat,
             pli: pliEntries,
             ...(htmlRulerCardSvg ? { rulerCardSvg: htmlRulerCardSvg } : {}),
