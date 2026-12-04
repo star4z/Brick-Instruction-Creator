@@ -203,4 +203,14 @@ test.describe('3D Visual Regression Fixtures', () => {
 
     runtime.assertClean('Visual: Hanging cantilever subassembly');
   });
+
+  test('Single base brick with repeated symmetric wheel hubs merges Step 1 with inline callout', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'single-base-repeated-wheel-hubs.ldr');
+    await expectManualPageScreenshot(page, 'single-base-repeated-wheel-hubs-step-page-1.png');
+
+    runtime.assertClean('Visual: Single base brick with repeated wheel hubs');
+  });
 });

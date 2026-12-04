@@ -1026,18 +1026,73 @@ describe('dynamicStepSizer', () => {
     ]);
     expect(alreadyMulti).toHaveLength(2);
 
-    // Does NOT merge when Step 2 attaches a pre-built submodel or inline callout
+    // Merges when Step 2 attaches a non-section pre-built submodel (recording companionParts for PLI)
     const attachAfterOne = mergeSinglePartFirstStep([
-      { id: 'b1', num: 1, parts: ['base'] },
-      { id: 'b2', num: 2, parts: ['sub1', 'sub2'], attachedSubmodel: { id: 'sub_a' } },
+      { id: 'b1', num: 1, cue: 'none' as const, parts: ['base'] },
+      { id: 'b2', num: 2, cue: 'flip_vertical' as const, parts: ['sub1', 'sub2'], attachedSubmodel: { id: 'sub_a', name: 'Side Plate', repeatCount: 2 } },
+      { id: 'b3', num: 3, cue: 'none' as const, parts: ['cap'] },
     ]);
     expect(attachAfterOne).toHaveLength(2);
+    expect(attachAfterOne[0].id).toBe('b1');
+    expect(attachAfterOne[0].num).toBe(1);
+    expect(attachAfterOne[0].cue).toBe('none');
+    expect(attachAfterOne[0].parts).toEqual(['base', 'sub1', 'sub2']);
+    expect((attachAfterOne[0].attachedSubmodel as { companionParts?: unknown[] }).companionParts).toEqual(['base']);
+    expect(attachAfterOne[1].num).toBe(2);
 
+    // Merges when Step 2 attaches an inline subassembly callout
     const inlineAfterOne = mergeSinglePartFirstStep([
       { id: 'c1', num: 1, parts: ['base'] },
-      { id: 'c2', num: 2, parts: ['i1', 'i2'], subassembly: { name: 'Book' } },
+      { id: 'c2', num: 2, parts: ['i1', 'i2'], subassembly: { name: 'Wheel hub', repeatCount: 2 } },
+      { id: 'c3', num: 3, parts: ['top'] },
     ]);
     expect(inlineAfterOne).toHaveLength(2);
+    expect(inlineAfterOne[0].id).toBe('c1');
+    expect(inlineAfterOne[0].num).toBe(1);
+    expect(inlineAfterOne[0].parts).toEqual(['base', 'i1', 'i2']);
+    expect(inlineAfterOne[0].subassembly).toEqual({ name: 'Wheel hub', repeatCount: 2 });
+    expect(inlineAfterOne[1].num).toBe(2);
+
+    // Does NOT merge when Step 2 is a full section attach, hinge pose, or minifig attach
+    const sectionAttachAfterOne = mergeSinglePartFirstStep([
+      { id: 'd1', num: 1, parts: ['base'] },
+      { id: 'd2', num: 2, parts: ['s1', 's2'], attachedSubmodel: { id: 'sec_2', isSectionAttach: true } },
+    ]);
+    expect(sectionAttachAfterOne).toHaveLength(2);
+
+    const minifigAfterOne = mergeSinglePartFirstStep([
+      { id: 'e1', num: 1, parts: ['base'] },
+      { id: 'e2', num: 2, parts: ['mf1'], attachedMinifig: { id: 'mf_1' } },
+    ]);
+    expect(minifigAfterOne).toHaveLength(2);
+  });
+
+  it('completes a compact 3-piece symmetric submodel (1 anchor + 2 identical partners) in 1 step', () => {
+    // 1 central wheel holder (38339) + 2 symmetric wheels (38340) at opposite ends
+    const parts: DynamicPartDescriptor[] = [
+      makePart(0, '38339', 0, makeBox(0, 12, 0, 80, 24, 40), 'wheel_holder'),
+      makePart(1, '38340', 0, makeBox(-50, 12, 0, 20, 32, 32), 'wheel'),
+      makePart(2, '38340', 0, makeBox(50, 12, 0, 20, 32, 32), 'wheel'),
+    ];
+    const modelBounds = computeBoundsFromBoxes(parts.map((p) => p.box));
+
+    for (const pacing of ['standard', 'detailed', 'compact'] as const) {
+      const step1 = selectDynamicStepIndices({
+        anchor: 0,
+        parts,
+        getEligibleCandidates: (placed) =>
+          parts.map((p) => p.index).filter((i) => !placed.has(i)),
+        modelBounds,
+        builtBounds: null,
+        activeCam: DEFAULT_STUDIO_CAMERA,
+        isFirstStep: true,
+        totalPartsInScope: parts.length,
+        isSubmodel: true,
+        pacing,
+      });
+
+      expect([...step1].sort((a, b) => a - b)).toEqual([0, 1, 2]);
+    }
   });
 
   it('promotes simple 1-step submodels (2..6 parts, no nested chapters) to inline callouts', () => {

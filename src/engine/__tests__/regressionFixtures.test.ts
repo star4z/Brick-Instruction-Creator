@@ -218,4 +218,20 @@ describe('Regression Fixture Engine Invariants (e2e/fixtures/regression/)', () =
     expect(graph.floatingWarnings).toHaveLength(0);
     expect(stepOrderByPartId.size).toBe(model.parts.length);
   });
+
+  it('single-base-repeated-wheel-hubs.ldr: connects cleanly with zero floating warnings and places all base + repeated sub-assembly parts', () => {
+    const { model, graph, plan, stepOrderByPartId } = loadAndPlan('single-base-repeated-wheel-hubs.ldr');
+
+    expect(model.hasExistingSteps).toBe(false);
+    expect(graph.floatingWarnings).toHaveLength(0);
+    expect(plan.chapters.length).toBeGreaterThan(0);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+
+    // Base brick (3007) must be placed before or with the upper plates (3031, 3034)
+    const baseBrick = model.parts.find((p) => p.partId.toLowerCase() === '3007')!;
+    const upperPlate = model.parts.find((p) => p.partId.toLowerCase() === '3031')!;
+    const topPlate = model.parts.find((p) => p.partId.toLowerCase() === '3034')!;
+    expect(stepOrderByPartId.get(baseBrick.id)!).toBeLessThanOrEqual(stepOrderByPartId.get(upperPlate.id)!);
+    expect(stepOrderByPartId.get(upperPlate.id)!).toBeLessThanOrEqual(stepOrderByPartId.get(topPlate.id)!);
+  });
 });

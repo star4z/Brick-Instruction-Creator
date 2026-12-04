@@ -1578,7 +1578,10 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
       maxParts = targetFloorCount;
       maxUnique = targetFloorCount;
     } else {
-      const firstCap = totalPartsInScope <= 4 ? 2 : pacingBudget.firstStepMaxParts;
+      const firstCap =
+        isSubmodel && totalPartsInScope === 3
+          ? Math.max(3, pacingBudget.firstStepMaxParts)
+          : (totalPartsInScope <= 4 ? 2 : pacingBudget.firstStepMaxParts);
       budget = firstCap;
       maxParts = firstCap;
       maxUnique = firstCap;
@@ -1845,6 +1848,39 @@ export function selectDynamicStepIndices(options: DynamicStepSelectionOptions): 
         chosenPart.sku,
         (skuScatteredCounts.get(chosenPart.sku) ?? 0) + 1,
       );
+    }
+  }
+
+  // Symmetric pair completion on Step 1 of compact submodels (<= 6 parts):
+  // If Step 1 placed anchor + 1 part of a different SKU and hit its 2-part cap while
+  // exactly 1 structured symmetric partner of that exact SKU remains eligible at the same
+  // elevation (e.g. 1 holder + 2 identical wheels or brackets), absorb that partner so
+  // symmetric pairs are never split in half across Steps 1 and 2.
+  if (isFirstStep && isSubmodel && !hasCoPlanarFloor && stepIndices.length === 2 && totalPartsInScope <= 6) {
+    const partnerIdx = stepIndices[1];
+    const partnerPart = parts[partnerIdx];
+    if (partnerPart.sku !== anchorPart.sku && (skuCounts.get(partnerPart.sku) ?? 0) === 1) {
+      const eligible = getEligibleCandidates(placedInStep);
+      const matchingPartners: number[] = [];
+      for (const idx of eligible) {
+        if (placedInStep.has(idx)) continue;
+        if (cameraOccludedSet && cameraOccludedSet.has(idx) !== anchorOccluded) continue;
+        const cand = parts[idx];
+        if (cand.sku !== partnerPart.sku) continue;
+        if (Math.abs(cand.layerY - partnerPart.layerY) > 4) continue;
+        if (classifySameSkuPattern(cand.box, [partnerPart.box], modelBounds, cand.m) !== 'structured') continue;
+        if (wouldIntroduceAmbiguousCounterpart(cand, stepIndices, parts)) continue;
+        const stepBoxesSoFar = stepIndices.map((sIdx) => parts[sIdx].box);
+        if (wouldCauseSameStepVerticalOcclusion(cand.box, stepBoxesSoFar, activeCam.side)) continue;
+        matchingPartners.push(idx);
+      }
+      if (matchingPartners.length === 1) {
+        const pairIdx = matchingPartners[0];
+        stepIndices.push(pairIdx);
+        placedInStep.add(pairIdx);
+        skuCounts.set(partnerPart.sku, 2);
+        skuBoxes.get(partnerPart.sku)?.push(parts[pairIdx].box);
+      }
     }
   }
 
@@ -2134,17 +2170,32 @@ export interface FirstStepMergeCandidate {
   defaultPartOffsets?: Record<string, unknown>;
 }
 
-function isPlainLoosePartsStep(step: FirstStepMergeCandidate | undefined): boolean {
-  if (!step || !Array.isArray(step.parts) || step.parts.length === 0) return false;
-  return !(
-    step.attachedSubmodel ||
-    step.subassembly ||
+function isSpecialNonMergeableStep(step: FirstStepMergeCandidate | undefined): boolean {
+  if (!step || !Array.isArray(step.parts) || step.parts.length === 0) return true;
+  return Boolean(
     step.isHingePoseStep ||
     step.isMinifigPoseStep ||
     step.isStandaloneFigure ||
     step.attachedMinifig ||
-    step.minifigPrep
+    step.minifigPrep,
   );
+}
+
+function isPlainLoosePartsStep(step: FirstStepMergeCandidate | undefined): boolean {
+  if (isSpecialNonMergeableStep(step)) return false;
+  return !(step!.attachedSubmodel || step!.subassembly);
+}
+
+function isMergeableSecondStep(step: FirstStepMergeCandidate | undefined): boolean {
+  if (isSpecialNonMergeableStep(step)) return false;
+  const s = step!;
+  if (!s.attachedSubmodel && !s.subassembly) return true;
+  if (s.subassembly && !s.attachedSubmodel) return true;
+  if (s.attachedSubmodel && !s.subassembly) {
+    const att = s.attachedSubmodel as { isSectionAttach?: boolean };
+    return !att.isSectionAttach;
+  }
+  return false;
 }
 
 function extractPartCounterpartInfo(raw: unknown): AmbiguousCounterpartInfo | null {
@@ -2173,8 +2224,13 @@ function extractPartCounterpartInfo(raw: unknown): AmbiguousCounterpartInfo | nu
 
 /**
  * Eliminates a redundant single-piece Step 1 when Step 2 attaches pieces directly
- * to it (matching official LEGO manual craft: Step 1 always joins at least two pieces
- * rather than showing a lone unattached brick on the table).
+ * to it — whether Step 2 adds loose parts, an inline subassembly callout, or a
+ * pre-built non-section submodel (matching official LEGO manual craft: Step 1
+ * always joins at least two pieces rather than showing a lone unattached brick).
+ *
+ * When merging into a pre-built `attachedSubmodel` step, records the merged base
+ * piece under `attachedSubmodel.companionParts` so all PLI surfaces render both
+ * the loose base part and the attached submodel thumbnail.
  *
  * Preserves Step 2's chosen camera/orientation (with `cue: 'none'` since it is now
  * Step 1) and keeps sequential `num` numbering intact when present.
@@ -2184,11 +2240,16 @@ export function mergeSinglePartFirstStep<T extends FirstStepMergeCandidate>(step
   const first = steps[0];
   const second = steps[1];
   if (!isPlainLoosePartsStep(first) || (first.parts?.length ?? 0) !== 1) return steps;
-  if (!isPlainLoosePartsStep(second)) return steps;
+  if (!isMergeableSecondStep(second)) return steps;
 
   const firstInfo = extractPartCounterpartInfo(first.parts?.[0]);
-  if (firstInfo && Array.isArray(second.parts)) {
-    for (const sp of second.parts) {
+  if (firstInfo) {
+    const pliPartsToCheck = second.attachedSubmodel
+      ? (Array.isArray((second.attachedSubmodel as { companionParts?: unknown[] }).companionParts)
+          ? (second.attachedSubmodel as { companionParts: unknown[] }).companionParts
+          : [])
+      : (Array.isArray(second.parts) ? second.parts : []);
+    for (const sp of pliPartsToCheck) {
       const secondInfo = extractPartCounterpartInfo(sp);
       if (secondInfo && partsConflictInStep(firstInfo, secondInfo)) {
         return steps;
@@ -2201,12 +2262,26 @@ export function mergeSinglePartFirstStep<T extends FirstStepMergeCandidate>(step
       ? { ...(first.defaultPartOffsets ?? {}), ...(second.defaultPartOffsets ?? {}) }
       : undefined;
 
+  const mergedAttachedSubmodel =
+    second.attachedSubmodel && typeof second.attachedSubmodel === 'object'
+      ? {
+          ...(second.attachedSubmodel as Record<string, unknown>),
+          companionParts: [
+            ...(first.parts ?? []),
+            ...(Array.isArray((second.attachedSubmodel as { companionParts?: unknown[] }).companionParts)
+              ? (second.attachedSubmodel as { companionParts: unknown[] }).companionParts
+              : []),
+          ],
+        }
+      : second.attachedSubmodel;
+
   const mergedFirst: T = {
     ...second,
     id: first.id,
     ...(typeof first.num === 'number' ? { num: first.num } : {}),
     cue: 'none',
     parts: [...(first.parts ?? []), ...(second.parts ?? [])],
+    ...(mergedAttachedSubmodel !== undefined ? { attachedSubmodel: mergedAttachedSubmodel } : {}),
     ...(mergedOffsets ? { defaultPartOffsets: mergedOffsets } : {}),
   };
 

@@ -1770,18 +1770,18 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       await expect(page.locator('#selectionStatusLabel')).toContainText(/Step \d+ selected/);
     };
 
-    // Jump to Step 3 via Pages & Steps Overview (and verify overview no longer has page break buttons)
+    // Jump to Step 2 via Pages & Steps Overview (and verify overview no longer has page break buttons)
     await page.locator('#btnPageOverview').click();
     await expect(page.locator('#overviewModal')).toBeVisible();
     await expect(page.locator('#overviewList .ov-step-pin')).toHaveCount(0);
-    const step3Row = page.locator('#overviewList .divide-y > div').nth(2);
-    await expect(step3Row).toBeVisible();
-    const step3Id = await step3Row.getAttribute('data-step-id');
-    await step3Row.click();
+    const step2Row = page.locator('#overviewList .divide-y > div').nth(1);
+    await expect(step2Row).toBeVisible();
+    const step2Id = await step2Row.getAttribute('data-step-id');
+    await step2Row.click();
     await expect(page.locator('#overviewModal')).toBeHidden();
 
-    // Pin a page break after Step 3 via the ⋯ overflow menu
-    await selectStepById(step3Id);
+    // Pin a page break after Step 2 via the ⋯ overflow menu
+    await selectStepById(step2Id);
     await ensureContextMenuOpen(page);
     await expect(page.locator('#contextOverflowMenu')).toContainText(/Page Break After Step \d+/);
     const stepPageBreakBtn = page.locator('#menuPageBreakBtn');
@@ -1795,7 +1795,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     });
     await closeContextMenuOnMobile(page);
 
-    // Open Step Generation and switch to Keep Existing File Steps (changes parts before Step 3)
+    // Open Step Generation and switch to Keep Existing File Steps (changes parts before Step 2)
     await ensureMenuOpen(page);
     await page.locator('#menuStepGenBtn').click();
     await expect(page.locator('#importModal')).toBeVisible();
@@ -1857,7 +1857,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
 
     await page.locator('#btnPageOverview').click();
     await expect(page.locator('#overviewModal')).toBeVisible();
-    const restoredRow = page.locator('#overviewList .divide-y > div').nth(2);
+    const restoredRow = page.locator('#overviewList .divide-y > div').nth(1);
     const restoredStepId = await restoredRow.getAttribute('data-step-id');
     await restoredRow.click();
     await expect(page.locator('#overviewModal')).toBeHidden();

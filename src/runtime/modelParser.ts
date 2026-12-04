@@ -2651,6 +2651,7 @@ function optimizeManualStepCameras(chapters: any, targetAspect = getActivePageLa
             reorderable: Boolean(
               !s.attachedSubmodel &&
               !s.attachedMinifig &&
+              !s.subassembly &&
               !s.isStandaloneFigure &&
               !s.isMinifigPoseStep &&
               !(s.defaultPartOffsets && Object.keys(s.defaultPartOffsets).length > 0) &&
@@ -5696,7 +5697,25 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             inlineMeta = { inlineCam: subSteps[0] };
             inlineDupSubmodels.set(g.id, inlineMeta);
           } else {
-            flushMainSteps();
+            const firstCur = curSteps[0];
+            const isDeferrableSingleFirst = Boolean(
+              isFirstSectionChunk &&
+              !isFigSec &&
+              curSteps.length === 1 &&
+              firstCur &&
+              Array.isArray(firstCur.parts) &&
+              firstCur.parts.length === 1 &&
+              !firstCur.attachedSubmodel &&
+              !firstCur.subassembly &&
+              !firstCur.isHingePoseStep &&
+              !firstCur.isMinifigPoseStep &&
+              !firstCur.isStandaloneFigure &&
+              !firstCur.attachedMinifig &&
+              !firstCur.minifigPrep,
+            );
+            if (!isDeferrableSingleFirst) {
+              flushMainSteps();
+            }
             emitSubmodelWithNested({
               id: g.id,
               name: g.name,
