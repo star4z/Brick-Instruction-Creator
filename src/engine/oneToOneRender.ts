@@ -153,7 +153,10 @@ export function computePart1to1Transform(
   axes.sort((a, b) => b.len - a.len);
 
   const baseMat = buildBasisRowsMat3(axes[0].vec, axes[1].vec);
-  const rollDeg = kind === 'axle' ? 22 : kind === 'bar' ? 15 : 0;
+  // Axles render strictly dead-on (0° roll) so the '+' cross-section naturally shows
+  // only the 2 crisp center horizontal ridge lines with clean 45° tapered ends (matching
+  // official LEGO 1:1 axle callouts). Bars keep a subtle 15° roll for highlight depth.
+  const rollDeg = kind === 'bar' ? 15 : 0;
   return rollDeg !== 0 ? mulMat3(rotXMat3(rollDeg), baseMat) : baseMat;
 }
 

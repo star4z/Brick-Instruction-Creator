@@ -300,7 +300,6 @@ export function build1to1SilhouetteSvg(
   const fill = colorHex || '#475569';
   const isDark = hexLuminance255(fill) < 62;
   const stroke = isDark ? '#cbd5e1' : '#1e293b';
-  const innerStroke = isDark ? 'rgba(226,232,240,0.68)' : 'rgba(15,23,42,0.58)';
 
   if (badge.kind === 'liftarm' || badge.kind === 'technic_brick') {
     const holes = Math.max(2, Math.min(16, Math.round(badge.lengthL)));
@@ -317,10 +316,26 @@ export function build1to1SilhouetteSvg(
   }
 
   if (badge.kind === 'axle') {
-    // Fluted cross-section Technic axle with crisp top/mid/bottom ridge lines
-    const yMid1 = (h * 0.36).toFixed(1);
-    const yMid2 = (h * 0.64).toFixed(1);
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="block shrink-0" aria-hidden="true"><rect x="0.75" y="0.75" width="${w - 1.5}" height="${h - 1.5}" rx="${Math.min(2.2, h * 0.22).toFixed(1)}" fill="${fill}" stroke="${stroke}" stroke-width="1.1"/><line x1="2" y1="${yMid1}" x2="${w - 2}" y2="${yMid1}" stroke="${innerStroke}" stroke-width="0.9"/><line x1="2" y1="${yMid2}" x2="${w - 2}" y2="${yMid2}" stroke="${innerStroke}" stroke-width="0.9"/></svg>`;
+    // Official LEGO 1:1 Technic axle: 45° tapered/chamfered ends + 2 crisp middle ridge lines
+    const pad = 0.75;
+    const x0 = pad;
+    const x1 = w - pad;
+    const y0 = pad;
+    const y1 = h - pad;
+    const taper = Math.max(1.6, Math.min(3.2, (y1 - y0) * 0.24));
+    const yMid1 = (y0 + (y1 - y0) * 0.34).toFixed(2);
+    const yMid2 = (y0 + (y1 - y0) * 0.66).toFixed(2);
+    const pts = [
+      `${(x0 + taper).toFixed(2)},${y0.toFixed(2)}`,
+      `${(x1 - taper).toFixed(2)},${y0.toFixed(2)}`,
+      `${x1.toFixed(2)},${(y0 + taper).toFixed(2)}`,
+      `${x1.toFixed(2)},${(y1 - taper).toFixed(2)}`,
+      `${(x1 - taper).toFixed(2)},${y1.toFixed(2)}`,
+      `${(x0 + taper).toFixed(2)},${y1.toFixed(2)}`,
+      `${x0.toFixed(2)},${(y1 - taper).toFixed(2)}`,
+      `${x0.toFixed(2)},${(y0 + taper).toFixed(2)}`,
+    ].join(' ');
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="block shrink-0" aria-hidden="true"><polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="1.15" stroke-linejoin="miter"/><line x1="${x0.toFixed(2)}" y1="${yMid1}" x2="${x1.toFixed(2)}" y2="${yMid1}" stroke="${stroke}" stroke-width="1.05"/><line x1="${x0.toFixed(2)}" y1="${yMid2}" x2="${x1.toFixed(2)}" y2="${yMid2}" stroke="${stroke}" stroke-width="1.05"/></svg>`;
   }
 
   // Smooth cylindrical bar / rod
@@ -343,7 +358,6 @@ export function draw1to1SilhouetteCanvas(
   const fill = colorHex || '#475569';
   const isDark = hexLuminance255(fill) < 62;
   const stroke = isDark ? '#cbd5e1' : '#1e293b';
-  const innerStroke = isDark ? 'rgba(226,232,240,0.68)' : 'rgba(15,23,42,0.58)';
 
   ctx.save();
   ctx.fillStyle = fill;
@@ -373,29 +387,45 @@ export function draw1to1SilhouetteCanvas(
     return;
   }
 
-  const r = badge.kind === 'bar' ? Math.min(h * 0.45, 5) : Math.min(h * 0.22, 3);
+  if (badge.kind === 'axle') {
+    const taper = Math.max(1.6, Math.min(3.5, h * 0.24));
+    ctx.beginPath();
+    ctx.moveTo(x + taper, y);
+    ctx.lineTo(x + w - taper, y);
+    ctx.lineTo(x + w, y + taper);
+    ctx.lineTo(x + w, y + h - taper);
+    ctx.lineTo(x + w - taper, y + h);
+    ctx.lineTo(x + taper, y + h);
+    ctx.lineTo(x, y + h - taper);
+    ctx.lineTo(x, y + taper);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = Math.max(0.9, h * 0.085);
+    ctx.beginPath();
+    ctx.moveTo(x, y + h * 0.34);
+    ctx.lineTo(x + w, y + h * 0.34);
+    ctx.moveTo(x, y + h * 0.66);
+    ctx.lineTo(x + w, y + h * 0.66);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  const r = Math.min(h * 0.45, 5);
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
   ctx.fill();
   ctx.stroke();
 
-  if (badge.kind === 'axle') {
-    ctx.strokeStyle = innerStroke;
-    ctx.lineWidth = Math.max(0.8, h * 0.08);
-    ctx.beginPath();
-    ctx.moveTo(x + 2, y + h * 0.36);
-    ctx.lineTo(x + w - 2, y + h * 0.36);
-    ctx.moveTo(x + 2, y + h * 0.64);
-    ctx.lineTo(x + w - 2, y + h * 0.64);
-    ctx.stroke();
-  } else {
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-    ctx.lineWidth = Math.max(0.8, h * 0.1);
-    ctx.beginPath();
-    ctx.moveTo(x + 3, y + h * 0.34);
-    ctx.lineTo(x + w - 3, y + h * 0.34);
-    ctx.stroke();
-  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = Math.max(0.8, h * 0.1);
+  ctx.beginPath();
+  ctx.moveTo(x + 3, y + h * 0.34);
+  ctx.lineTo(x + w - 3, y + h * 0.34);
+  ctx.stroke();
   ctx.restore();
 }
 
