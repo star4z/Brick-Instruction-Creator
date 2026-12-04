@@ -639,7 +639,147 @@ describe('interactiveHtmlExporter font stacks', () => {
     expect(withPoseHtml).toContain('Play rotation animation forward');
     expect(withPoseHtml).not.toContain('poseReplayPhase');
   });
+
+  it('expands play_features pages into separate navigable animated steps with arrows and zoom focusBounds', () => {
+    const html = generateInteractiveHtmlDocument({
+      version: 1,
+      title: 'Articulated Vehicle',
+      subtitle: '',
+      author: 'Builder',
+      editorUrl: DEFAULT_EDITOR_URL,
+      totalPieces: 2,
+      totalSteps: 1,
+      theme: {
+        bg: '#d8ecfd',
+        bgEnd: '#b7daf9',
+        bgType: 'solid',
+        bgAngle: 180,
+        text: '#172536',
+        muted: '#4a607a',
+        accent: '#1a73e8',
+        pliBg: '#ffffff',
+        pliBorder: '#8ab8e6',
+        calloutBg: '#fffbe6',
+        calloutBorder: '#eab308',
+        isDark: false,
+      },
+      highlightNew: false,
+      highlightColor: '#ff2d55',
+      fadePrev: false,
+      fadeOpacity: 1,
+      arrowStyle: '3d',
+      arrowColor: '#dc2626',
+      arrowOutlines: true,
+      arrowLighting: true,
+      prototypes: [
+        {
+          tp: encodeTypedArrayBase64(new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0])),
+          tn: encodeTypedArrayBase64(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1])),
+          tc: encodeTypedArrayBase64(new Uint8Array([200, 30, 30, 255, 200, 30, 30, 255, 200, 30, 30, 255])),
+          oc: 3,
+          xc: 0,
+          lp: '',
+          lc: '',
+          b: [0, 0, 0, 10, 10, 1],
+        },
+      ],
+      textures: {},
+      parts: [
+        { k: 0, x: 0, y: 0, z: 0 },
+        { k: 0, x: 0, y: 40, z: 0 },
+      ],
+      pages: [
+        {
+          id: 'play_features',
+          kind: 'play_features',
+          num: 2,
+          label: 'Play Features',
+          title: 'Play Features',
+          steps: [
+            {
+              stepId: 'pf_hinge_0',
+              stepNum: 1,
+              label: 'Articulated Motion',
+              pli: [],
+              isPlayFeature: true,
+              prevPartIdx: [0],
+              newPartIdx: [1],
+              az: 50,
+              el: 24,
+              zoom: 1,
+              hero: true,
+              focusBounds: { center: [0, 40, 0], radius: 32 },
+              playFeatureAnim: {
+                type: 'rotate',
+                pivot: [0, 30, 0],
+                axis: [1, 0, 0],
+                angleDeg: 28,
+                mode: 'oscillate',
+              },
+              playFeatureArrow: {
+                kind: 'hinge',
+                anchor: [0, 30, 0],
+                axis: [1, 0, 0],
+                tangent: [0, 1, 0],
+                spanLdu: 24,
+                startAngleDeg: -10,
+                endAngleDeg: 38,
+                headAtStart: true,
+                headAtEnd: true,
+                color: '#dc2626',
+              },
+              previewUrl: 'data:image/jpeg;base64,PFSTEP1',
+            },
+            {
+              stepId: 'pf_rotate_1',
+              stepNum: 2,
+              label: 'Articulated Joint',
+              pli: [],
+              isPlayFeature: true,
+              prevPartIdx: [0],
+              newPartIdx: [1],
+              az: 64,
+              el: 36,
+              zoom: 1,
+              hero: true,
+              playFeatureAnim: {
+                type: 'rotate',
+                pivot: [0, 0, 0],
+                axis: [0, 1, 0],
+                angleDeg: 18,
+                mode: 'oscillate',
+              },
+              playFeatureArrow: {
+                kind: 'hinge',
+                anchor: [0, 50, 0],
+                axis: [0, 1, 0],
+                tangent: [0, 0, 1],
+                spanLdu: 45,
+                startAngleDeg: -46,
+                endAngleDeg: 46,
+                headAtStart: true,
+                headAtEnd: true,
+                color: '#16a34a',
+              },
+              previewUrl: 'data:image/jpeg;base64,PFSTEP2',
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(html).toContain('"kind":"play_features"');
+    expect(html).toContain('"isPlayFeature":true');
+    expect(html).toContain('"focusBounds":{"center":[0,40,0],"radius":32}');
+    expect(html).toContain('"playFeatureAnim":{"type":"rotate","pivot":[0,30,0],"axis":[1,0,0],"angleDeg":28,"mode":"oscillate"}');
+    expect(html).toContain('"playFeatureArrow":{"kind":"hinge"');
+    expect(html).toContain('buildPlayFeatureArrowGpu');
+    expect(html).toContain('data-page-kind="');
+    expect(html).toContain('data:image/jpeg;base64,PFSTEP1');
+    expect(html).toContain('data:image/jpeg;base64,PFSTEP2');
+  });
 });
+
 
 
 

@@ -49,6 +49,7 @@ Napsauta vasemman sivuvalikon kohtaa **Sivun asetukset** (tai paina `P`):
  - **Etukansi**
  - **Palikanerottimen opas**
  - **Rakennuskartta**
+ - **Leikkitoiminnot**
  - **Rakennus valmis**
  - **Osaluettelo (BOM)**
  - **Takakansi**

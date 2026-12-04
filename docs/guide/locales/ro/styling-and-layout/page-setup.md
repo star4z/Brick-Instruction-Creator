@@ -49,6 +49,7 @@ Fă clic pe **Configurare pagină** în Meniul lateral stâng (sau apasă `P`):
  - **Copertă față**
  - **Ghid separator de cărămizi**
  - **Plan vizual de construcție**
+ - **Funcții de joacă**
  - **Construcție finalizată**
  - **Listă de piese (BOM)**
  - **Copertă spate**

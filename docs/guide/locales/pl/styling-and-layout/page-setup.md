@@ -49,6 +49,7 @@ Kliknij **Ustawienia strony** w lewym menu bocznym (lub naciśnij `P`):
  - **Przednia okładka**
  - **Poradnik rozdzielacza klocków**
  - **Plan budowy**
+ - **Funkcje zabawowe**
  - **Model gotowy**
  - **Lista elementów (BOM)**
  - **Tylna okładka**

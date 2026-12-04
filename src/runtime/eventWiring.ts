@@ -73,7 +73,13 @@ import {
   generateInteractiveHtmlDocument,
   getIosHtmlExportWarningDialog,
   isIosDevice,
+  type InteractiveStepScene,
 } from '../export/interactiveHtmlExporter';
+import {
+  applyPlayFeaturePoseToParts,
+  collectPlayFeatureModelInputs,
+  detectPlayFeaturePanels,
+} from '../engine/playFeatures';
 import { BUILT_IN_THEME_IDS, MAX_PLI_SCALE, MIN_PLI_SCALE, PLI_SCALE_STEP, THEME_FONT_CATEGORIES, applyThemeBackgroundToElement, applyThemeFontsToElement, collectReferencedCustomFonts, getAllThemeFontOptions, getAllThemes, getCustomUploadedFonts, getThemeFontOption, getThemeFontStack, getThemeStyleOptions, hydrateCustomUploadedFonts, mergeImportedThemes, normalizeCustomTheme, orderThemesByRecent, parseImportedThemeFileWithFonts, parseUploadedFontFile, resolveThemeById, sanitizePliScale, sanitizeThemeFontId, saveThemeRecentsToStorage, serializeThemeExport, getStepDividerLineColor, isDarkHexColor, sanitizeLineWeight, sanitizePlacementArrowStyle, sanitizeProgressBarSpan, sanitizeStepBorderStyle, sanitizeStepLightingMode, toHexColor, touchThemeRecent, unregisterCustomUploadedFont } from '../themes/customThemes';
 import { createInitialThemeEditorSession, getStylePanelPresentation, type ThemeEditorOrigin } from '../themes/themeEditorState';
 import { addRecentFile, listRecentFiles, loadRecentFile, removeRecentFile } from '../storage/recentFiles';
@@ -3615,6 +3621,7 @@ for (const [chkId, key] of [
   ['toggleShowCover', 'showCover'],
   ['toggleShowBrickSeparator', 'showBrickSeparator'],
   ['toggleShowBuildRoadmap', 'showBuildRoadmap'],
+  ['toggleShowPlayFeatures', 'showPlayFeatures'],
   ['toggleShowComplete', 'showBuildComplete'],
   ['toggleShowPartsList', 'showPartsList'],
   ['toggleShowBackCover', 'showBackCover'],
@@ -4241,6 +4248,134 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
         });
       } else if (pg.kind === 'brick_separator') {
         // Intentionally excluded from the interactive 3D viewer (print/PDF-oriented spread).
+      } else if (pg.kind === 'play_features') {
+        const pfInputs = collectPlayFeatureModelInputs(state.model, allParts, resolvePart, computeWorldBox);
+        const pfPanels = detectPlayFeaturePanels(pfInputs.parts, pfInputs.chapters, {
+          hingePoses: pfInputs.hingePoses,
+        });
+        const pfSteps: InteractiveStepScene[] = pfPanels.map((pn, idx) => {
+          const movingSet = new Set(pn.partIds || []);
+          const hasMovingSubset = movingSet.size > 0 && Boolean(pn.poseTransform);
+          const staticParts = hasMovingSubset ? allParts.filter((p: any) => !movingSet.has(p.id)) : [];
+          const movingParts = hasMovingSubset ? allParts.filter((p: any) => movingSet.has(p.id)) : allParts;
+          const prevPartIdx = staticParts.flatMap((p: any) => registerPartLeaves(p));
+          const newPartIdx = movingParts.flatMap((p: any) => registerPartLeaves(p));
+          const focusBounds = pn.focusBox
+            ? {
+                center: [
+                  +((pn.focusBox.min[0] + pn.focusBox.max[0]) * 0.5).toFixed(2),
+                  +((pn.focusBox.min[1] + pn.focusBox.max[1]) * 0.5).toFixed(2),
+                  +((pn.focusBox.min[2] + pn.focusBox.max[2]) * 0.5).toFixed(2),
+                ] as [number, number, number],
+                radius: +Math.max(
+                  24,
+                  Math.hypot(
+                    pn.focusBox.max[0] - pn.focusBox.min[0],
+                    pn.focusBox.max[1] - pn.focusBox.min[1],
+                    pn.focusBox.max[2] - pn.focusBox.min[2],
+                  ) * 0.5,
+                ).toFixed(2),
+              }
+            : undefined;
+          const playFeatureAnim = pn.poseTransform
+            ? (pn.poseTransform.type === 'translate'
+                ? {
+                    type: 'translate' as const,
+                    offset: [
+                      +pn.poseTransform.offset[0].toFixed(2),
+                      +pn.poseTransform.offset[1].toFixed(2),
+                      +pn.poseTransform.offset[2].toFixed(2),
+                    ] as [number, number, number],
+                    mode: 'oscillate' as const,
+                  }
+                : {
+                    type: 'rotate' as const,
+                    pivot: [
+                      +pn.poseTransform.pivot[0].toFixed(2),
+                      +pn.poseTransform.pivot[1].toFixed(2),
+                      +pn.poseTransform.pivot[2].toFixed(2),
+                    ] as [number, number, number],
+                    axis: [
+                      +pn.poseTransform.axis[0].toFixed(5),
+                      +pn.poseTransform.axis[1].toFixed(5),
+                      +pn.poseTransform.axis[2].toFixed(5),
+                    ] as [number, number, number],
+                    angleDeg: +pn.poseTransform.angleDeg.toFixed(2),
+                    mode: (pn.animationMode === 'spin' ? 'spin' : 'oscillate') as 'spin' | 'oscillate',
+                  })
+            : undefined;
+          const playFeatureArrow = pn.arrow3d && pn.arrow3d.kind !== 'view'
+            ? {
+                kind: pn.arrow3d.kind as 'hinge' | 'rotate' | 'detach' | 'couple',
+                anchor: [
+                  +pn.arrow3d.anchor[0].toFixed(2),
+                  +pn.arrow3d.anchor[1].toFixed(2),
+                  +pn.arrow3d.anchor[2].toFixed(2),
+                ] as [number, number, number],
+                axis: [
+                  +pn.arrow3d.axis[0].toFixed(5),
+                  +pn.arrow3d.axis[1].toFixed(5),
+                  +pn.arrow3d.axis[2].toFixed(5),
+                ] as [number, number, number],
+                ...(pn.arrow3d.tangent
+                  ? {
+                      tangent: [
+                        +pn.arrow3d.tangent[0].toFixed(5),
+                        +pn.arrow3d.tangent[1].toFixed(5),
+                        +pn.arrow3d.tangent[2].toFixed(5),
+                      ] as [number, number, number],
+                    }
+                  : {}),
+                spanLdu: +pn.arrow3d.spanLdu.toFixed(2),
+                ...(typeof pn.arrow3d.startAngleDeg === 'number' ? { startAngleDeg: +pn.arrow3d.startAngleDeg.toFixed(2) } : {}),
+                ...(typeof pn.arrow3d.endAngleDeg === 'number' ? { endAngleDeg: +pn.arrow3d.endAngleDeg.toFixed(2) } : {}),
+                ...(typeof pn.arrow3d.headAtStart === 'boolean' ? { headAtStart: pn.arrow3d.headAtStart } : {}),
+                ...(typeof pn.arrow3d.headAtEnd === 'boolean' ? { headAtEnd: pn.arrow3d.headAtEnd } : {}),
+                color: state.arrowColor,
+              }
+            : undefined;
+          const posedParts = applyPlayFeaturePoseToParts(allParts, pn);
+          return {
+            stepId: `${pg.id}_${pn.id}_${idx}`,
+            stepNum: idx + 1,
+            label: wordless ? String(idx + 1) : pn.label,
+            pli: [],
+            isPlayFeature: true,
+            prevPartIdx,
+            newPartIdx,
+            az: pn.az,
+            el: pn.el,
+            zoom: pn.zoom ?? 1.0,
+            hero: true,
+            ...(focusBounds ? { focusBounds } : {}),
+            ...(playFeatureAnim ? { playFeatureAnim } : {}),
+            ...(playFeatureArrow ? { playFeatureArrow } : {}),
+            previewUrl: !isPreview
+              ? renderFallbackPreview([], posedParts, pn.az, pn.el, pn.zoom ?? 1.0, {
+                  highlightNew: false,
+                  fadePrev: false,
+                  showArrows: false,
+                  playFeatureArrow: pn.arrow3d || null,
+                  focusBox: pn.focusBox || null,
+                  arrowColor: state.arrowColor,
+                  arrowFallbackColor: state.arrowFallbackColor,
+                  arrowStyle: state.arrowStyle,
+                  arrowOutlines: state.arrowOutlines,
+                  arrowLighting: state.arrowLighting,
+                })
+              : undefined,
+          };
+        });
+        if (pfSteps.length > 0) {
+          exportPages.push({
+            id: pg.id,
+            kind: 'play_features',
+            num: pg.num,
+            label: pg.label || 'Play Features',
+            title: wordless ? '' : (pg.label || 'Play Features'),
+            steps: pfSteps,
+          });
+        }
       } else if (pg.kind === 'roadmap') {
         const az = 38;
         const el = pg.kind === 'roadmap' ? 28 : 24;

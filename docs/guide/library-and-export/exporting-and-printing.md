@@ -39,7 +39,7 @@ Generates a high-resolution, print-ready streaming **PDF 1.4** document directly
 Exports a single self-contained, offline `.html` file that anyone can open in a web browser—no installation or internet connection required:
 
 - Deduplicates WebGL part meshes and embeds printed decals so file sizes stay compact.
-- Lets builders freely **orbit, pan, and zoom in 3D** on every step page, Cover page, and Build Complete page, and includes an interactive **Part Finder**.
+- Lets builders freely **orbit, pan, and zoom in 3D** on every step page, Cover page, Play Features showcase step (with each play feature presented as its own navigable step with live motion animation and Play/Pause control), and Build Complete page, and includes an interactive **Part Finder**.
 
 ### 3D Instructions: Preview
 

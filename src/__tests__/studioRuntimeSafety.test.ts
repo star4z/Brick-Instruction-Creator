@@ -785,6 +785,7 @@ describe('studioRuntime safety checks', () => {
       'toggleShowCover',
       'toggleShowBrickSeparator',
       'toggleShowBuildRoadmap',
+      'toggleShowPlayFeatures',
       'toggleShowComplete',
       'toggleShowPartsList',
       'toggleShowBackCover',
@@ -800,6 +801,7 @@ describe('studioRuntime safety checks', () => {
     expect(runtime).toContain('if (state.showCover)');
     expect(runtime).toContain('if (state.showBrickSeparator)');
     expect(runtime).toContain('if (state.showBuildRoadmap');
+    expect(runtime).toContain('if (state.showPlayFeatures)');
     expect(runtime).toContain('if (state.showBuildComplete)');
     expect(runtime).toContain('if (state.showPartsList)');
     expect(runtime).toContain('if (state.showBackCover)');

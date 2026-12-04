@@ -49,6 +49,7 @@ Clique em **Configuração da página** no menu lateral esquerdo (ou prima `P`):
  - **Capa**
  - **Guia do separador de peças**
  - **Mapa visual da construção**
+ - **Funcionalidades lúdicas**
  - **Construção concluída**
  - **Lista de peças (BOM)**
  - **Contracapa**

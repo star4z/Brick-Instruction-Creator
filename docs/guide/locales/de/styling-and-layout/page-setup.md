@@ -49,6 +49,7 @@ Klicke im linken Seitenmenü auf **Seiteneinrichtung** (oder drücke `P`):
  - **Titelblatt**
  - **Teiletrenner-Hinweis**
  - **Visuelle Bauübersicht**
+ - **Spielfunktionen**
  - **Bau abgeschlossen**
  - **Teileliste (BOM)**
  - **Rückseite**

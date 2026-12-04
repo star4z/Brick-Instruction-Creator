@@ -49,6 +49,7 @@ Fai clic su **Impostazione pagina** nel menu laterale sinistro (o premi `P`):
  - **Copertina**
  - **Guida separatore mattoncini**
  - **Mappa di costruzione visiva**
+ - **Funzioni di gioco**
  - **Costruzione completata**
  - **Elenco pezzi (BOM)**
  - **Retrocopertina**

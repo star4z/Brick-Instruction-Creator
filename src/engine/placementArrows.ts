@@ -89,6 +89,10 @@ export interface PlacementArrowSegment {
   isGuideLine?: boolean;
   /** True for razor-thin dual alignment projection lines on compact multi-contact brackets (matching 75192 p. 55 Step 76). */
   isPrecisionLine?: boolean;
+  /** When true, render arrowheads at both `from` and `to` ends (e.g. bidirectional play-feature motion). */
+  doubleHeaded?: boolean;
+  /** Optional uniform scale multiplier for shaft/head thickness & length (default 1.0). */
+  widthScale?: number;
   /** Optional contrast-adapted hex color override for this segment. */
   color?: string;
 }
@@ -3873,6 +3877,19 @@ export function computePlacementArrowSegments(
   return segments;
 }
 
+export interface PlacementCurvedArrowSpec {
+  center: [number, number, number];
+  axis: [number, number, number];
+  startDir: [number, number, number];
+  radius: number;
+  startAngleRad: number;
+  endAngleRad: number;
+  headAtStart?: boolean;
+  headAtEnd?: boolean;
+  widthScale?: number;
+  color?: string;
+}
+
 export interface PlacementArrowSpec {
   box: PlacementAABB;
   offset: [number, number, number];
@@ -3880,7 +3897,9 @@ export interface PlacementArrowSpec {
   throughGuideTo?: [number, number, number] | null;
   /** Optional extra explicit arrow segments (e.g. coaxial Technic pin/axle-to-hole alignment arrows). */
   extraSegments?: ReadonlyArray<PlacementArrowSegment> | null;
-  /** When true, skip default box-derived stud arrows and render only `extraSegments`. */
+  /** Optional curved 3D motion arcs (e.g. hinged/rotating play-feature arrows). */
+  curvedArcs?: ReadonlyArray<PlacementCurvedArrowSpec> | null;
+  /** When true, skip default box-derived stud arrows and render only `extraSegments` / `curvedArcs`. */
   suppressPrimary?: boolean;
   rgb: [number, number, number];
 }
@@ -3900,7 +3919,7 @@ export interface BuiltPlacementArrowGeometry {
 
 /**
  * Builds render-ready WebGL triangle & optional outline buffers for placement
- * arrows from camera-aware stud-aligned segments.
+ * arrows from camera-aware stud-aligned segments and optional curved motion arcs.
  *
  * - `'flat'` (default): camera-facing 2D flat ribbon arrows with zero 3D bevel/cone
  *   distortion and crisp LEGO-manual proportions.
@@ -3986,10 +4005,11 @@ export function buildPlacementArrowGeometry(
         segs.push(spec.extraSegments[ei]);
       }
     }
-    const col = spec.rgb;
+    const baseCol = spec.rgb;
 
     for (let k = 0; k < segs.length; k++) {
       const seg = segs[k];
+      const col = seg.color ? parseHexToRgb255(seg.color) : baseCol;
       const s = seg.from;
       const t = seg.to;
       const dx = t[0] - s[0];
@@ -4000,6 +4020,8 @@ export function buildPlacementArrowGeometry(
       const ux = dx / len;
       const uy = dy / len;
       const uz = dz / len;
+      const ws = Math.max(0.5, seg.widthScale ?? 1);
+      const dbl = Boolean(seg.doubleHeaded);
 
       if (seg.isGuideLine) {
         if (style === 'flat') {
@@ -4012,7 +4034,7 @@ export function buildPlacementArrowGeometry(
           } else {
             wx /= wl; wy /= wl; wz /= wl;
           }
-          const gw = 0.85;
+          const gw = 0.85 * ws;
           const sL: Vec3 = [s[0] - wx * gw, s[1] - wy * gw, s[2] - wz * gw];
           const sR: Vec3 = [s[0] + wx * gw, s[1] + wy * gw, s[2] + wz * gw];
           const tL: Vec3 = [t[0] - wx * gw, t[1] - wy * gw, t[2] - wz * gw];
@@ -4041,13 +4063,14 @@ export function buildPlacementArrowGeometry(
           wx /= wl; wy /= wl; wz /= wl;
         }
 
-        const headLen = Math.min(9.5, len * 0.44);
+        const headLen = Math.min(9.5 * ws, len * (dbl ? 0.34 : 0.44));
+        const shaftStart: Vec3 = dbl ? [s[0] + ux * headLen, s[1] + uy * headLen, s[2] + uz * headLen] : s;
         const shaftEnd: Vec3 = [t[0] - ux * headLen, t[1] - uy * headLen, t[2] - uz * headLen];
-        const shaftHalfW = 1.6;
-        const headHalfW = 4.6;
+        const shaftHalfW = 1.6 * ws;
+        const headHalfW = 4.6 * ws;
 
-        const sL: Vec3 = [s[0] - wx * shaftHalfW, s[1] - wy * shaftHalfW, s[2] - wz * shaftHalfW];
-        const sR: Vec3 = [s[0] + wx * shaftHalfW, s[1] + wy * shaftHalfW, s[2] + wz * shaftHalfW];
+        const sL: Vec3 = [shaftStart[0] - wx * shaftHalfW, shaftStart[1] - wy * shaftHalfW, shaftStart[2] - wz * shaftHalfW];
+        const sR: Vec3 = [shaftStart[0] + wx * shaftHalfW, shaftStart[1] + wy * shaftHalfW, shaftStart[2] + wz * shaftHalfW];
         const eL: Vec3 = [shaftEnd[0] - wx * shaftHalfW, shaftEnd[1] - wy * shaftHalfW, shaftEnd[2] - wz * shaftHalfW];
         const eR: Vec3 = [shaftEnd[0] + wx * shaftHalfW, shaftEnd[1] + wy * shaftHalfW, shaftEnd[2] + wz * shaftHalfW];
         const hL: Vec3 = [shaftEnd[0] - wx * headHalfW, shaftEnd[1] - wy * headHalfW, shaftEnd[2] - wz * headHalfW];
@@ -4057,7 +4080,23 @@ export function buildPlacementArrowGeometry(
         pushTri(sL, eL, eR, viewNorm, col);
         pushTri(hL, t, hR, viewNorm, col);
 
-        if (outlines) {
+        if (dbl) {
+          const shL: Vec3 = [shaftStart[0] - wx * headHalfW, shaftStart[1] - wy * headHalfW, shaftStart[2] - wz * headHalfW];
+          const shR: Vec3 = [shaftStart[0] + wx * headHalfW, shaftStart[1] + wy * headHalfW, shaftStart[2] + wz * headHalfW];
+          pushTri(shR, s, shL, viewNorm, col);
+          if (outlines) {
+            pushEdge(s, shR, ink, 220);
+            pushEdge(shR, sR, ink, 220);
+            pushEdge(sR, eR, ink, 220);
+            pushEdge(eR, hR, ink, 220);
+            pushEdge(hR, t, ink, 220);
+            pushEdge(t, hL, ink, 220);
+            pushEdge(hL, eL, ink, 220);
+            pushEdge(eL, sL, ink, 220);
+            pushEdge(sL, shL, ink, 220);
+            pushEdge(shL, s, ink, 220);
+          }
+        } else if (outlines) {
           pushEdge(sL, sR, ink, 220);
           pushEdge(sR, eR, ink, 220);
           pushEdge(eR, hR, ink, 220);
@@ -4067,7 +4106,7 @@ export function buildPlacementArrowGeometry(
           pushEdge(eL, sL, ink, 220);
         }
       } else {
-        // Classic 3D cylindrical shaft + conical arrowhead
+        // Classic 3D cylindrical shaft + conical arrowhead(s)
         const rx = Math.abs(uy) < 0.9 ? 0 : 1;
         const ry = Math.abs(uy) < 0.9 ? 1 : 0;
         const rz = 0;
@@ -4080,16 +4119,18 @@ export function buildPlacementArrowGeometry(
         const cy = bz * ux - bx * uz;
         const cz = bx * uy - by * ux;
 
-        const headLen = Math.min(9.5, len * 0.42);
+        const headLen = Math.min(9.5 * ws, len * (dbl ? 0.34 : 0.42));
+        const shaftStart: Vec3 = dbl ? [s[0] + ux * headLen, s[1] + uy * headLen, s[2] + uz * headLen] : s;
         const shaftEnd: Vec3 = [t[0] - ux * headLen, t[1] - uy * headLen, t[2] - uz * headLen];
         const segs3d = 10;
-        const shaftR = 1.45;
-        const headR = 4.4;
+        const shaftR = 1.45 * ws;
+        const headR = 4.4 * ws;
         const ring = (center: Vec3, r: number, ang: number): Vec3 => [
           center[0] + (Math.cos(ang) * bx + Math.sin(ang) * cx) * r,
           center[1] + (Math.cos(ang) * by + Math.sin(ang) * cy) * r,
           center[2] + (Math.cos(ang) * bz + Math.sin(ang) * cz) * r,
         ];
+        const fwdNorm: Vec3 = [ux, uy, uz];
         const backNorm: Vec3 = [-ux, -uy, -uz];
         for (let i = 0; i < segs3d; i++) {
           const a0 = (i / segs3d) * Math.PI * 2;
@@ -4100,8 +4141,8 @@ export function buildPlacementArrowGeometry(
             Math.cos(am) * by + Math.sin(am) * cy,
             Math.cos(am) * bz + Math.sin(am) * cz,
           ];
-          const s0 = ring(s, shaftR, a0);
-          const s1 = ring(s, shaftR, a1);
+          const s0 = ring(shaftStart, shaftR, a0);
+          const s1 = ring(shaftStart, shaftR, a1);
           const e0 = ring(shaftEnd, shaftR, a0);
           const e1 = ring(shaftEnd, shaftR, a1);
           pushTri(s0, s1, e1, sn, col);
@@ -4110,6 +4151,13 @@ export function buildPlacementArrowGeometry(
           const h1 = ring(shaftEnd, headR, a1);
           pushTri(h0, h1, t, sn, col);
           pushTri(shaftEnd, h1, h0, backNorm, col);
+          if (dbl) {
+            const sh0 = ring(shaftStart, headR, a0);
+            const sh1 = ring(shaftStart, headR, a1);
+            pushTri(sh1, sh0, s, sn, col);
+            pushTri(shaftStart, sh0, sh1, fwdNorm, col);
+            if (outlines) pushEdge(sh0, sh1, ink, 210);
+          }
           if (outlines) {
             pushEdge(s0, s1, ink, 200);
             pushEdge(e0, e1, ink, 210);
@@ -4118,9 +4166,226 @@ export function buildPlacementArrowGeometry(
         }
         if (outlines) {
           for (const railAng of [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5]) {
-            pushEdge(ring(s, shaftR, railAng), ring(shaftEnd, shaftR, railAng), ink, 200);
+            pushEdge(ring(shaftStart, shaftR, railAng), ring(shaftEnd, shaftR, railAng), ink, 200);
             pushEdge(ring(shaftEnd, headR, railAng), t, ink, 210);
+            if (dbl) {
+              pushEdge(ring(shaftStart, headR, railAng), s, ink, 210);
+            }
           }
+        }
+      }
+    }
+
+    // Optional curved 3D motion arcs (respecting flat/3d style and outlines)
+    if (spec.curvedArcs && spec.curvedArcs.length > 0) {
+      for (let ai = 0; ai < spec.curvedArcs.length; ai++) {
+        const arc = spec.curvedArcs[ai];
+        const col = arc.color ? parseHexToRgb255(arc.color) : baseCol;
+        const sweep = arc.endAngleRad - arc.startAngleRad;
+        const absSweep = Math.abs(sweep);
+        if (absSweep < 0.08 || arc.radius < 2) continue;
+        const dirSign = sweep >= 0 ? 1 : -1;
+        const axLen = Math.hypot(arc.axis[0], arc.axis[1], arc.axis[2]) || 1;
+        const ax: Vec3 = [arc.axis[0] / axLen, arc.axis[1] / axLen, arc.axis[2] / axLen];
+        const d0 = arc.startDir[0] * ax[0] + arc.startDir[1] * ax[1] + arc.startDir[2] * ax[2];
+        let u0x = arc.startDir[0] - ax[0] * d0;
+        let u0y = arc.startDir[1] - ax[1] * d0;
+        let u0z = arc.startDir[2] - ax[2] * d0;
+        const u0l = Math.hypot(u0x, u0y, u0z);
+        if (u0l < 1e-4) continue;
+        u0x /= u0l; u0y /= u0l; u0z /= u0l;
+        const u1x = ax[1] * u0z - ax[2] * u0y;
+        const u1y = ax[2] * u0x - ax[0] * u0z;
+        const u1z = ax[0] * u0y - ax[1] * u0x;
+
+        const r = arc.radius;
+        const ctr = arc.center;
+        const ws = Math.max(0.5, arc.widthScale ?? 1);
+        const headAtStart = Boolean(arc.headAtStart);
+        const headAtEnd = arc.headAtEnd !== false;
+        const headCount = (headAtStart ? 1 : 0) + (headAtEnd ? 1 : 0);
+        const arcLen = r * absSweep;
+        const headLen = Math.min(9.8 * ws, arcLen * (headCount >= 2 ? 0.3 : 0.38));
+        const headAng = Math.min(absSweep * (headCount >= 2 ? 0.36 : 0.44), headLen / Math.max(4, r));
+        const shaftStartA = arc.startAngleRad + (headAtStart ? dirSign * headAng : 0);
+        const shaftEndA = arc.endAngleRad - (headAtEnd ? dirSign * headAng : 0);
+        const shaftSweep = Math.abs(shaftEndA - shaftStartA);
+        const segs = Math.max(8, Math.min(36, Math.ceil(((shaftSweep * 180) / Math.PI) / 8)));
+
+        const radAt = (a: number): Vec3 => {
+          const ca = Math.cos(a);
+          const sa = Math.sin(a);
+          return [ca * u0x + sa * u1x, ca * u0y + sa * u1y, ca * u0z + sa * u1z];
+        };
+        const tanAt = (a: number): Vec3 => {
+          const ca = Math.cos(a);
+          const sa = Math.sin(a);
+          return [
+            dirSign * (-sa * u0x + ca * u1x),
+            dirSign * (-sa * u0y + ca * u1y),
+            dirSign * (-sa * u0z + ca * u1z),
+          ];
+        };
+        const arcPt = (a: number): Vec3 => {
+          const rd = radAt(a);
+          return [ctr[0] + rd[0] * r, ctr[1] + rd[1] * r, ctr[2] + rd[2] * r];
+        };
+
+        if (style === 'flat') {
+          const shaftHalfW = 1.65 * ws;
+          const headHalfW = 4.65 * ws;
+          const widthVecAt = (a: number): Vec3 => {
+            const tDir = tanAt(a);
+            let wx = vy * tDir[2] - vz * tDir[1];
+            let wy = vz * tDir[0] - vx * tDir[2];
+            let wz = vx * tDir[1] - vy * tDir[0];
+            const wl = Math.hypot(wx, wy, wz);
+            if (wl < 1e-4) {
+              const rd = radAt(a);
+              return rd;
+            }
+            return [wx / wl, wy / wl, wz / wl];
+          };
+          const ribbonPair = (a: number, hw: number): [Vec3, Vec3] => {
+            const p = arcPt(a);
+            const wv = widthVecAt(a);
+            return [
+              [p[0] - wv[0] * hw, p[1] - wv[1] * hw, p[2] - wv[2] * hw],
+              [p[0] + wv[0] * hw, p[1] + wv[1] * hw, p[2] + wv[2] * hw],
+            ];
+          };
+
+          let [prevL, prevR] = ribbonPair(shaftStartA, shaftHalfW);
+          if (outlines && !headAtStart) pushEdge(prevL, prevR, ink, 220);
+          for (let i = 1; i <= segs; i++) {
+            const a = shaftStartA + ((shaftEndA - shaftStartA) * i) / segs;
+            const [curL, curR] = ribbonPair(a, shaftHalfW);
+            pushTri(prevL, curR, prevR, viewNorm, col);
+            pushTri(prevL, curL, curR, viewNorm, col);
+            if (outlines) {
+              pushEdge(prevL, curL, ink, 220);
+              pushEdge(prevR, curR, ink, 220);
+            }
+            prevL = curL;
+            prevR = curR;
+          }
+          if (outlines && !headAtEnd) pushEdge(prevL, prevR, ink, 220);
+
+          if (headAtEnd) {
+            const [hL, hR] = ribbonPair(shaftEndA, headHalfW);
+            const tip = arcPt(arc.endAngleRad);
+            pushTri(hL, tip, hR, viewNorm, col);
+            if (outlines) {
+              pushEdge(prevL, hL, ink, 220);
+              pushEdge(prevR, hR, ink, 220);
+              pushEdge(hL, tip, ink, 220);
+              pushEdge(hR, tip, ink, 220);
+            }
+          }
+          if (headAtStart) {
+            const [startL, startR] = ribbonPair(shaftStartA, shaftHalfW);
+            const [hL, hR] = ribbonPair(shaftStartA, headHalfW);
+            const tip = arcPt(arc.startAngleRad);
+            pushTri(hR, tip, hL, viewNorm, col);
+            if (outlines) {
+              pushEdge(startL, hL, ink, 220);
+              pushEdge(startR, hR, ink, 220);
+              pushEdge(hL, tip, ink, 220);
+              pushEdge(hR, tip, ink, 220);
+            }
+          }
+        } else {
+          // 3D curved cylindrical tube + 3D cone arrowheads
+          const tubeR = 1.5 * ws;
+          const coneR = 4.45 * ws;
+          const crossSegs = 8;
+          const ringAt = (a: number, rr: number) => {
+            const c = arcPt(a);
+            const rd = radAt(a);
+            const pts: Vec3[] = [];
+            const norms: Vec3[] = [];
+            for (let m = 0; m < crossSegs; m++) {
+              const phi = (m / crossSegs) * Math.PI * 2;
+              const cp = Math.cos(phi);
+              const sp = Math.sin(phi);
+              const n: Vec3 = [cp * rd[0] + sp * ax[0], cp * rd[1] + sp * ax[1], cp * rd[2] + sp * ax[2]];
+              norms.push(n);
+              pts.push([c[0] + n[0] * rr, c[1] + n[1] * rr, c[2] + n[2] * rr]);
+            }
+            return { pts, norms };
+          };
+
+          let prevRing = ringAt(shaftStartA, tubeR);
+          const halfCross = crossSegs >> 1;
+          for (let i = 1; i <= segs; i++) {
+            const a = shaftStartA + ((shaftEndA - shaftStartA) * i) / segs;
+            const curRing = ringAt(a, tubeR);
+            for (let m = 0; m < crossSegs; m++) {
+              const mn = (m + 1) % crossSegs;
+              const n: Vec3 = [
+                (prevRing.norms[m][0] + prevRing.norms[mn][0] + curRing.norms[m][0] + curRing.norms[mn][0]) * 0.25,
+                (prevRing.norms[m][1] + prevRing.norms[mn][1] + curRing.norms[m][1] + curRing.norms[mn][1]) * 0.25,
+                (prevRing.norms[m][2] + prevRing.norms[mn][2] + curRing.norms[m][2] + curRing.norms[mn][2]) * 0.25,
+              ];
+              pushTri(prevRing.pts[m], prevRing.pts[mn], curRing.pts[mn], n, col);
+              pushTri(prevRing.pts[m], curRing.pts[mn], curRing.pts[m], n, col);
+            }
+            if (outlines) {
+              pushEdge(prevRing.pts[0], curRing.pts[0], ink, 215);
+              pushEdge(prevRing.pts[halfCross], curRing.pts[halfCross], ink, 215);
+            }
+            prevRing = curRing;
+          }
+
+          const pushCone = (baseAngle: number, tipAngle: number) => {
+            const baseC = arcPt(baseAngle);
+            const tip = arcPt(tipAngle);
+            const cdx = tip[0] - baseC[0];
+            const cdy = tip[1] - baseC[1];
+            const cdz = tip[2] - baseC[2];
+            const clen = Math.hypot(cdx, cdy, cdz) || 1;
+            const cu: Vec3 = [cdx / clen, cdy / clen, cdz / clen];
+            const rdEnd = radAt(baseAngle);
+            const dEnd = rdEnd[0] * cu[0] + rdEnd[1] * cu[1] + rdEnd[2] * cu[2];
+            let b1x = rdEnd[0] - cu[0] * dEnd;
+            let b1y = rdEnd[1] - cu[1] * dEnd;
+            let b1z = rdEnd[2] - cu[2] * dEnd;
+            const b1l = Math.hypot(b1x, b1y, b1z) || 1;
+            b1x /= b1l; b1y /= b1l; b1z /= b1l;
+            const b2x = cu[1] * b1z - cu[2] * b1y;
+            const b2y = cu[2] * b1x - cu[0] * b1z;
+            const b2z = cu[0] * b1y - cu[1] * b1x;
+            const coneSegs = 10;
+            const cRing = (ang: number): Vec3 => [
+              baseC[0] + (Math.cos(ang) * b1x + Math.sin(ang) * b2x) * coneR,
+              baseC[1] + (Math.cos(ang) * b1y + Math.sin(ang) * b2y) * coneR,
+              baseC[2] + (Math.cos(ang) * b1z + Math.sin(ang) * b2z) * coneR,
+            ];
+            const backN: Vec3 = [-cu[0], -cu[1], -cu[2]];
+            for (let m = 0; m < coneSegs; m++) {
+              const a0 = (m / coneSegs) * Math.PI * 2;
+              const a1 = ((m + 1) / coneSegs) * Math.PI * 2;
+              const am = (a0 + a1) * 0.5;
+              const sn: Vec3 = [
+                Math.cos(am) * b1x + Math.sin(am) * b2x,
+                Math.cos(am) * b1y + Math.sin(am) * b2y,
+                Math.cos(am) * b1z + Math.sin(am) * b2z,
+              ];
+              const h0 = cRing(a0);
+              const h1 = cRing(a1);
+              pushTri(h0, h1, tip, sn, col);
+              pushTri(baseC, h1, h0, backN, col);
+              if (outlines) pushEdge(h0, h1, ink, 210);
+            }
+            if (outlines) {
+              for (const railAng of [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5]) {
+                pushEdge(cRing(railAng), tip, ink, 210);
+              }
+            }
+          };
+
+          if (headAtEnd) pushCone(shaftEndA, arc.endAngleRad);
+          if (headAtStart) pushCone(shaftStartA, arc.startAngleRad);
         }
       }
     }

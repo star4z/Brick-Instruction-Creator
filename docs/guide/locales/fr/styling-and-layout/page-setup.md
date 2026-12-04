@@ -49,6 +49,7 @@ Cliquez sur **Mise en page** dans le menu latéral gauche (ou appuyez sur `P`) :
  - **Couverture**
  - **Guide du séparateur de briques**
  - **Plan de montage visuel**
+ - **Fonctions de jeu**
  - **Construction terminée**
  - **Liste de pièces (BOM)**
  - **Quatrième de couverture**

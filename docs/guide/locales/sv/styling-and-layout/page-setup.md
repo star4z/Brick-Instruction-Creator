@@ -49,6 +49,7 @@ Klicka på **Sidinställningar** i vänstra sidomenyn (eller tryck på `P`):
  - **Framsida**
  - **Guide för klossdelare**
  - **Visuell byggöversikt**
+ - **Lekfunktioner**
  - **Bygge klart**
  - **Dellista (BOM)**
  - **Baksida**

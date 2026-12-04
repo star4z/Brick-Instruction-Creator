@@ -49,6 +49,7 @@ Klik op **Pagina-instelling** in het linker zijmenu (of druk op `P`):
  - **Voorkaft**
  - **Steentjeswipper-gids**
  - **Visueel bouwoverzicht**
+ - **Speelfuncties**
  - **Bouw voltooid**
  - **Onderdelenlijst (BOM)**
  - **Achterkaft**

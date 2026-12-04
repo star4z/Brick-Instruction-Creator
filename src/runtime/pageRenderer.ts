@@ -9,6 +9,14 @@ import { build1to1RulerCardSvg, buildLengthBadgeSvg, collectStep1to1RulerRows, d
 import { buildProgressBarHtml, classifyLooseUnbaggedParts } from '../engine/buildRoadmap';
 import { buildAttachmentStarburstSvg, buildCalmCelebrationSvg, buildCurvedMotionArrowSvg, buildOrthogonalLeadersSvg, computeAttachmentStarburstPlacement, detectConfusablePliColors, detectNonOrthogonalArticulationAngle, routeOrthogonalLeaders, shouldShowGhostSubmodelPreview } from '../engine/calloutCraft';
 import { detectRadialSymmetricCompletion } from '../engine/substepStrips';
+import {
+  applyPlayFeaturePoseToParts,
+  buildPlayFeatureArrowSvg,
+  collectPlayFeatureModelInputs,
+  computePlayFeatureDividerLines,
+  computePlayFeatureGridLayout,
+  detectPlayFeaturePanels,
+} from '../engine/playFeatures';
 import { BRICK_SEPARATOR_PANELS, drawBrickSeparatorActionArrows } from '../engine/brickSeparatorGuide';
 import { buildMosaicChartSvg, detectMosaicGridStep } from '../engine/mosaicChart';
 import { computePageDividerLines, computePageSlotRects, resolveEffectiveStepBorderStyle, resolvePageNumberSide } from '../engine/pageLayout';
@@ -746,7 +754,7 @@ function renderAll(renderOpts: any = {}) {
     deps.getStudioPhotoEngineRef().releaseTransientBuffers();
   }
   const theme = getThemeForPage(page);
-  const allParts = (page.kind === 'cover' || page.kind === 'complete' || page.kind === 'roadmap' || !pageNavOnly)
+  const allParts = (page.kind === 'cover' || page.kind === 'complete' || page.kind === 'play_features' || page.kind === 'roadmap' || !pageNavOnly)
     ? getAllParts(state.model)
     : null;
 
@@ -1157,6 +1165,102 @@ function renderAll(renderOpts: any = {}) {
         frame.querySelector(`[data-canvas-mount="rm_${idx}"]`),
         rmSnaps[idx],
         { className: 'w-full h-full object-contain pointer-events-none select-none', alt: stg.title || `Bag ${bagNum}` },
+        mountedCanvases,
+      );
+    });
+  } else if (page.kind === 'play_features') {
+    const pfParts = allParts || getAllParts(state.model);
+    const pfInputs = collectPlayFeatureModelInputs(state.model, pfParts, resolvePart, computeWorldBox);
+    const panels = detectPlayFeaturePanels(pfInputs.parts, pfInputs.chapters, {
+      hingePoses: pfInputs.hingePoses,
+    });
+    const isLand = dims.width >= dims.height;
+    const grid = computePlayFeatureGridLayout(panels.length, isLand, panels);
+    const pfBorderStyle = sanitizeStepBorderStyle(state.stepBorderStyle, 'lines');
+    const pfDividerColor = getStepDividerLineColor(theme);
+    const pfDividerPx = Math.max(1, Number(typo.pt(1.1).toFixed(2)));
+    const gapPx = pfBorderStyle === 'boxes' ? Math.round(typo.pt(10)) : Math.round(typo.pt(12));
+    const usableW = Math.max(200, dims.width - padPx * 2);
+    const usableH = Math.max(180, dims.height - padPx * 2 - footerH - (wordless ? 0 : Math.round(typo.pt(26))));
+    const darkBg = isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff'));
+    const snaps = panels.map((pn: any, idx: number) => {
+      const slot = grid.slots[idx] || grid.slots[0];
+      const panelW = Math.max(180, Math.round(usableW * slot.w - gapPx));
+      const panelH = Math.max(160, Math.round(usableH * slot.h - gapPx));
+      const snapScale = Math.min(2, 960 / Math.max(panelW, panelH));
+      const snapW = Math.max(120, Math.round(panelW * snapScale));
+      const snapH = Math.max(120, Math.round(panelH * snapScale));
+      const posedParts = applyPlayFeaturePoseToParts(pfParts, pn);
+      return renderSnapshot([], posedParts, pn.az, pn.el, snapW, snapH, pn.zoom ?? 1.0, {
+        highlightNew: false,
+        fadePrev: false,
+        showArrows: false,
+        playFeatureArrow: pn.arrow3d || null,
+        focusBox: pn.focusBox || null,
+        arrowColor: state.arrowColor,
+        arrowFallbackColor: state.arrowFallbackColor,
+        arrowStyle: state.arrowStyle,
+        arrowOutlines: state.arrowOutlines,
+        arrowLighting: state.arrowLighting,
+        stepLighting: state.stepLighting,
+        unlit: state.stepLighting === 'none',
+        highQualityStepRender: state.highQualityStepRender,
+        starkBlackOutlines: state.starkBlackOutlines,
+        outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+        darkBackground: darkBg,
+        accent: theme.accent,
+      });
+    });
+    const fallbackArrowOpts = {
+      color: state.arrowColor,
+      outlines: Boolean(state.arrowOutlines),
+      outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+    };
+    const arrowOverlays = panels.map((pn: any) => {
+      if (pn.arrow3d || pn.kind === 'view') return '';
+      return `<div class="absolute top-2 right-2 pointer-events-none">${buildPlayFeatureArrowSvg(pn.kind, Math.max(30, Math.round(typo.pt(30))), fallbackArrowOpts)}</div>`;
+    });
+    const dividerLines = pfBorderStyle === 'lines' ? computePlayFeatureDividerLines(grid) : [];
+    const pfDividersHtml = dividerLines.length > 0
+      ? `<div data-step-dividers="true" aria-hidden="true" class="pointer-events-none absolute inset-0">${dividerLines.map((ln) => {
+          const isVert = Math.abs(ln.x1 - ln.x2) < 1e-4;
+          if (isVert) {
+            return `<div class="absolute" style="left:${(ln.x1 * 100).toFixed(4)}%;top:${(ln.y1 * 100).toFixed(4)}%;height:${((ln.y2 - ln.y1) * 100).toFixed(4)}%;width:${pfDividerPx}px;transform:translateX(-50%);background:${pfDividerColor}"></div>`;
+          }
+          return `<div class="absolute" style="top:${(ln.y1 * 100).toFixed(4)}%;left:${(ln.x1 * 100).toFixed(4)}%;width:${((ln.x2 - ln.x1) * 100).toFixed(4)}%;height:${pfDividerPx}px;transform:translateY(-50%);background:${pfDividerColor}"></div>`;
+        }).join('')}</div>`
+      : '';
+    const pfBoxBorderStyle = pfBorderStyle === 'boxes' ? `border:1px solid ${theme.pliBorder};` : '';
+    const row1H = grid.slots.find((s: any) => s.rowStart === 1)?.h ?? 0.5;
+    const pfGridTemplateRows = (grid.cols === 2 && grid.rows === 2 && panels.length === 3)
+      ? `${Math.round(row1H * 100)}% ${Math.round((1 - row1H) * 100)}%`
+      : `repeat(${grid.rows},minmax(0,1fr))`;
+    frame.innerHTML = `
+      <div class="relative w-full h-full flex flex-col overflow-hidden" style="padding:${padPx}px;padding-bottom:${padPx + footerH}px;gap:${Math.round(typo.pt(10))}px">
+        ${wordless ? '' : `
+          <div class="shrink-0 flex items-center justify-between">
+            <div class="font-extrabold tracking-tight" style="font-size:${Math.round(typo.pt(15))}px;color:${theme.text}">Play &amp; Display Features</div>
+          </div>`}
+        <div class="relative flex-1 min-h-0 grid" style="grid-template-columns:repeat(${grid.cols},minmax(0,1fr));grid-template-rows:${pfGridTemplateRows};gap:${gapPx}px">
+          ${pfDividersHtml}
+          ${panels.map((pn: any, idx: number) => {
+            const slot = grid.slots[idx] || grid.slots[0];
+            return `
+            <div data-pf-panel="${escHtml(pn.id)}" data-pf-kind="${escHtml(pn.kind)}" data-pf-framing="${escHtml(pn.framing || 'full')}" class="relative ${pfBorderStyle === 'boxes' ? 'rounded-lg' : ''} overflow-hidden flex flex-col items-center justify-center p-2" style="grid-column:${slot.colStart} / span ${slot.colSpan};grid-row:${slot.rowStart} / span ${slot.rowSpan};${pfBoxBorderStyle}">
+              <div class="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden">
+                <span data-canvas-mount="pf_${idx}" class="w-full h-full flex items-center justify-center"></span>
+                ${arrowOverlays[idx]}
+              </div>
+              ${wordless ? '' : `<div class="shrink-0 font-bold tracking-tight pt-1" style="font-size:${Math.round(typo.pt(9.5))}px;color:${theme.text}">${escHtml(pn.label)}</div>`}
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+    panels.forEach((pn: any, idx: number) => {
+      mountRenderedCanvas(
+        frame.querySelector(`[data-canvas-mount="pf_${idx}"]`),
+        snaps[idx],
+        { className: 'w-full h-full object-contain pointer-events-none select-none', alt: pn.label },
         mountedCanvases,
       );
     });

@@ -3268,5 +3268,61 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
     expect(nearSeg.to[2]).toBeCloseTo(50, 2);
     expect(nearSeg.to[1]).toBeCloseTo(73, 2);
   });
+
+  it('builds double-headed straight arrows and curved arcs in both flat and 3D styles with optional outlines', () => {
+    const straightSpec = {
+      box: makeBox(0, 0, 0, 20, 20, 20),
+      offset: [0, 0, 0] as [number, number, number],
+      suppressPrimary: true,
+      extraSegments: [
+        {
+          from: [0, 0, 0] as [number, number, number],
+          to: [0, 40, 0] as [number, number, number],
+          doubleHeaded: true,
+          widthScale: 1.5,
+        },
+      ],
+      rgb: [220, 38, 38] as [number, number, number],
+    };
+
+    const flatNoOut = buildPlacementArrowGeometry([straightSpec], 38, 28, { style: 'flat', outlines: false });
+    const flatWithOut = buildPlacementArrowGeometry([straightSpec], 38, 28, { style: 'flat', outlines: true });
+    expect(flatNoOut.triPos.length).toBeGreaterThan(0);
+    expect(flatNoOut.linePos.length).toBe(0);
+    expect(flatWithOut.linePos.length).toBeGreaterThan(0);
+
+    const cylNoOut = buildPlacementArrowGeometry([straightSpec], 38, 28, { style: '3d', outlines: false });
+    const cylWithOut = buildPlacementArrowGeometry([straightSpec], 38, 28, { style: '3d', outlines: true });
+    expect(cylNoOut.triPos.length).toBeGreaterThan(flatNoOut.triPos.length);
+    expect(cylWithOut.linePos.length).toBeGreaterThan(0);
+
+    const curvedSpec = {
+      box: makeBox(0, 0, 0, 40, 40, 40),
+      offset: [0, 0, 0] as [number, number, number],
+      suppressPrimary: true,
+      curvedArcs: [
+        {
+          center: [0, 20, 0] as [number, number, number],
+          axis: [0, 1, 0] as [number, number, number],
+          startDir: [1, 0, 0] as [number, number, number],
+          radius: 36,
+          startAngleRad: -Math.PI / 4,
+          endAngleRad: Math.PI / 4,
+          headAtStart: true,
+          headAtEnd: true,
+          widthScale: 1.4,
+        },
+      ],
+      rgb: [22, 163, 74] as [number, number, number],
+    };
+
+    const curvedFlat = buildPlacementArrowGeometry([curvedSpec], 45, 30, { style: 'flat', outlines: true });
+    const curved3d = buildPlacementArrowGeometry([curvedSpec], 45, 30, { style: '3d', outlines: true });
+    expect(curvedFlat.triPos.length).toBeGreaterThan(36);
+    expect(curvedFlat.linePos.length).toBeGreaterThan(0);
+    expect(curved3d.triPos.length).toBeGreaterThan(curvedFlat.triPos.length);
+    expect(curved3d.linePos.length).toBeGreaterThan(0);
+  });
 });
+
 

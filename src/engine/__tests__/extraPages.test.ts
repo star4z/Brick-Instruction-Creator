@@ -17,6 +17,7 @@ describe('extraPages', () => {
       showCover: true,
       showBrickSeparator: false,
       showBuildRoadmap: false,
+      showPlayFeatures: false,
       showBuildComplete: true,
       showPartsList: true,
       showBackCover: true,
@@ -28,6 +29,7 @@ describe('extraPages', () => {
       showCover: false,
       showBrickSeparator: false,
       showBuildRoadmap: false,
+      showPlayFeatures: false,
       showBuildComplete: false,
       showPartsList: false,
       showBackCover: false,
@@ -45,6 +47,7 @@ describe('extraPages', () => {
       showCover: true,
       showBrickSeparator: false,
       showBuildRoadmap: false,
+      showPlayFeatures: false,
       showBuildComplete: false,
       showPartsList: true,
       showBackCover: false,
@@ -61,6 +64,7 @@ describe('extraPages', () => {
       showCover: false,
       showBrickSeparator: true,
       showBuildRoadmap: true,
+      showPlayFeatures: true,
       showBuildComplete: false,
       showPartsList: false,
       showBackCover: false,
@@ -72,6 +76,7 @@ describe('extraPages', () => {
       showCover: false,
       showBrickSeparator: true,
       showBuildRoadmap: true,
+      showPlayFeatures: true,
       showBuildComplete: false,
       showPartsList: false,
       showBackCover: false,
@@ -101,6 +106,7 @@ describe('extraPages', () => {
       showCover: true,
       showBrickSeparator: true,
       showBuildRoadmap: true,
+      showPlayFeatures: true,
       showBuildComplete: false,
       showPartsList: true,
       showBackCover: false,
@@ -108,6 +114,7 @@ describe('extraPages', () => {
     expect(isExtraPageEnabled(cfg, 'cover')).toBe(true);
     expect(isExtraPageEnabled(cfg, 'brick_separator')).toBe(true);
     expect(isExtraPageEnabled(cfg, 'roadmap')).toBe(true);
+    expect(isExtraPageEnabled(cfg, 'play_features')).toBe(true);
     expect(isExtraPageEnabled(cfg, 'complete')).toBe(false);
     expect(isExtraPageEnabled(cfg, 'bom')).toBe(true);
     expect(isExtraPageEnabled(cfg, 'back')).toBe(false);

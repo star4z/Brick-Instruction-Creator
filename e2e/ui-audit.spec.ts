@@ -1039,9 +1039,13 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     expect(menuLayout.stepGenTop).toBeLessThan(menuLayout.pageSetupTop);
     await page.locator('#menuPageSetupBtn').click();
     await expect(page.locator('#pageSetupModal')).toBeVisible();
-    for (const sel of ['#toggleShowBrickSeparator', '#toggleShowBuildRoadmap']) {
+    for (const sel of ['#toggleShowBrickSeparator', '#toggleShowBuildRoadmap', '#toggleShowPlayFeatures']) {
       await expect(page.locator(sel)).toBeVisible();
     }
+    await page.locator('#toggleShowPlayFeatures').click();
+    await expect(page.locator('#toggleShowPlayFeatures')).toBeChecked();
+    await page.locator('#toggleShowPlayFeatures').click();
+    await expect(page.locator('#toggleShowPlayFeatures')).not.toBeChecked();
     await expect(page.locator('#pageSetupModal .step-border-style-setup-btn').first()).toHaveAttribute('data-step-border-style', 'none');
     await expect(page.locator('#pageSetupModal .step-border-style-setup-btn').first()).toHaveText('Off');
     await expect(page.locator('#pageSetupModal .step-border-style-setup-btn[data-step-border-style="lines"]')).toHaveAttribute('aria-pressed', 'true');
@@ -1079,11 +1083,10 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await page.locator('[data-pgnum-pos="outside"]').click();
     await expect(page.locator('[data-pgnum-pos="outside"]')).toHaveAttribute('aria-pressed', 'true');
 
-    // Page Setup header omits summary subtitle; removed toggles are absent; disabled pages hide their Settings link
+    // Page Setup header omits summary subtitle; removed Designer's Note toggles are absent; disabled pages hide their Settings link
     await expect(page.locator('#pageSetupSubtitle')).toHaveCount(0);
     await expect(page.locator('#toggleShowSpecSheet')).toHaveCount(0);
     await expect(page.locator('#btnOpenDesignerNoteSettings')).toHaveCount(0);
-    await expect(page.locator('#toggleShowPlayFeatures')).toHaveCount(0);
     await expect(page.locator('#btnOpenBackCoverSettings')).toBeVisible();
     await page.locator('#toggleShowBackCover').click();
     await expect(page.locator('#btnOpenBackCoverSettings')).toBeHidden();
@@ -2535,7 +2538,95 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
 
     runtime.assertClean(`${testInfo.project.name}: Quick Bug Capture`);
   });
+
+  test('Play Features Page: Step Dividers, Clean Background, and Multi-Step Interactive 3D Preview (Desktop + Mobile)', async ({ page }, testInfo) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await page.goto('/');
+    await loadCleanManual(page);
+
+    // Enable Play Features and jump directly to it via Page Overview
+    await page.evaluate(() => {
+      const chk = document.getElementById('toggleShowPlayFeatures') as HTMLInputElement | null;
+      if (chk && !chk.checked) {
+        chk.checked = true;
+        chk.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+    await page.locator('#btnPageOverview').click();
+    await expect(page.locator('#overviewModal')).toBeVisible();
+    await page.locator('#overviewList').getByText('Play Features', { exact: false }).first().click();
+    await expect(page.locator('#overviewModal')).toBeHidden();
+
+    const frame = page.locator('#pageFrame');
+    const pfPanels = frame.locator('[data-pf-panel]');
+    const panelCount = await pfPanels.count();
+    expect(panelCount).toBeGreaterThanOrEqual(2);
+
+    // Default Step Dividers ('lines'): hairline divider lines present, zero faded card backgrounds, zero box borders
+    await expect(frame.locator('[data-step-dividers="true"] > div').first()).toBeVisible();
+    const linesStyle = await page.evaluate(() => {
+      const panels = Array.from(document.querySelectorAll('#pageFrame [data-pf-panel]'));
+      return panels.map((el) => {
+        const cs = window.getComputedStyle(el);
+        return { bg: cs.backgroundColor, borderW: cs.borderTopWidth };
+      });
+    });
+    for (const s of linesStyle) {
+      expect(s.bg).toBe('rgba(0, 0, 0, 0)');
+      expect(s.borderW).toBe('0px');
+    }
+
+    await auditSurface(page, `${testInfo.project.name}: Play Features Page (Lines)`, {
+      activeContainerSelector: '#pageFrame',
+      checkWorkspaceChrome: true,
+      hasModel: true,
+    });
+
+    // Switch Step Dividers to 'boxes' -> crisp borders, no hairline lines, still no faded background
+    await page.evaluate(() => {
+      (document.querySelector('#pageSetupModal .step-border-style-setup-btn[data-step-border-style="boxes"]') as HTMLElement | null)?.click();
+    });
+    await expect(frame.locator('[data-step-dividers="true"]')).toHaveCount(0);
+    const boxesStyle = await page.evaluate(() => {
+      const el = document.querySelector('#pageFrame [data-pf-panel]');
+      if (!el) return null;
+      const cs = window.getComputedStyle(el);
+      return { bg: cs.backgroundColor, borderW: cs.borderTopWidth };
+    });
+    expect(boxesStyle?.bg).toBe('rgba(0, 0, 0, 0)');
+    expect(boxesStyle?.borderW).toBe('1px');
+
+    // Switch Step Dividers to 'none' (Off) -> neither lines nor box borders
+    await page.evaluate(() => {
+      (document.querySelector('#pageSetupModal .step-border-style-setup-btn[data-step-border-style="none"]') as HTMLElement | null)?.click();
+    });
+    await expect(frame.locator('[data-step-dividers="true"]')).toHaveCount(0);
+    const offBorderW = await page.evaluate(() => {
+      const el = document.querySelector('#pageFrame [data-pf-panel]');
+      return el ? window.getComputedStyle(el).borderTopWidth : '';
+    });
+    expect(offBorderW).toBe('0px');
+
+    // Restore default 'lines' and verify Interactive 3D Preview expands Play Features into separate steps
+    await page.evaluate(() => {
+      (document.querySelector('#pageSetupModal .step-border-style-setup-btn[data-step-border-style="lines"]') as HTMLElement | null)?.click();
+      (document.getElementById('btnPreviewInteractiveHtml') as HTMLElement | null)?.click();
+    });
+    await expect(page.locator('#interactiveHtmlPreviewModal')).toBeVisible({ timeout: 30000 });
+    const previewFrame = page.frameLocator('#interactiveHtmlPreviewFrame');
+    await expect(previewFrame.locator('#btnPagePicker')).toBeVisible({ timeout: 30000 });
+    await previewFrame.locator('#btnPagePicker').click();
+    const pfDrawerItems = previewFrame.locator('.drawer-item[data-page-kind="play_features"]');
+    expect(await pfDrawerItems.count()).toBe(panelCount);
+    await pfDrawerItems.first().click();
+    await expect(previewFrame.locator('#glStage')).toBeVisible();
+    await page.locator('#btnCloseInteractiveHtmlPreview').click();
+    await expect(page.locator('#interactiveHtmlPreviewModal')).toBeHidden();
+
+    runtime.assertClean(`${testInfo.project.name}: Play Features Page`);
+  });
 });
+
 
 
 

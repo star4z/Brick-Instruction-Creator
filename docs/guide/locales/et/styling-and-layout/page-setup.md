@@ -49,6 +49,7 @@ Klõpsa vasakus külgmenüüs **Lehekülje seaded** (või vajuta `P`):
  - **Esikaas**
  - **Klotsieraldaja** juhend
  - **Visuaalne ehituskava**
+ - **Mängufunktsioonid**
  - **Ehitus valmis**
  - **Osade loend (BOM)**
  - **Tagakaas**

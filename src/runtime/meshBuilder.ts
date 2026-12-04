@@ -13,6 +13,7 @@ import {
   type ArrowColorNeighbor,
   type PlacementArrowSpec,
 } from '../engine/placementArrows';
+import { buildPlayFeatureArrowSpec } from '../engine/playFeatures';
 import {
   COLORS,
   isBrickLinkTorsoAssemblyId,
@@ -1644,10 +1645,13 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
 
   let targetCenter: [number, number, number] = [fcx, fcy, fcz];
   let viewRadius = fullRadius;
+  let clipFullRadius = fullRadius;
   let isZoomedIn = false;
   let targetHalfW;
   let targetHalfH;
   let locator;
+  let focusPartBoxes: typeof partBoxes | null = null;
+  let focusBounds: { minX: number; minY: number; minZ: number; maxX: number; maxY: number; maxZ: number } | null = null;
 
   if (prevParts.length > 0 && isFinite(nMinX)) {
     const ncx = (nMinX + nMaxX) / 2, ncy = (nMinY + nMaxY) / 2, ncz = (nMinZ + nMaxZ) / 2;
@@ -1678,6 +1682,63 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
     targetHalfW = framing.targetHalfW;
     targetHalfH = framing.targetHalfH;
     locator = framing.locator;
+  } else if (opts.focusBox?.min && opts.focusBox?.max) {
+    const fb = opts.focusBox;
+    targetCenter = [
+      (fb.min[0] + fb.max[0]) * 0.5,
+      (fb.min[1] + fb.max[1]) * 0.5,
+      (fb.min[2] + fb.max[2]) * 0.5,
+    ];
+    const fbRadius = Math.hypot(
+      fb.max[0] - fb.min[0],
+      fb.max[1] - fb.min[1],
+      fb.max[2] - fb.min[2],
+    ) * 0.5;
+    viewRadius = Math.min(fullRadius, Math.max(24, fbRadius));
+    isZoomedIn = viewRadius < fullRadius * 0.85;
+    // Keep near/far clip range covering the entire model even when centered on an end-mounted feature
+    const centerShift = Math.hypot(targetCenter[0] - fcx, targetCenter[1] - fcy, targetCenter[2] - fcz);
+    clipFullRadius = Math.max(fullRadius, fullRadius + centerShift * 0.65);
+    // Scope ortho framing boxes to focusBox so computeStepOrthoFrustum frames the zoomed feature directly
+    focusPartBoxes = [{
+      min: [fb.min[0], fb.min[1], fb.min[2]],
+      max: [fb.max[0], fb.max[1], fb.max[2]],
+      center: [targetCenter[0], targetCenter[1], targetCenter[2]],
+    }];
+    focusBounds = {
+      minX: fb.min[0],
+      minY: fb.min[1],
+      minZ: fb.min[2],
+      maxX: fb.max[0],
+      maxY: fb.max[1],
+      maxZ: fb.max[2],
+    };
+  }
+
+  if (opts.playFeatureArrow && opts.playFeatureArrow.kind !== 'view') {
+    const pfArrow = opts.playFeatureArrow;
+    const probeSpan = Math.max(18, pfArrow.spanLdu || 28);
+    const probeBox = {
+      min: [pfArrow.anchor[0] - probeSpan, pfArrow.anchor[1] - probeSpan, pfArrow.anchor[2] - probeSpan] as [number, number, number],
+      max: [pfArrow.anchor[0] + probeSpan, pfArrow.anchor[1] + probeSpan, pfArrow.anchor[2] + probeSpan] as [number, number, number],
+      center: [pfArrow.anchor[0], pfArrow.anchor[1], pfArrow.anchor[2]] as [number, number, number],
+    };
+    const neighborRgbs = collectArrowNeighborRgbs(probeBox, arrowColorNeighbors, {
+      cameraAzDeg: typeof opts.cameraAz === 'number' ? opts.cameraAz : null,
+      cameraElDeg: typeof opts.cameraEl === 'number' ? opts.cameraEl : null,
+      margin: 14,
+    });
+    const baseHex = opts.arrowColor || DEFAULT_ARROW_COLOR;
+    const primaryRgb = neighborRgbs[0] || ([128, 128, 128] as const);
+    const resolvedHex = resolveContrastArrowColor(
+      baseHex,
+      primaryRgb,
+      neighborRgbs.slice(1),
+      opts.arrowFallbackColor,
+    );
+    const rgb = hexToRgb255(resolvedHex, 0);
+    const pfSpec = buildPlayFeatureArrowSpec(pfArrow, viewRadius, [rgb[0], rgb[1], rgb[2]]);
+    if (pfSpec) placementArrowSpecs.push(pfSpec);
   }
 
   const linePos = new Float32Array(lnPos.slice()); lnPos.release();
@@ -1721,16 +1782,16 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
     hlCondCol,
     center: targetCenter,
     radius: viewRadius,
-    fullRadius,
+    fullRadius: clipFullRadius,
     isZoomedIn,
-    partBoxes,
-    liftedPartBoxes,
-    newPartBoxes,
+    partBoxes: focusPartBoxes ?? partBoxes,
+    liftedPartBoxes: focusPartBoxes ? [] : liftedPartBoxes,
+    newPartBoxes: focusPartBoxes ?? newPartBoxes,
     targetHalfW,
     targetHalfH,
     locator,
     pliObstacle: opts.pliObstacle || null,
-    bounds: isFinite(minX) ? { minX, minY, minZ, maxX, maxY, maxZ } : { minX: -20, minY: 0, minZ: -10, maxX: 20, maxY: 100, maxZ: 10 },
+    bounds: focusBounds ?? (isFinite(minX) ? { minX, minY, minZ, maxX, maxY, maxZ } : { minX: -20, minY: 0, minZ: -10, maxX: 20, maxY: 100, maxZ: 10 }),
   };
 }
 

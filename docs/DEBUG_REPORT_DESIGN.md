@@ -19,7 +19,7 @@ Each log entry carries a 1-based sequential number (`seq`), UTC ISO 8601 + local
      - Page format, orientation, custom dimensions, density/margins, grid layout, page number format & position
      - Wordless mode & Parts List text field visibility
      - Rendering & step visual options (lighting, high-quality render, outlines & weight, fade previous & opacity, highlight new, auto placement arrows & style, step dividers, page title, progress bar, rotation cues, 1:1 guides, proportional PLI & scale)
-     - Included extra pages (Front Cover, Brick Separator Guide, Build Roadmap, Build Complete, Parts List, Back Cover)
+     - Included extra pages (Front Cover, Brick Separator Guide, Build Roadmap, Play Features, Build Complete, Parts List, Back Cover)
      - App-level import settings (`defaultsMode`, `importWizardMode`, `missingPartsPolicy`, `measurementUnit`, `language`)
 2. **Project Load (`project_load`) & Session Restore (`session_restore`)**:
    - Loading an exported `.biw` project file starts a fresh local log with a `project_load` entry (`#1`).

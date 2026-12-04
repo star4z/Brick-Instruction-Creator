@@ -49,6 +49,7 @@ Haz clic en **Configuración de página** en el menú lateral izquierdo (o pulsa
  - **Portada**
  - **Guía del separador de ladrillos**
  - **Mapa visual de montaje**
+ - **Funciones de juego**
  - **Construcción completada**
  - **Lista de piezas (BOM)**
  - **Contraportada**

@@ -49,6 +49,7 @@ Klikk på **Sideoppsett** i venstre sidemeny (eller trykk `P`):
  - **Forside**
  - **Klosseskiller-guide**
  - **Byggeoversikt**
+ - **Lekefunksjoner**
  - **Bygg ferdig**
  - **Deleliste (BOM)**
  - **Bakside**

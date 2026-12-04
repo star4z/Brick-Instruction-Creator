@@ -49,6 +49,7 @@ Kattints az **Oldalbeállítás** elemre a bal oldali menüben (vagy nyomd meg a
  - **Címlap**
  - **Kockaszétválasztó útmutató**
  - **Vizuális építési ütemterv**
+ - **Játékfunkciók**
  - **Építés kész**
  - **Alkatrészlista (BOM)**
  - **Hátlap**

@@ -49,6 +49,7 @@ Klik på **Sideopsætning** i venstre sidemenu (eller tryk `P`):
  - **Forside**
  - **Vejledning til klodsadskiller**
  - **Visuel byggeoversigt**
+ - **Legefunktioner**
  - **Byggeri fuldført**
  - **Stykliste (BOM)**
  - **Bagside**

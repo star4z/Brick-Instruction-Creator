@@ -4177,6 +4177,8 @@ async function restoreLastSessionOnStart() {
     if (sepChk) sepChk.checked = Boolean(state.showBrickSeparator);
     const roadChk: any = document.getElementById('toggleShowBuildRoadmap');
     if (roadChk) roadChk.checked = Boolean(state.showBuildRoadmap);
+    const playChk: any = document.getElementById('toggleShowPlayFeatures');
+    if (playChk) playChk.checked = Boolean(state.showPlayFeatures);
     const compChk: any = document.getElementById('toggleShowComplete');
     if (compChk) compChk.checked = state.showBuildComplete;
     const bomChk: any = document.getElementById('toggleShowPartsList');

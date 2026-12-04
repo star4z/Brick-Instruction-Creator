@@ -3151,6 +3151,10 @@ function rebuildPages() {
   });
   syncLayoutDiagnostic();
 
+  // 0. Optional Play Features demonstration spread BEFORE Build Complete
+  if (state.showPlayFeatures) {
+    pages.push({ id:'play_features', kind:'play_features', num:++pNum, label:'Play Features' });
+  }
 
   // 1. Build Complete celebration page BEFORE Parts List
   if (state.showBuildComplete) {

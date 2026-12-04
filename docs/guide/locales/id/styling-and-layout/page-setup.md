@@ -49,6 +49,7 @@ Klik **Pengaturan Halaman** di Menu Samping kiri (atau tekan `P`):
  - **Sampul Depan**
  - **Panduan Pemisah Bata**
  - **Peta Rakitan Visual**
+ - **Fitur Main**
  - **Rakitan Selesai**
  - **Daftar Komponen (BOM)**
  - **Sampul Belakang**

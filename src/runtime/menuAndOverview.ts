@@ -885,6 +885,7 @@ function syncMenuControls() {
   setChk('toggleShowCover', state.showCover);
   setChk('toggleShowBrickSeparator', state.showBrickSeparator);
   setChk('toggleShowBuildRoadmap', state.showBuildRoadmap);
+  setChk('toggleShowPlayFeatures', state.showPlayFeatures);
   setChk('toggleShowComplete', state.showBuildComplete);
   setChk('toggleShowPartsList', state.showPartsList);
   setChk('toggleShowBackCover', state.showBackCover);

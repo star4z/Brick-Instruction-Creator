@@ -38,7 +38,7 @@ Open **Page Setup** from the Side Menu (or press `P` on desktop):
 - **Manual Grid** — Pick explicit **Columns** and **Rows** (`1-up` through `4-up` or denser grids).
 - **Step Order Direction** — Choose **Columns (`1 ↓ 2`)** (official booklet column-first flow, default) or **Rows (`1 → 2`)**.
 - **Step Proportions** — Pick equal or asymmetric step slot proportions for multi-step pages.
-- **Step Dividers** — Choose **Lines** (official clean divider rules with T-junction gaps, default), **Boxes**, or **None**.
+- **Step Dividers** — Choose **Off**, **Lines** (official clean divider rules with T-junction gaps, default), or **Boxes** — applied consistently to multi-step pages and the Play Features spread.
 
 ---
 
@@ -47,7 +47,7 @@ Open **Page Setup** from the Side Menu (or press `P` on desktop):
 - **Text & Labels (Wordless Mode)** — Toggle icon-only **Wordless** instructions on or off, or customize text visibility individually for the Front Cover, Build Complete page, and Parts List.
 - **Page Number Position** — Switch between **Bottom Right** and **Outside Edge (Booklet)** (places even/verso numbers on the left edge and odd/recto numbers on the right edge for printed saddle-stitch booklets).
 - **Build Progress Bar** — Choose per-page, 2-page spread, or hidden.
-- **Included Pages** — Toggle **Front Cover**, **Brick Separator**, **Visual Build Roadmap**, **Build Complete**, **Parts List (BOM)**, and **Back Cover**.
+- **Included Pages** — Toggle **Front Cover**, **Brick Separator**, **Visual Build Roadmap**, **Play Features** (actuated 3D poses, automatic closeup zoom for localized mechanisms vs. full-model view for whole-model joints, and motion arrows matching your Placement Arrow style), **Build Complete**, **Parts List (BOM)**, and **Back Cover**.
 - **Step Range Groups** — Override grid density or orientation for specific absolute step ranges (for example, `1-up` full-page steps for intricate core assemblies and `2×2` grids for simpler details).
 
 ---

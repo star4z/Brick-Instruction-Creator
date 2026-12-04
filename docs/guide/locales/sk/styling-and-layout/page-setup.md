@@ -49,6 +49,7 @@ Kliknite na **Nastavenie stránky** v ľavom bočnom menu (alebo stlačte `P`):
  - **Predná obálka**
  - **Návod na oddeľovač kociek**
  - **Vizuálny plán stavby**
+ - **Herné prvky**
  - **Stavba dokončená**
  - **Zoznam dielikov (BOM)**
  - **Zadná obálka**

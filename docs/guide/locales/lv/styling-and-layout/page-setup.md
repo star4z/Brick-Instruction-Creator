@@ -49,6 +49,7 @@ Kreisajā Sānu izvēlnē noklikšķiniet uz **Lapas iestatījumi** (vai nospied
  - **Priekšējais vāks**
  - **Klucīšu atdalītāja ceļvedis**
  - **Vizuālais būves ceļvedis**
+ - **Spēles funkcijas**
  - **Būve pabeigta**
  - **Detaļu saraksts (BOM)**
  - **Aizmugurējais vāks**

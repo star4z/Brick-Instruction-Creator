@@ -49,6 +49,7 @@ Klikněte na **Nastavení stránky** v levé boční nabídce (nebo stiskněte `
  - **Přední obálka**
  - **Návod na oddělovač kostek**
  - **Plán stavby**
+ - **Herní prvky**
  - **Stavba dokončena**
  - **Seznam dílků (BOM)**
  - **Zadní obálka**

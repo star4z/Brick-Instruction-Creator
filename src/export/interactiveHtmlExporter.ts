@@ -133,6 +133,28 @@ export interface InteractiveArrowSpec {
   color?: string;
 }
 
+export interface InteractivePlayFeatureAnim {
+  type: 'translate' | 'rotate';
+  offset?: [number, number, number];
+  pivot?: [number, number, number];
+  axis?: [number, number, number];
+  angleDeg?: number;
+  mode?: 'oscillate' | 'spin';
+}
+
+export interface InteractivePlayFeatureArrow {
+  kind: 'hinge' | 'rotate' | 'detach' | 'couple';
+  anchor: [number, number, number];
+  axis: [number, number, number];
+  tangent?: [number, number, number];
+  spanLdu: number;
+  startAngleDeg?: number;
+  endAngleDeg?: number;
+  headAtStart?: boolean;
+  headAtEnd?: boolean;
+  color?: string;
+}
+
 export interface InteractiveSceneSpec {
   prevPartIdx: number[];
   newPartIdx: number[];
@@ -144,6 +166,17 @@ export interface InteractiveSceneSpec {
     axis: [number, number, number];
     angleDeg: number;
   };
+  /** Optional closeup framing bounds (e.g., zoomed Play Feature mechanisms). */
+  focusBounds?: {
+    center: [number, number, number];
+    radius: number;
+  };
+  /** Optional continuous/oscillating Play Feature animation applied to `newPartIdx`. */
+  playFeatureAnim?: InteractivePlayFeatureAnim;
+  /** Optional 3D Play Feature motion arrow rendered with active placement arrow style settings. */
+  playFeatureArrow?: InteractivePlayFeatureArrow;
+  /** True when this scene is a Play Feature demonstration step (full-color finished model). */
+  isPlayFeature?: boolean;
   az: number;
   el: number;
   zoom: number;
@@ -172,7 +205,7 @@ export interface InteractiveStepScene extends InteractiveSceneSpec {
 
 export interface InteractiveViewerPage {
   id: string;
-  kind: 'cover' | 'section_divider' | 'submodel_page' | 'steps' | 'divider' | 'complete' | 'bom' | 'back';
+  kind: 'cover' | 'section_divider' | 'submodel_page' | 'steps' | 'divider' | 'play_features' | 'complete' | 'bom' | 'back';
   num: number;
   label: string;
   chapterName?: string;
@@ -436,6 +469,24 @@ function buildStaticFallbackHtml(payload: InteractiveHtmlPayload, safeEditorUrl:
             ${
               sanitizeExportImageUrl(st.previewUrl)
                 ? `<img loading="lazy" class="sf-img" src="${sanitizeExportImageUrl(st.previewUrl)}" alt="${wordless ? String(st.stepNum) : `Step ${st.stepNum}`}" />`
+                : ''
+            }
+          </section>`);
+      }
+    } else if (pg.kind === 'play_features' && pg.steps && pg.steps.length > 0) {
+      for (const st of pg.steps) {
+        cards.push(`
+          <section class="sf-card sf-hero-card">
+            <div class="sf-card-head">
+              <div class="sf-meta">
+                ${wordless ? '' : `<span class="sf-badge">${escapeHtmlText(pg.label || 'Play Features')}</span>`}
+                ${wordless ? '' : `<h2 class="sf-h2">${escapeHtmlText(st.label || 'Play Feature')}</h2>`}
+              </div>
+              <span class="sf-pg-num">${pgLabel(pg.num)}</span>
+            </div>
+            ${
+              sanitizeExportImageUrl(st.previewUrl)
+                ? `<img loading="lazy" class="sf-img" src="${sanitizeExportImageUrl(st.previewUrl)}" alt="${escapeHtmlText(st.label || 'Play Feature')}" />`
                 : ''
             }
           </section>`);
@@ -1523,7 +1574,7 @@ ${staticFallbackHtml}
   const viewerItems = [];
   for (let pi = 0; pi < DATA.pages.length; pi++) {
     const pg = DATA.pages[pi];
-    if (pg.kind === 'steps' && Array.isArray(pg.steps) && pg.steps.length > 0) {
+    if ((pg.kind === 'steps' || pg.kind === 'play_features') && Array.isArray(pg.steps) && pg.steps.length > 0) {
       for (let si = 0; si < pg.steps.length; si++) {
         viewerItems.push({ page: pg, pageIndex: pi, step: pg.steps[si], stepSlotIndex: si });
       }
@@ -1557,9 +1608,15 @@ ${staticFallbackHtml}
   let explodeActive = false;
   let explodeT = 0;
   let targetExplodeT = 0;
+  let pfAnimPlaying = false;
+  let pfAnimPhase = 0;
+  let pfAnimLastTs = 0;
+  let pfAnimT = 1;
   const EXPLODE_ICON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="m8 11 4 4 4-4"/><path d="M5 20h14"/></svg>';
   const POSE_REWIND_ICON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></svg>';
   const POSE_FORWARD_ICON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></svg>';
+  const PF_PLAY_ICON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+  const PF_PAUSE_ICON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>';
   const hlRgb = hexToRgb01(DATA.highlightColor || '#ff2d55');
   const arrowRgb01 = hexToRgb01(DATA.arrowColor || '#dc2626');
   const arrowColBytes = [Math.round(arrowRgb01[0] * 255), Math.round(arrowRgb01[1] * 255), Math.round(arrowRgb01[2] * 255), 255];
@@ -1772,6 +1829,207 @@ ${staticFallbackHtml}
     }
     return { count: pos.length / 3, lineCount: lpos.length / 3 };
   }
+  function buildPlayFeatureArrowGpu(pfArrow, viewRadius, azDeg, elDeg) {
+    if (!pfArrow || pfArrow.kind === 'view') return null;
+    const pos = [], norm = [], col = [], lpos = [], lcol = [];
+    const ink = [24, 24, 28];
+    let cBytes = arrowColBytes;
+    if (pfArrow.color) {
+      const c01 = hexToRgb01(pfArrow.color);
+      cBytes = [Math.round(c01[0] * 255), Math.round(c01[1] * 255), Math.round(c01[2] * 255), 255];
+    }
+    const azR = azDeg * Math.PI / 180, elR = elDeg * Math.PI / 180;
+    const vx = Math.sin(azR)*Math.cos(elR), vy = Math.sin(elR), vz = Math.cos(azR)*Math.cos(elR);
+    const rxC = Math.cos(azR), ryC = 0, rzC = -Math.sin(azR);
+    const vn = [vx, vy, vz];
+    const ws = Math.max(1.0, Math.min(5.5, (viewRadius || 95) / 95));
+    const pushT = (a, b, c, n) => {
+      pos.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2]);
+      norm.push(n[0],n[1],n[2], n[0],n[1],n[2], n[0],n[1],n[2]);
+      for (let k = 0; k < 3; k++) col.push(cBytes[0], cBytes[1], cBytes[2], 255);
+    };
+    const pushL = (a, b, alpha) => {
+      lpos.push(a[0],a[1],a[2], b[0],b[1],b[2]);
+      lcol.push(ink[0],ink[1],ink[2],alpha, ink[0],ink[1],ink[2],alpha);
+    };
+    const axLen = Math.hypot(pfArrow.axis[0], pfArrow.axis[1], pfArrow.axis[2]) || 1;
+    const ax = [pfArrow.axis[0]/axLen, pfArrow.axis[1]/axLen, pfArrow.axis[2]/axLen];
+    const span = Math.max(12, pfArrow.spanLdu || 28);
+    if (pfArrow.kind === 'detach' || pfArrow.kind === 'couple') {
+      const s = [pfArrow.anchor[0]-ax[0]*span*0.5, pfArrow.anchor[1]-ax[1]*span*0.5, pfArrow.anchor[2]-ax[2]*span*0.5];
+      const t = [pfArrow.anchor[0]+ax[0]*span*0.5, pfArrow.anchor[1]+ax[1]*span*0.5, pfArrow.anchor[2]+ax[2]*span*0.5];
+      const ux = ax[0], uy = ax[1], uz = ax[2];
+      const dbl = pfArrow.headAtStart !== false && pfArrow.headAtEnd !== false;
+      if (arrowStyle === 'flat') {
+        let wx = vy*uz - vz*uy, wy = vz*ux - vx*uz, wz = vx*uy - vy*ux;
+        const wl = Math.hypot(wx, wy, wz);
+        if (wl < 1e-4) { wx = rxC; wy = ryC; wz = rzC; } else { wx/=wl; wy/=wl; wz/=wl; }
+        const headLen = Math.min(9.5 * ws, span * (dbl ? 0.34 : 0.44));
+        const shS = dbl ? [s[0]+ux*headLen, s[1]+uy*headLen, s[2]+uz*headLen] : s;
+        const shE = [t[0]-ux*headLen, t[1]-uy*headLen, t[2]-uz*headLen];
+        const sw = 1.6 * ws, hw = 4.6 * ws;
+        const sL = [shS[0]-wx*sw, shS[1]-wy*sw, shS[2]-wz*sw], sR = [shS[0]+wx*sw, shS[1]+wy*sw, shS[2]+wz*sw];
+        const eL = [shE[0]-wx*sw, shE[1]-wy*sw, shE[2]-wz*sw], eR = [shE[0]+wx*sw, shE[1]+wy*sw, shE[2]+wz*sw];
+        const hL = [shE[0]-wx*hw, shE[1]-wy*hw, shE[2]-wz*hw], hR = [shE[0]+wx*hw, shE[1]+wy*hw, shE[2]+wz*hw];
+        pushT(sL, eR, sR, vn); pushT(sL, eL, eR, vn); pushT(hL, t, hR, vn);
+        if (dbl) {
+          const shL = [shS[0]-wx*hw, shS[1]-wy*hw, shS[2]-wz*hw], shR = [shS[0]+wx*hw, shS[1]+wy*hw, shS[2]+wz*hw];
+          pushT(shR, s, shL, vn);
+          if (arrowOutlines) {
+            pushL(s, shR, 220); pushL(shR, sR, 220); pushL(sR, eR, 220); pushL(eR, hR, 220);
+            pushL(hR, t, 220); pushL(t, hL, 220); pushL(hL, eL, 220); pushL(eL, sL, 220);
+            pushL(sL, shL, 220); pushL(shL, s, 220);
+          }
+        } else if (arrowOutlines) {
+          pushL(sL, sR, 220); pushL(sR, eR, 220); pushL(eR, hR, 220);
+          pushL(hR, t, 220); pushL(t, hL, 220); pushL(hL, eL, 220); pushL(eL, sL, 220);
+        }
+      } else {
+        const rx = Math.abs(uy) < 0.9 ? 0 : 1, ry = Math.abs(uy) < 0.9 ? 1 : 0, rz = 0;
+        let bx = uy*rz - uz*ry, by = uz*rx - ux*rz, bz = ux*ry - uy*rx;
+        const bl = Math.hypot(bx, by, bz) || 1; bx/=bl; by/=bl; bz/=bl;
+        const cx = by*uz - bz*uy, cy = bz*ux - bx*uz, cz = bx*uy - by*ux;
+        const headLen = Math.min(9.5 * ws, span * (dbl ? 0.34 : 0.42));
+        const shS = dbl ? [s[0]+ux*headLen, s[1]+uy*headLen, s[2]+uz*headLen] : s;
+        const shE = [t[0]-ux*headLen, t[1]-uy*headLen, t[2]-uz*headLen];
+        const segs3d = 10, sr = 1.45 * ws, hr = 4.4 * ws;
+        const ring = (ctr, rr, ang) => [ctr[0]+(Math.cos(ang)*bx+Math.sin(ang)*cx)*rr, ctr[1]+(Math.cos(ang)*by+Math.sin(ang)*cy)*rr, ctr[2]+(Math.cos(ang)*bz+Math.sin(ang)*cz)*rr];
+        for (let i = 0; i < segs3d; i++) {
+          const a0 = (i/segs3d)*Math.PI*2, a1 = ((i+1)/segs3d)*Math.PI*2, am = (a0+a1)*0.5;
+          const sn = [Math.cos(am)*bx+Math.sin(am)*cx, Math.cos(am)*by+Math.sin(am)*cy, Math.cos(am)*bz+Math.sin(am)*cz];
+          const s0 = ring(shS, sr, a0), s1 = ring(shS, sr, a1), e0 = ring(shE, sr, a0), e1 = ring(shE, sr, a1);
+          pushT(s0, s1, e1, sn); pushT(s0, e1, e0, sn);
+          const h0 = ring(shE, hr, a0), h1 = ring(shE, hr, a1);
+          pushT(h0, h1, t, sn); pushT(shE, h1, h0, [-ux,-uy,-uz]);
+          if (dbl) {
+            const sh0 = ring(shS, hr, a0), sh1 = ring(shS, hr, a1);
+            pushT(sh1, sh0, s, sn); pushT(shS, sh0, sh1, [ux,uy,uz]);
+            if (arrowOutlines) pushL(sh0, sh1, 210);
+          }
+          if (arrowOutlines) { pushL(s0, s1, 200); pushL(e0, e1, 210); pushL(h0, h1, 210); }
+        }
+        if (arrowOutlines) {
+          for (const ra of [0, Math.PI*0.5, Math.PI, Math.PI*1.5]) {
+            pushL(ring(shS, sr, ra), ring(shE, sr, ra), 200);
+            pushL(ring(shE, hr, ra), t, 210);
+            if (dbl) pushL(ring(shS, hr, ra), s, 210);
+          }
+        }
+      }
+    } else {
+      const ref = Math.abs(ax[1]) < 0.85 ? [0, 1, 0] : [1, 0, 0];
+      const rawTan = pfArrow.tangent || [ax[1]*ref[2]-ax[2]*ref[1], ax[2]*ref[0]-ax[0]*ref[2], ax[0]*ref[1]-ax[1]*ref[0]];
+      const d0 = rawTan[0]*ax[0] + rawTan[1]*ax[1] + rawTan[2]*ax[2];
+      let u0x = rawTan[0]-ax[0]*d0, u0y = rawTan[1]-ax[1]*d0, u0z = rawTan[2]-ax[2]*d0;
+      const u0l = Math.hypot(u0x, u0y, u0z) || 1;
+      u0x/=u0l; u0y/=u0l; u0z/=u0l;
+      const u1x = ax[1]*u0z - ax[2]*u0y, u1y = ax[2]*u0x - ax[0]*u0z, u1z = ax[0]*u0y - ax[1]*u0x;
+      const startDeg = typeof pfArrow.startAngleDeg === 'number' ? pfArrow.startAngleDeg : (pfArrow.kind === 'hinge' ? -42 : 0);
+      const endDeg = typeof pfArrow.endAngleDeg === 'number' ? pfArrow.endAngleDeg : (pfArrow.kind === 'hinge' ? 42 : 245);
+      const startA = startDeg * Math.PI / 180, endA = endDeg * Math.PI / 180;
+      const sweep = endA - startA, absSweep = Math.abs(sweep);
+      if (absSweep < 0.08) return null;
+      const dirSign = sweep >= 0 ? 1 : -1;
+      const r = (pfArrow.kind === 'rotate' && typeof pfArrow.startAngleDeg !== 'number') ? span * 0.72 : span;
+      const ctr = pfArrow.anchor;
+      const headAtStart = pfArrow.headAtStart !== undefined ? Boolean(pfArrow.headAtStart) : (pfArrow.kind === 'hinge');
+      const headAtEnd = pfArrow.headAtEnd !== false;
+      const headCount = (headAtStart ? 1 : 0) + (headAtEnd ? 1 : 0);
+      const headLen = Math.min(9.8 * ws, r * absSweep * (headCount >= 2 ? 0.3 : 0.38));
+      const headAng = Math.min(absSweep * (headCount >= 2 ? 0.36 : 0.44), headLen / Math.max(4, r));
+      const shStartA = startA + (headAtStart ? dirSign * headAng : 0);
+      const shEndA = endA - (headAtEnd ? dirSign * headAng : 0);
+      const segs = Math.max(8, Math.min(36, Math.ceil(Math.abs(shEndA - shStartA) * 180 / Math.PI / 8)));
+      const radAt = (a) => [Math.cos(a)*u0x+Math.sin(a)*u1x, Math.cos(a)*u0y+Math.sin(a)*u1y, Math.cos(a)*u0z+Math.sin(a)*u1z];
+      const tanAt = (a) => [dirSign*(-Math.sin(a)*u0x+Math.cos(a)*u1x), dirSign*(-Math.sin(a)*u0y+Math.cos(a)*u1y), dirSign*(-Math.sin(a)*u0z+Math.cos(a)*u1z)];
+      const arcPt = (a) => { const rd = radAt(a); return [ctr[0]+rd[0]*r, ctr[1]+rd[1]*r, ctr[2]+rd[2]*r]; };
+      if (arrowStyle === 'flat') {
+        const sw = 1.65 * ws, hw = 4.65 * ws;
+        const pair = (a, wv) => {
+          const p = arcPt(a), td = tanAt(a);
+          let wx = vy*td[2]-vz*td[1], wy = vz*td[0]-vx*td[2], wz = vx*td[1]-vy*td[0];
+          const wl = Math.hypot(wx, wy, wz);
+          if (wl < 1e-4) { const rd = radAt(a); wx=rd[0]; wy=rd[1]; wz=rd[2]; } else { wx/=wl; wy/=wl; wz/=wl; }
+          return [[p[0]-wx*wv, p[1]-wy*wv, p[2]-wz*wv], [p[0]+wx*wv, p[1]+wy*wv, p[2]+wz*wv]];
+        };
+        let [pL, pR] = pair(shStartA, sw);
+        if (arrowOutlines && !headAtStart) pushL(pL, pR, 220);
+        for (let i = 1; i <= segs; i++) {
+          const a = shStartA + (shEndA - shStartA) * i / segs;
+          const [cL, cR] = pair(a, sw);
+          pushT(pL, cR, pR, vn); pushT(pL, cL, cR, vn);
+          if (arrowOutlines) { pushL(pL, cL, 220); pushL(pR, cR, 220); }
+          pL = cL; pR = cR;
+        }
+        if (arrowOutlines && !headAtEnd) pushL(pL, pR, 220);
+        if (headAtEnd) {
+          const [hL, hR] = pair(shEndA, hw), tip = arcPt(endA);
+          pushT(hL, tip, hR, vn);
+          if (arrowOutlines) { pushL(pL, hL, 220); pushL(pR, hR, 220); pushL(hL, tip, 220); pushL(hR, tip, 220); }
+        }
+        if (headAtStart) {
+          const [sL, sR] = pair(shStartA, sw), [hL, hR] = pair(shStartA, hw), tip = arcPt(startA);
+          pushT(hR, tip, hL, vn);
+          if (arrowOutlines) { pushL(sL, hL, 220); pushL(sR, hR, 220); pushL(hL, tip, 220); pushL(hR, tip, 220); }
+        }
+      } else {
+        const tubeR = 1.5 * ws, coneR = 4.45 * ws, cs = 8;
+        const ringAt = (a, rr) => {
+          const c = arcPt(a), rd = radAt(a), pts = [], nms = [];
+          for (let m = 0; m < cs; m++) {
+            const ph = (m/cs)*Math.PI*2, cp = Math.cos(ph), sp = Math.sin(ph);
+            const n = [cp*rd[0]+sp*ax[0], cp*rd[1]+sp*ax[1], cp*rd[2]+sp*ax[2]];
+            nms.push(n); pts.push([c[0]+n[0]*rr, c[1]+n[1]*rr, c[2]+n[2]*rr]);
+          }
+          return { pts, nms };
+        };
+        let pRing = ringAt(shStartA, tubeR);
+        for (let i = 1; i <= segs; i++) {
+          const a = shStartA + (shEndA - shStartA) * i / segs;
+          const cRing = ringAt(a, tubeR);
+          for (let m = 0; m < cs; m++) {
+            const mn = (m+1)%cs;
+            const n = [(pRing.nms[m][0]+pRing.nms[mn][0]+cRing.nms[m][0]+cRing.nms[mn][0])*0.25, (pRing.nms[m][1]+pRing.nms[mn][1]+cRing.nms[m][1]+cRing.nms[mn][1])*0.25, (pRing.nms[m][2]+pRing.nms[mn][2]+cRing.nms[m][2]+cRing.nms[mn][2])*0.25];
+            pushT(pRing.pts[m], pRing.pts[mn], cRing.pts[mn], n);
+            pushT(pRing.pts[m], cRing.pts[mn], cRing.pts[m], n);
+          }
+          if (arrowOutlines) { pushL(pRing.pts[0], cRing.pts[0], 215); pushL(pRing.pts[cs>>1], cRing.pts[cs>>1], 215); }
+          pRing = cRing;
+        }
+        const pushCone = (bA, tA) => {
+          const bC = arcPt(bA), tip = arcPt(tA);
+          const cl = Math.hypot(tip[0]-bC[0], tip[1]-bC[1], tip[2]-bC[2]) || 1;
+          const cu = [(tip[0]-bC[0])/cl, (tip[1]-bC[1])/cl, (tip[2]-bC[2])/cl];
+          const rdE = radAt(bA), dE = rdE[0]*cu[0]+rdE[1]*cu[1]+rdE[2]*cu[2];
+          let b1x = rdE[0]-cu[0]*dE, b1y = rdE[1]-cu[1]*dE, b1z = rdE[2]-cu[2]*dE;
+          const b1l = Math.hypot(b1x, b1y, b1z) || 1; b1x/=b1l; b1y/=b1l; b1z/=b1l;
+          const b2x = cu[1]*b1z-cu[2]*b1y, b2y = cu[2]*b1x-cu[0]*b1z, b2z = cu[0]*b1y-cu[1]*b1x;
+          const cr = (ang) => [bC[0]+(Math.cos(ang)*b1x+Math.sin(ang)*b2x)*coneR, bC[1]+(Math.cos(ang)*b1y+Math.sin(ang)*b2y)*coneR, bC[2]+(Math.cos(ang)*b1z+Math.sin(ang)*b2z)*coneR];
+          for (let m = 0; m < 10; m++) {
+            const a0 = (m/10)*Math.PI*2, a1 = ((m+1)/10)*Math.PI*2, am = (a0+a1)*0.5;
+            const sn = [Math.cos(am)*b1x+Math.sin(am)*b2x, Math.cos(am)*b1y+Math.sin(am)*b2y, Math.cos(am)*b1z+Math.sin(am)*b2z];
+            const h0 = cr(a0), h1 = cr(a1);
+            pushT(h0, h1, tip, sn); pushT(bC, h1, h0, [-cu[0],-cu[1],-cu[2]]);
+            if (arrowOutlines) pushL(h0, h1, 210);
+          }
+          if (arrowOutlines) { for (const ra of [0, Math.PI*0.5, Math.PI, Math.PI*1.5]) pushL(cr(ra), tip, 210); }
+        };
+        if (headAtEnd) pushCone(shEndA, endA);
+        if (headAtStart) pushCone(shStartA, startA);
+      }
+    }
+    if (pos.length === 0 && lpos.length === 0) return null;
+    if (pos.length > 0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, arrowDynBufs.tp); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, arrowDynBufs.tn); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(norm), gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, arrowDynBufs.tc); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(col), gl.DYNAMIC_DRAW);
+    }
+    if (lpos.length > 0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, arrowDynBufs.lp); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lpos), gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, arrowDynBufs.lc); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(lcol), gl.DYNAMIC_DRAW);
+    }
+    return { count: pos.length / 3, lineCount: lpos.length / 3 };
+  }
   const rawFadeMix = Math.max(0, Math.min(0.76, (1 - (DATA.fadeOpacity ?? 0.68)) * 0.95 + ((DATA.fadeOpacity ?? 0.68) < 0.99 ? 0.16 : 0)));
   const effectiveFadeMix = rawFadeMix > 0.05 ? rawFadeMix : 0.56;
   let drawQueued = false;
@@ -1780,7 +2038,7 @@ ${staticFallbackHtml}
   function requestDraw() {
     if (drawQueued) return;
     drawQueued = true;
-    requestAnimationFrame(() => {
+    requestAnimationFrame((ts) => {
       drawQueued = false;
       let needsMore = false;
       if (targetCam) {
@@ -1801,6 +2059,23 @@ ${staticFallbackHtml}
         needsMore = true;
       } else if (explodeT !== targetExplodeT) {
         explodeT = targetExplodeT;
+      }
+      if (activeScene && activeScene.playFeatureAnim && pfAnimPlaying) {
+        const dt = pfAnimLastTs > 0 ? Math.min(0.08, Math.max(0.001, (ts - pfAnimLastTs) / 1000)) : 0.016;
+        pfAnimLastTs = ts;
+        if (activeScene.playFeatureAnim.mode === 'spin') {
+          pfAnimPhase = (pfAnimPhase + dt * 1.45) % (Math.PI * 2);
+          pfAnimT = pfAnimPhase;
+        } else {
+          // Smooth eased ping-pong oscillation with brief rest/actuated dwell (~2.8s cycle)
+          pfAnimPhase = (pfAnimPhase + dt * 2.25) % (Math.PI * 2);
+          const rawWave = (1 - Math.cos(pfAnimPhase)) * 0.5;
+          pfAnimT = Math.max(0, Math.min(1, (rawWave - 0.08) / 0.84));
+          pfAnimT = pfAnimT * pfAnimT * (3 - 2 * pfAnimT);
+        }
+        needsMore = true;
+      } else {
+        pfAnimLastTs = 0;
       }
       drawScene();
       if (needsMore) requestDraw();
@@ -1840,8 +2115,9 @@ ${staticFallbackHtml}
     const ndcShiftY = (opts && opts.ndcShiftY) || 0;
     const fitScale = (opts && opts.fitScale) || 1.0;
     const liftT = isThumb ? 0 : explodeT;
-    const applyFade = isThumb ? editorFadePrev : (emphasisActive && (emphasisMode === 'fade' || emphasisMode === 'both'));
-    const applyHighlight = isThumb ? editorHighlightNew : (emphasisActive && (emphasisMode === 'outline' || emphasisMode === 'both'));
+    const isPf = Boolean(scene.isPlayFeature);
+    const applyFade = isPf ? false : (isThumb ? editorFadePrev : (emphasisActive && (emphasisMode === 'fade' || emphasisMode === 'both')));
+    const applyHighlight = isPf ? false : (isThumb ? editorHighlightNew : (emphasisActive && (emphasisMode === 'outline' || emphasisMode === 'both')));
 
     gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 0);
@@ -1880,6 +2156,25 @@ ${staticFallbackHtml}
     const liftN3 = new Float32Array(9);
     let poseRotMat = null;
     const poseRot = scene.poseRotation || null;
+    const pfAnim = scene.playFeatureAnim || null;
+    const activePfT = isThumb ? 1.0 : pfAnimT;
+    let pfRotMat = null;
+    if (pfAnim && pfAnim.type === 'rotate' && pfAnim.axis && pfAnim.pivot) {
+      const ax = pfAnim.axis[0], ay = pfAnim.axis[1], azA = pfAnim.axis[2];
+      const aLen = Math.hypot(ax, ay, azA) || 1;
+      const ux = ax / aLen, uy = ay / aLen, uz = azA / aLen;
+      const rad = pfAnim.mode === 'spin'
+        ? (isThumb ? ((pfAnim.angleDeg || 35) * Math.PI / 180) : activePfT)
+        : ((pfAnim.angleDeg || 0) * Math.PI / 180) * activePfT;
+      if (Math.abs(rad) > 0.0001) {
+        const cs = Math.cos(rad), sn = Math.sin(rad), t1 = 1 - cs;
+        pfRotMat = [
+          t1*ux*ux + cs,      t1*ux*uy - sn*uz, t1*ux*uz + sn*uy,
+          t1*ux*uy + sn*uz,   t1*uy*uy + cs,    t1*uy*uz - sn*ux,
+          t1*ux*uz - sn*uy,   t1*uy*uz + sn*ux, t1*uz*uz + cs,
+        ];
+      }
+    }
     if (poseRot && liftT > 0.0001) {
       const ax = poseRot.axis[0], ay = poseRot.axis[1], azA = poseRot.axis[2];
       const aLen = Math.hypot(ax, ay, azA) || 1;
@@ -1892,41 +2187,57 @@ ${staticFallbackHtml}
         t1*ux*uz - sn*uy,   t1*uy*uz + sn*ux, t1*uz*uz + cs,
       ];
     }
+    const buildRotatedModelAndNorm = (pm, R, pivot) => {
+      const m = pm.m;
+      const nm = [
+        R[0]*m[0] + R[1]*m[3] + R[2]*m[6], R[0]*m[1] + R[1]*m[4] + R[2]*m[7], R[0]*m[2] + R[1]*m[5] + R[2]*m[8],
+        R[3]*m[0] + R[4]*m[3] + R[5]*m[6], R[3]*m[1] + R[4]*m[4] + R[5]*m[7], R[3]*m[2] + R[4]*m[5] + R[5]*m[8],
+        R[6]*m[0] + R[7]*m[3] + R[8]*m[6], R[6]*m[1] + R[7]*m[4] + R[8]*m[7], R[6]*m[2] + R[7]*m[5] + R[8]*m[8],
+      ];
+      const dx = pm.x - pivot[0];
+      const dy = pm.y - pivot[1];
+      const dz = pm.z - pivot[2];
+      const nx = pivot[0] + R[0]*dx + R[1]*dy + R[2]*dz;
+      const ny = pivot[1] + R[3]*dx + R[4]*dy + R[5]*dz;
+      const nz = pivot[2] + R[6]*dx + R[7]*dy + R[8]*dz;
+      liftM4[0]=nm[0]; liftM4[1]=nm[3]; liftM4[2]=nm[6]; liftM4[3]=0;
+      liftM4[4]=nm[1]; liftM4[5]=nm[4]; liftM4[6]=nm[7]; liftM4[7]=0;
+      liftM4[8]=nm[2]; liftM4[9]=nm[5]; liftM4[10]=nm[8]; liftM4[11]=0;
+      liftM4[12]=nx;   liftM4[13]=ny;   liftM4[14]=nz;   liftM4[15]=1;
+      const c00 = nm[4]*nm[8] - nm[5]*nm[7];
+      const c01 = -(nm[3]*nm[8] - nm[5]*nm[6]);
+      const c02 = nm[3]*nm[7] - nm[4]*nm[6];
+      const c10 = -(nm[1]*nm[8] - nm[2]*nm[7]);
+      const c11 = nm[0]*nm[8] - nm[2]*nm[6];
+      const c12 = -(nm[0]*nm[7] - nm[1]*nm[6]);
+      const c20 = nm[1]*nm[5] - nm[2]*nm[4];
+      const c21 = -(nm[0]*nm[5] - nm[2]*nm[3]);
+      const c22 = nm[0]*nm[4] - nm[1]*nm[3];
+      const det = nm[0]*c00 + nm[1]*c01 + nm[2]*c02;
+      const inv = Math.abs(det) > 1e-8 ? 1 / det : 1;
+      liftN3[0]=c00*inv; liftN3[1]=c01*inv; liftN3[2]=c02*inv;
+      liftN3[3]=c10*inv; liftN3[4]=c11*inv; liftN3[5]=c12*inv;
+      liftN3[6]=c20*inv; liftN3[7]=c21*inv; liftN3[8]=c22*inv;
+      return { m4: liftM4, n3: liftN3 };
+    };
     const getModelAndNorm = (pm, grp, idxInGrp) => {
-      if (!grp.isNewGrp || liftT <= 0.0001) return { m4: pm.m4, n3: pm.n3 };
+      if (!grp.isNewGrp) return { m4: pm.m4, n3: pm.n3 };
+      if (pfAnim) {
+        if (pfAnim.type === 'rotate' && pfRotMat && pfAnim.pivot) {
+          return buildRotatedModelAndNorm(pm, pfRotMat, pfAnim.pivot);
+        }
+        if (pfAnim.type === 'translate' && pfAnim.offset && activePfT > 0.0001) {
+          liftM4.set(pm.m4);
+          liftM4[12] += (Number(pfAnim.offset[0]) || 0) * activePfT;
+          liftM4[13] += (Number(pfAnim.offset[1]) || 0) * activePfT;
+          liftM4[14] += (Number(pfAnim.offset[2]) || 0) * activePfT;
+          return { m4: liftM4, n3: pm.n3 };
+        }
+        return { m4: pm.m4, n3: pm.n3 };
+      }
+      if (liftT <= 0.0001) return { m4: pm.m4, n3: pm.n3 };
       if (poseRot && poseRotMat) {
-        const R = poseRotMat;
-        const m = pm.m;
-        const nm = [
-          R[0]*m[0] + R[1]*m[3] + R[2]*m[6], R[0]*m[1] + R[1]*m[4] + R[2]*m[7], R[0]*m[2] + R[1]*m[5] + R[2]*m[8],
-          R[3]*m[0] + R[4]*m[3] + R[5]*m[6], R[3]*m[1] + R[4]*m[4] + R[5]*m[7], R[3]*m[2] + R[4]*m[5] + R[5]*m[8],
-          R[6]*m[0] + R[7]*m[3] + R[8]*m[6], R[6]*m[1] + R[7]*m[4] + R[8]*m[7], R[6]*m[2] + R[7]*m[5] + R[8]*m[8],
-        ];
-        const dx = pm.x - poseRot.pivot[0];
-        const dy = pm.y - poseRot.pivot[1];
-        const dz = pm.z - poseRot.pivot[2];
-        const nx = poseRot.pivot[0] + R[0]*dx + R[1]*dy + R[2]*dz;
-        const ny = poseRot.pivot[1] + R[3]*dx + R[4]*dy + R[5]*dz;
-        const nz = poseRot.pivot[2] + R[6]*dx + R[7]*dy + R[8]*dz;
-        liftM4[0]=nm[0]; liftM4[1]=nm[3]; liftM4[2]=nm[6]; liftM4[3]=0;
-        liftM4[4]=nm[1]; liftM4[5]=nm[4]; liftM4[6]=nm[7]; liftM4[7]=0;
-        liftM4[8]=nm[2]; liftM4[9]=nm[5]; liftM4[10]=nm[8]; liftM4[11]=0;
-        liftM4[12]=nx;   liftM4[13]=ny;   liftM4[14]=nz;   liftM4[15]=1;
-        const c00 = nm[4]*nm[8] - nm[5]*nm[7];
-        const c01 = -(nm[3]*nm[8] - nm[5]*nm[6]);
-        const c02 = nm[3]*nm[7] - nm[4]*nm[6];
-        const c10 = -(nm[1]*nm[8] - nm[2]*nm[7]);
-        const c11 = nm[0]*nm[8] - nm[2]*nm[6];
-        const c12 = -(nm[0]*nm[7] - nm[1]*nm[6]);
-        const c20 = nm[1]*nm[5] - nm[2]*nm[4];
-        const c21 = -(nm[0]*nm[5] - nm[2]*nm[3]);
-        const c22 = nm[0]*nm[4] - nm[1]*nm[3];
-        const det = nm[0]*c00 + nm[1]*c01 + nm[2]*c02;
-        const inv = Math.abs(det) > 1e-8 ? 1 / det : 1;
-        liftN3[0]=c00*inv; liftN3[1]=c01*inv; liftN3[2]=c02*inv;
-        liftN3[3]=c10*inv; liftN3[4]=c11*inv; liftN3[5]=c12*inv;
-        liftN3[6]=c20*inv; liftN3[7]=c21*inv; liftN3[8]=c22*inv;
-        return { m4: liftM4, n3: liftN3 };
+        return buildRotatedModelAndNorm(pm, poseRotMat, poseRot.pivot);
       }
       const off = newOffsets && newOffsets[idxInGrp];
       const ox = off ? (Number(off[0]) || 0) : 0;
@@ -2053,6 +2364,41 @@ ${staticFallbackHtml}
         gl.drawArrays(gl.LINES, 0, gpu.lineCount);
       }
     }
+
+    // 5. Play Feature motion arrow pass (follows active placement arrow style: flat/3d, color, outlines, lighting)
+    if (scene.playFeatureArrow) {
+      const pfArrGpu = buildPlayFeatureArrowGpu(scene.playFeatureArrow, r, viewCam.az, viewCam.el);
+      if (pfArrGpu) {
+        if (pfArrGpu.count > 0) {
+          gl.useProgram(progs.tri.p);
+          gl.uniformMatrix4fv(progs.tri.vp, false, vp);
+          gl.uniformMatrix4fv(progs.tri.model, false, ID_M4);
+          gl.uniformMatrix3fv(progs.tri.nmat, false, ID_N3);
+          gl.uniform1f(progs.tri.hero, 0.0);
+          gl.uniform1f(progs.tri.unlit, (arrowStyle === '3d' && arrowLighting) ? 0.0 : 1.0);
+          gl.uniform1f(progs.tri.fade, 0.0);
+          gl.uniform3f(progs.tri.vdir, vdir[0], vdir[1], vdir[2]);
+          resetAttribs([progs.tri.pos, progs.tri.norm, progs.tri.col]);
+          gl.bindBuffer(gl.ARRAY_BUFFER, arrowDynBufs.tp); gl.vertexAttribPointer(progs.tri.pos, 3, gl.FLOAT, false, 0, 0);
+          gl.bindBuffer(gl.ARRAY_BUFFER, arrowDynBufs.tn); gl.vertexAttribPointer(progs.tri.norm, 3, gl.FLOAT, false, 0, 0);
+          gl.bindBuffer(gl.ARRAY_BUFFER, arrowDynBufs.tc); gl.vertexAttribPointer(progs.tri.col, 4, gl.UNSIGNED_BYTE, true, 0, 0);
+          gl.depthMask(true);
+          gl.drawArrays(gl.TRIANGLES, 0, pfArrGpu.count);
+        }
+        if (pfArrGpu.lineCount > 0) {
+          gl.useProgram(progs.line.p);
+          gl.uniformMatrix4fv(progs.line.vp, false, vp);
+          gl.uniformMatrix4fv(progs.line.model, false, ID_M4);
+          gl.uniform1f(progs.line.alpha, 1.0);
+          gl.uniform1f(progs.line.fade, 0.0);
+          gl.uniform1f(progs.line.useOv, 0.0);
+          resetAttribs([progs.line.pos, progs.line.col]);
+          gl.bindBuffer(gl.ARRAY_BUFFER, arrowDynBufs.lp); gl.vertexAttribPointer(progs.line.pos, 3, gl.FLOAT, false, 0, 0);
+          gl.bindBuffer(gl.ARRAY_BUFFER, arrowDynBufs.lc); gl.vertexAttribPointer(progs.line.col, 4, gl.UNSIGNED_BYTE, true, 0, 0);
+          gl.drawArrays(gl.LINES, 0, pfArrGpu.lineCount);
+        }
+      }
+    }
   }
 
   function drawScene() {
@@ -2096,7 +2442,7 @@ ${staticFallbackHtml}
     }
     if (!thumb2dCtx) return '';
     const allIdx = [...(sc.prevPartIdx || []), ...(sc.newPartIdx || [])];
-    const bounds = computeSceneBounds(allIdx);
+    const bounds = sc.focusBounds || computeSceneBounds(allIdx);
     const tCam = { az: sc.az ?? 38, el: sc.el ?? 28, zoom: sc.zoom ?? 1.0, panX: 0, panY: 0 };
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(0, 0, THUMB_W, THUMB_H);
@@ -2302,11 +2648,23 @@ ${staticFallbackHtml}
     if (scene) {
       const prevList = scene.prevPartIdx || [];
       const allIdx = [...prevList, ...(scene.newPartIdx || [])];
-      activeBounds = computeSceneBounds(allIdx);
+      activeBounds = scene.focusBounds || computeSceneBounds(allIdx);
       cam = getDefaultCamForItem(item);
       const hasPoseRotation = Boolean(step && step.poseRotation);
+      const hasPfAnim = Boolean(scene.playFeatureAnim);
+      const isPfStep = pg.kind === 'play_features' && Boolean(step);
       targetCam = null;
       explodeActive = false;
+      pfAnimPhase = 0;
+      pfAnimLastTs = 0;
+      if (hasPfAnim) {
+        const reduced = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        pfAnimPlaying = !reduced;
+        pfAnimT = reduced ? 1 : 0;
+      } else {
+        pfAnimPlaying = false;
+        pfAnimT = 1;
+      }
       if (hasPoseRotation) {
         explodeT = 1;
         targetExplodeT = 0;
@@ -2314,10 +2672,10 @@ ${staticFallbackHtml}
         explodeT = 0;
         targetExplodeT = 0;
       }
-      const hasPrevAssembly = Boolean(step && prevList.length > 0);
+      const hasPrevAssembly = Boolean(step && !isPfStep && prevList.length > 0);
       canvas.style.display = 'block';
       camTools.style.display = 'flex';
-      btnPli.style.display = step && step.pli && step.pli.length > 0 ? 'flex' : 'none';
+      btnPli.style.display = step && !isPfStep && step.pli && step.pli.length > 0 ? 'flex' : 'none';
       btnPli.classList.toggle('active', showPli);
       btnPli.setAttribute('aria-pressed', showPli ? 'true' : 'false');
       const btnXray = document.getElementById('btnXrayToggle');
@@ -2328,11 +2686,12 @@ ${staticFallbackHtml}
       }
       const btnExplode = document.getElementById('btnToggleExplode');
       if (btnExplode) {
-        btnExplode.style.display = (hasPrevAssembly || hasPoseRotation) ? 'flex' : 'none';
+        btnExplode.style.display = (hasPrevAssembly || hasPoseRotation || hasPfAnim) ? 'flex' : 'none';
         syncExplodeButtonState(hasPoseRotation);
       }
       try { localStorage.setItem(STORAGE_KEY, String(curIdx)); } catch {}
     } else {
+      pfAnimPlaying = false;
       canvas.style.display = 'none';
       camTools.style.display = 'none';
     }
@@ -2428,6 +2787,13 @@ ${staticFallbackHtml}
           (metaInner ? '<div class="step-meta">' + metaInner + '</div>' : '') +
         '</div>';
       stepHud.style.display = 'flex';
+    } else if (pg.kind === 'play_features' && step) {
+      if (!isWordless) {
+        heroEl.innerHTML =
+          '<span class="hero-badge">' + esc(pg.label || 'Play Features') + '</span>' +
+          (step.label ? '<h1 class="hero-title">' + esc(step.label) + '</h1>' : '');
+        heroEl.style.display = 'flex';
+      }
     } else if (pg.kind === 'cover' || pg.kind === 'complete' || pg.kind === 'section_divider' || pg.kind === 'submodel_page' || pg.kind === 'back') {
       const ctaBtn = pg.kind === 'back'
         ? '<a class="pill primary" href="' + esc(DATA.editorUrl) + '" target="_blank" rel="noopener noreferrer">' + (isWordless ? '↗' : 'Open in ${TOOL_DISPLAY_NAME} ↗') + '</a>'
@@ -2552,7 +2918,9 @@ ${staticFallbackHtml}
     document.getElementById('btnNext').disabled = curIdx >= viewerItems.length - 1;
     document.getElementById('btnLast').disabled = curIdx >= viewerItems.length - 1;
     const pgPicker = document.getElementById('btnPagePicker');
-    const stepText = step ? ('Step ' + step.stepNum) : pg.label;
+    const stepText = step
+      ? (pg.kind === 'play_features' ? (step.label || pg.label || 'Play Features') : ('Step ' + step.stepNum))
+      : pg.label;
     if (isWordless) {
       pgPicker.textContent = (curIdx + 1) + ' / ' + viewerItems.length;
     } else {
@@ -2617,7 +2985,11 @@ ${staticFallbackHtml}
       if (filter && !hitByIdx.has(idx)) return '';
       const label = isWordless
         ? (it.step ? String(it.step.stepNum) : (it.page.bagNumber ? '#' + it.page.bagNumber : (it.page.badge || it.page.label || String(idx + 1))))
-        : (it.step ? ('Step ' + it.step.stepNum + (it.page.chapterName ? ' · ' + it.page.chapterName : '')) : it.page.label);
+        : (it.step
+            ? (it.page.kind === 'play_features'
+                ? ((it.page.label || 'Play Features') + ' · ' + (it.step.label || ('Option ' + it.step.stepNum)))
+                : ('Step ' + it.step.stepNum + (it.page.chapterName ? ' · ' + it.page.chapterName : '')))
+            : it.page.label);
       const hasScene = Boolean(it.step || it.page.scene);
       const cachedUrl = hasScene ? drawerThumbCache.get(idx) : '';
       const thumbInner = hasScene
@@ -2632,7 +3004,7 @@ ${staticFallbackHtml}
       const subPreviewHtml = subThumbUrl
         ? '<span class="drawer-sub-preview"><img src="' + subThumbUrl + '" alt="" /></span>'
         : '';
-      return '<button type="button" class="drawer-item ' + (idx === curIdx ? 'active' : '') + '"' + (idx === curIdx ? ' aria-current="page"' : '') + ' data-idx="' + idx + '">' +
+      return '<button type="button" class="drawer-item ' + (idx === curIdx ? 'active' : '') + '"' + (idx === curIdx ? ' aria-current="page"' : '') + ' data-idx="' + idx + '" data-page-kind="' + esc(it.page.kind || '') + '">' +
         '<span class="drawer-thumb"' + thumbAttr + '>' + thumbInner + '</span>' +
         subPreviewHtml +
         '<span class="drawer-label">' + esc(label) + '</span>' +
@@ -2729,6 +3101,16 @@ ${staticFallbackHtml}
   function syncExplodeButtonState(hasPoseRotation) {
     const btnExplode = document.getElementById('btnToggleExplode');
     if (!btnExplode) return;
+    const hasPfAnim = Boolean(activeScene && activeScene.playFeatureAnim);
+    if (hasPfAnim) {
+      btnExplode.classList.toggle('active', pfAnimPlaying);
+      btnExplode.setAttribute('aria-pressed', pfAnimPlaying ? 'true' : 'false');
+      btnExplode.innerHTML = pfAnimPlaying ? PF_PAUSE_ICON_SVG : PF_PLAY_ICON_SVG;
+      const pfLabel = pfAnimPlaying ? 'Pause play feature animation' : 'Play feature animation';
+      btnExplode.title = pfLabel;
+      btnExplode.setAttribute('aria-label', pfLabel);
+      return;
+    }
     btnExplode.classList.toggle('active', explodeActive);
     btnExplode.setAttribute('aria-pressed', explodeActive ? 'true' : 'false');
     if (hasPoseRotation) {
@@ -2745,6 +3127,13 @@ ${staticFallbackHtml}
   const btnExplodeEl = document.getElementById('btnToggleExplode');
   if (btnExplodeEl) {
     btnExplodeEl.onclick = () => {
+      if (activeScene && activeScene.playFeatureAnim) {
+        pfAnimPlaying = !pfAnimPlaying;
+        pfAnimLastTs = 0;
+        syncExplodeButtonState(false);
+        requestDraw();
+        return;
+      }
       explodeActive = !explodeActive;
       targetExplodeT = explodeActive ? 1 : 0;
       syncExplodeButtonState(Boolean(activeScene && activeScene.poseRotation));

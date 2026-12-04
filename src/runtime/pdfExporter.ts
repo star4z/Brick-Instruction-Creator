@@ -7,6 +7,14 @@ import { collectStep1to1RulerRows, computeRulerCardLayout, detectCoaxialPosition
 import { drawProgressBarCanvas } from '../engine/buildRoadmap';
 import { computeAttachmentStarburstPlacement, detectConfusablePliColors, detectNonOrthogonalArticulationAngle, drawAttachmentStarburstCanvas, drawCalmCelebrationCanvas, drawCurvedMotionArrowCanvas, drawOrthogonalLeadersCanvas, routeOrthogonalLeaders } from '../engine/calloutCraft';
 import { detectRadialSymmetricCompletion } from '../engine/substepStrips';
+import {
+  applyPlayFeaturePoseToParts,
+  collectPlayFeatureModelInputs,
+  computePlayFeatureDividerLines,
+  computePlayFeatureGridLayout,
+  detectPlayFeaturePanels,
+  drawPlayFeatureArrowCanvas,
+} from '../engine/playFeatures';
 import { BRICK_SEPARATOR_PANELS, drawBrickSeparatorActionArrows } from '../engine/brickSeparatorGuide';
 import { detectMosaicGridStep, drawMosaicChartCanvas } from '../engine/mosaicChart';
 import { computePageDividerLines, computePageSlotRects, resolveEffectiveStepBorderStyle, resolvePageNumberSide } from '../engine/pageLayout';
@@ -756,6 +764,111 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
       drawContain(ctx, img, cx + bagPad, imgTop, cardW - bagPad * 2, Math.max(40, cy + cardH - bagPad - imgTop));
     }
     drawFooter(state.model.title);
+  } else if (page.kind === 'play_features') {
+    const pfParts = getAllParts(state.model);
+    const pfInputs = collectPlayFeatureModelInputs(state.model, pfParts, resolvePart, computeWorldBox);
+    const panels = detectPlayFeaturePanels(pfInputs.parts, pfInputs.chapters, {
+      hingePoses: pfInputs.hingePoses,
+    });
+    const isLand = isPageLandscape(pxW, pxH);
+    const grid = computePlayFeatureGridLayout(panels.length, isLand, panels);
+    const headerH = wordless ? 0 : Math.round(typo.pt(26));
+    if (!wordless) {
+      ctx.fillStyle = theme.text;
+      ctx.font = themeCanvasFont(theme, 800, Math.round(typo.pt(15)));
+      ctx.fillText('Play & Display Features', pad, pad);
+    }
+    const pfBorderStyle = sanitizeStepBorderStyle(state.stepBorderStyle, 'lines');
+    const gapPx = pfBorderStyle === 'boxes' ? Math.round(typo.pt(10)) : Math.round(typo.pt(12));
+    const gridTop = pad + headerH;
+    const gridW = pxW - pad * 2;
+    const gridH = pxH - gridTop - pad - footerH;
+    const darkBg = isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff'));
+    if (pfBorderStyle === 'lines') {
+      const dividerLines = computePlayFeatureDividerLines(grid);
+      if (dividerLines.length > 0) {
+        ctx.save();
+        ctx.strokeStyle = getStepDividerLineColor(theme);
+        ctx.lineWidth = Math.max(1.25, typo.pt(1.1));
+        ctx.lineCap = 'butt';
+        ctx.beginPath();
+        for (const ln of dividerLines) {
+          ctx.moveTo(pad + ln.x1 * gridW, gridTop + ln.y1 * gridH);
+          ctx.lineTo(pad + ln.x2 * gridW, gridTop + ln.y2 * gridH);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    const fallbackArrowOpts = {
+      color: state.arrowColor,
+      outlines: Boolean(state.arrowOutlines),
+      outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+    };
+    for (let idx = 0; idx < panels.length; idx++) {
+      const pn = panels[idx];
+      const slot = grid.slots[idx] || grid.slots[0];
+      const halfGapX = grid.cols > 1 ? gapPx * 0.5 : 0;
+      const halfGapY = grid.rows > 1 ? gapPx * 0.5 : 0;
+      const cx = pad + slot.x * gridW + (slot.x > 0 ? halfGapX : 0);
+      const cy = gridTop + slot.y * gridH + (slot.y > 0 ? halfGapY : 0);
+      const cardW = slot.w * gridW - (slot.x > 0 ? halfGapX : 0) - (slot.x + slot.w < 0.99 ? halfGapX : 0);
+      const cardH = slot.h * gridH - (slot.y > 0 ? halfGapY : 0) - (slot.y + slot.h < 0.99 ? halfGapY : 0);
+
+      if (pfBorderStyle === 'boxes') {
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cardW, cardH, Math.round(typo.pt(8)));
+        ctx.strokeStyle = theme.pliBorder;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      const posedParts = applyPlayFeaturePoseToParts(pfParts, pn);
+      const labelSpace = wordless ? 0 : Math.round(typo.pt(18));
+      const drawW = Math.max(64, cardW - 16);
+      const drawH = Math.max(64, cardH - 16 - labelSpace);
+      const snapScale = Math.min(1.6, 1100 / Math.max(drawW, drawH));
+      const snapW = Math.max(120, Math.round(drawW * snapScale));
+      const snapH = Math.max(120, Math.round(drawH * snapScale));
+      const snap = renderSnapshot([], posedParts, pn.az, pn.el, snapW, snapH, pn.zoom ?? 1.0, {
+        highlightNew: false,
+        fadePrev: false,
+        showArrows: false,
+        playFeatureArrow: pn.arrow3d || null,
+        focusBox: pn.focusBox || null,
+        arrowColor: state.arrowColor,
+        arrowFallbackColor: state.arrowFallbackColor,
+        arrowStyle: state.arrowStyle,
+        arrowOutlines: state.arrowOutlines,
+        arrowLighting: state.arrowLighting,
+        stepLighting: state.stepLighting,
+        unlit: state.stepLighting === 'none',
+        highQualityStepRender: state.highQualityStepRender,
+        starkBlackOutlines: state.starkBlackOutlines,
+        outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
+        darkBackground: darkBg,
+        accent: theme.accent,
+      });
+      const img = await resolveRenderDrawable(snap);
+      drawContain(ctx, img, cx + 8, cy + 8, drawW, drawH);
+      if (!pn.arrow3d && pn.kind !== 'view') {
+        drawPlayFeatureArrowCanvas(
+          ctx,
+          pn.kind,
+          cx + cardW - Math.round(typo.pt(22)),
+          cy + Math.round(typo.pt(22)),
+          Math.round(typo.pt(30)),
+          fallbackArrowOpts,
+        );
+      }
+      if (!wordless) {
+        ctx.fillStyle = theme.text;
+        ctx.font = themeCanvasFont(theme, 700, Math.round(typo.pt(9.5)));
+        ctx.textAlign = 'center';
+        ctx.fillText(pn.label, cx + cardW / 2, cy + cardH - labelSpace + 2);
+        ctx.textAlign = 'left';
+      }
+    }
   } else if (page.kind === 'complete') {
     const cm = normalizeCompleteMeta(state.completeMeta);
     if (cm.bgSrc) {

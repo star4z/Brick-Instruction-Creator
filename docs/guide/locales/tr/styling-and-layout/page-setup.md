@@ -49,6 +49,7 @@ Sol Yan Menü'de **Sayfa Ayarları** seçeneğine tıklayın (veya `P` tuşuna b
  - **Ön Kapak**
  - **Parça Ayırıcı** kılavuzu
  - **Görsel Yapım Yol Haritası**
+ - **Oyun Özellikleri**
  - **Yapım Tamamlandı**
  - **Parça Listesi (BOM)**
  - **Arka Kapak**

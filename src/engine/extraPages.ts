@@ -10,6 +10,7 @@ export type ExtraPageKind =
   | 'cover'
   | 'brick_separator'
   | 'roadmap'
+  | 'play_features'
   | 'complete'
   | 'bom'
   | 'back';
@@ -18,6 +19,7 @@ export interface ExtraPagesConfig {
   showCover: boolean;
   showBrickSeparator?: boolean;
   showBuildRoadmap?: boolean;
+  showPlayFeatures?: boolean;
   showBuildComplete: boolean;
   showPartsList: boolean;
   showBackCover: boolean;
@@ -37,6 +39,7 @@ export const EXTRA_PAGE_FLAG_KEYS = [
   'showCover',
   'showBrickSeparator',
   'showBuildRoadmap',
+  'showPlayFeatures',
   'showBuildComplete',
   'showPartsList',
   'showBackCover',
@@ -55,6 +58,7 @@ export function createDefaultExtraPagesConfig(): ExtraPagesConfig {
     showCover: true,
     showBrickSeparator: false,
     showBuildRoadmap: false,
+    showPlayFeatures: false,
     showBuildComplete: true,
     showPartsList: true,
     showBackCover: true,
@@ -73,6 +77,7 @@ export function normalizeExtraPagesConfig(
     showCover: typeof raw?.showCover === 'boolean' ? raw.showCover : fallback,
     showBrickSeparator: typeof raw?.showBrickSeparator === 'boolean' ? raw.showBrickSeparator : false,
     showBuildRoadmap: typeof raw?.showBuildRoadmap === 'boolean' ? raw.showBuildRoadmap : false,
+    showPlayFeatures: typeof raw?.showPlayFeatures === 'boolean' ? raw.showPlayFeatures : false,
     showBuildComplete:
       typeof raw?.showBuildComplete === 'boolean' ? raw.showBuildComplete : fallback,
     showPartsList: typeof raw?.showPartsList === 'boolean' ? raw.showPartsList : fallback,
@@ -115,6 +120,8 @@ export function isExtraPageEnabled(
       return Boolean(config.showBrickSeparator);
     case 'roadmap':
       return Boolean(config.showBuildRoadmap);
+    case 'play_features':
+      return Boolean(config.showPlayFeatures);
     case 'complete':
       return Boolean(config.showBuildComplete);
     case 'bom':

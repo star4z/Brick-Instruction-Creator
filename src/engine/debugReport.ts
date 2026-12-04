@@ -347,6 +347,8 @@ export function describePageObject(page: any): string {
       return `${prefix} (Parts List)`;
     case 'roadmap':
       return `${prefix} (Build Roadmap)`;
+    case 'play_features':
+      return `${prefix} (Play Features)`;
     case 'brick_separator':
       return `${prefix} (Brick Separator Guide)`;
     case 'divider':
@@ -403,6 +405,7 @@ export function buildImportSettingsSnapshot(args: {
   if (state?.showCover !== false) includedPages.push('Front Cover');
   if (state?.showBrickSeparatorGuide) includedPages.push('Brick Separator Guide');
   if (state?.showBuildRoadmap) includedPages.push('Build Roadmap');
+  if (state?.showPlayFeatures) includedPages.push('Play Features');
   if (state?.showBuildComplete !== false) includedPages.push('Build Complete');
   if (state?.showPartsList !== false) includedPages.push('Parts List');
   if (state?.showBackCover !== false) includedPages.push('Back Cover');
@@ -653,6 +656,7 @@ export function captureDebugStateSnapshot(args: {
     showBuildComplete: state?.showBuildComplete !== false,
     showPartsList: state?.showPartsList !== false,
     showBackCover: state?.showBackCover !== false,
+    showPlayFeatures: Boolean(state?.showPlayFeatures),
     showBuildRoadmap: Boolean(state?.showBuildRoadmap),
     showBrickSeparatorGuide: Boolean(state?.showBrickSeparatorGuide),
     stepLighting: state?.stepLighting ?? 'none',
@@ -721,6 +725,7 @@ const SETTING_LABELS: Record<string, string> = {
   showBuildComplete: 'Build Complete Page',
   showPartsList: 'Parts List',
   showBackCover: 'Back Cover',
+  showPlayFeatures: 'Play Features Spread',
   showBuildRoadmap: 'Build Roadmap',
   showBrickSeparatorGuide: 'Brick Separator Guide',
   stepLighting: 'Step Lighting',

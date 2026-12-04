@@ -49,6 +49,7 @@ Kairiajame šoniniame meniu spustelėkite **Puslapio sąranka** (arba paspauskit
  - **Priekinis viršelis**
  - **Kaladėlių skirtuvo gidas**
  - **Konstravimo planas**
+ - **Žaidimo funkcijos**
  - **Konstravimas baigtas**
  - **Detalių sąrašas (BOM)**
  - **Galinis viršelis**
