@@ -923,6 +923,45 @@ describe('dynamicStepSizer', () => {
     expect(stepIndices).toEqual([1, 2]);
   });
 
+  it('defers an elevated hanging plate with unplaced upper bricks so detectHangingSubassembly builds them together first', () => {
+    // 0: Grounded base at y=0..8
+    // 1: Elevated deck at y=24..32
+    // 2: Overhanging anchor plate at y=32..40 (x=20..100)
+    // 3: Elevated hanging plate at y=24..32 (x=60..140) — suspended 24 LDU above ground
+    // 4: Brick seated on top of hanging plate's exposed rim at y=32..56 (x=100..140)
+    const boxes: WorldBox[] = [
+      makeBox(0, 4, 0, 120, 8, 80),     // 0: ground base
+      makeBox(0, 28, 0, 120, 8, 80),    // 1: elevated deck
+      makeBox(60, 36, 0, 80, 8, 40),    // 2: overhanging red anchor plate
+      makeBox(100, 28, 0, 80, 8, 80),   // 3: elevated hanging black plate
+      makeBox(120, 44, 0, 40, 24, 40),  // 4: black brick on top of hanging plate
+    ];
+    const roles = ['structural', 'structural', 'structural', 'structural', 'structural'];
+    const cladding = [false, false, false, false, false];
+    const adj: number[][] = [
+      [1],
+      [0, 2],
+      [1, 3],
+      [2, 4],
+      [3],
+    ];
+    const belowMap: number[][] = [[], [0], [1], [], [3]];
+    const placedBeforeStep = new Set<number>([0, 1]);
+    const remaining = new Set<number>([2, 3, 4]);
+
+    const partners = findOverhangSupportPartners(
+      2,
+      placedBeforeStep,
+      remaining,
+      boxes,
+      adj,
+      roles,
+      cladding,
+      belowMap,
+    );
+    expect(Array.from(partners)).toEqual([]);
+  });
+
   it('never pulls hidden underside attachments, grounded supports, or blocked lower pieces via findOverhangSupportPartners', () => {
     // 0: Placed rear deck plate (x=0..120, y=0..8, z=0..120)
     // 1: Bridging upper plate (x=0..120, y=8..16, z=80..160) — overhangs z=120..160

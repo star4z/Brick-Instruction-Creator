@@ -213,10 +213,22 @@ describe('Regression Fixture Engine Invariants (e2e/fixtures/regression/)', () =
     }
   });
 
-  it('hanging-cantilever-subassembly.ldr: connects all hanging cantilever parts and top anchor with zero floating warnings', () => {
+  it('hanging-cantilever-subassembly.ldr: connects elevated hanging plate, curved corner bricks, and red anchor plate with zero floating warnings', () => {
     const { model, graph, stepOrderByPartId } = loadAndPlan('hanging-cantilever-subassembly.ldr');
     expect(graph.floatingWarnings).toHaveLength(0);
     expect(stepOrderByPartId.size).toBe(model.parts.length);
+
+    const redAnchor = model.parts.find((p) => p.partId.toLowerCase() === '3020')!;
+    const blackPlate = model.parts.find((p) => p.partId.toLowerCase() === '60474')!;
+    const curvedBricks = model.parts.filter((p) => p.partId.toLowerCase() === '85080');
+    expect(curvedBricks).toHaveLength(2);
+
+    const anchorStep = stepOrderByPartId.get(redAnchor.id)!;
+    const plateStep = stepOrderByPartId.get(blackPlate.id)!;
+    expect(anchorStep).toBeLessThanOrEqual(plateStep);
+    for (const cb of curvedBricks) {
+      expect(plateStep).toBeLessThanOrEqual(stepOrderByPartId.get(cb.id)!);
+    }
   });
 
   it('single-base-repeated-wheel-hubs.ldr: connects cleanly with zero floating warnings and places all base + repeated sub-assembly parts', () => {

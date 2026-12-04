@@ -109,12 +109,10 @@ Each baseline captures **only `#pageFrame`** (with local `thirdparty/parts-chunk
 
 ## 12. Hanging Cantilever Subassembly
 - **Fixture**: [`hanging-cantilever-subassembly.ldr`](../e2e/fixtures/regression/hanging-cantilever-subassembly.ldr)
-- **What it shows**: A lower plate (`60474`) with two black `2×2` round corner bricks (`85080`) hanging off the end of a main structure anchored *only* by an overhanging top bridging plate (`3020`). Steps 1–3 build the main body + top anchor; Page 2 builds the entire hanging `{60474 + 85080 ×2}` cluster upright as a standalone submodel; Page 3 attaches it cleanly as one rigid unit.
-- **Guards against**: Floating hanging pieces off the side of the main body instead of pre-building the hanging cluster together as a submodel first.
+- **What it shows**: A black `4×4` round plate (`60474`) hanging directly underneath an overhanging red `2×4` anchor plate (`3020`), with two non-colliding black `2×2` round corner bricks (`85080`) seated on top of the black plate's exposed outer rim. Step 1–2 build the main body and overhanging red anchor plate; Step 3 pre-builds the hanging `{60474 + 85080 ×2}` assembly upright inside an inline submodel callout first and attaches it cleanly underneath the red plate.
+- **Guards against**: Pulling an elevated hanging plate into its top anchor step (or floating curved bricks on top of an unsupported cantilever) instead of pre-building the entire hanging cluster together as a submodel first.
 
-![Hanging cantilever page 1](../e2e/visual-regression.spec.ts-snapshots/hanging-cantilever-step-page-1-desktop-linux.png)
-![Hanging cantilever submodel page 2](../e2e/visual-regression.spec.ts-snapshots/hanging-cantilever-step-page-2-desktop-linux.png)
-![Hanging cantilever attachment page 3](../e2e/visual-regression.spec.ts-snapshots/hanging-cantilever-step-page-3-desktop-linux.png)
+![Hanging cantilever subassembly](../e2e/visual-regression.spec.ts-snapshots/hanging-cantilever-step-page-1-desktop-linux.png)
 
 ---
 

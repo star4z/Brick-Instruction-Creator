@@ -1318,6 +1318,33 @@ export function findOverhangSupportPartners(
     }
     if (totalCoverArea / qArea >= 0.65) continue;
 
+    // If `q` is physically elevated in mid-air above the placed base plane (not resting flat
+    // on the table as a floor extension) AND supports unplaced non-anchoring upper part(s)
+    // (e.g. bricks seated on top of a hanging plate's exposed rim), leave `q` deferred so
+    // `detectHangingSubassembly` can pre-build `{q + upper parts}` together upright as a
+    // standalone submodel before attaching it cleanly underneath `anchor`.
+    let placedMinY = Infinity;
+    for (const pIdx of placedBeforeStep) {
+      const bp = boxes[pIdx];
+      if (bp && bp.min[1] < placedMinY) placedMinY = bp.min[1];
+    }
+    const isElevatedAboveBase = Number.isFinite(placedMinY) && bq.min[1] > placedMinY + 6.0;
+    if (isElevatedAboveBase) {
+      const hasUnplacedNonAnchoringUpper = (adjacency[q] ?? []).some((u) => {
+        if (u === anchor || !scopeRemaining.has(u) || placedBeforeStep.has(u)) return false;
+        if (isExcluded?.(u)) return false;
+        if (roles[u] === 'figure') return false;
+        const bu = boxes[u];
+        if (!bu) return false;
+        if (bq.max[1] > bu.min[1] + 4.5 || bq.center[1] >= bu.center[1] - 2.0) return false;
+        const uOvX = Math.min(bq.max[0], bu.max[0]) - Math.max(bq.min[0], bu.min[0]);
+        const uOvZ = Math.min(bq.max[2], bu.max[2]) - Math.max(bq.min[2], bu.min[2]);
+        if (uOvX <= 2.0 || uOvZ <= 2.0) return false;
+        return !(adjacency[u] ?? []).some((nb) => nb === anchor || placedBeforeStep.has(nb));
+      });
+      if (hasUnplacedNonAnchoringUpper) continue;
+    }
+
     partners.add(q);
   }
 

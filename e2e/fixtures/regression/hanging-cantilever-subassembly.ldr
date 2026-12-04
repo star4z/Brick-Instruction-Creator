@@ -2,16 +2,16 @@
 0 Name: hanging-cantilever-subassembly.ldr
 0 Author: Regression Test Suite
 0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
-0 // Regression fixture: Hanging round corner bricks (85080) on an unsupported lower plate (60474)
-0 // anchored off the end of a main structure ONLY by a top bridging plate (3020).
-0 // Guards against placing hanging pieces floating off the main body instead of building the hanging
-0 // cluster together as a submodel first and attaching it to the top anchor.
+0 // Regression fixture: Black round plate (60474) hanging directly underneath an overhanging
+0 // red anchor plate (3020), with two non-colliding black round corner bricks (85080) seated
+0 // on top of the black plate's exposed outer rim.
+0 // Guards against floating the hanging plate or bricks off the main body instead of first
+0 // building {60474 + 85080 x2} as a standalone submodel and then attaching it to the red plate.
 1 72 0 0 0 1 0 0 0 1 0 0 0 1 3032.dat
 1 71 -20 -24 0 0 0 1 0 1 0 -1 0 0 3001.dat
 1 71 20 -24 0 0 0 1 0 1 0 -1 0 0 3001.dat
 1 71 0 -32 0 1 0 0 0 1 0 0 0 1 3032.dat
-1 71 40 -56 0 1 0 0 0 1 0 0 0 1 3003.dat
+1 4 60 -40 0 1 0 0 0 1 0 0 0 1 3020.dat
 1 0 100 -32 0 1 0 0 0 1 0 0 0 1 60474.dat
-1 0 90 -56 -10 0 0 -1 0 1 0 1 0 0 85080.dat
-1 0 90 -56 10 0 0 1 0 1 0 -1 0 0 85080.dat
-1 4 60 -64 0 1 0 0 0 1 0 0 0 1 3020.dat
+1 0 110 -56 -10 1 0 0 0 1 0 0 0 1 85080.dat
+1 0 110 -56 10 0 0 -1 0 1 0 1 0 0 85080.dat
