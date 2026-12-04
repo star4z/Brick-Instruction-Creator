@@ -473,8 +473,11 @@ function collectPrewarmTasksForPage(targetPage: any, dims: any, typo: any, dpr: 
     const { ch, step } = slots[slotIdx];
     const isMfBuild = Boolean((step.isStandaloneFigure || ch.kind === 'minifigure') && !step.isMinifigPoseStep);
     const mfStyle = isMfBuild ? getEffectiveMinifigStyle(step) : 'classic';
-    if (step.attachedSubmodel || step.attachedMinifig || step.minifigPrep || (isMfBuild && (mfStyle === 'exploded' || mfStyle === 'sequential'))) continue;
-    for (const p of (step.parts || [])) {
+    if (step.attachedMinifig || step.minifigPrep || (isMfBuild && (mfStyle === 'exploded' || mfStyle === 'sequential'))) continue;
+    const prewarmPliParts = step.attachedSubmodel
+      ? (Array.isArray(step.attachedSubmodel.companionParts) ? step.attachedSubmodel.companionParts : [])
+      : (step.parts || []);
+    for (const p of prewarmPliParts) {
       const k = `${p.p}:${p.c}`;
       if (seenPli.has(k)) continue;
       seenPli.add(k);
@@ -1658,8 +1661,11 @@ function renderAll(renderOpts: any = {}) {
     for (const { ch, step } of slots) {
       const isMfBuildSlot = Boolean((step.isStandaloneFigure || ch.kind === 'minifigure') && !step.isMinifigPoseStep);
       const mfStyleSlot = isMfBuildSlot ? getEffectiveMinifigStyle(step) : 'classic';
-      if (step.attachedSubmodel || step.attachedMinifig || step.minifigPrep || (isMfBuildSlot && (mfStyleSlot === 'exploded' || mfStyleSlot === 'sequential'))) continue;
-      for (const p of (step.parts || [])) getPliThumb(p);
+      if (step.attachedMinifig || step.minifigPrep || (isMfBuildSlot && (mfStyleSlot === 'exploded' || mfStyleSlot === 'sequential'))) continue;
+      const warmPliParts = step.attachedSubmodel
+        ? (Array.isArray(step.attachedSubmodel.companionParts) ? step.attachedSubmodel.companionParts : [])
+        : (step.parts || []);
+      for (const p of warmPliParts) getPliThumb(p);
     }
 
     const slotData = slots.map(({ ch, step, minifigSeqSlice }: any, slotIdx: any) => {
@@ -1870,10 +1876,13 @@ function renderAll(renderOpts: any = {}) {
         ? renderMinifigOneToOne(step.parts, dims.height, effectivePageHIn, Math.round(estSlotW * (isMfSeq ? 0.24 : 0.32)), Math.round(estSlotH * 0.64), theme.accent)
         : null;
 
-      // Group PLI items + detect 1:1 Actual-Size Guides (skip individual bricks on official exploded/sequential minifig styles or submodel attachments!)
+      // Group PLI items + detect 1:1 Actual-Size Guides (skip individual bricks on official exploded/sequential minifig styles or submodel-only attachments; include companion loose parts when Step 1 was merged into a submodel attachment)
       const pliMap = new Map<any, any>();
-      if (!step.attachedSubmodel && !step.attachedMinifig && !step.minifigPrep && !isMfExploded && !isMfSeq) {
-        for (const p of step.parts) {
+      if (!step.attachedMinifig && !step.minifigPrep && !isMfExploded && !isMfSeq) {
+        const pliSourceParts = step.attachedSubmodel
+          ? (Array.isArray(step.attachedSubmodel.companionParts) ? step.attachedSubmodel.companionParts : [])
+          : (step.parts || []);
+        for (const p of pliSourceParts) {
           const k = `${p.p}:${p.c}`;
           if (!pliMap.has(k)) pliMap.set(k, { part: p, ids: [], qty: 0, guide: getActualSizeGuide(p.p) });
           const item = pliMap.get(k);
@@ -1963,56 +1972,23 @@ function renderAll(renderOpts: any = {}) {
                 </div>`;
 
             const pliIconPx = Math.max(13, Math.round(st.pliSubCountFont * 1.18));
-            const pliBoxHtml = isOfficialMfStyle
-              ? ''
-              : step.attachedSubmodel
-              ? renderCalloutPli(
-                  attSubImg,
-                  isTightSlot ? st.pliSubThumbWTight : st.pliSubThumbW,
-                  isTightSlot ? st.pliSubThumbHTight : st.pliSubThumbH,
-                  step.attachedSubmodel.isSectionAttach ? (step.attachedSubmodel.attachVerb || 'Connect') : `×${step.attachedSubmodel.repeatCount}`,
-                  'font-black',
-                  step.attachedSubmodel.name || 'Submodel',
-                  step.attachedSubmodel.isSectionAttach
-                    ? `${buildAttachArrowIconSvg(pliIconPx)}${(step.attachedSubmodel.repeatCount || 1) > 1 ? `<span>×${step.attachedSubmodel.repeatCount}</span>` : ''}`
-                    : `<span>×${step.attachedSubmodel.repeatCount}</span>`,
-                )
-              : step.minifigPrep
-              ? renderCalloutPli(
-                  mfPrepImg,
-                  isTightSlot ? st.pliMfThumbTight : st.pliMfThumb,
-                  isTightSlot ? st.pliMfThumbTight : st.pliMfThumb,
-                  step.minifigPrep.label || 'Position',
-                  'font-extrabold',
-                  step.minifigPrep.name || 'Minifigure',
-                  buildPoseAdjustIconSvg(pliIconPx),
-                )
-              : step.attachedMinifig
-              ? renderCalloutPli(
-                  attMfImg,
-                  isTightSlot ? st.pliMfThumbTight : st.pliMfThumb,
-                  isTightSlot ? st.pliMfThumbTight : st.pliMfThumb,
-                  `×${step.attachedMinifig.repeatCount || 1}`,
-                  'font-black',
-                  step.attachedMinifig.name || 'Minifigure',
-                  `<span>×${step.attachedMinifig.repeatCount || 1}</span>`,
-                )
-              : (pli.length > 0 ? (() => {
-                const pliSlice = pli.slice(0, 7);
-                const confusableColors = detectConfusablePliColors(
-                  pliSlice.map((it: any) => {
-                    const ci = resolveColorInfo(it.part.c) || COLORS[71];
-                    return { colorId: it.part.c, hex: ci.hex, name: ci.name };
-                  }),
-                );
-                const thumbInfos = pliSlice.map((it: any) => getPliThumbInfo(it.part));
-                const pliLayout = computeProportionalPliLayout(thumbInfos, {
-                  baseThumbPx: pliThumbPx,
-                  proportional: state.proportionalPli !== false,
-                  maxThumbW: Math.min(Math.round(pliThumbPx * 2.85), Math.max(pliThumbPx, Math.round(estSlotW * 0.42))),
-                  maxThumbH: Math.round(pliThumbPx * 1.95),
-                });
-                return `
+            const renderLoosePliBox = () => {
+              if (pli.length === 0) return '';
+              const pliSlice = pli.slice(0, 7);
+              const confusableColors = detectConfusablePliColors(
+                pliSlice.map((it: any) => {
+                  const ci = resolveColorInfo(it.part.c) || COLORS[71];
+                  return { colorId: it.part.c, hex: ci.hex, name: ci.name };
+                }),
+              );
+              const thumbInfos = pliSlice.map((it: any) => getPliThumbInfo(it.part));
+              const pliLayout = computeProportionalPliLayout(thumbInfos, {
+                baseThumbPx: pliThumbPx,
+                proportional: state.proportionalPli !== false,
+                maxThumbW: Math.min(Math.round(pliThumbPx * 2.85), Math.max(pliThumbPx, Math.round(estSlotW * 0.42))),
+                maxThumbH: Math.round(pliThumbPx * 1.95),
+              });
+              return `
                 <div data-drag="pli" data-step="${step.id}" class="draggable-el flex items-center flex-wrap shadow-xs w-fit max-w-full min-w-0 cursor-pointer" style="gap:${Math.round(typo.pt(5))}px;padding:${Math.round(typo.pt(2.5))}px ${Math.round(typo.pt(6))}px;border-radius:${Math.round(typo.pt(8))}px;background:${theme.pliBg};border:${pliSel ? `2px solid ${theme.accent}` : `1px solid ${theme.pliBorder}`};transform:translate(${pliPos.x}px,${pliPos.y}px) scale(${pliScale});transform-origin:top left;">
                   ${pliSlice.map((item: any, itemIdx: any) => {
                     const anySel = isPartsMode && state.selectedStepId === step.id && item.ids.some((id: any) => state.selectedPartIds.has(id));
@@ -2035,7 +2011,42 @@ function renderAll(renderOpts: any = {}) {
                     </button>`;
                   }).join('')}
                 </div>`;
-              })() : '');
+            };
+            const pliBoxHtml = isOfficialMfStyle
+              ? ''
+              : step.attachedSubmodel
+              ? `${renderLoosePliBox()}${renderCalloutPli(
+                  attSubImg,
+                  isTightSlot ? st.pliSubThumbWTight : st.pliSubThumbW,
+                  isTightSlot ? st.pliSubThumbHTight : st.pliSubThumbH,
+                  step.attachedSubmodel.isSectionAttach ? (step.attachedSubmodel.attachVerb || 'Connect') : `×${step.attachedSubmodel.repeatCount}`,
+                  'font-black',
+                  step.attachedSubmodel.name || 'Submodel',
+                  step.attachedSubmodel.isSectionAttach
+                    ? `${buildAttachArrowIconSvg(pliIconPx)}${(step.attachedSubmodel.repeatCount || 1) > 1 ? `<span>×${step.attachedSubmodel.repeatCount}</span>` : ''}`
+                    : `<span>×${step.attachedSubmodel.repeatCount}</span>`,
+                )}`
+              : step.minifigPrep
+              ? renderCalloutPli(
+                  mfPrepImg,
+                  isTightSlot ? st.pliMfThumbTight : st.pliMfThumb,
+                  isTightSlot ? st.pliMfThumbTight : st.pliMfThumb,
+                  step.minifigPrep.label || 'Position',
+                  'font-extrabold',
+                  step.minifigPrep.name || 'Minifigure',
+                  buildPoseAdjustIconSvg(pliIconPx),
+                )
+              : step.attachedMinifig
+              ? renderCalloutPli(
+                  attMfImg,
+                  isTightSlot ? st.pliMfThumbTight : st.pliMfThumb,
+                  isTightSlot ? st.pliMfThumbTight : st.pliMfThumb,
+                  `×${step.attachedMinifig.repeatCount || 1}`,
+                  'font-black',
+                  step.attachedMinifig.name || 'Minifigure',
+                  `<span>×${step.attachedMinifig.repeatCount || 1}</span>`,
+                )
+              : renderLoosePliBox();
 
             const effectiveCue = getEffectiveStepCue(ch, step);
             const iconBadgeOuterPx = Math.max(isTightSlot ? 24 : 28, Math.round(typo.pt(isTightSlot ? 22 : 26)));

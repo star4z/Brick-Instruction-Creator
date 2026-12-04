@@ -2777,7 +2777,16 @@ function rebuildPages() {
 
       let pliUniqueCount = 0;
       if (!isOfficialMfStyle && !step.isHingePoseStep) {
-        if (step.attachedSubmodel || step.attachedMinifig || step.minifigPrep) {
+        if (step.attachedSubmodel) {
+          const compSkus = new Set<any>();
+          if (Array.isArray(step.attachedSubmodel.companionParts)) {
+            for (const p of step.attachedSubmodel.companionParts) {
+              compSkus.add(`${p.p}:${p.c}`);
+              if (compSkus.size >= 6) break;
+            }
+          }
+          pliUniqueCount = 1 + compSkus.size;
+        } else if (step.attachedMinifig || step.minifigPrep) {
           pliUniqueCount = 1;
         } else {
           const skuSet = new Set<any>();

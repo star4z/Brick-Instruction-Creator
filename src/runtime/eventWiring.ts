@@ -4592,34 +4592,9 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
 
           let pliEntries: any[] = [];
           let htmlRulerCardSvg: string | undefined;
-          if (step.attachedSubmodel) {
-            const attThumb = getSubmodelThumb(step.attachedSubmodel, 220, 165) || '';
-            pliEntries = [{
-              partId: step.attachedSubmodel.name || 'Submodel',
-              name: step.attachedSubmodel.name || 'Submodel',
-              qty: step.attachedSubmodel.repeatCount || 1,
-              thumb: attThumb,
-              isSubmodel: true,
-            }];
-          } else if (step.attachedMinifig) {
-            const attMfThumb = getMinifigThumb(
-              step.attachedMinifig.canonicalParts || step.attachedMinifig.previewParts,
-              `att_${step.attachedMinifig.id}`,
-              MINIFIG_BUILD_CAMERA.az,
-              MINIFIG_BUILD_CAMERA.el,
-              220,
-              220,
-            ) || '';
-            pliEntries = [{
-              partId: step.attachedMinifig.name || 'Minifigure',
-              name: step.attachedMinifig.name || 'Minifigure',
-              qty: 1,
-              thumb: attMfThumb,
-              isSubmodel: true,
-            }];
-          } else {
+          const buildLooseHtmlPliEntries = (sourceParts: any[]) => {
             const pliMap = new Map<any, any>();
-            for (const p of step.parts || []) {
+            for (const p of sourceParts || []) {
               const k = `${p.p}:${p.c}`;
               if (!pliMap.has(k)) {
                 const tInfo = getPliThumbInfo(p);
@@ -4642,7 +4617,7 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
               pliMap.get(k).qty++;
             }
             const rawPliList = Array.from(pliMap.values());
-            pliEntries = rawPliList.map((e: any) => ({
+            const entries = rawPliList.map((e: any) => ({
               partId: e.partId,
               key: `${e.part.p}:${e.part.c}`,
               name: e.name,
@@ -4654,6 +4629,41 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
               projH: e.projH,
               lengthBadge: e.lengthBadge,
             }));
+            return { rawPliList, entries };
+          };
+          if (step.attachedSubmodel) {
+            const compParts = Array.isArray(step.attachedSubmodel.companionParts) ? step.attachedSubmodel.companionParts : [];
+            const compEntries = compParts.length > 0 ? buildLooseHtmlPliEntries(compParts).entries : [];
+            const attThumb = getSubmodelThumb(step.attachedSubmodel, 220, 165) || '';
+            pliEntries = [
+              ...compEntries,
+              {
+                partId: step.attachedSubmodel.name || 'Submodel',
+                name: step.attachedSubmodel.name || 'Submodel',
+                qty: step.attachedSubmodel.repeatCount || 1,
+                thumb: attThumb,
+                isSubmodel: true,
+              },
+            ];
+          } else if (step.attachedMinifig) {
+            const attMfThumb = getMinifigThumb(
+              step.attachedMinifig.canonicalParts || step.attachedMinifig.previewParts,
+              `att_${step.attachedMinifig.id}`,
+              MINIFIG_BUILD_CAMERA.az,
+              MINIFIG_BUILD_CAMERA.el,
+              220,
+              220,
+            ) || '';
+            pliEntries = [{
+              partId: step.attachedMinifig.name || 'Minifigure',
+              name: step.attachedMinifig.name || 'Minifigure',
+              qty: 1,
+              thumb: attMfThumb,
+              isSubmodel: true,
+            }];
+          } else {
+            const { rawPliList, entries } = buildLooseHtmlPliEntries(step.parts || []);
+            pliEntries = entries;
             if (state.showSizeGuides) {
               const htmlCoax = shouldShowCoaxialPositionCallout(step, {
                 showSizeGuides: state.showSizeGuides,

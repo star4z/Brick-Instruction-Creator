@@ -1788,54 +1788,177 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
           ctx.translate(-pliX, -pliY);
         }
         let actualPliH = 0;
+        const drawLoosePliBoxPdf = async (sourceParts: any[], boxX: number, boxY: number, availW: number) => {
+          const pliMap = new Map<any, any>();
+          for (const p of sourceParts || []) {
+            const k = `${p.p}:${p.c}`;
+            if (!pliMap.has(k)) pliMap.set(k, { part: p, qty: 0 });
+            pliMap.get(k).qty++;
+          }
+          const pli = Array.from(pliMap.values()).slice(0, 7);
+          if (pli.length === 0) return { pli, boxW: 0, boxH: 0 };
+          const pdfConfusable = detectConfusablePliColors(
+            pli.map((it: any) => {
+              const ci = resolveColorInfo(it.part.c) || COLORS[71];
+              return { colorId: it.part.c, hex: ci.hex, name: ci.name };
+            }),
+          );
+          const thumbInfos = pli.map((it: any) => getPliThumbInfo(it.part));
+          const maxPliBoxW = Math.max(80, availW - 4);
+          const pliLayout = computeProportionalPliLayout(thumbInfos, {
+            baseThumbPx: pliThumbPx,
+            proportional: state.proportionalPli !== false,
+            maxThumbW: Math.min(Math.round(pliThumbPx * 2.85), Math.max(pliThumbPx, Math.round(slotW * 0.42))),
+            maxThumbH: Math.min(Math.round(pliThumbPx * 1.95), Math.max(pliThumbPx, Math.round(slotH * 0.18))),
+          });
+          const pliPadX = Math.round(typo.pt(6));
+          const pliPadY = Math.round(typo.pt(3.5));
+          const itemGap = Math.round(typo.pt(6));
+          const qtyGap = Math.round(typo.pt(3));
+          const badgeSzBase = Math.max(11, Math.round(typo.pt(9.5)));
+          ctx.font = themeCanvasFont(theme, 700, pliQtyPx);
+          const measuredItems = pli.map((entry: any, pi: number) => {
+            const dim = pliLayout.items[pi] || { width: pliThumbPx, height: pliThumbPx };
+            const qtyLabel = `${entry.qty}×`;
+            const qtyW = Math.ceil(ctx.measureText(qtyLabel).width);
+            const guide = state.showSizeGuides ? getActualSizeGuide(entry.part.p) : null;
+            const badgeReserve = guide ? Math.round((guide.label.length >= 3 ? badgeSzBase * 1.38 : badgeSzBase) + 3) : 0;
+            const topW = dim.width + qtyGap + qtyW + badgeReserve + (pdfConfusable.has(entry.part.c) ? 10 : 0);
+            return {
+              entry,
+              thumbUrl: thumbInfos[pi].url,
+              tw: dim.width,
+              th: dim.height,
+              qtyLabel,
+              qtyW,
+              guide,
+              colW: topW,
+              rowH: Math.max(dim.height, pliQtyPx + 2, guide ? badgeSzBase + 2 : 0),
+            };
+          });
+          const rawContentW = measuredItems.reduce((acc: number, it: any) => acc + it.colW, 0) + itemGap * Math.max(0, measuredItems.length - 1);
+          const fitFactor = rawContentW + pliPadX * 2 > maxPliBoxW
+            ? Math.max(0.5, (maxPliBoxW - pliPadX * 2) / Math.max(1, rawContentW))
+            : 1.0;
+          const boxW = Math.min(maxPliBoxW, Math.round(rawContentW * fitFactor + pliPadX * 2));
+          const maxRowH = Math.max(pliH - pliPadY * 2, ...measuredItems.map((it: any) => Math.round(it.rowH * fitFactor)));
+          const boxH = Math.min(Math.round(slotH * 0.24), Math.max(pliH, maxRowH + pliPadY * 2));
+
+          drawRRect(boxX, boxY, boxW, boxH, pliRadius);
+          ctx.fillStyle = theme.pliBg;
+          ctx.fill();
+          ctx.strokeStyle = theme.pliBorder; ctx.lineWidth = 1.25;
+          ctx.stroke();
+
+          let cursorX = boxX + pliPadX;
+          const effQtyPx = Math.max(7, Math.round(pliQtyPx * fitFactor));
+          for (let pi = 0; pi < measuredItems.length; pi++) {
+            const it = measuredItems[pi];
+            const im = await loadImgPromise(it.thumbUrl);
+            const tw = Math.max(6, Math.round(it.tw * fitFactor));
+            const th = Math.max(6, Math.round(it.th * fitFactor));
+            const colW = Math.round(it.colW * fitFactor);
+            const topAreaH = boxH - pliPadY * 2;
+            const imgY = boxY + pliPadY + Math.max(0, Math.round((topAreaH - th) / 2));
+            drawContain(ctx, im, cursorX, imgY, tw, th);
+            const qtyX = cursorX + tw + Math.max(2, Math.round(qtyGap * fitFactor));
+            const qtyY = boxY + pliPadY + Math.max(0, Math.round((topAreaH - effQtyPx) / 2));
+            ctx.fillStyle = theme.text; ctx.font = themeCanvasFont(theme, 700, effQtyPx);
+            ctx.fillText(it.qtyLabel, qtyX, qtyY);
+            let nextInlineX = qtyX + Math.round(it.qtyW * fitFactor);
+            if (it.guide) {
+              const bSz = Math.max(9, Math.round(badgeSzBase * fitFactor));
+              const bW = it.guide.label.length >= 3 ? bSz * 1.38 : bSz;
+              drawLengthBadgeCanvas(ctx, it.guide, nextInlineX + 3 + bW / 2, qtyY + effQtyPx * 0.5, bSz);
+              nextInlineX += Math.round(bW + 4);
+            }
+            if (pdfConfusable.has(it.entry.part.c)) {
+              const cInfoPdf = resolveColorInfo(it.entry.part.c) || COLORS[71];
+              const dotX = nextInlineX + 5;
+              const dotY = qtyY + Math.round(effQtyPx * 0.5);
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(dotX, dotY, 3.5, 0, Math.PI * 2);
+              ctx.fillStyle = cInfoPdf.hex;
+              ctx.fill();
+              ctx.strokeStyle = '#1e293b';
+              ctx.lineWidth = 1;
+              ctx.stroke();
+              ctx.restore();
+            }
+            cursorX += colW + Math.round(itemGap * fitFactor);
+          }
+          return { pli, boxW, boxH };
+        };
         if (step.attachedSubmodel) {
           const att = step.attachedSubmodel;
+          const compParts = Array.isArray(att.companionParts) ? att.companionParts : [];
+          let attX = pliX;
+          let attY = pliY;
+          let attAvailW = pliAvailW;
+          let companionH = 0;
+          if (compParts.length > 0) {
+            const compGap = Math.round(typo.pt(6));
+            const compRes = await drawLoosePliBoxPdf(compParts, pliX, pliY, pliAvailW);
+            if (compRes.boxW > 0) {
+              const nextX = pliX + compRes.boxW + compGap;
+              const remW = pliX + pliAvailW - nextX;
+              if (remW >= Math.round(typo.pt(76))) {
+                attX = nextX;
+                attAvailW = remW;
+                companionH = compRes.boxH;
+              } else {
+                attY = pliY + compRes.boxH + compGap;
+                companionH = compRes.boxH + compGap + pliH;
+              }
+            }
+          }
           const attBoxW = wordless
-            ? Math.min(pliAvailW, Math.max(Math.round(typo.pt(76)), Math.round(pliH * 1.25 + pliIconSz + typo.pt(28))))
-            : Math.min(pliAvailW, Math.max(Math.round(typo.pt(115)), pliH * 3.4));
-          drawRRect(pliX, pliY, attBoxW, pliH, pliRadius);
+            ? Math.min(attAvailW, Math.max(Math.round(typo.pt(76)), Math.round(pliH * 1.25 + pliIconSz + typo.pt(28))))
+            : Math.min(attAvailW, Math.max(Math.round(typo.pt(115)), pliH * 3.4));
+          drawRRect(attX, attY, attBoxW, pliH, pliRadius);
           ctx.fillStyle = theme.calloutBg;
           ctx.fill();
           ctx.strokeStyle = theme.calloutBorder;
           ctx.lineWidth = 1.5;
           ctx.stroke();
           ctx.save();
-          drawRRect(pliX, pliY, attBoxW, pliH, pliRadius);
+          drawRRect(attX, attY, attBoxW, pliH, pliRadius);
           ctx.clip();
           const attUrl = getSubmodelThumb(att, 360, 270);
           if (attUrl) {
             const attImg = await loadImgPromise(attUrl);
-            drawContain(ctx, attImg, pliX + 6, pliY + 4, pliH * 1.25, pliH - 8);
+            drawContain(ctx, attImg, attX + 6, attY + 4, pliH * 1.25, pliH - 8);
           }
-          const tx = pliX + 6 + pliH * 1.25 + 8;
-          const textMaxW = Math.max(0, pliX + attBoxW - tx - 8);
+          const tx = attX + 6 + pliH * 1.25 + 8;
+          const textMaxW = Math.max(0, attX + attBoxW - tx - 8);
           if (wordless) {
             if (att.isSectionAttach) {
-              drawAttachArrowIconCanvas(ctx, tx, pliY + (pliH - pliIconSz) / 2, pliIconSz, theme.accent);
+              drawAttachArrowIconCanvas(ctx, tx, attY + (pliH - pliIconSz) / 2, pliIconSz, theme.accent);
               if ((att.repeatCount || 1) > 1) {
                 ctx.fillStyle = theme.accent;
                 ctx.font = themeCanvasFont(theme, 900, st.pliSubCountFont);
                 ctx.textBaseline = 'middle';
-                ctx.fillText(`×${att.repeatCount}`, tx + pliIconSz + 4, pliY + pliH / 2 + 0.5);
+                ctx.fillText(`×${att.repeatCount}`, tx + pliIconSz + 4, attY + pliH / 2 + 0.5);
                 ctx.textBaseline = 'top';
               }
             } else {
               ctx.fillStyle = theme.accent;
               ctx.font = themeCanvasFont(theme, 900, st.pliSubCountFont);
               ctx.textBaseline = 'middle';
-              ctx.fillText(`×${att.repeatCount}`, tx, pliY + pliH / 2 + 0.5);
+              ctx.fillText(`×${att.repeatCount}`, tx, attY + pliH / 2 + 0.5);
               ctx.textBaseline = 'top';
             }
           } else {
             ctx.fillStyle = theme.accent;
             ctx.font = themeCanvasFont(theme, 900, st.pliSubCountFont);
-            drawTruncatedText(att.isSectionAttach ? (att.attachVerb || 'Connect') : `×${att.repeatCount}`, tx, pliY + Math.round(pliH * 0.16), textMaxW);
+            drawTruncatedText(att.isSectionAttach ? (att.attachVerb || 'Connect') : `×${att.repeatCount}`, tx, attY + Math.round(pliH * 0.16), textMaxW);
             ctx.fillStyle = theme.text;
             ctx.font = themeCanvasFont(theme, 600, st.pliSubNameFont);
-            drawTruncatedText(att.name || 'Submodel', tx, pliY + Math.round(pliH * 0.56), textMaxW);
+            drawTruncatedText(att.name || 'Submodel', tx, attY + Math.round(pliH * 0.56), textMaxW);
           }
           ctx.restore();
-          actualPliH = pliH * pliScaleFactor;
+          actualPliH = Math.max(pliH, companionH) * pliScaleFactor;
         } else if (step.minifigPrep) {
           const prep = step.minifigPrep;
           const prepBoxW = wordless
@@ -1914,101 +2037,8 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
           ctx.restore();
           actualPliH = pliH * pliScaleFactor;
         } else {
-          const pliMap = new Map<any, any>();
-          for (const p of step.parts) { const k = `${p.p}:${p.c}`; if (!pliMap.has(k)) pliMap.set(k, { part: p, qty: 0 }); pliMap.get(k).qty++; }
-          const pli = Array.from(pliMap.values()).slice(0, 7);
+          const { pli, boxW: pliBoxW, boxH: pliBoxH } = await drawLoosePliBoxPdf(step.parts || [], pliX, pliY, pliAvailW);
           if (pli.length > 0) {
-            const pdfConfusable = detectConfusablePliColors(
-              pli.map((it: any) => {
-                const ci = resolveColorInfo(it.part.c) || COLORS[71];
-                return { colorId: it.part.c, hex: ci.hex, name: ci.name };
-              }),
-            );
-            const thumbInfos = pli.map((it: any) => getPliThumbInfo(it.part));
-            const maxPliBoxW = Math.max(80, pliAvailW - 4);
-            const pliLayout = computeProportionalPliLayout(thumbInfos, {
-              baseThumbPx: pliThumbPx,
-              proportional: state.proportionalPli !== false,
-              maxThumbW: Math.min(Math.round(pliThumbPx * 2.85), Math.max(pliThumbPx, Math.round(slotW * 0.42))),
-              maxThumbH: Math.min(Math.round(pliThumbPx * 1.95), Math.max(pliThumbPx, Math.round(slotH * 0.18))),
-            });
-            const pliPadX = Math.round(typo.pt(6));
-            const pliPadY = Math.round(typo.pt(3.5));
-            const itemGap = Math.round(typo.pt(6));
-            const qtyGap = Math.round(typo.pt(3));
-            const badgeSzBase = Math.max(11, Math.round(typo.pt(9.5)));
-            ctx.font = themeCanvasFont(theme, 700, pliQtyPx);
-            const measuredItems = pli.map((entry: any, pi: number) => {
-              const dim = pliLayout.items[pi] || { width: pliThumbPx, height: pliThumbPx };
-              const qtyLabel = `${entry.qty}×`;
-              const qtyW = Math.ceil(ctx.measureText(qtyLabel).width);
-              const guide = state.showSizeGuides ? getActualSizeGuide(entry.part.p) : null;
-              const badgeReserve = guide ? Math.round((guide.label.length >= 3 ? badgeSzBase * 1.38 : badgeSzBase) + 3) : 0;
-              const topW = dim.width + qtyGap + qtyW + badgeReserve + (pdfConfusable.has(entry.part.c) ? 10 : 0);
-              return {
-                entry,
-                thumbUrl: thumbInfos[pi].url,
-                tw: dim.width,
-                th: dim.height,
-                qtyLabel,
-                qtyW,
-                guide,
-                colW: topW,
-                rowH: Math.max(dim.height, pliQtyPx + 2, guide ? badgeSzBase + 2 : 0),
-              };
-            });
-            const rawContentW = measuredItems.reduce((acc: number, it: any) => acc + it.colW, 0) + itemGap * Math.max(0, measuredItems.length - 1);
-            const fitFactor = rawContentW + pliPadX * 2 > maxPliBoxW
-              ? Math.max(0.5, (maxPliBoxW - pliPadX * 2) / Math.max(1, rawContentW))
-              : 1.0;
-            const pliBoxW = Math.min(maxPliBoxW, Math.round(rawContentW * fitFactor + pliPadX * 2));
-            const maxRowH = Math.max(pliH - pliPadY * 2, ...measuredItems.map((it: any) => Math.round(it.rowH * fitFactor)));
-            const pliBoxH = Math.min(Math.round(slotH * 0.24), Math.max(pliH, maxRowH + pliPadY * 2));
-
-            drawRRect(pliX, pliY, pliBoxW, pliBoxH, pliRadius);
-            ctx.fillStyle = theme.pliBg;
-            ctx.fill();
-            ctx.strokeStyle = theme.pliBorder; ctx.lineWidth = 1.25;
-            ctx.stroke();
-
-            let cursorX = pliX + pliPadX;
-            const effQtyPx = Math.max(7, Math.round(pliQtyPx * fitFactor));
-            for (let pi = 0; pi < measuredItems.length; pi++) {
-              const it = measuredItems[pi];
-              const im = await loadImgPromise(it.thumbUrl);
-              const tw = Math.max(6, Math.round(it.tw * fitFactor));
-              const th = Math.max(6, Math.round(it.th * fitFactor));
-              const colW = Math.round(it.colW * fitFactor);
-              const topAreaH = pliBoxH - pliPadY * 2;
-              const imgY = pliY + pliPadY + Math.max(0, Math.round((topAreaH - th) / 2));
-              drawContain(ctx, im, cursorX, imgY, tw, th);
-              const qtyX = cursorX + tw + Math.max(2, Math.round(qtyGap * fitFactor));
-              const qtyY = pliY + pliPadY + Math.max(0, Math.round((topAreaH - effQtyPx) / 2));
-              ctx.fillStyle = theme.text; ctx.font = themeCanvasFont(theme, 700, effQtyPx);
-              ctx.fillText(it.qtyLabel, qtyX, qtyY);
-              let nextInlineX = qtyX + Math.round(it.qtyW * fitFactor);
-              if (it.guide) {
-                const bSz = Math.max(9, Math.round(badgeSzBase * fitFactor));
-                const bW = it.guide.label.length >= 3 ? bSz * 1.38 : bSz;
-                drawLengthBadgeCanvas(ctx, it.guide, nextInlineX + 3 + bW / 2, qtyY + effQtyPx * 0.5, bSz);
-                nextInlineX += Math.round(bW + 4);
-              }
-              if (pdfConfusable.has(it.entry.part.c)) {
-                const cInfoPdf = resolveColorInfo(it.entry.part.c) || COLORS[71];
-                const dotX = nextInlineX + 5;
-                const dotY = qtyY + Math.round(effQtyPx * 0.5);
-                ctx.save();
-                ctx.beginPath();
-                ctx.arc(dotX, dotY, 3.5, 0, Math.PI * 2);
-                ctx.fillStyle = cInfoPdf.hex;
-                ctx.fill();
-                ctx.strokeStyle = '#1e293b';
-                ctx.lineWidth = 1;
-                ctx.stroke();
-                ctx.restore();
-              }
-              cursorX += colW + Math.round(itemGap * fitFactor);
-            }
             let extraRulerH = 0;
             if (state.showSizeGuides && !isOfficialMfStyle) {
               const prevForCoax = getPreviousPartsForStep(state.model, ch, step);
