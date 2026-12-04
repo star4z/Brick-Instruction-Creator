@@ -16,7 +16,7 @@ import {
   type WorldBounds3D,
 } from '../engine/stepCamera';
 import { getLineWeightTapOffsets, type LineWeightId, type PlacementArrowStyle } from '../themes/customThemes';
-import { buildPlacementArrowGeometry, type PlacementArrowSpec } from '../engine/placementArrows';
+import { buildPlacementArrowGeometry, type ArrowOccluder, type PlacementArrowSpec } from '../engine/placementArrows';
 
 export interface StudioTexDraw {
   texKey: string;
@@ -35,6 +35,7 @@ export interface StudioMeshData {
   transCount: number;
   texDraws?: StudioTexDraw[];
   placementArrowSpecs?: PlacementArrowSpec[];
+  arrowOccluders?: ReadonlyArray<ArrowOccluder>;
   linePos: Float32Array;
   lineCol: Uint8Array;
   hlLinePos?: Float32Array;
@@ -1633,6 +1634,8 @@ export class StudioPhotoRenderer {
       ? buildPlacementArrowGeometry(arrowSpecs, options.azDeg, options.elDeg, {
           style: arrowStyle,
           outlines: Boolean(options.arrowOutlines),
+          occluders: mesh.arrowOccluders,
+          occluderTriPos: mesh.triPos,
         })
       : null;
     const arrowLit = arrowStyle === '3d' && Boolean(options.arrowLighting);

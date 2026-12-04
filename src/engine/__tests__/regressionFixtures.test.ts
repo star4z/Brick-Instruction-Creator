@@ -234,4 +234,21 @@ describe('Regression Fixture Engine Invariants (e2e/fixtures/regression/)', () =
     expect(stepOrderByPartId.get(baseBrick.id)!).toBeLessThanOrEqual(stepOrderByPartId.get(upperPlate.id)!);
     expect(stepOrderByPartId.get(upperPlate.id)!).toBeLessThanOrEqual(stepOrderByPartId.get(topPlate.id)!);
   });
+
+  it('arrow-overlapping-2x2-hanging-bracket.ldr: places vertical 2x4 plate and both 44728 hanging brackets cleanly', () => {
+    const { model, stepOrderByPartId } = loadAndPlan('arrow-overlapping-2x2-hanging-bracket.ldr');
+    expect(model.hasExistingSteps).toBe(false);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+    expect(model.parts.filter((p) => p.partId.toLowerCase() === '44728')).toHaveLength(2);
+    expect(model.parts.filter((p) => p.partId.toLowerCase() === '3020')).toHaveLength(1);
+  });
+
+  it('arrow-tip-shortened-recessed-pocket.ldr: connects recessed pocket bricks behind foreground wall with zero floating warnings', () => {
+    const { model, graph, stepOrderByPartId } = loadAndPlan('arrow-tip-shortened-recessed-pocket.ldr');
+    expect(model.hasExistingSteps).toBe(false);
+    expect(graph.floatingWarnings).toHaveLength(0);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+  });
 });
+
+

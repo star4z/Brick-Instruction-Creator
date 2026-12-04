@@ -1637,13 +1637,228 @@ ${staticFallbackHtml}
     const n = Math.max(2, Math.round(span / 20));
     return Math.min((n - 1) * 10, Math.max(0, span * 0.5 - 5));
   }
-  function resolveSceneArrowSegments(scene, azDeg) {
+  function getScenePartBoxes(scene) {
+    const boxes = [];
+    const pushPartBox = (partIdx, off) => {
+      const pm = partMats[partIdx];
+      if (!pm) return;
+      const pr = decodedProtos[pm.k];
+      if (!pr || !pr.b) return;
+      const b = pr.b, m = pm.m;
+      const ox = off ? off[0] : 0, oy = off ? off[1] : 0, oz = off ? off[2] : 0;
+      let minX = Infinity, minY = Infinity, minZ = Infinity;
+      let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+      const xs = [b[0], b[3]], ys = [b[1], b[4]], zs = [b[2], b[5]];
+      for (let xi = 0; xi < 2; xi++) {
+        for (let yi = 0; yi < 2; yi++) {
+          for (let zi = 0; zi < 2; zi++) {
+            const lx = xs[xi], ly = ys[yi], lz = zs[zi];
+            const wx = m[0]*lx + m[1]*ly + m[2]*lz + pm.x + ox;
+            const wy = m[3]*lx + m[4]*ly + m[5]*lz + pm.y + oy;
+            const wz = m[6]*lx + m[7]*ly + m[8]*lz + pm.z + oz;
+            if (wx < minX) minX = wx; if (wx > maxX) maxX = wx;
+            if (wy < minY) minY = wy; if (wy > maxY) maxY = wy;
+            if (wz < minZ) minZ = wz; if (wz > maxZ) maxZ = wz;
+          }
+        }
+      }
+      if (Number.isFinite(minX)) boxes.push([minX, minY, minZ, maxX, maxY, maxZ]);
+    };
+    if (Array.isArray(scene.prevPartIdx)) {
+      for (let i = 0; i < scene.prevPartIdx.length; i++) pushPartBox(scene.prevPartIdx[i], null);
+    }
+    if (Array.isArray(scene.newPartIdx)) {
+      const offs = Array.isArray(scene.newPartOffsets) ? scene.newPartOffsets : null;
+      for (let i = 0; i < scene.newPartIdx.length; i++) {
+        const o = offs && offs[i] && explodeT > 0.01 ? [offs[i][0]*explodeT, offs[i][1]*explodeT, offs[i][2]*explodeT] : null;
+        pushPartBox(scene.newPartIdx[i], o);
+      }
+    }
+    return boxes;
+  }
+  function rayOccludedByBoxHtml(ox, oy, oz, dx, dy, dz, b) {
+    const eps = 0.25;
+    let tMin = -Infinity, tMax = Infinity;
+    for (let k = 0; k < 3; k++) {
+      const o = k === 0 ? ox : (k === 1 ? oy : oz);
+      const d = k === 0 ? dx : (k === 1 ? dy : dz);
+      const b0 = b[k] + eps, b1 = b[k + 3] - eps;
+      if (b0 >= b1) return false;
+      if (Math.abs(d) < 1e-7) {
+        if (o < b0 || o > b1) return false;
+      } else {
+        let t1 = (b0 - o) / d, t2 = (b1 - o) / d;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        if (t1 > tMin) tMin = t1;
+        if (t2 < tMax) tMax = t2;
+        if (tMin > tMax) return false;
+      }
+    }
+    return tMax > 2.5;
+  }
+  function refineHtmlArrows(specLists, scene, azDeg, elDeg) {
+    const azR = azDeg * Math.PI / 180, elR = elDeg * Math.PI / 180;
+    const vx = Math.sin(azR)*Math.cos(elR), vy = Math.sin(elR), vz = Math.cos(azR)*Math.cos(elR);
+    const rx = Math.cos(azR), ry = 0, rz = -Math.sin(azR);
+    const uxC = -Math.sin(azR)*Math.sin(elR), uyC = Math.cos(elR), uzC = -Math.cos(azR)*Math.sin(elR);
+    const occBoxes = getScenePartBoxes(scene);
+    const items = [];
+    for (let si = 0; si < specLists.length; si++) {
+      const segs = specLists[si];
+      for (let ki = 0; ki < segs.length; ki++) {
+        const orig = segs[ki];
+        const sPt = orig.from, tPt = orig.to;
+        const dx = tPt[0]-sPt[0], dy = tPt[1]-sPt[1], dz = tPt[2]-sPt[2];
+        const len = Math.hypot(dx, dy, dz);
+        const isGuide = Boolean(orig.isGuideLine);
+        let outSeg = orig, tipClear = true, headVis = 6, tailClear = true, completelyOccluded = false;
+        if (!isGuide && len >= 4 && occBoxes.length > 0) {
+          const udx = dx/len, udy = dy/len, udz = dz/len;
+          let wx = vy*udz - vz*udy, wy = vz*udx - vx*udz, wz = vx*udy - vy*udx;
+          const wl = Math.hypot(wx, wy, wz);
+          if (wl < 1e-4) { wx = rx; wy = ry; wz = rz; } else { wx/=wl; wy/=wl; wz/=wl; }
+          const isClear = (px, py, pz) => {
+            for (let oi = 0; oi < occBoxes.length; oi++) {
+              if (rayOccludedByBoxHtml(px, py, pz, vx, vy, vz, occBoxes[oi])) return false;
+            }
+            return true;
+          };
+          const tp = Math.min(1.5, len * 0.15);
+          tailClear = isClear(sPt[0]+udx*tp, sPt[1]+udy*tp, sPt[2]+udz*tp);
+          const evalAt = (dist) => {
+            const hLen = Math.min(9.5, dist * 0.44);
+            const hHalfW = Math.min(4.6, Math.max(2.6, hLen * 0.62));
+            const tipOk = isClear(sPt[0]+udx*dist, sPt[1]+udy*dist, sPt[2]+udz*dist);
+            let vis = tipOk ? 1 : 0;
+            const md = dist - hLen * 0.5, mw = hHalfW * 0.45;
+            const mcx = sPt[0]+udx*md, mcy = sPt[1]+udy*md, mcz = sPt[2]+udz*md;
+            if (isClear(mcx-wx*mw, mcy-wy*mw, mcz-wz*mw)) vis++;
+            if (isClear(mcx+wx*mw, mcy+wy*mw, mcz+wz*mw)) vis++;
+            const bd = dist - hLen * 0.92, bw = hHalfW * 0.85;
+            const bcx = sPt[0]+udx*bd, bcy = sPt[1]+udy*bd, bcz = sPt[2]+udz*bd;
+            if (isClear(bcx, bcy, bcz)) vis++;
+            if (isClear(bcx-wx*bw, bcy-wy*bw, bcz-wz*bw)) vis++;
+            if (isClear(bcx+wx*bw, bcy+wy*bw, bcz+wz*bw)) vis++;
+            return { tipOk, vis };
+          };
+          const atFull = evalAt(len);
+          tipClear = atFull.tipOk; headVis = atFull.vis;
+          if (atFull.vis < 6 && len > 9.5) {
+            const fullSc = (atFull.tipOk ? 10 : 0) + atFull.vis;
+            const step = Math.max(1.5, Math.min(3.0, (len - 9.0) / 14));
+            let foundFull = -1, bestD = -1, bestSc = fullSc, bestEv = atFull;
+            for (let d = len - step; d >= 9.0 - 1e-4; d -= step) {
+              const cd = d < 9.0 ? 9.0 : d;
+              const ev = evalAt(cd);
+              if (ev.vis === 6) { foundFull = cd; break; }
+              const sc = (ev.tipOk ? 10 : 0) + ev.vis;
+              if (sc > bestSc) { bestSc = sc; bestD = cd; bestEv = ev; }
+              if (cd <= 9.0) break;
+            }
+            if (foundFull >= 0) {
+              let ex = foundFull;
+              for (let d = Math.min(len, foundFull + step) - 0.5; d > foundFull + 0.25; d -= 0.5) {
+                if (evalAt(d).vis === 6) { ex = d; break; }
+              }
+              const mg = Math.max(9.0, ex - 1.5);
+              const ch = evalAt(mg).vis === 6 ? mg : ex;
+              outSeg = { ...orig, to: [sPt[0]+udx*ch, sPt[1]+udy*ch, sPt[2]+udz*ch] };
+              tipClear = true; headVis = 6;
+            } else if (bestD >= 0) {
+              const mg = Math.max(9.0, bestD - 1.5);
+              const evM = evalAt(mg);
+              const useM = ((evM.tipOk ? 10 : 0) + evM.vis) >= bestSc;
+              const ch = useM ? mg : bestD;
+              const evC = useM ? evM : bestEv;
+              outSeg = { ...orig, to: [sPt[0]+udx*ch, sPt[1]+udy*ch, sPt[2]+udz*ch] };
+              tipClear = evC.tipOk; headVis = evC.vis;
+            } else {
+              completelyOccluded = !atFull.tipOk && atFull.vis <= 1;
+            }
+          } else if (!atFull.tipOk && atFull.vis <= 1) {
+            completelyOccluded = true;
+          }
+        }
+        const fP = outSeg.from, eP = outSeg.to;
+        const ax2 = fP[0]*rx + fP[1]*ry + fP[2]*rz, ay2 = fP[0]*uxC + fP[1]*uyC + fP[2]*uzC;
+        const bx2 = eP[0]*rx + eP[1]*ry + eP[2]*rz, by2 = eP[0]*uxC + eP[1]*uyC + eP[2]*uzC;
+        const len2d = Math.hypot(bx2 - ax2, by2 - ay2);
+        items.push({
+          si, gk: si * 2 + (orig.isExtraConnector ? 1 : 0), ki, origTo: tPt, seg: outSeg, isGuide, tipClear, headVis, tailClear, completelyOccluded,
+          midDepth: ((fP[0]+eP[0])*0.5)*vx + ((fP[1]+eP[1])*0.5)*vy + ((fP[2]+eP[2])*0.5)*vz,
+          ax2, ay2, bx2, by2,
+          d2x: len2d > 1e-4 ? (bx2-ax2)/len2d : 0, d2y: len2d > 1e-4 ? (by2-ay2)/len2d : 0,
+          len2d, dropped: false,
+        });
+      }
+    }
+    const byGroup = new Map();
+    for (const it of items) {
+      if (it.isGuide) continue;
+      if (!byGroup.has(it.gk)) byGroup.set(it.gk, []);
+      byGroup.get(it.gk).push(it);
+    }
+    for (const list of byGroup.values()) {
+      if (list.length >= 2 && list.some((it) => !it.completelyOccluded)) {
+        for (const it of list) if (it.completelyOccluded) it.dropped = true;
+      }
+    }
+    const cands = items.filter((it) => !it.isGuide && !it.dropped && it.len2d >= 2);
+    cands.sort((a, b) => {
+      if (a.completelyOccluded !== b.completelyOccluded) return a.completelyOccluded ? 1 : -1;
+      if (a.tipClear !== b.tipClear) return a.tipClear ? -1 : 1;
+      if (a.headVis !== b.headVis) return b.headVis - a.headVis;
+      if (a.tailClear !== b.tailClear) return a.tailClear ? -1 : 1;
+      if (Math.abs(a.midDepth - b.midDepth) > 1e-3) return b.midDepth - a.midDepth;
+      return a.si !== b.si ? a.si - b.si : a.ki - b.ki;
+    });
+    const activeByGroup = new Map();
+    for (const [gk, list] of byGroup.entries()) activeByGroup.set(gk, list.filter((it) => !it.dropped).length);
+    const kept = [];
+    for (const cur of cands) {
+      let hidden = false;
+      const cmx = (cur.ax2 + cur.bx2) * 0.5, cmy = (cur.ay2 + cur.by2) * 0.5;
+      for (const fr of kept) {
+        if (Math.abs(fr.d2x*cur.d2x + fr.d2y*cur.d2y) < 0.92) continue;
+        const fmx = (fr.ax2 + fr.bx2) * 0.5, fmy = (fr.ay2 + fr.by2) * 0.5;
+        const perp = Math.abs((cmx - fmx)*(-fr.d2y) + (cmy - fmy)*fr.d2x);
+        if (perp >= 11.5) continue;
+        const fA = fr.ax2*fr.d2x + fr.ay2*fr.d2y, fB = fr.bx2*fr.d2x + fr.by2*fr.d2y;
+        const cA = cur.ax2*fr.d2x + cur.ay2*fr.d2y, cB = cur.bx2*fr.d2x + cur.by2*fr.d2y;
+        const lov = Math.min(Math.max(fA, fB), Math.max(cA, cB)) - Math.max(Math.min(fA, fB), Math.min(cA, cB));
+        if (lov < Math.min(fr.len2d, cur.len2d) * 0.35) continue;
+        if (fr.gk === cur.gk || (activeByGroup.get(cur.gk) || 0) > 1) { hidden = true; break; }
+      }
+      if (hidden) {
+        cur.dropped = true;
+        activeByGroup.set(cur.gk, Math.max(0, (activeByGroup.get(cur.gk) || 1) - 1));
+      } else {
+        kept.push(cur);
+      }
+    }
+    for (const g of items) {
+      if (!g.isGuide) continue;
+      for (const p of items) {
+        if (p.isGuide || !p.dropped || p.si !== g.si) continue;
+        if (Math.hypot(g.seg.from[0]-p.origTo[0], g.seg.from[1]-p.origTo[1], g.seg.from[2]-p.origTo[2]) <= 0.75) {
+          g.dropped = true; break;
+        }
+      }
+    }
+    const flat = [];
+    for (const it of items) if (!it.dropped) flat.push(it.seg);
+    return flat;
+  }
+  function resolveSceneArrowSegments(scene, azDeg, elDeg) {
     const out = [];
     if (Array.isArray(scene.arrowSpecs) && scene.arrowSpecs.length > 0) {
       const azR = azDeg * Math.PI / 180;
       const sx = Math.sin(azR) >= -1e-6 ? 1 : -1;
       const sz = Math.cos(azR) >= -1e-6 ? 1 : -1;
+      const specLists = [];
       for (const sp of scene.arrowSpecs) {
+        const spOut = [];
+        specLists.push(spOut);
         const box = sp.box, off = sp.offset;
         if (!box || !off) continue;
         const mag = Math.hypot(off[0], off[1], off[2]);
@@ -1696,7 +1911,7 @@ ${staticFallbackHtml}
         if (!sp.suppressPrimary) {
           for (const anc of anchors) {
             const bx = box.center[0] + anc[0], by = box.center[1] + anc[1], bz = box.center[2] + anc[2];
-            out.push({
+            spOut.push({
               from: [bx + ux*fromDist, by + uy*fromDist, bz + uz*fromDist],
               to: [bx + ux*toDist, by + uy*toDist, bz + uz*toDist],
               color: sp.color,
@@ -1704,7 +1919,7 @@ ${staticFallbackHtml}
             if (sp.throughGuideTo) {
               const pg = (sp.throughGuideTo[0]-box.center[0])*ux + (sp.throughGuideTo[1]-box.center[1])*uy + (sp.throughGuideTo[2]-box.center[2])*uz;
               if (toDist - pg >= 6) {
-                out.push({
+                spOut.push({
                   from: [bx + ux*toDist, by + uy*toDist, bz + uz*toDist],
                   to: [bx + ux*pg, by + uy*pg, bz + uz*pg],
                   isGuideLine: true,
@@ -1716,22 +1931,23 @@ ${staticFallbackHtml}
         }
         if (Array.isArray(sp.extraSegments) && sp.extraSegments.length > 0) {
           for (const es of sp.extraSegments) {
-            out.push({
+            spOut.push({
               from: es.from,
               to: es.to,
               ...(es.isGuideLine ? { isGuideLine: true } : {}),
+              isExtraConnector: true,
               color: es.color || sp.color,
             });
           }
         }
       }
-      return out;
+      return refineHtmlArrows(specLists, scene, azDeg, elDeg);
     }
     return Array.isArray(scene.arrows) ? scene.arrows : out;
   }
   function buildArrowGpu(scene, azDeg, elDeg) {
     if (!scene) return null;
-    const segs = resolveSceneArrowSegments(scene, azDeg);
+    const segs = resolveSceneArrowSegments(scene, azDeg, elDeg);
     if (!segs || segs.length === 0) return null;
     const pos = [], norm = [], col = [], lpos = [], lcol = [];
     const ink = [24, 24, 28];
@@ -1775,7 +1991,8 @@ ${staticFallbackHtml}
         } else {
           const headLen = Math.min(9.5, len * 0.44);
           const shaftEnd = [t[0]-ux*headLen, t[1]-uy*headLen, t[2]-uz*headLen];
-          const sw = 1.6, hw = 4.6;
+          const hw = Math.min(4.6, Math.max(2.6, headLen * 0.62));
+          const sw = Math.min(1.6, hw * 0.42);
           const sL = [s[0]-wx*sw, s[1]-wy*sw, s[2]-wz*sw], sR = [s[0]+wx*sw, s[1]+wy*sw, s[2]+wz*sw];
           const eL = [shaftEnd[0]-wx*sw, shaftEnd[1]-wy*sw, shaftEnd[2]-wz*sw], eR = [shaftEnd[0]+wx*sw, shaftEnd[1]+wy*sw, shaftEnd[2]+wz*sw];
           const hL = [shaftEnd[0]-wx*hw, shaftEnd[1]-wy*hw, shaftEnd[2]-wz*hw], hR = [shaftEnd[0]+wx*hw, shaftEnd[1]+wy*hw, shaftEnd[2]+wz*hw];
@@ -1793,6 +2010,8 @@ ${staticFallbackHtml}
         const cx = by*uz - bz*uy, cy = bz*ux - bx*uz, cz = bx*uy - by*ux;
         const headLen = Math.min(9.5, len * 0.42);
         const shaftEnd = [t[0] - ux*headLen, t[1] - uy*headLen, t[2] - uz*headLen];
+        const headR = Math.min(4.4, Math.max(2.4, headLen * 0.6));
+        const shaftR = Math.min(1.45, headR * 0.4);
         const segs3d = 10;
         const ring = (ctr, r, ang) => [
           ctr[0] + (Math.cos(ang)*bx + Math.sin(ang)*cx)*r,
@@ -1802,17 +2021,17 @@ ${staticFallbackHtml}
         for (let i = 0; i < segs3d; i++) {
           const a0 = (i/segs3d)*Math.PI*2, a1 = ((i+1)/segs3d)*Math.PI*2, am = (a0+a1)*0.5;
           const sn = [Math.cos(am)*bx + Math.sin(am)*cx, Math.cos(am)*by + Math.sin(am)*cy, Math.cos(am)*bz + Math.sin(am)*cz];
-          const s0 = ring(s, 1.45, a0), s1 = ring(s, 1.45, a1), e0 = ring(shaftEnd, 1.45, a0), e1 = ring(shaftEnd, 1.45, a1);
+          const s0 = ring(s, shaftR, a0), s1 = ring(s, shaftR, a1), e0 = ring(shaftEnd, shaftR, a0), e1 = ring(shaftEnd, shaftR, a1);
           pushT(s0, s1, e1, sn); pushT(s0, e1, e0, sn);
-          const h0 = ring(shaftEnd, 4.4, a0), h1 = ring(shaftEnd, 4.4, a1);
+          const h0 = ring(shaftEnd, headR, a0), h1 = ring(shaftEnd, headR, a1);
           pushT(h0, h1, t, sn);
           pushT(shaftEnd, h1, h0, [-ux,-uy,-uz]);
           if (arrowOutlines) { pushL(s0, s1, ink, 200); pushL(e0, e1, ink, 210); pushL(h0, h1, ink, 210); }
         }
         if (arrowOutlines) {
           for (const railAng of [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5]) {
-            pushL(ring(s, 1.45, railAng), ring(shaftEnd, 1.45, railAng), ink, 200);
-            pushL(ring(shaftEnd, 4.4, railAng), t, ink, 210);
+            pushL(ring(s, shaftR, railAng), ring(shaftEnd, shaftR, railAng), ink, 200);
+            pushL(ring(shaftEnd, headR, railAng), t, ink, 210);
           }
         }
       }

@@ -11,7 +11,9 @@ import {
   detectCoaxialPinHoleArrows,
   detectInterlockingSocketArrows,
   perceptualRgbDistance,
+  refinePlacementArrowSegmentsForCamera,
   resolveContrastArrowColor,
+  type ArrowOccluder,
   type PlacementAABB,
   type PlacementPartInput,
   type PlacementStepInput,
@@ -3323,6 +3325,130 @@ describe('placementArrows — sibling non-occlusion (never hide another piece be
     expect(curved3d.triPos.length).toBeGreaterThan(curvedFlat.triPos.length);
     expect(curved3d.linePos.length).toBeGreaterThan(0);
   });
+
+  it('shortens a vertical arrow whose arrowhead is occluded behind a foreground wall so the tip stays fully visible', () => {
+    // Vertical arrow dropping from y=56 down to recessed pocket at y=12 behind a foreground wall at z=+20, y=[0..34]
+    const seg = { from: [0, 56, 0] as [number, number, number], to: [0, 12, 0] as [number, number, number] };
+    const frontWall: ArrowOccluder = {
+      box: makeBox(0, 0, 24, 60, 36, 20),
+    };
+
+    const refined = refinePlacementArrowSegmentsForCamera([[seg]], 38, 28, [frontWall]);
+    expect(refined).toHaveLength(1);
+    expect(refined[0]).toHaveLength(1);
+    const out = refined[0][0];
+    // Tail stays anchored at the lifted piece; tip retracts upward above the occluding front wall
+    expect(out.from).toEqual([0, 56, 0]);
+    expect(out.to[0]).toBeCloseTo(0, 4);
+    expect(out.to[2]).toBeCloseTo(0, 4);
+    expect(out.to[1]).toBeGreaterThan(24);
+    expect(out.to[1]).toBeLessThan(56 - 8.5);
+  });
+
+  it('leaves an unoccluded arrow landing on a visible top stud completely untouched', () => {
+    // Arrow drops from y=44 onto top stud at y=12 of a flat base plate (y=[0..12]); no foreground obstacle
+    const seg = { from: [0, 44, 0] as [number, number, number], to: [0, 12, 0] as [number, number, number] };
+    const basePlate: ArrowOccluder = {
+      box: makeBox(0, 0, 0, 80, 12, 80),
+    };
+
+    const refined = refinePlacementArrowSegmentsForCamera([[seg]], 38, 28, [basePlate]);
+    expect(refined[0]).toHaveLength(1);
+    expect(refined[0][0].from).toEqual([0, 44, 0]);
+    expect(refined[0][0].to).toEqual([0, 12, 0]);
+  });
+
+  it('uses exact triangle mesh occlusion so open diagonal air inside a slope AABB does not falsely shorten an arrow', () => {
+    // Arrow drops cleanly past the empty upper-back half of a foreground sloped wedge whose AABB overlaps the sightline,
+    // while its actual single triangle only occupies the low floor (y=0..4).
+    const seg = { from: [0, 48, 0] as [number, number, number], to: [0, 16, 0] as [number, number, number] };
+    const triPos = new Float32Array([
+      -20, 0, 16,
+       20, 0, 16,
+       20, 0, 36,
+    ]);
+    const slopeOcc: ArrowOccluder = {
+      box: makeBox(0, 0, 26, 40, 40, 20),
+      triStart: 0,
+      triEnd: triPos.length,
+    };
+
+    // With AABB only (no triPos), the oversized AABB would shorten the arrow
+    const refinedAabb = refinePlacementArrowSegmentsForCamera([[seg]], 38, 28, [{ box: slopeOcc.box }]);
+    expect(refinedAabb[0][0].to[1]).toBeGreaterThan(22);
+
+    // With exact triangle mesh, the ray misses the low triangle -> arrow stays full length!
+    const refinedTri = refinePlacementArrowSegmentsForCamera([[seg]], 38, 28, [slopeOcc], triPos);
+    expect(refinedTri[0][0].to).toEqual([0, 16, 0]);
+  });
+
+  it('removes the redundant behind/overlapping second arrow on a 2x2 lateral hanging bracket and shortens the front arrow to clear the plate edge', () => {
+    // Reproduces IMG_0630 Step 1: 2x2 vertical hanging bracket (40x40x16) offset laterally (-X) from the back of a 2x4 vertical plate
+    const bracketBox = makeBox(-4, 0, 0, 8, 40, 40);
+    const offset: [number, number, number] = [-40, 0, 0];
+    const plate2x4Occ: ArrowOccluder = {
+      box: makeBox(4, 0, 0, 8, 40, 80),
+    };
+
+    // Raw segments have 2 diagonal arrows ([+10, +10] front-top and [-10, -10] back-bottom)
+    const rawSegs = computePlacementArrowSegments(bracketBox, offset, null, null, 38);
+    expect(rawSegs).toHaveLength(2);
+
+    // Refining for camera (az=38, el=28) removes the rear overlapping arrow AND shortens the front arrow before the 2x4 plate edge!
+    const refined = refinePlacementArrowSegmentsForCamera([rawSegs], 38, 28, [plate2x4Occ]);
+    expect(refined[0]).toHaveLength(1);
+    // Kept arrow must be the front-top stud arrow (y=+30, z=+10) rather than the rear-bottom stud arrow
+    expect(refined[0][0].from[1]).toBeCloseTo(30, 2);
+    expect(refined[0][0].from[2]).toBeCloseTo(10, 2);
+    // And its tip must be shortened left of the 2x4 plate's occluding edge (original to[0] was -4)
+    expect(refined[0][0].to[0]).toBeLessThan(rawSegs[0].to[0] - 1);
+
+    // buildPlacementArrowGeometry must emit exactly 1 flat arrow (3 triangles × 9 floats = 27 floats)
+    const geom = buildPlacementArrowGeometry(
+      [{ box: bracketBox, offset, rgb: [220, 38, 38] }],
+      38,
+      28,
+      { style: 'flat', occluders: [plate2x4Occ] },
+    );
+    expect(geom.triPos.length).toBe(27);
+  });
+
+  it('preserves well-separated parallel arrows (e.g. 1x4 tile) and never drops the sole arrow of a separate piece', () => {
+    // 1x4 horizontal tile attaching laterally: end studs are 60 LDU apart -> both arrows stay!
+    const tile1x4 = makeBox(0, 0, 0, 80, 20, 8);
+    const tileRaw = computePlacementArrowSegments(tile1x4, [0, 0, 32], null, null, 38);
+    expect(tileRaw).toHaveLength(2);
+    const tileRefined = refinePlacementArrowSegmentsForCamera([tileRaw], 38, 28);
+    expect(tileRefined[0]).toHaveLength(2);
+
+    // Two separate single-arrow pieces whose arrows overlap in 2D screen space: neither piece is left arrow-less
+    const specA = [{ from: [0, 40, 20] as [number, number, number], to: [0, 12, 20] as [number, number, number] }];
+    const specB = [{ from: [0, 40, 18] as [number, number, number], to: [0, 12, 18] as [number, number, number] }];
+    const crossRefined = refinePlacementArrowSegmentsForCamera([specA, specB], 38, 28);
+    expect(crossRefined[0]).toHaveLength(1);
+    expect(crossRefined[1]).toHaveLength(1);
+  });
+
+  it('keeps guide lines untouched by tip shortening and drops guide lines paired with removed behind arrows', () => {
+    const primaryFront = { from: [-36, 30, 10] as [number, number, number], to: [-4, 30, 10] as [number, number, number] };
+    const guideFront = { from: [-4, 30, 10] as [number, number, number], to: [16, 30, 10] as [number, number, number], isGuideLine: true };
+    const primaryRear = { from: [-36, 10, -10] as [number, number, number], to: [-4, 10, -10] as [number, number, number] };
+    const guideRear = { from: [-4, 10, -10] as [number, number, number], to: [16, 10, -10] as [number, number, number], isGuideLine: true };
+    const plateOcc: ArrowOccluder = { box: makeBox(4, 0, 0, 8, 40, 80) };
+
+    const refined = refinePlacementArrowSegmentsForCamera(
+      [[primaryFront, guideFront, primaryRear, guideRear]],
+      38,
+      28,
+      [plateOcc],
+    );
+    // Rear arrow AND its paired guide line are both dropped; front arrow is shortened while front guide stays intact
+    expect(refined[0]).toHaveLength(2);
+    expect(refined[0][0].isGuideLine).toBeFalsy();
+    expect(refined[0][1].isGuideLine).toBe(true);
+    expect(refined[0][1].to).toEqual([16, 30, 10]);
+  });
 });
+
 
 

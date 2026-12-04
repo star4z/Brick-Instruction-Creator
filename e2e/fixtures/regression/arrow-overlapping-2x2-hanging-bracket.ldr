@@ -1,0 +1,9 @@
+0 Title: Arrow Overlapping 2x2 Hanging Bracket
+0 Name: arrow-overlapping-2x2-hanging-bracket.ldr
+0 Author: Regression Test Suite
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+0 // Regression fixture: Two 1x2 - 2x2 brackets (44728) attaching laterally to the back of a vertical 2x4 plate (3020).
+0 // Guards removing the redundant rear overlapping arrow on the 2x2 bracket face AND shortening the front arrow tip to clear the 2x4 plate edge.
+1 0 0 -20 0 0 1 0 0 0 1 1 0 0 3020.dat
+1 0 22 -40 20 0 0 1 0 1 0 -1 0 0 44728.dat
+1 0 22 -40 -20 0 0 1 0 1 0 -1 0 0 44728.dat

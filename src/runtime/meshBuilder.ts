@@ -11,6 +11,7 @@ import {
   collectArrowNeighborRgbs,
   resolveContrastArrowColor,
   type ArrowColorNeighbor,
+  type ArrowOccluder,
   type PlacementArrowSpec,
 } from '../engine/placementArrows';
 import { buildPlayFeatureArrowSpec } from '../engine/playFeatures';
@@ -1440,6 +1441,7 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
   const partBoxes: any[] = [];
   const liftedPartBoxes: any[] = [];
   const newPartBoxes: any[] = [];
+  const arrowOccluders: ArrowOccluder[] = [];
   const arrowColorNeighbors: ArrowColorNeighbor[] = [];
   const pendingArrows: Array<{
     pOv: any;
@@ -1449,6 +1451,29 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
     offZ: number;
     partRgbs: Array<readonly [number, number, number]>;
   }> = [];
+
+  const recordLeafOccluder = (triStart: number, triEnd: number) => {
+    if (triEnd <= triStart) return;
+    const d = opPos.d;
+    let lx0 = Infinity, ly0 = Infinity, lz0 = Infinity;
+    let lx1 = -Infinity, ly1 = -Infinity, lz1 = -Infinity;
+    for (let i = triStart; i + 2 < triEnd; i += 3) {
+      const vx = d[i], vy = d[i + 1], vz = d[i + 2];
+      if (vx < lx0) lx0 = vx; if (vx > lx1) lx1 = vx;
+      if (vy < ly0) ly0 = vy; if (vy > ly1) ly1 = vy;
+      if (vz < lz0) lz0 = vz; if (vz > lz1) lz1 = vz;
+    }
+    if (!Number.isFinite(lx0)) return;
+    arrowOccluders.push({
+      box: {
+        min: [lx0, ly0, lz0],
+        max: [lx1, ly1, lz1],
+        center: [(lx0 + lx1) * 0.5, (ly0 + ly1) * 0.5, (lz0 + lz1) * 0.5],
+      },
+      triStart,
+      triEnd,
+    });
+  };
 
   const resolvePartRgb = (p: any): [number, number, number] => {
     const info = resolveColorInfo(p.c) || COLORS[71];
@@ -1466,9 +1491,15 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
     const isSel = isNew && Boolean(opts.selectedPartIds?.has(part.id));
 
     if (part.children && part.children.length > 0) {
-      for (const ch of part.children) emitSingleLeaf(ch, isNew, isSel, offX, offY, offZ, hingeRad, part.id);
+      for (const ch of part.children) {
+        const triStart = opPos.len;
+        emitSingleLeaf(ch, isNew, isSel, offX, offY, offZ, hingeRad, part.id);
+        recordLeafOccluder(triStart, opPos.len);
+      }
     } else {
+      const triStart = opPos.len;
       emitSingleLeaf(part, isNew, isSel, offX, offY, offZ, hingeRad, part.id);
+      recordLeafOccluder(triStart, opPos.len);
     }
 
     const box = deps.computeWorldBox(part);
@@ -1766,6 +1797,7 @@ export function buildMeshBuffers(prevParts: readonly any[], newParts: readonly a
     hlCondCount: hlCondPos.length / 3,
     texDraws,
     placementArrowSpecs,
+    arrowOccluders: placementArrowSpecs.length > 0 ? arrowOccluders : undefined,
     linePos,
     lineCol,
     hlLinePos,

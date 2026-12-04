@@ -213,4 +213,26 @@ test.describe('3D Visual Regression Fixtures', () => {
 
     runtime.assertClean('Visual: Single base brick with repeated wheel hubs');
   });
+
+  test('2x2 hanging bracket removes behind overlapping arrow and shortens front arrow tip cleanly before plate edge', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'arrow-overlapping-2x2-hanging-bracket.ldr');
+    await expectManualPageScreenshot(page, 'arrow-overlapping-2x2-hanging-bracket-step-page-1.png');
+
+    runtime.assertClean('Visual: 2x2 hanging bracket overlapping arrow removal');
+  });
+
+  test('Recessed pocket shortens vertical arrow so arrowhead tip remains fully visible above foreground wall', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'arrow-tip-shortened-recessed-pocket.ldr');
+    await expectManualPageScreenshot(page, 'arrow-tip-shortened-recessed-pocket-step-page-1.png');
+
+    runtime.assertClean('Visual: Recessed pocket arrow tip shortening');
+  });
 });
+
+

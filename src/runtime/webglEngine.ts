@@ -10,6 +10,7 @@ import {
 import { clampRenderDimensions } from '../engine/stepRenderResolution';
 import {
   buildPlacementArrowGeometry,
+  type ArrowOccluder,
   type PlacementArrowSpec,
 } from '../engine/placementArrows';
 import {
@@ -63,6 +64,7 @@ export interface RuntimeMeshBuffers {
   cpuArraysReleased?: boolean;
   texDraws?: TexturedDrawBatch[];
   placementArrowSpecs?: PlacementArrowSpec[];
+  arrowOccluders?: ReadonlyArray<ArrowOccluder>;
   center: Vec3;
   radius: number;
   fullRadius?: number;
@@ -872,6 +874,8 @@ export class WebGLBrickEngine {
       const arrowGeom = buildPlacementArrowGeometry(mesh.placementArrowSpecs, azDeg, elDeg, {
         style: arrowStyle,
         outlines: arrowOutlines,
+        occluders: mesh.arrowOccluders,
+        occluderTriPos: mesh.triPos,
       });
       if (arrowGeom.triPos.length > 0) {
         gl.useProgram(this.triProg);

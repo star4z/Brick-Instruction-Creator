@@ -95,6 +95,8 @@ export interface PlacementArrowSegment {
   widthScale?: number;
   /** Optional contrast-adapted hex color override for this segment. */
   color?: string;
+  /** Internal tag distinguishing dedicated coaxial/socket extraSegments from primary stud arrows. */
+  isExtraConnector?: boolean;
 }
 
 export const DEFAULT_ARROW_COLOR = '#dc2626';
@@ -3904,9 +3906,23 @@ export interface PlacementArrowSpec {
   rgb: [number, number, number];
 }
 
+export interface ArrowOccluder {
+  box: PlacementAABB;
+  /** Start float index (inclusive, multiple of 9) in `occluderTriPos` (9 floats per triangle). */
+  triStart?: number;
+  /** End float index (exclusive, multiple of 9) in `occluderTriPos`. */
+  triEnd?: number;
+  /** Optional convex sub-boxes used when `occluderTriPos` is not available. */
+  subBoxes?: ReadonlyArray<PlacementAABB>;
+}
+
 export interface PlacementArrowGeometryOptions {
   style?: 'flat' | '3d';
   outlines?: boolean;
+  /** Optional rendered opaque scene occluders used to shorten arrows whose tip is hidden behind foreground bricks. */
+  occluders?: ReadonlyArray<ArrowOccluder>;
+  /** Shared world-space opaque triangle vertex buffer referenced by `occluders[i].triStart .. triEnd`. */
+  occluderTriPos?: Float32Array;
 }
 
 export interface BuiltPlacementArrowGeometry {
@@ -3917,6 +3933,586 @@ export interface BuiltPlacementArrowGeometry {
   lineCol: Uint8Array;
 }
 
+const ARROW_OCCLUSION_T_MIN = 2.5;
+const ARROW_MIN_SHORTENED_LEN = 9.0;
+const ARROW_OCCLUDER_CLEARANCE = 1.5;
+const ARROW_PARALLEL_DOT_MIN = 0.92;
+const ARROW_MIN_PARALLEL_SCREEN_SEP = 11.5;
+const ARROW_MIN_LONGITUDINAL_OVERLAP_FRAC = 0.35;
+
+/**
+ * Fast orthographic ray-AABB occlusion test: returns true when `box` intersects the ray
+ * `origin + t * dir` at any distance `t > tMinThreshold` (ignoring grazing contact at the
+ * landing surface while catching foreground bricks/plates/walls).
+ */
+function rayOccludedByBox(
+  ox: number,
+  oy: number,
+  oz: number,
+  dx: number,
+  dy: number,
+  dz: number,
+  box: PlacementAABB,
+  tMinThreshold = ARROW_OCCLUSION_T_MIN,
+): boolean {
+  const eps = 0.25;
+  let tMin = -Infinity;
+  let tMax = Infinity;
+
+  const bMinX = box.min[0] + eps;
+  const bMaxX = box.max[0] - eps;
+  if (bMinX >= bMaxX) return false;
+  if (Math.abs(dx) < 1e-7) {
+    if (ox < bMinX || ox > bMaxX) return false;
+  } else {
+    let t1 = (bMinX - ox) / dx;
+    let t2 = (bMaxX - ox) / dx;
+    if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+    if (t1 > tMin) tMin = t1;
+    if (t2 < tMax) tMax = t2;
+    if (tMin > tMax) return false;
+  }
+
+  const bMinY = box.min[1] + eps;
+  const bMaxY = box.max[1] - eps;
+  if (bMinY >= bMaxY) return false;
+  if (Math.abs(dy) < 1e-7) {
+    if (oy < bMinY || oy > bMaxY) return false;
+  } else {
+    let t1 = (bMinY - oy) / dy;
+    let t2 = (bMaxY - oy) / dy;
+    if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+    if (t1 > tMin) tMin = t1;
+    if (t2 < tMax) tMax = t2;
+    if (tMin > tMax) return false;
+  }
+
+  const bMinZ = box.min[2] + eps;
+  const bMaxZ = box.max[2] - eps;
+  if (bMinZ >= bMaxZ) return false;
+  if (Math.abs(dz) < 1e-7) {
+    if (oz < bMinZ || oz > bMaxZ) return false;
+  } else {
+    let t1 = (bMinZ - oz) / dz;
+    let t2 = (bMaxZ - oz) / dz;
+    if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+    if (t1 > tMin) tMin = t1;
+    if (t2 < tMax) tMax = t2;
+    if (tMin > tMax) return false;
+  }
+
+  return tMax > tMinThreshold;
+}
+
+/**
+ * Exact two-sided Möller–Trumbore ray-triangle occlusion test against a slice of `triPos`.
+ * Matches WebGL rendering (which disables backface culling for LDraw parts) so slopes,
+ * arches, L-brackets, and cavities never suffer AABB false positives.
+ */
+function rayOccludedByTriangles(
+  ox: number,
+  oy: number,
+  oz: number,
+  dx: number,
+  dy: number,
+  dz: number,
+  triPos: Float32Array,
+  triStart: number,
+  triEnd: number,
+  tMinThreshold = ARROW_OCCLUSION_T_MIN,
+): boolean {
+  for (let i = triStart; i + 8 < triEnd; i += 9) {
+    const v0x = triPos[i], v0y = triPos[i + 1], v0z = triPos[i + 2];
+    const e1x = triPos[i + 3] - v0x;
+    const e1y = triPos[i + 4] - v0y;
+    const e1z = triPos[i + 5] - v0z;
+    const e2x = triPos[i + 6] - v0x;
+    const e2y = triPos[i + 7] - v0y;
+    const e2z = triPos[i + 8] - v0z;
+
+    const px = dy * e2z - dz * e2y;
+    const py = dz * e2x - dx * e2z;
+    const pz = dx * e2y - dy * e2x;
+    const det = e1x * px + e1y * py + e1z * pz;
+    if (Math.abs(det) < 1e-7) continue;
+
+    const invDet = 1 / det;
+    const tx = ox - v0x;
+    const ty = oy - v0y;
+    const tz = oz - v0z;
+    const u = (tx * px + ty * py + tz * pz) * invDet;
+    if (u < -1e-4 || u > 1 + 1e-4) continue;
+
+    const qx = ty * e1z - tz * e1y;
+    const qy = tz * e1x - tx * e1z;
+    const qz = tx * e1y - ty * e1x;
+    const v = (dx * qx + dy * qy + dz * qz) * invDet;
+    if (v < -1e-4 || u + v > 1 + 1e-4) continue;
+
+    const t = (e2x * qx + e2y * qy + e2z * qz) * invDet;
+    if (t > tMinThreshold) return true;
+  }
+  return false;
+}
+
+function isPointOccludedByOccluders(
+  px: number,
+  py: number,
+  pz: number,
+  vx: number,
+  vy: number,
+  vz: number,
+  occluders: ReadonlyArray<ArrowOccluder>,
+  occluderTriPos?: Float32Array,
+): boolean {
+  for (let i = 0; i < occluders.length; i++) {
+    const occ = occluders[i];
+    if (!rayOccludedByBox(px, py, pz, vx, vy, vz, occ.box)) continue;
+    if (
+      occluderTriPos &&
+      occ.triStart !== undefined &&
+      occ.triEnd !== undefined &&
+      occ.triEnd > occ.triStart &&
+      occ.triEnd <= occluderTriPos.length
+    ) {
+      if (rayOccludedByTriangles(px, py, pz, vx, vy, vz, occluderTriPos, occ.triStart, occ.triEnd)) {
+        return true;
+      }
+      continue;
+    }
+    if (occ.subBoxes && occ.subBoxes.length > 0) {
+      for (let sb = 0; sb < occ.subBoxes.length; sb++) {
+        if (rayOccludedByBox(px, py, pz, vx, vy, vz, occ.subBoxes[sb])) {
+          return true;
+        }
+      }
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Refines placement arrow segments for the active orthographic camera `(azDeg, elDeg)`
+ * following official LEGO instruction manual conventions:
+ *
+ * 1. **Shorten to keep arrowhead visible**: When an arrow's arrowhead is occluded by
+ *    foreground opaque geometry (e.g. dropping into a recessed pocket behind a wall or
+ *    inserting laterally behind a front plate), retracts `to` along the insertion axis so
+ *    the entire triangular arrowhead terminates cleanly in open view just before the
+ *    occluding silhouette.
+ * 2. **Remove arrows hidden behind other arrows**: When two nearly-parallel arrows overlap
+ *    in 2D screen space (perpendicular separation narrower than arrowhead clearance and
+ *    overlapping longitudinal spans — such as the rear diagonal arrow on a 2×2 hanging
+ *    bracket), removes the behind/more-occluded arrow while preserving the clean front arrow
+ *    (and never leaving an offset part with zero arrows).
+ */
+export function refinePlacementArrowSegmentsForCamera(
+  specSegments: ReadonlyArray<ReadonlyArray<PlacementArrowSegment>>,
+  azDeg: number,
+  elDeg: number,
+  occluders?: ReadonlyArray<ArrowOccluder>,
+  occluderTriPos?: Float32Array,
+): PlacementArrowSegment[][] {
+  const { right, up, viewDir } = cameraBasis(azDeg, elDeg);
+  const rx = right[0], ry = right[1], rz = right[2];
+  const uxCam = up[0], uyCam = up[1], uzCam = up[2];
+  const vx = viewDir[0], vy = viewDir[1], vz = viewDir[2];
+  const hasOccluders = Boolean(occluders && occluders.length > 0);
+
+  // Precompute projected 2D screen bounds & max depth for each occluder (O(N), zero per-arrow allocs)
+  let occProj: Float32Array | null = null;
+  if (hasOccluders && occluders) {
+    occProj = new Float32Array(occluders.length * 5);
+    for (let i = 0; i < occluders.length; i++) {
+      const b = occluders[i].box;
+      const cx = (b.min[0] + b.max[0]) * 0.5;
+      const cy = (b.min[1] + b.max[1]) * 0.5;
+      const cz = (b.min[2] + b.max[2]) * 0.5;
+      const hx = Math.max(0, (b.max[0] - b.min[0]) * 0.5);
+      const hy = Math.max(0, (b.max[1] - b.min[1]) * 0.5);
+      const hz = Math.max(0, (b.max[2] - b.min[2]) * 0.5);
+
+      const csx = cx * rx + cy * ry + cz * rz;
+      const hsx = hx * Math.abs(rx) + hy * Math.abs(ry) + hz * Math.abs(rz);
+      const csy = cx * uxCam + cy * uyCam + cz * uzCam;
+      const hsy = hx * Math.abs(uxCam) + hy * Math.abs(uyCam) + hz * Math.abs(uzCam);
+      const maxD = cx * vx + cy * vy + cz * vz + hx * Math.abs(vx) + hy * Math.abs(vy) + hz * Math.abs(vz);
+
+      const base = i * 5;
+      occProj[base] = csx - hsx;
+      occProj[base + 1] = csx + hsx;
+      occProj[base + 2] = csy - hsy;
+      occProj[base + 3] = csy + hsy;
+      occProj[base + 4] = maxD;
+    }
+  }
+
+  interface ProcessedArrow {
+    specIdx: number;
+    groupKey: number;
+    segIdx: number;
+    origTo: Vec3;
+    seg: PlacementArrowSegment;
+    isGuide: boolean;
+    tipClear: boolean;
+    headVis: number;
+    tailClear: boolean;
+    completelyOccluded: boolean;
+    midDepth: number;
+    ws: number;
+    ax2: number;
+    ay2: number;
+    bx2: number;
+    by2: number;
+    d2x: number;
+    d2y: number;
+    len2d: number;
+    dropped: boolean;
+  }
+
+  const allItems: ProcessedArrow[] = [];
+  const nearBuf: ArrowOccluder[] = [];
+
+  for (let si = 0; si < specSegments.length; si++) {
+    const segs = specSegments[si];
+    for (let ki = 0; ki < segs.length; ki++) {
+      const orig = segs[ki];
+      const sPt = orig.from;
+      const tPt = orig.to;
+      const dx = tPt[0] - sPt[0];
+      const dy = tPt[1] - sPt[1];
+      const dz = tPt[2] - sPt[2];
+      const len = Math.hypot(dx, dy, dz);
+      const ws = Math.max(0.5, orig.widthScale ?? 1);
+      const isGuide = Boolean(orig.isGuideLine);
+      const groupKey = si * 2 + (orig.isExtraConnector ? 1 : 0);
+
+      let outSeg: PlacementArrowSegment = orig;
+      let tipClear = true;
+      let headVis = 6;
+      let tailClear = true;
+      let completelyOccluded = false;
+
+      if (!isGuide && !orig.doubleHeaded && len >= 4 && hasOccluders && occluders && occProj) {
+        const udx = dx / len, udy = dy / len, udz = dz / len;
+        let wx = vy * udz - vz * udy;
+        let wy = vz * udx - vx * udz;
+        let wz = vx * udy - vy * udx;
+        const wl = Math.hypot(wx, wy, wz);
+        if (wl < 1e-4) {
+          wx = rx; wy = ry; wz = rz;
+        } else {
+          wx /= wl; wy /= wl; wz /= wl;
+        }
+
+        const pad = 4.6 * ws + 2.0;
+        const sxA = sPt[0] * rx + sPt[1] * ry + sPt[2] * rz;
+        const syA = sPt[0] * uxCam + sPt[1] * uyCam + sPt[2] * uzCam;
+        const sxB = tPt[0] * rx + tPt[1] * ry + tPt[2] * rz;
+        const syB = tPt[0] * uxCam + tPt[1] * uyCam + tPt[2] * uzCam;
+        const minSx = Math.min(sxA, sxB) - pad;
+        const maxSx = Math.max(sxA, sxB) + pad;
+        const minSy = Math.min(syA, syB) - pad;
+        const maxSy = Math.max(syA, syB) + pad;
+        const minD = Math.min(
+          sPt[0] * vx + sPt[1] * vy + sPt[2] * vz,
+          tPt[0] * vx + tPt[1] * vy + tPt[2] * vz,
+        );
+
+        nearBuf.length = 0;
+        for (let oi = 0; oi < occluders.length; oi++) {
+          const base = oi * 5;
+          if (occProj[base + 4] <= minD + ARROW_OCCLUSION_T_MIN) continue;
+          if (occProj[base + 1] < minSx || occProj[base] > maxSx) continue;
+          if (occProj[base + 3] < minSy || occProj[base + 2] > maxSy) continue;
+          nearBuf.push(occluders[oi]);
+        }
+
+        if (nearBuf.length > 0) {
+          const isClear = (px: number, py: number, pz: number): boolean =>
+            !isPointOccludedByOccluders(px, py, pz, vx, vy, vz, nearBuf, occluderTriPos);
+
+          const tailProbeDist = Math.min(1.5, len * 0.15);
+          tailClear = isClear(
+            sPt[0] + udx * tailProbeDist,
+            sPt[1] + udy * tailProbeDist,
+            sPt[2] + udz * tailProbeDist,
+          );
+
+          const evalHeadAt = (dist: number): { tipClear: boolean; headVis: number } => {
+            const hLen = Math.min(9.5 * ws, dist * 0.44);
+            const hHalfW = Math.min(4.6 * ws, Math.max(2.6 * ws, hLen * 0.62));
+            const tipOk = isClear(sPt[0] + udx * dist, sPt[1] + udy * dist, sPt[2] + udz * dist);
+            let vis = tipOk ? 1 : 0;
+
+            const midD = dist - hLen * 0.5;
+            const midCx = sPt[0] + udx * midD;
+            const midCy = sPt[1] + udy * midD;
+            const midCz = sPt[2] + udz * midD;
+            const mw = hHalfW * 0.45;
+            if (isClear(midCx - wx * mw, midCy - wy * mw, midCz - wz * mw)) vis++;
+            if (isClear(midCx + wx * mw, midCy + wy * mw, midCz + wz * mw)) vis++;
+
+            const baseD = dist - hLen * 0.92;
+            const baseCx = sPt[0] + udx * baseD;
+            const baseCy = sPt[1] + udy * baseD;
+            const baseCz = sPt[2] + udz * baseD;
+            const bw = hHalfW * 0.85;
+            if (isClear(baseCx, baseCy, baseCz)) vis++;
+            if (isClear(baseCx - wx * bw, baseCy - wy * bw, baseCz - wz * bw)) vis++;
+            if (isClear(baseCx + wx * bw, baseCy + wy * bw, baseCz + wz * bw)) vis++;
+
+            return { tipClear: tipOk, headVis: vis };
+          };
+
+          const atFull = evalHeadAt(len);
+          tipClear = atFull.tipClear;
+          headVis = atFull.headVis;
+
+          const minLen = ARROW_MIN_SHORTENED_LEN * ws;
+          if (atFull.headVis < 6 && len > minLen + 0.5) {
+            const fullScore = (atFull.tipClear ? 10 : 0) + atFull.headVis;
+            const step = Math.max(1.5, Math.min(3.0, (len - minLen) / 14));
+            let foundFullDist = -1;
+            let bestDist = -1;
+            let bestScore = fullScore;
+            let bestEval = atFull;
+
+            for (let d = len - step; d >= minLen - 1e-4; d -= step) {
+              const cd = d < minLen ? minLen : d;
+              const ev = evalHeadAt(cd);
+              if (ev.headVis === 6) {
+                foundFullDist = cd;
+                break;
+              }
+              const sc = (ev.tipClear ? 10 : 0) + ev.headVis;
+              if (sc > bestScore) {
+                bestScore = sc;
+                bestDist = cd;
+                bestEval = ev;
+              }
+              if (cd <= minLen) break;
+            }
+
+            const clearance = ARROW_OCCLUDER_CLEARANCE * ws;
+            if (foundFullDist >= 0) {
+              // Refine upward toward `len` in 0.5 LDU increments to keep maximum clean length
+              const hi = Math.min(len, foundFullDist + step);
+              let exactFull = foundFullDist;
+              for (let d = hi - 0.5; d > foundFullDist + 0.25; d -= 0.5) {
+                if (evalHeadAt(d).headVis === 6) {
+                  exactFull = d;
+                  break;
+                }
+              }
+              const margined = Math.max(minLen, exactFull - clearance);
+              const chosenDist = evalHeadAt(margined).headVis === 6 ? margined : exactFull;
+              outSeg = {
+                ...orig,
+                to: [
+                  sPt[0] + udx * chosenDist,
+                  sPt[1] + udy * chosenDist,
+                  sPt[2] + udz * chosenDist,
+                ],
+              };
+              tipClear = true;
+              headVis = 6;
+            } else if (bestDist >= 0) {
+              // Refine upward around best partial improvement
+              const hi = Math.min(len, bestDist + step);
+              let exactBest = bestDist;
+              for (let d = hi - 0.5; d > bestDist + 0.25; d -= 0.5) {
+                const ev = evalHeadAt(d);
+                const sc = (ev.tipClear ? 10 : 0) + ev.headVis;
+                if (sc >= bestScore) {
+                  exactBest = d;
+                  bestEval = ev;
+                  break;
+                }
+              }
+              const margined = Math.max(minLen, exactBest - clearance);
+              const evMarg = evalHeadAt(margined);
+              const scMarg = (evMarg.tipClear ? 10 : 0) + evMarg.headVis;
+              const chosenDist = scMarg >= bestScore ? margined : exactBest;
+              const chosenEval = scMarg >= bestScore ? evMarg : bestEval;
+              outSeg = {
+                ...orig,
+                to: [
+                  sPt[0] + udx * chosenDist,
+                  sPt[1] + udy * chosenDist,
+                  sPt[2] + udz * chosenDist,
+                ],
+              };
+              tipClear = chosenEval.tipClear;
+              headVis = chosenEval.headVis;
+            } else {
+              completelyOccluded = !atFull.tipClear && atFull.headVis <= 1;
+            }
+          } else if (!atFull.tipClear && atFull.headVis <= 1) {
+            completelyOccluded = true;
+          }
+        }
+      }
+
+      const fPt = outSeg.from;
+      const ePt = outSeg.to;
+      const ax2 = fPt[0] * rx + fPt[1] * ry + fPt[2] * rz;
+      const ay2 = fPt[0] * uxCam + fPt[1] * uyCam + fPt[2] * uzCam;
+      const bx2 = ePt[0] * rx + ePt[1] * ry + ePt[2] * rz;
+      const by2 = ePt[0] * uxCam + ePt[1] * uyCam + ePt[2] * uzCam;
+      const len2d = Math.hypot(bx2 - ax2, by2 - ay2);
+      const d2x = len2d > 1e-4 ? (bx2 - ax2) / len2d : 0;
+      const d2y = len2d > 1e-4 ? (by2 - ay2) / len2d : 0;
+      const midDepth =
+        ((fPt[0] + ePt[0]) * 0.5) * vx +
+        ((fPt[1] + ePt[1]) * 0.5) * vy +
+        ((fPt[2] + ePt[2]) * 0.5) * vz;
+
+      allItems.push({
+        specIdx: si,
+        groupKey,
+        segIdx: ki,
+        origTo: [tPt[0], tPt[1], tPt[2]],
+        seg: outSeg,
+        isGuide,
+        tipClear,
+        headVis,
+        tailClear,
+        completelyOccluded,
+        midDepth,
+        ws,
+        ax2,
+        ay2,
+        bx2,
+        by2,
+        d2x,
+        d2y,
+        len2d,
+        dropped: false,
+      });
+    }
+  }
+
+  // Pass 2: Within any connector group that has 2+ non-guide arrows, drop completely-occluded arrows
+  // whenever at least one other arrow in that group is cleanly readable.
+  const nonGuideByGroup = new Map<number, ProcessedArrow[]>();
+  for (let i = 0; i < allItems.length; i++) {
+    const it = allItems[i];
+    if (it.isGuide) continue;
+    let list = nonGuideByGroup.get(it.groupKey);
+    if (!list) {
+      list = [];
+      nonGuideByGroup.set(it.groupKey, list);
+    }
+    list.push(it);
+  }
+  for (const list of nonGuideByGroup.values()) {
+    if (list.length < 2) continue;
+    const hasReadable = list.some((it) => !it.completelyOccluded);
+    if (!hasReadable) continue;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].completelyOccluded) list[i].dropped = true;
+    }
+  }
+
+  // Pass 3: Remove redundant arrows sitting behind / overlapping another arrow in 2D screen space.
+  const candidates = allItems.filter((it) => !it.isGuide && !it.dropped && it.len2d >= 2);
+  candidates.sort((a, b) => {
+    if (a.completelyOccluded !== b.completelyOccluded) return a.completelyOccluded ? 1 : -1;
+    if (a.tipClear !== b.tipClear) return a.tipClear ? -1 : 1;
+    if (a.headVis !== b.headVis) return b.headVis - a.headVis;
+    if (a.tailClear !== b.tailClear) return a.tailClear ? -1 : 1;
+    if (Math.abs(a.midDepth - b.midDepth) > 1e-3) return b.midDepth - a.midDepth;
+    if (a.specIdx !== b.specIdx) return a.specIdx - b.specIdx;
+    return a.segIdx - b.segIdx;
+  });
+
+  const activeCountByGroup = new Map<number, number>();
+  for (const [gk, list] of nonGuideByGroup.entries()) {
+    activeCountByGroup.set(gk, list.filter((it) => !it.dropped).length);
+  }
+
+  const kept: ProcessedArrow[] = [];
+  for (let i = 0; i < candidates.length; i++) {
+    const cur = candidates[i];
+    let hiddenByFront = false;
+    const curMidX = (cur.ax2 + cur.bx2) * 0.5;
+    const curMidY = (cur.ay2 + cur.by2) * 0.5;
+
+    for (let j = 0; j < kept.length; j++) {
+      const front = kept[j];
+      const dot2 = Math.abs(front.d2x * cur.d2x + front.d2y * cur.d2y);
+      if (dot2 < ARROW_PARALLEL_DOT_MIN) continue;
+
+      // Perpendicular 2D screen separation between the two parallel arrow centerlines
+      const sepThreshold = ARROW_MIN_PARALLEL_SCREEN_SEP * Math.max(front.ws, cur.ws);
+      const n2x = -front.d2y;
+      const n2y = front.d2x;
+      const frontMidX = (front.ax2 + front.bx2) * 0.5;
+      const frontMidY = (front.ay2 + front.by2) * 0.5;
+      const perpDist = Math.abs((curMidX - frontMidX) * n2x + (curMidY - frontMidY) * n2y);
+      if (perpDist >= sepThreshold) continue;
+
+      // Require real longitudinal overlap along the arrow direction (never cancel end-to-end collinear arrows)
+      const fProjA = front.ax2 * front.d2x + front.ay2 * front.d2y;
+      const fProjB = front.bx2 * front.d2x + front.by2 * front.d2y;
+      const cProjA = cur.ax2 * front.d2x + cur.ay2 * front.d2y;
+      const cProjB = cur.bx2 * front.d2x + cur.by2 * front.d2y;
+      const longOverlap =
+        Math.min(Math.max(fProjA, fProjB), Math.max(cProjA, cProjB)) -
+        Math.max(Math.min(fProjA, fProjB), Math.min(cProjA, cProjB));
+      const minLen2d = Math.min(front.len2d, cur.len2d);
+      if (longOverlap < minLen2d * ARROW_MIN_LONGITUDINAL_OVERLAP_FRAC) continue;
+
+      if (front.groupKey === cur.groupKey) {
+        hiddenByFront = true;
+        break;
+      }
+      // Across distinct connector groups / parts, only drop a behind arrow if its group still has another arrow
+      if ((activeCountByGroup.get(cur.groupKey) ?? 0) > 1) {
+        hiddenByFront = true;
+        break;
+      }
+    }
+
+    if (hiddenByFront) {
+      cur.dropped = true;
+      activeCountByGroup.set(cur.groupKey, Math.max(0, (activeCountByGroup.get(cur.groupKey) ?? 1) - 1));
+    } else {
+      kept.push(cur);
+    }
+  }
+
+  // Pass 4: Drop any pass-through guide line paired with a dropped primary arrow
+  for (let i = 0; i < allItems.length; i++) {
+    const g = allItems[i];
+    if (!g.isGuide) continue;
+    for (let j = 0; j < allItems.length; j++) {
+      const p = allItems[j];
+      if (p.isGuide || !p.dropped || p.specIdx !== g.specIdx) continue;
+      if (
+        Math.hypot(
+          g.seg.from[0] - p.origTo[0],
+          g.seg.from[1] - p.origTo[1],
+          g.seg.from[2] - p.origTo[2],
+        ) <= 0.75
+      ) {
+        g.dropped = true;
+        break;
+      }
+    }
+  }
+
+  const out: PlacementArrowSegment[][] = specSegments.map(() => []);
+  for (let i = 0; i < allItems.length; i++) {
+    const it = allItems[i];
+    if (!it.dropped) out[it.specIdx].push(it.seg);
+  }
+  return out;
+}
+
 /**
  * Builds render-ready WebGL triangle & optional outline buffers for placement
  * arrows from camera-aware stud-aligned segments and optional curved motion arcs.
@@ -3925,6 +4521,8 @@ export interface BuiltPlacementArrowGeometry {
  *   distortion and crisp LEGO-manual proportions.
  * - `'3d'`: cylindrical shaft + conical arrowhead geometry.
  * - `outlines`: when false (default), emits zero outline edges.
+ * - Automatically shortens arrows whose arrowhead is occluded by foreground geometry
+ *   and removes redundant behind/overlapping arrows in 2D screen space.
  */
 export function buildPlacementArrowGeometry(
   specs: ReadonlyArray<PlacementArrowSpec>,
@@ -3989,6 +4587,7 @@ export function buildPlacementArrowGeometry(
 
   const viewNorm: [number, number, number] = [vx, vy, vz];
 
+  const rawSpecSegs: PlacementArrowSegment[][] = new Array(specs.length);
   for (let si = 0; si < specs.length; si++) {
     const spec = specs[si];
     const segs = spec.suppressPrimary
@@ -4002,9 +4601,23 @@ export function buildPlacementArrowGeometry(
         );
     if (spec.extraSegments && spec.extraSegments.length > 0) {
       for (let ei = 0; ei < spec.extraSegments.length; ei++) {
-        segs.push(spec.extraSegments[ei]);
+        segs.push({ ...spec.extraSegments[ei], isExtraConnector: true });
       }
     }
+    rawSpecSegs[si] = segs;
+  }
+
+  const refinedSpecSegs = refinePlacementArrowSegmentsForCamera(
+    rawSpecSegs,
+    azDeg,
+    elDeg,
+    options.occluders,
+    options.occluderTriPos,
+  );
+
+  for (let si = 0; si < specs.length; si++) {
+    const spec = specs[si];
+    const segs = refinedSpecSegs[si];
     const baseCol = spec.rgb;
 
     for (let k = 0; k < segs.length; k++) {
@@ -4066,8 +4679,8 @@ export function buildPlacementArrowGeometry(
         const headLen = Math.min(9.5 * ws, len * (dbl ? 0.34 : 0.44));
         const shaftStart: Vec3 = dbl ? [s[0] + ux * headLen, s[1] + uy * headLen, s[2] + uz * headLen] : s;
         const shaftEnd: Vec3 = [t[0] - ux * headLen, t[1] - uy * headLen, t[2] - uz * headLen];
-        const shaftHalfW = 1.6 * ws;
-        const headHalfW = 4.6 * ws;
+        const headHalfW = Math.min(4.6 * ws, Math.max(2.6 * ws, headLen * 0.62));
+        const shaftHalfW = Math.min(1.6 * ws, headHalfW * 0.42);
 
         const sL: Vec3 = [shaftStart[0] - wx * shaftHalfW, shaftStart[1] - wy * shaftHalfW, shaftStart[2] - wz * shaftHalfW];
         const sR: Vec3 = [shaftStart[0] + wx * shaftHalfW, shaftStart[1] + wy * shaftHalfW, shaftStart[2] + wz * shaftHalfW];
@@ -4123,8 +4736,8 @@ export function buildPlacementArrowGeometry(
         const shaftStart: Vec3 = dbl ? [s[0] + ux * headLen, s[1] + uy * headLen, s[2] + uz * headLen] : s;
         const shaftEnd: Vec3 = [t[0] - ux * headLen, t[1] - uy * headLen, t[2] - uz * headLen];
         const segs3d = 10;
-        const shaftR = 1.45 * ws;
-        const headR = 4.4 * ws;
+        const headR = Math.min(4.4 * ws, Math.max(2.4 * ws, headLen * 0.6));
+        const shaftR = Math.min(1.45 * ws, headR * 0.4);
         const ring = (center: Vec3, r: number, ang: number): Vec3 => [
           center[0] + (Math.cos(ang) * bx + Math.sin(ang) * cx) * r,
           center[1] + (Math.cos(ang) * by + Math.sin(ang) * cy) * r,
