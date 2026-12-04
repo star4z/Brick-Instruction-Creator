@@ -177,3 +177,11 @@ Each baseline captures **only `#pageFrame`** (with local `thirdparty/parts-chunk
 
 ![Repeated black submodel callout arrows](../e2e/visual-regression.spec.ts-snapshots/repeated-black-submodel-callout-arrows-step-page-1-desktop-linux.png)
 
+---
+
+## 20. Open-Cabin Minifigure 3/4 Isometric Camera
+- **Fixture**: [`minifig-open-cabin-camera.ldr`](../e2e/fixtures/regression/minifig-open-cabin-camera.ldr)
+- **What it shows**: A narrow `6×18` elongated open-top cabin (3 bricks tall with transverse roof crossbeams) paired with a minifigure placed inside on Step 3. Step 2 shows the cabin at standard `30°` 3/4 isometric, and Step 3 smoothly elevates to a `50°` 3/4 isometric angle in the same orientation so the minifigure and interior studs are clearly visible without flipping dead-vertical or emitting a spurious rotation badge.
+- **Guards against**: Minifigure placement cameras collapsing elongated open-top vehicles into steep `66°` top-down cardinal vertical views and emitting confusing numeric `180°`/`90°` rotation cue labels.
+
+![Open-cabin minifigure 3/4 isometric camera](../e2e/visual-regression.spec.ts-snapshots/minifig-open-cabin-camera-placement-desktop-linux.png)

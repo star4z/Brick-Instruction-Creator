@@ -281,6 +281,41 @@ test.describe('3D Visual Regression Fixtures', () => {
 
     runtime.assertClean('Visual: Repeated black submodel callout arrows');
   });
+
+  test('Minifigure placement in open-top elongated cabin keeps natural 3/4 isometric camera without degree numbers', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'minifig-open-cabin-camera.ldr');
+
+    // Advance to the minifigure placement step (attachedMinifig PLI shows ×1 on the final cabin step)
+    const nextBtn = page.locator('#nextPage');
+    let foundPlacementPage = false;
+    for (let i = 0; i < 15; i++) {
+      await waitForManualPageSettled(page);
+      const isMfPlacement = await page.evaluate(() => {
+        const pf = document.getElementById('pageFrame');
+        if (!pf) return false;
+        const txt = pf.textContent?.replace(/\s+/g, ' ').trim() || '';
+        // Minifigure attachment pill displays leading `×1` (distinct from normal PLI `1×`)
+        return /(?:^|\s)×\s*1(?:\s|$)/.test(txt);
+      });
+      if (isMfPlacement) {
+        foundPlacementPage = true;
+        break;
+      }
+      if (!(await nextBtn.isEnabled())) break;
+      await nextBtn.click();
+    }
+
+    if (!foundPlacementPage) {
+      throw new Error('Expected minifig-open-cabin-camera.ldr to produce a minifigure placement step');
+    }
+
+    await expectManualPageScreenshot(page, 'minifig-open-cabin-camera-placement.png');
+
+    runtime.assertClean('Visual: Minifigure open-cabin 3/4 isometric camera');
+  });
 });
 
 

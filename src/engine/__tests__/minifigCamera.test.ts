@@ -315,6 +315,38 @@ describe('Visibility-Aware Minifigure Placement Camera', () => {
       { targetAspect: 1.5, baseAzimuthDeg: 54 },
     );
     expect(alcoveChoice.az).toBe(0);
+    expect(alcoveChoice.el).toBeLessThanOrEqual(30);
     expect(alcoveChoice.coreVisibility).toBeGreaterThan(0.8);
+  });
+
+  it('keeps narrow open-top elongated vehicle interiors in natural 3/4 isometric angles instead of steep top-down cardinal views', () => {
+    // Narrow 8-stud-wide open-top train/vehicle cabin running along Z with tall side walls
+    // and transverse roof crossbeams fore/aft of the seated driver — previously triggered
+    // Tier 4c (cardinal az=0/180, el=66°), turning the vehicle dead-vertical on landscape pages.
+    const narrowOpenCar: OccluderBox[] = [
+      { box: makeBox(-80, 0, -400, 80, 12, 400) },       // floor
+      { box: makeBox(-80, 12, -400, -64, 96, 400) },     // -X solid side wall
+      { box: makeBox(64, 12, -400, 80, 96, 400) },       // +X solid side wall
+      { box: makeBox(-80, 12, 380, 80, 96, 400) },       // +Z front cab wall
+      { box: makeBox(-80, 12, -400, 80, 96, -380) },     // -Z rear bulkhead
+      { box: makeBox(-80, 84, 240, 80, 96, 260) },       // transverse roof crossbeam ahead
+      { box: makeBox(-80, 84, 100, 80, 96, 120) },       // transverse roof crossbeam behind
+    ];
+    const driver = makeStandingMinifig(0, 12, 180);
+
+    const choice = chooseMinifigPlacementCamera(
+      driver,
+      narrowOpenCar,
+      [0, 0, 1],
+      { side: 'top', corner: 'front_right', az: 46, el: 30 },
+      { targetAspect: 1.45, baseAzimuthDeg: 46 },
+    );
+
+    // Must remain on a canonical 3/4 corner (never 0°, 90°, 180°, 270°)
+    expect([46, 134, 226, 314]).toContain(choice.az);
+    // Must stay at a natural elevated 3/4 angle (never steep 66° top-down floorplan)
+    expect(choice.el).toBeGreaterThanOrEqual(30);
+    expect(choice.el).toBeLessThanOrEqual(52);
+    expect(choice.coreVisibility).toBeGreaterThan(0.6);
   });
 });

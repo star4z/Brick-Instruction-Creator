@@ -437,61 +437,25 @@ function nearestCornerForAzimuth(azDeg: number, preferCorner: StudioCornerId): S
 }
 
 export interface MinifigPlacementCameraOptions {
-  /** Target viewport aspect ratio (`width / height`) so elongated models align with the page layout. */
+  /** Target viewport aspect ratio (`width / height`), kept for caller compatibility. */
   targetAspect?: number | null;
   /** Optional layout-aligned base 3/4 azimuth in `[24°, 66°]` (defaults to 38°). */
   baseAzimuthDeg?: number | null;
 }
 
-function projectModelHalfExtents(
-  boxes: readonly WorldBox[],
-  azDeg: number,
-  elDeg: number,
-): { halfW: number; halfH: number } {
-  const { right, up } = cameraBasis(azDeg, elDeg);
-  const rx = right[0], ry = right[1], rz = right[2];
-  const ux = up[0], uy = up[1], uz = up[2];
-  let minR = Infinity;
-  let maxR = -Infinity;
-  let minU = Infinity;
-  let maxU = -Infinity;
-  for (let i = 0; i < boxes.length; i++) {
-    const b = boxes[i];
-    const loR =
-      (rx >= 0 ? b.min[0] : b.max[0]) * rx +
-      (ry >= 0 ? b.min[1] : b.max[1]) * ry +
-      (rz >= 0 ? b.min[2] : b.max[2]) * rz;
-    const hiR =
-      (rx >= 0 ? b.max[0] : b.min[0]) * rx +
-      (ry >= 0 ? b.max[1] : b.min[1]) * ry +
-      (rz >= 0 ? b.max[2] : b.min[2]) * rz;
-    const loU =
-      (ux >= 0 ? b.min[0] : b.max[0]) * ux +
-      (uy >= 0 ? b.min[1] : b.max[1]) * uy +
-      (uz >= 0 ? b.min[2] : b.max[2]) * uz;
-    const hiU =
-      (ux >= 0 ? b.max[0] : b.min[0]) * ux +
-      (uy >= 0 ? b.max[1] : b.min[1]) * uy +
-      (uz >= 0 ? b.max[2] : b.min[2]) * uz;
-    if (loR < minR) minR = loR;
-    if (hiR > maxR) maxR = hiR;
-    if (loU < minU) minU = loU;
-    if (hiU > maxU) maxU = hiU;
-  }
-  if (!Number.isFinite(minR)) return { halfW: 20, halfH: 20 };
-  return {
-    halfW: Math.max(12, (maxR - minR) * 0.5),
-    halfH: Math.max(12, (maxU - minU) * 0.5),
-  };
-}
+/** Maximum combined visibility across all 3/4 isometric views below which cardinal alcove fallback unlocks. */
+export const MINIFIG_CARDINAL_FALLBACK_VIS_THRESHOLD = 0.35;
+/** Minimum visibility gain a cardinal fallback must provide over the best 3/4 view to override isometric perspective. */
+export const MINIFIG_CARDINAL_FALLBACK_MIN_GAIN = 0.15;
 
 /**
  * Chooses the clearest, unobstructed camera viewpoint for placing a minifigure onto
- * an already-built model. Never leaves the minifigure hiding behind the model when
- * a clear viewpoint exists, prefers seeing the minifigure's front/face when views
- * are equally clear, aligns elongated models with the active page aspect ratio when
- * `options.targetAspect` is provided, and falls back to elevated or cardinal viewpoints
- * for interior cabs and alcoves.
+ * an already-built model. Keeps builds in natural canonical 3/4 isometric viewpoints
+ * (standard `30°`, elevated `50°` / `58°` for open-top interiors, or eye-level `14°`
+ * under overhangs), preserves steady orientation from `prevCamera` when already readable,
+ * prefers seeing the minifigure's front/face when views are equally clear, and gates
+ * cardinal (`0° / 90° / 180° / 270°`, eye-level/standard) views strictly as a last-resort
+ * fallback for deeply occluded covered alcoves and doorways.
  */
 export function chooseMinifigPlacementCamera(
   targets: MinifigTargetBox[],
@@ -516,7 +480,7 @@ export function chooseMinifigPlacementCamera(
           { id: 'front_left', az: 360 - rawTheta },
         ];
 
-  const candidates: CandidateView[] = [
+  const isometricCandidates: CandidateView[] = [
     // Tier 1: Standard official 4 canonical top 3/4 corners (el = 30 deg)
     ...activeCorners.map((c) => ({
       corner: c.id,
@@ -524,12 +488,12 @@ export function chooseMinifigPlacementCamera(
       el: 30,
       tierPenalty: 0,
     })),
-    // Tier 2a: Elevated top 3/4 corners (el = 52 deg) for open-top interiors / cabs
+    // Tier 2a: Moderately elevated top 3/4 corners (el = 50 deg) for open-top interiors / cabs
     ...activeCorners.map((c) => ({
       corner: c.id,
       az: c.az,
-      el: 52,
-      tierPenalty: 0.1,
+      el: 50,
+      tierPenalty: 0.09,
     })),
     // Tier 2b: Low eye-level top 3/4 corners (el = 14 deg) for roof overhangs / canopies
     ...activeCorners.map((c) => ({
@@ -538,110 +502,83 @@ export function chooseMinifigPlacementCamera(
       el: 14,
       tierPenalty: 0.11,
     })),
-    // Tier 2c: Steep elevated top 3/4 corners (el = 66 deg) for narrow walled open-top interiors
+    // Tier 2c: High-angle top 3/4 corners (el = 58 deg, matching stepCamera HIGH_ANGLE_TOP_ELEVATION)
+    // for deep narrow open-top interiors while preserving full 3/4 isometric perspective.
     ...activeCorners.map((c) => ({
       corner: c.id,
       az: c.az,
-      el: 66,
+      el: 58,
       tierPenalty: 0.14,
-    })),
-    // Tier 3: Cardinal front/back/side views (el = 30 deg) for alcoves / doorways
-    ...[0, 90, 180, 270].map((az) => ({
-      corner: nearestCornerForAzimuth(az, prevCamera.corner),
-      az,
-      el: 30,
-      tierPenalty: 0.13,
-    })),
-    // Tier 4a: Low eye-level cardinal views (el = 14 deg) for covered doorways / alcoves
-    ...[0, 90, 180, 270].map((az) => ({
-      corner: nearestCornerForAzimuth(az, prevCamera.corner),
-      az,
-      el: 14,
-      tierPenalty: 0.18,
-    })),
-    // Tier 4b: Elevated cardinal views (el = 52 deg) for tight walled recesses
-    ...[0, 90, 180, 270].map((az) => ({
-      corner: nearestCornerForAzimuth(az, prevCamera.corner),
-      az,
-      el: 52,
-      tierPenalty: 0.19,
-    })),
-    // Tier 4c: Steep elevated cardinal views (el = 66 deg) for deep narrow channels aligned with layout
-    ...[0, 90, 180, 270].map((az) => ({
-      corner: nearestCornerForAzimuth(az, prevCamera.corner),
-      az,
-      el: 66,
-      tierPenalty: 0.2,
     })),
   ];
 
-  // Optional layout-aspect efficiency scoring (aligns elongated models horizontally on Landscape / vertically on Portrait)
-  const targetAspect =
-    typeof options?.targetAspect === 'number' &&
-    Number.isFinite(options.targetAspect) &&
-    options.targetAspect > 0.1
-      ? options.targetAspect
-      : 0;
-  let candidateScales: number[] | null = null;
-  let maxCandidateScale = 0;
-  if (targetAspect > 0 && occluders.length > 0) {
-    const modelBoxes: WorldBox[] = [];
-    const stride = occluders.length > 300 ? occluders.length / 300 : 1;
-    const count = Math.min(occluders.length, 300);
-    for (let k = 0; k < count; k++) {
-      modelBoxes.push(occluders[Math.min(occluders.length - 1, Math.floor(k * stride))].box);
-    }
-    for (let i = 0; i < targets.length; i++) modelBoxes.push(targets[i].box);
-
-    candidateScales = new Array<number>(candidates.length);
-    for (let i = 0; i < candidates.length; i++) {
-      const ext = projectModelHalfExtents(modelBoxes, candidates[i].az, candidates[i].el);
-      const sc = Math.min(targetAspect / ext.halfW, 1 / ext.halfH);
-      candidateScales[i] = sc;
-      if (sc > maxCandidateScale) maxCandidateScale = sc;
-    }
-  }
-
   let best: PlacementCameraChoice | null = null;
+  let best34EffectiveVis = 0;
 
-  for (let i = 0; i < candidates.length; i++) {
-    const cand = candidates[i];
-    const metrics = evaluateMinifigCameraVisibility(
-      targets,
-      occluders,
-      cand.az,
-      cand.el,
-      minifigForward,
-      precomputed,
-    );
+  const evaluateCandidateList = (list: readonly CandidateView[], minRequiredVis = 0) => {
+    for (let i = 0; i < list.length; i++) {
+      const cand = list[i];
+      const metrics = evaluateMinifigCameraVisibility(
+        targets,
+        occluders,
+        cand.az,
+        cand.el,
+        minifigForward,
+        precomputed,
+      );
 
-    const absDeltaAz = Math.abs(normalizeDeltaDeg(cand.az - prevCamera.az));
-    const rotPenalty = absDeltaAz < 20 ? 0 : absDeltaAz <= 115 ? 0.09 : 0.12;
-    const layoutPenalty =
-      candidateScales && maxCandidateScale > 0
-        ? (1 - candidateScales[i] / maxCandidateScale) * 0.34
-        : 0;
+      const effectiveVis = metrics.bodyVisibility * 0.65 + metrics.coreVisibility * 0.35;
+      if (list === isometricCandidates && effectiveVis > best34EffectiveVis) {
+        best34EffectiveVis = effectiveVis;
+      }
+      if (effectiveVis < minRequiredVis) continue;
 
-    const score =
-      metrics.bodyVisibility * 0.65 +
-      metrics.coreVisibility * 0.35 +
-      metrics.haloVisibility * 0.14 +
-      metrics.frontAlignment * 0.08 -
-      rotPenalty -
-      cand.tierPenalty -
-      layoutPenalty;
+      const absDeltaAz = Math.abs(normalizeDeltaDeg(cand.az - prevCamera.az));
+      const rotPenalty = absDeltaAz < 20 ? 0 : absDeltaAz <= 115 ? 0.11 : 0.14;
 
-    if (!best || score > best.score + 1e-6) {
-      best = {
-        side: 'top',
-        corner: cand.corner,
-        az: cand.az,
-        el: cand.el,
-        cue: computeStudioRotationCue(prevCamera, { side: 'top', az: cand.az }),
-        ...metrics,
-        score,
-      };
+      const score =
+        effectiveVis +
+        metrics.haloVisibility * 0.14 +
+        metrics.frontAlignment * 0.08 -
+        rotPenalty -
+        cand.tierPenalty;
+
+      if (!best || score > best.score + 1e-6) {
+        best = {
+          side: 'top',
+          corner: cand.corner,
+          az: cand.az,
+          el: cand.el,
+          cue: computeStudioRotationCue(prevCamera, { side: 'top', az: cand.az }),
+          ...metrics,
+          score,
+        };
+      }
     }
+  };
+
+  evaluateCandidateList(isometricCandidates);
+
+  // Last-resort fallback: unlock eye-level / standard cardinal views ONLY when all 3/4
+  // isometric views are severely occluded (e.g., a deep roofed U-shaped alcove or doorway)
+  // and the cardinal view delivers a substantial visibility rescue. Never emit steep
+  // top-down cardinal views that flatten elongated models vertically.
+  if (best34EffectiveVis < MINIFIG_CARDINAL_FALLBACK_VIS_THRESHOLD) {
+    const cardinalFallbacks: CandidateView[] = [
+      ...[0, 90, 180, 270].map((az) => ({
+        corner: nearestCornerForAzimuth(az, prevCamera.corner),
+        az,
+        el: 30,
+        tierPenalty: 0.18,
+      })),
+      ...[0, 90, 180, 270].map((az) => ({
+        corner: nearestCornerForAzimuth(az, prevCamera.corner),
+        az,
+        el: 14,
+        tierPenalty: 0.2,
+      })),
+    ];
+    evaluateCandidateList(cardinalFallbacks, best34EffectiveVis + MINIFIG_CARDINAL_FALLBACK_MIN_GAIN);
   }
 
   return (

@@ -286,6 +286,23 @@ describe('Regression Fixture Engine Invariants (e2e/fixtures/regression/)', () =
     expect(model.parts.filter((p) => p.partId.toLowerCase() === '38340')).toHaveLength(4);
     expect(model.parts.filter((p) => p.partId.toLowerCase() === '3006')).toHaveLength(1);
   });
+
+  it('minifig-open-cabin-camera.ldr: builds elongated open cabin with zero floating warnings and places minifigure cleanly inside', () => {
+    const { model, graph, stepOrderByPartId } = loadAndPlan('minifig-open-cabin-camera.ldr');
+    expect(model.hasExistingSteps).toBe(false);
+    expect(graph.floatingWarnings).toHaveLength(0);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+
+    const floorPlates = model.parts.filter((p) => p.partId.toLowerCase() === '3958');
+    const minifigLegs = model.parts.find((p) => p.partId.toLowerCase() === '970c00')!;
+    const minifigHead = model.parts.find((p) => p.partId.toLowerCase() === '3626c')!;
+    expect(floorPlates).toHaveLength(3);
+    expect(minifigLegs).toBeDefined();
+    expect(minifigHead).toBeDefined();
+    for (const fp of floorPlates) {
+      expect(stepOrderByPartId.get(fp.id)!).toBeLessThanOrEqual(stepOrderByPartId.get(minifigLegs.id)!);
+    }
+  });
 });
 
 
