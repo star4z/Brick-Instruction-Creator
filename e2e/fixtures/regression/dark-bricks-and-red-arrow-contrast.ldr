@@ -1,0 +1,11 @@
+0 Title: Dark Bricks and Red Arrow Contrast
+0 Name: dark-bricks-and-red-arrow-contrast.ldr
+0 Author: Regression Test Suite
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+0 // Regression fixture: Stacked black bricks/plates + red bricks receiving placement arrows.
+0 // Guards luminance-aware light edge lines on dark bricks and contrast-adaptive green arrows on red bricks.
+1 0 0 0 0 1 0 0 0 1 0 0 0 1 3020.dat
+1 0 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat
+1 4 0 -32 0 1 0 0 0 1 0 0 0 1 3020.dat
+1 4 -20 -56 0 1 0 0 0 1 0 0 0 1 3003.dat
+1 0 20 -56 0 1 0 0 0 1 0 0 0 1 3003.dat

@@ -1,0 +1,11 @@
+0 Title: Concave Arch Cutout
+0 Name: concave-arch-cutout.ldr
+0 Author: Regression Test Suite
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+0 // Regression fixture: Brick arch (3659) spanning above small plates sitting inside its open air cutout.
+0 // Guards against false AABB contact inside concave arch cutouts and ensures interior plates precede capping.
+1 72 0 0 0 1 0 0 0 1 0 0 0 1 3032.dat
+1 14 -10 -8 -10 1 0 0 0 1 0 0 0 1 3024.dat
+1 14 10 -8 -10 1 0 0 0 1 0 0 0 1 3024.dat
+1 4 0 -24 -10 1 0 0 0 1 0 0 0 1 3659.dat
+1 71 0 -48 -10 1 0 0 0 1 0 0 0 1 3010.dat

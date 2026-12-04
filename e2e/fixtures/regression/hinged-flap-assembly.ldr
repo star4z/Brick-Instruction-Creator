@@ -1,0 +1,12 @@
+0 Title: Hinged Flap Assembly
+0 Name: hinged-flap-assembly.ldr
+0 Author: Regression Test Suite
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+0 // Regression fixture: Hinge brick base (3937) + hinge top (3938) carrying a flap plate (3020).
+0 // Guards against placing hinge top before hinge base or breaking hinged subassembly framing.
+1 72 0 0 0 1 0 0 0 1 0 0 0 1 3031.dat
+1 71 -30 -24 -10 1 0 0 0 1 0 0 0 1 3005.dat
+1 71 30 -24 -10 1 0 0 0 1 0 0 0 1 3005.dat
+1 71 0 -24 -10 1 0 0 0 1 0 0 0 1 3937.dat
+1 4 0 -24 -10 1 0 0 0 1 0 0 0 1 3938.dat
+1 14 0 -32 0 1 0 0 0 1 0 0 0 1 3020.dat

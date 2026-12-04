@@ -68,4 +68,84 @@ test.describe('3D Visual Regression Fixtures', () => {
 
     runtime.assertClean('Visual: SNOT wall brick with hanging tiles');
   });
+
+  test('Umbrella cap separates wider upper plate from narrower lower plate', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'umbrella-cap-vertical-occlusion.ldr');
+    await expectManualPageScreenshot(page, 'umbrella-cap-step-page-1.png');
+
+    runtime.assertClean('Visual: Umbrella cap vertical occlusion');
+  });
+
+  test('Enclosed cavity places interior brick before roof plate without entrapment', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'enclosed-cavity-sandwich.ldr');
+    await expectManualPageScreenshot(page, 'enclosed-cavity-step-page-1.png');
+
+    runtime.assertClean('Visual: Enclosed cavity sandwich');
+  });
+
+  test('Hinged flap assembly builds hinge base before hinge top and flap', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'hinged-flap-assembly.ldr');
+    await expectManualPageScreenshot(page, 'hinged-flap-step-page-1.png');
+
+    runtime.assertClean('Visual: Hinged flap assembly');
+  });
+
+  test('Concave arch cutout preserves clean interior placement under arch curve', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'concave-arch-cutout.ldr');
+    await expectManualPageScreenshot(page, 'concave-arch-step-page-1.png');
+
+    runtime.assertClean('Visual: Concave arch cutout');
+  });
+
+  test('Detachable tiled roof stays distinct from smooth-tiled rim walls', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'detachable-tiled-roof.ldr');
+    await expectManualPageScreenshot(page, 'detachable-tiled-roof-step-page-1.png');
+
+    runtime.assertClean('Visual: Detachable tiled roof');
+  });
+
+  test('Dark bricks render legible light edges and red bricks get contrast-adaptive arrows', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'dark-bricks-and-red-arrow-contrast.ldr');
+    await expectManualPageScreenshot(page, 'dark-bricks-contrast-step-page-1.png');
+
+    runtime.assertClean('Visual: Dark bricks and red arrow contrast');
+  });
+
+  test('Minifigure exploded stack callout renders upright with clean stacking arrows', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'minifig-exploded-callout.ldr');
+    await expectManualPageScreenshot(page, 'minifig-callout-step-page-1.png');
+
+    runtime.assertClean('Visual: Minifigure exploded callout');
+  });
+
+  test('Inline micro-subassembly prop renders lidded container callout cleanly', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'inline-micro-subassembly-prop.ldr');
+    await expectManualPageScreenshot(page, 'inline-prop-step-page-1.png');
+
+    runtime.assertClean('Visual: Inline micro-subassembly prop');
+  });
 });

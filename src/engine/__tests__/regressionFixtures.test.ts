@@ -106,4 +106,95 @@ describe('Regression Fixture Engine Invariants (e2e/fixtures/regression/)', () =
     expect(hangingPlateStep).toBeGreaterThanOrEqual(snotStep);
     expect(hangingTileStep).toBeGreaterThanOrEqual(hangingPlateStep);
   });
+
+  it('umbrella-cap-vertical-occlusion.ldr: lower 2x2 plate is placed before or with the wider 4x4 umbrella cap', () => {
+    const { model, graph, stepOrderByPartId } = loadAndPlan('umbrella-cap-vertical-occlusion.ldr');
+    expect(graph.floatingWarnings).toHaveLength(0);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+
+    const innerPlate = model.parts.find((p) => p.partId.toLowerCase() === '3022')!;
+    const upperCap = model.parts
+      .filter((p) => p.partId.toLowerCase() === '3031')
+      .sort((a, b) => b.position[1] - a.position[1])[0]!;
+    const topBrick = model.parts.find((p) => p.partId.toLowerCase() === '3003')!;
+
+    expect(stepOrderByPartId.get(innerPlate.id)!).toBeLessThanOrEqual(stepOrderByPartId.get(upperCap.id)!);
+    expect(stepOrderByPartId.get(upperCap.id)!).toBeLessThanOrEqual(stepOrderByPartId.get(topBrick.id)!);
+  });
+
+  it('enclosed-cavity-sandwich.ldr: interior cavity brick is placed before or with the capping roof plate', () => {
+    const { model, graph, stepOrderByPartId } = loadAndPlan('enclosed-cavity-sandwich.ldr');
+    expect(graph.floatingWarnings).toHaveLength(0);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+
+    const interiorBrick = model.parts.find((p) => p.partId.toLowerCase() === '3003')!;
+    const roofPlate = model.parts
+      .filter((p) => p.partId.toLowerCase() === '3031')
+      .sort((a, b) => b.position[1] - a.position[1])[0]!;
+    expect(stepOrderByPartId.get(interiorBrick.id)!).toBeLessThanOrEqual(stepOrderByPartId.get(roofPlate.id)!);
+  });
+
+  it('hinged-flap-assembly.ldr: hinge base precedes or matches hinge top and flap plate', () => {
+    const { model, graph, stepOrderByPartId } = loadAndPlan('hinged-flap-assembly.ldr');
+    expect(graph.floatingWarnings).toHaveLength(0);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+
+    const hingeBase = model.parts.find((p) => p.partId.toLowerCase() === '3937')!;
+    const hingeTop = model.parts.find((p) => p.partId.toLowerCase() === '3938')!;
+    const flapPlate = model.parts.find((p) => p.partId.toLowerCase() === '3020')!;
+    expect(stepOrderByPartId.get(hingeBase.id)!).toBeLessThanOrEqual(stepOrderByPartId.get(hingeTop.id)!);
+    expect(stepOrderByPartId.get(hingeTop.id)!).toBeLessThanOrEqual(stepOrderByPartId.get(flapPlate.id)!);
+  });
+
+  it('concave-arch-cutout.ldr: interior plates under arch connect to baseplate with zero floating warnings', () => {
+    const { model, graph, stepOrderByPartId } = loadAndPlan('concave-arch-cutout.ldr');
+    expect(graph.floatingWarnings).toHaveLength(0);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+
+    const arch = model.parts.find((p) => p.partId.toLowerCase() === '3659')!;
+    const capBrick = model.parts.find((p) => p.partId.toLowerCase() === '3010')!;
+    expect(stepOrderByPartId.get(arch.id)!).toBeLessThanOrEqual(stepOrderByPartId.get(capBrick.id)!);
+  });
+
+  it('detachable-tiled-roof.ldr: tiled rim walls precede or match the removable roof plate', () => {
+    const { model, graph, stepOrderByPartId } = loadAndPlan('detachable-tiled-roof.ldr');
+    expect(graph.floatingWarnings).toHaveLength(0);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+
+    const roofPlate = model.parts
+      .filter((p) => p.partId.toLowerCase() === '3031')
+      .sort((a, b) => b.position[1] - a.position[1])[0]!;
+    const wallTiles = model.parts.filter((p) => ['2431', '3069b'].includes(p.partId.toLowerCase()));
+    expect(wallTiles.length).toBe(4);
+    for (const tile of wallTiles) {
+      expect(stepOrderByPartId.get(tile.id)!).toBeLessThanOrEqual(stepOrderByPartId.get(roofPlate.id)!);
+    }
+  });
+
+  it('dark-bricks-and-red-arrow-contrast.ldr: stacked dark and red layers build bottom-up with zero floating warnings', () => {
+    const { model, graph, stepOrderByPartId } = loadAndPlan('dark-bricks-and-red-arrow-contrast.ldr');
+    expect(graph.floatingWarnings).toHaveLength(0);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+
+    const basePlate = model.parts.find((p) => p.partId.toLowerCase() === '3020' && p.position[1] === 0)!;
+    const topBricks = model.parts.filter((p) => p.partId.toLowerCase() === '3003');
+    for (const top of topBricks) {
+      expect(stepOrderByPartId.get(basePlate.id)!).toBeLessThanOrEqual(stepOrderByPartId.get(top.id)!);
+    }
+  });
+
+  it('minifig-exploded-callout.ldr: places all minifigure and companion stand parts cleanly', () => {
+    const { model, stepOrderByPartId } = loadAndPlan('minifig-exploded-callout.ldr');
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+  });
+
+  it('inline-micro-subassembly-prop.ldr: places treasure chest base, enclosed tile, and lid cleanly with zero floating warnings', () => {
+    const { model, graph, stepOrderByPartId } = loadAndPlan('inline-micro-subassembly-prop.ldr');
+    expect(graph.floatingWarnings).toHaveLength(0);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+
+    const chestBase = model.parts.find((p) => p.partId.toLowerCase() === '4738a')!;
+    const chestLid = model.parts.find((p) => p.partId.toLowerCase() === '4739a')!;
+    expect(stepOrderByPartId.get(chestBase.id)!).toBeLessThanOrEqual(stepOrderByPartId.get(chestLid.id)!);
+  });
 });

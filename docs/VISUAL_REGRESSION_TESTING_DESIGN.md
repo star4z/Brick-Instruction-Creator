@@ -8,10 +8,18 @@ Prevent recurring edge-case regressions in 3D step generation and manual page re
 ### 1. Shared Minimal 3D Fixtures (`e2e/fixtures/regression/`)
 Each `.ldr` fixture isolates **one geometric or step-generation failure mode** in ~5–15 parts, named after the general physical pattern (never a specific model or theme) and containing **no manual `0 STEP` lines** so the automatic step generator is exercised end-to-end.
 
-Current starter fixtures:
-1. `technic-axle-liftarm-assembly.ldr` — Technic liftarm + axle + bushes mounted through Technic bricks (`3700`, `32316`, `3705`, `3713`). Guards against unbuildable Technic ordering, split axle assemblies, and dropped 1:1 axle callouts.
+Current regression fixtures (11):
+1. `technic-axle-liftarm-assembly.ldr` — Technic liftarm + axle + bushes mounted through Technic bricks (`3700`, `32316`, `3705`, `3713`). Guards against placing shaft-mounted bushes before their axle, splitting axle assemblies, or dropping 1:1 axle callouts.
 2. `technic-plate-vs-standard-plate.ldr` — Technic plates with holes (`3709b`, `32001`) alongside identical-footprint standard plates (`3020`, `3795`) in the same colors. Guards against merging Technic plates with non-Technic plates in step grouping or PLI entries.
-3. `snot-wall-brick-with-hanging-tiles.ldr` — SNOT brick (`11211`) embedded in a capped structural brick wall (`3005`, `3010`, `3710`) with tiles (`3023`, `2431`) hanging off its side studs. Guards against pulling the SNOT brick out of the wall into the hanging appendage (leaving an unfillable gap once the wall is capped).
+3. `snot-wall-brick-with-hanging-tiles.ldr` — SNOT brick (`11211`) embedded in a capped structural brick wall (`3005`, `3010`, `3710`) with tiles (`3023`, `2431`) hanging off its side studs. Guards against pulling the SNOT brick out of the wall into the hanging appendage.
+4. `umbrella-cap-vertical-occlusion.ldr` — Wider 4×4 upper plate overhanging a narrower 2×2 lower plate. Guards against same-step vertical occlusion.
+5. `enclosed-cavity-sandwich.ldr` — Interior 2×2 brick recessed inside 3 tall walls capped by a roof plate. Guards against vertical sandwich entrapment and verifies high-angle cavity visibility.
+6. `hinged-flap-assembly.ldr` — Hinge base (`3937`) + hinge top (`3938`) carrying a flap plate (`3020`). Guards hinge base-before-top ordering and hinged framing.
+7. `concave-arch-cutout.ldr` — Brick arch (`3659`) spanning above small plates inside its open air cutout. Guards against false AABB contacts inside concave cutouts.
+8. `detachable-tiled-roof.ldr` — Walls topped with smooth studless tiles (`2431`, `3069b`) supporting a removable roof plate. Guards against merging detachable roofs into wall steps.
+9. `dark-bricks-and-red-arrow-contrast.ldr` — Stacked black bricks/plates + red bricks receiving placement arrows. Guards light edge lines on dark bricks and contrast-adaptive green arrows on red bricks.
+10. `minifig-exploded-callout.ldr` — Standing minifigure (`970c00`, `973c01`, `3626c`, `3842a`) with companion stand. Guards upright pose normalization, exploded stack callout layout, and stacking arrows.
+11. `inline-micro-subassembly-prop.ldr` — Compact lidded treasure chest (`4738a`, `4739a`, enclosed tile) on a baseplate. Guards inline micro-subassembly callout detection and leader routing.
 
 ### 2. Two-Layer Verification on Every Fixture
 1. **Fast Engine Invariants (`src/engine/__tests__/regressionFixtures.test.ts`)**:
