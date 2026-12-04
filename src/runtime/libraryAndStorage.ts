@@ -54,6 +54,7 @@ import { getLibraryRemovePartConfirmDialog } from '../engine/destructiveActions'
 import { clampRenderDimensions } from '../engine/stepRenderResolution';
 import { BUILT_IN_THEME_IDS, MAX_PLI_SCALE, MIN_PLI_SCALE, collectReferencedCustomFonts, getCustomUploadedFonts, hydrateCustomUploadedFonts, normalizeCustomTheme, resolveThemeById, saveCustomThemesToStorage, sanitizeLineWeight, sanitizePliScale, sanitizeStepLightingMode } from '../themes/customThemes';
 import { PROJECT_FILE_FORMAT, PROJECT_FILE_STUDIO_VERSION } from '../storage/fileFormats';
+import { createProjectId, saveRecentProject } from '../storage/recentProjects';
 import { createEmptyDebugReportLog, normalizeDebugReportLog } from '../engine/debugReport';
 import { normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta } from '../cover/coverLayout';
 import { ONLINE_STARTER_PACKS, buildLibraryColorPalette, buildLibraryIndex, classifyDatEntryKind, computeStarterPackProgress, computeViewportPopoverPlacement, extractFetchablePartIdFromQuery, filterLibraryItems, getAllStarterPackPartIds, getModelFetchCopy, isOnlineOnlyItem, sortLDrawColorIdsPerceptually } from '../engine/bricksLibrary';
@@ -891,10 +892,14 @@ async function importBricksLibraryFiles(fileList: any) {
     updateLibraryStatusUI();
     if (state.model && !deps.getMpState().parsed) {
       if (state.model._parsed) {
+        const prevProjectId = state.model._projectId;
+        const prevTitle = state.model.title;
         const nextPlan = (importedParts + importedHelpers) > 0
           ? refreshSubdivisionPlanForParsed(state.model._parsed, state.model._subdivisionPlan || null)
           : (state.model._subdivisionPlan || null);
         state.model = buildManualFromParsed(state.model._parsed, state.model._mode || 'auto', nextPlan);
+        if (prevProjectId) state.model._projectId = prevProjectId;
+        if (prevTitle) state.model.title = prevTitle;
         if (lastSourceRecord && nextPlan !== state.model._subdivisionPlan) {
           lastSourceRecord = { ...lastSourceRecord, subdivisionPlan: nextPlan };
           dbPut('lastModel', lastSourceRecord);
@@ -1249,8 +1254,12 @@ async function fetchPartsOnline(opts: any = {}) {
       updateLibraryStatusUI();
       if (!opts.skipModelRebuild && !parsedOverride && state.model && (!startingModelRef || state.model === startingModelRef)) {
         if (totalDatFetched > 0 && state.model._parsed) {
+          const prevProjectId = state.model._projectId;
+          const prevTitle = state.model.title;
           const nextPlan = refreshSubdivisionPlanForParsed(state.model._parsed, state.model._subdivisionPlan || null);
           state.model = buildManualFromParsed(state.model._parsed, state.model._mode || 'auto', nextPlan);
+          if (prevProjectId) state.model._projectId = prevProjectId;
+          if (prevTitle) state.model.title = prevTitle;
           if (lastSourceRecord && nextPlan) {
             lastSourceRecord = { ...lastSourceRecord, subdivisionPlan: nextPlan };
             dbPut('lastModel', lastSourceRecord);
@@ -3483,6 +3492,8 @@ function restoreEmbeddedModelAssets(rawAssets: any) {
 
 function buildBiwProjectPayload({ includeSessionMeta = false }: any = {}) {
   if (!state.model) return null;
+  if (!state.model._projectId) state.model._projectId = createProjectId();
+  const projectId = String(state.model._projectId);
   const activeTheme = getActiveTheme();
   const embeddedCustomTheme = activeTheme && !activeTheme.builtIn && !BUILT_IN_THEME_IDS.has(activeTheme.id) ? activeTheme : undefined;
   const embeddedCustomFonts = collectReferencedCustomFonts(activeTheme ? [activeTheme] : []);
@@ -3496,6 +3507,7 @@ function buildBiwProjectPayload({ includeSessionMeta = false }: any = {}) {
     format: PROJECT_FILE_FORMAT,
     version: PROJECT_FILE_STUDIO_VERSION,
     autoPlacementVersion: AUTO_PLACEMENT_CACHE_VERSION,
+    projectId,
     title: state.model.title || 'Untitled Manual',
     chapters: state.model.chapters,
     ...embeddedAssets,
@@ -3564,6 +3576,7 @@ function buildBiwProjectPayload({ includeSessionMeta = false }: any = {}) {
       ? computeSourceSignature(lastSourceRecord)
       : `project:${lastSourceRecord?.fileName || state.model.title || 'manual'}`;
     payload._sessionMeta = {
+      projectId,
       sourceSignature,
       kind,
       fileName: lastSourceRecord?.fileName || '',
@@ -3585,12 +3598,22 @@ function persistInternalBiwProject(immediate: any = false) {
   const run = () => {
     try {
       const biw = buildBiwProjectPayload({ includeSessionMeta: true });
-      if (biw) void dbPut('lastProject', biw);
+      if (biw) {
+        void dbPut('lastProject', biw);
+        void saveRecentProject(biw, {
+          id: biw.projectId,
+          title: biw.title,
+          fileName: biw._sessionMeta?.fileName || undefined,
+        }).then(() => {
+          if (typeof deps.onRecentProjectsChanged === 'function') deps.onRecentProjectsChanged();
+        });
+      }
     } catch (_: any) {
       // Ignore serialization / quota errors
     }
   };
   clearTimeout(saveInternalBiwTimer);
+  saveInternalBiwTimer = null;
   if (immediate) run();
   else saveInternalBiwTimer = setTimeout(run, 600);
 }
@@ -4062,6 +4085,7 @@ async function restoreLastSessionOnStart() {
         title: savedBiw.title || 'Untitled Manual',
         subtitle: '',
         chapters: savedBiw.chapters,
+        _projectId: savedBiw.projectId || meta.projectId || createProjectId(),
         _mode: meta.importMode || (effectiveRec as any).importMode || 'auto',
         _subdivisionPlan: meta.subdivisionPlan ?? (effectiveRec as any).subdivisionPlan ?? null,
         _cameraLayoutAspect: meta.cameraLayoutAspect,
@@ -4257,6 +4281,9 @@ async function restoreLastSessionOnStart() {
     );
     if (initialRoute?.modal) {
       applyAppRoute({ page: null, modal: initialRoute.modal });
+    }
+    if (canUseSavedBiw) {
+      persistInternalBiwProject(true);
     }
     if (!canUseSavedBiw && effectiveRec.kind === 'ldr') void fetchMissingPartsOnline({ silent: true });
     showToast(`Reloaded ${state.model.title}`);

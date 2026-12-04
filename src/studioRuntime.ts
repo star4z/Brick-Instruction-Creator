@@ -3774,6 +3774,7 @@ const libStorage = createLibraryAndStorage({
   syncModePillButtons,
   syncOutlineWeightUI,
   syncStepLightingUI,
+  onRecentProjectsChanged: () => { if (typeof renderRecentProjects === 'function') void renderRecentProjects(); },
   userLibRaw,
   userLibTitles,
 });
@@ -3966,6 +3967,7 @@ const {
   openCoverImagePicker,
   openOpenModelModal,
   closeOpenModelModal,
+  renderRecentProjects,
   mpState,
   formatPartCount,
   returnToImportWizard,

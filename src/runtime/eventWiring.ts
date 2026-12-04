@@ -82,7 +82,7 @@ import {
 } from '../engine/playFeatures';
 import { BUILT_IN_THEME_IDS, MAX_PLI_SCALE, MIN_PLI_SCALE, PLI_SCALE_STEP, THEME_FONT_CATEGORIES, applyThemeBackgroundToElement, applyThemeFontsToElement, collectReferencedCustomFonts, getAllThemeFontOptions, getAllThemes, getCustomUploadedFonts, getThemeFontOption, getThemeFontStack, getThemeStyleOptions, hydrateCustomUploadedFonts, mergeImportedThemes, normalizeCustomTheme, orderThemesByRecent, parseImportedThemeFileWithFonts, parseUploadedFontFile, resolveThemeById, sanitizePliScale, sanitizeThemeFontId, saveThemeRecentsToStorage, serializeThemeExport, getStepDividerLineColor, isDarkHexColor, sanitizeLineWeight, sanitizePlacementArrowStyle, sanitizeProgressBarSpan, sanitizeStepBorderStyle, sanitizeStepLightingMode, toHexColor, touchThemeRecent, unregisterCustomUploadedFont } from '../themes/customThemes';
 import { createInitialThemeEditorSession, getStylePanelPresentation, type ThemeEditorOrigin } from '../themes/themeEditorState';
-import { addRecentFile, listRecentFiles, loadRecentFile, removeRecentFile } from '../storage/recentFiles';
+import { listRecentProjects, loadRecentProject, removeRecentProject, resolveProjectIdForImport } from '../storage/recentProjects';
 import { PROJECT_FILE_EXT, THEME_FILE_EXT, assertProjectFileName, buildProjectFileName, buildThemeFileName, isProjectFileName, parseStudioProjectJson } from '../storage/fileFormats';
 import { BACK_COVER_CREDIT, PROGRAM_URL, clampCoverElevation, createDefaultBackMeta, createDefaultCompleteMeta, createDefaultCoverMeta, isHeroCameraCustomized, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta } from '../cover/coverLayout';
 import {
@@ -5224,15 +5224,28 @@ async function handleIncomingProjectFile(f: any) {
   if (!f) return;
   try {
     assertProjectFileName(f.name);
-    void addRecentFile(f);
     closeOpenModelModal();
     showOperationLoadingOverlay('project_reading', { label: f.name });
     await yieldToBrowserPaint();
     const data: any = parseStudioProjectJson(await f.text());
+    await loadProjectData(data, { fileName: f.name, isRecentRestore: false });
+  } catch (err: any) {
+    hideOperationLoadingOverlay();
+    showToast(err?.message || `Could not read project (${PROJECT_FILE_EXT}) file.`);
+  }
+}
+
+async function loadProjectData(
+  data: any,
+  opts: { fileName: string; projectId?: string; isRecentRestore?: boolean },
+) {
+  const fileName = String(opts.fileName || buildProjectFileName(data?.title || 'manual'));
+  const isRecentRestore = Boolean(opts.isRecentRestore);
+  try {
     const replaceConfirm = getReplaceModelConfirmDialog({
       hasOpenModel: Boolean(state.model),
       openModelTitle: state.model?.title,
-      incomingLabel: data.title || f.name,
+      incomingLabel: data.title || fileName,
       editsSummary: getCurrentManualEditsSummary(),
       undoHistoryCount: state.undoStack.length,
     });
@@ -5240,13 +5253,35 @@ async function handleIncomingProjectFile(f: any) {
       hideOperationLoadingOverlay();
       if (!(await openConfirmActionDialog(replaceConfirm))) return;
     }
-    const projLabel = data.title || f.name;
+    if (state.model) {
+      // Flush latest state of outgoing project to Recent Projects before switching
+      persistInternalBiwProject(true);
+    }
+    const projLabel = data.title || fileName;
+    const resolvedProjectId = opts.projectId
+      ? String(opts.projectId)
+      : resolveProjectIdForImport({
+          existing: await listRecentProjects(),
+          explicitProjectId: data.projectId || data._sessionMeta?.projectId,
+          title: data.title,
+          fileName,
+        });
+    showOperationLoadingOverlay('project_reading', { label: projLabel });
+    await yieldToBrowserPaint();
     coverHeroCache.clear();
     const embeddedTexKeys = restoreEmbeddedModelAssets(data.embeddedAssets ?? data);
     const embeddedDecodePromise = embeddedTexKeys.length > 0
       ? textureStore.predecodeKeys(embeddedTexKeys)
       : Promise.resolve(0);
-    state.model = { title: data.title || 'Loaded Manual', subtitle: '', chapters: data.chapters || [] };
+    const sessionMeta = data._sessionMeta && typeof data._sessionMeta === 'object' ? data._sessionMeta : {};
+    state.model = {
+      title: data.title || 'Loaded Manual',
+      subtitle: '',
+      chapters: data.chapters || [],
+      _projectId: resolvedProjectId,
+      _mode: sessionMeta.importMode || 'auto',
+      _subdivisionPlan: sessionMeta.subdivisionPlan ?? null,
+    };
     state.overrides = data.overrides || {};
     state.stepInserts = data.stepInserts || {};
     state.pageInserts = data.pageInserts || {};
@@ -5287,6 +5322,7 @@ async function handleIncomingProjectFile(f: any) {
     if (typeof data.proportionalPli === 'boolean') state.proportionalPli = data.proportionalPli;
     if (typeof data.pliScale === 'number' && Number.isFinite(data.pliScale)) state.pliScale = sanitizePliScale(data.pliScale);
     if (typeof data.showAttachmentStarburst === 'boolean') state.showAttachmentStarburst = data.showAttachmentStarburst;
+    if (typeof data.showMinifig1to1 === 'boolean') state.showMinifig1to1 = data.showMinifig1to1;
     if (Array.isArray(data.customFonts) && data.customFonts.length > 0) {
       showOperationLoadingOverlay('project_fonts', { label: projLabel });
       await yieldToBrowserPaint();
@@ -5339,27 +5375,30 @@ async function handleIncomingProjectFile(f: any) {
       assignAutoPlacementOffsets(state.model.chapters);
     }
 
-    state.pageIdx = 0; state.undoStack = []; state.redoStack = [];
+    state.pageIdx = isRecentRestore && typeof sessionMeta.pageIdx === 'number' && Number.isFinite(sessionMeta.pageIdx)
+      ? Math.max(0, Math.floor(sessionMeta.pageIdx))
+      : 0;
+    state.undoStack = []; state.redoStack = [];
     state.seenDiagnosticKeys = new Set<any>();
     state.pageSizeWarning = null;
     state.debugLog = createEmptyDebugReportLog();
     libStorage.setErrFilter('all');
-    libStorage.setLastSourceRecord({ kind: 'project', fileName: f.name });
+    libStorage.setLastSourceRecord({ kind: 'project', fileName });
     void dbDelete('lastModel');
     writeStartupModelHint({
-      fileName: f.name,
+      fileName,
       kind: 'project',
       title: state.model.title,
     });
     showOperationLoadingOverlay('project_rendering', { label: projLabel });
     await yieldToBrowserPaint();
     computeModelDiagnostics();
-    closeMenu(); closeOpenModelModal(); renderAll();
+    closeMenu(); closeOpenModelModal(); resetZoom(); renderAll();
     const loadedSteps = getAllSteps(state.model);
     recordDebugEvent(
       {
         kind: 'project_load',
-        fileName: f.name,
+        fileName,
         fileKind: 'biw',
         modelTitle: state.model.title,
         stepsAfter: `${loadedSteps.length} steps`,
@@ -5371,13 +5410,13 @@ async function handleIncomingProjectFile(f: any) {
           importMode: state.model?._mode || 'auto',
           subdivisionPlan: state.model?._subdivisionPlan || null,
         }),
-        summary: `Loaded project ${f.name} (${loadedSteps.length} steps, ${state.pages.length} pages)`,
+        summary: `Loaded project ${isRecentRestore ? state.model.title : fileName} (${loadedSteps.length} steps, ${state.pages.length} pages)`,
       },
       { syncBaseline: true },
     );
     persistInternalBiwProject(true);
     hideOperationLoadingOverlay();
-    showToast(`Imported ${state.model.title}.`);
+    showToast(`${isRecentRestore ? 'Opened' : 'Imported'} ${state.model.title}.`);
   } catch (err: any) {
     hideOperationLoadingOverlay();
     showToast(err?.message || `Could not read project (${PROJECT_FILE_EXT}) file.`);
@@ -5448,15 +5487,15 @@ function openCoverImagePicker(slot = 'bg') {
 };
 
 // Open / Import Model & Project Proofing Sheet Dialog
-async function renderRecentFiles() {
-  const items = await listRecentFiles();
-  document.querySelectorAll('.recent-files').forEach((host: any) => {
+async function renderRecentProjects() {
+  const items = await listRecentProjects();
+  document.querySelectorAll('.recent-projects').forEach((host: any) => {
     host.replaceChildren();
     host.classList.toggle('hidden', items.length === 0);
     if (!items.length) return;
     const title = document.createElement('div');
     title.className = 'text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)] mb-1.5';
-    title.textContent = 'Recent';
+    title.textContent = 'Recent Projects';
     host.appendChild(title);
     const list = document.createElement('ul');
     list.className = 'flex flex-col gap-1';
@@ -5465,35 +5504,45 @@ async function renderRecentFiles() {
       li.className = 'flex items-center gap-1';
       const open = document.createElement('button');
       open.type = 'button';
-      open.className = 'recent-file-open flex-1 min-w-0 h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-left text-xs font-medium truncate cursor-pointer';
-      open.textContent = it.name;
-      open.title = `${it.name} · ${new Date(it.openedAt).toLocaleString()}`;
+      open.className = 'recent-project-open flex-1 min-w-0 h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] text-left text-xs font-medium truncate cursor-pointer';
+      open.textContent = it.title;
+      open.title = `${it.title} · ${new Date(it.updatedAt).toLocaleString()}`;
       open.onclick = async () => {
-        const file = await loadRecentFile(it.name);
-        if (!file) { showToast('That recent file is no longer available.'); void renderRecentFiles(); return; }
+        if (state.model?._projectId && state.model._projectId === it.id) {
+          closeOpenModelModal();
+          return;
+        }
+        const loaded = await loadRecentProject(it.id);
+        if (!loaded) { showToast('That recent project is no longer available.'); void renderRecentProjects(); return; }
         closeOpenModelModal();
-        if (isProjectFileName(file.name)) await handleIncomingProjectFile(file);
-        else await handleIncomingModelFile(file);
-        void renderRecentFiles();
+        await loadProjectData(loaded.project, {
+          fileName: loaded.meta.fileName || buildProjectFileName(loaded.meta.title),
+          projectId: it.id,
+          isRecentRestore: true,
+        });
+        void renderRecentProjects();
       };
       const rm = document.createElement('button');
       rm.type = 'button';
       rm.className = 'w-9 h-9 shrink-0 rounded-md flex items-center justify-center hover:bg-[var(--surface-hover)] text-[var(--muted-foreground)] cursor-pointer';
-      rm.setAttribute('aria-label', `Remove ${it.name} from recent files`);
+      rm.setAttribute('aria-label', `Remove ${it.title} from recent projects`);
       rm.textContent = '×';
-      rm.onclick = async () => { await removeRecentFile(it.name); void renderRecentFiles(); };
+      rm.onclick = async () => { await removeRecentProject(it.id); void renderRecentProjects(); };
       li.append(open, rm);
       list.appendChild(li);
     }
     host.appendChild(list);
   });
 }
-void renderRecentFiles();
+void renderRecentProjects();
 
 function openOpenModelModal() {
   if (!state.model) return;
   closeMenu();
-  void renderRecentFiles();
+  if (libStorage.getSaveInternalBiwTimer()) {
+    persistInternalBiwProject(true);
+  }
+  void renderRecentProjects();
   document.getElementById('openModelModal')?.classList.remove('hidden');
   syncAppUrlHash();
 }
@@ -7568,6 +7617,8 @@ async function finishImport(parsed: any, mode: any, subdivisionPlan: any = null,
     }
 
     const prevChapters = state.model?.chapters || null;
+    const prevProjectId = isPostImport ? state.model?._projectId : null;
+    const prevCustomTitle = isPostImport ? state.model?.title : null;
     if (isPostImport) pushUndo();
     const skipAutoFetch = Boolean(
       (importOpts && importOpts.skipAutoFetch) || deps.getAppSettings().missingPartsPolicy === 'never',
@@ -7581,6 +7632,16 @@ async function finishImport(parsed: any, mode: any, subdivisionPlan: any = null,
     coverHeroCache.clear();
     clearMinifigDiagramCaches();
     overviewThumbCache.bumpEpoch();
+    if (isPostImport) {
+      if (prevProjectId) nextModel._projectId = prevProjectId;
+      if (prevCustomTitle) nextModel.title = prevCustomTitle;
+    } else {
+      nextModel._projectId = resolveProjectIdForImport({
+        existing: await listRecentProjects(),
+        title: nextModel.title,
+        fileName: pendingRawFile?.fileName || sourceFileName,
+      });
+    }
     state.model = nextModel;
     if (!isPostImport) {
       const wlDefs = getWordlessSurfaceDefaults(targetWordless);
@@ -8239,7 +8300,6 @@ async function handleIncomingModelFile(file: any) {
   if (!lower.endsWith('.io') && !lower.endsWith('.ldr') && !lower.endsWith('.mpd')) {
     showToast('Please select a BrickLink Studio (.io) or LDraw (.ldr / .mpd) file.'); return;
   }
-  void addRecentFile(file);
   const replaceConfirm = getReplaceModelConfirmDialog({
     hasOpenModel: Boolean(state.model),
     openModelTitle: state.model?.title,
@@ -9129,6 +9189,7 @@ async function closeCurrentModel() {
   try {
     await Promise.all([dbDelete('lastModel'), dbDelete('lastProject'), dbDelete('lastManualSnapshot')]);
   } catch (_: any) {}
+  void renderRecentProjects();
   showToast(`Closed ${closedTitle}.`);
 }
 
@@ -9146,7 +9207,16 @@ if (menuModelNameInputEl) {
     if (next === state.model.title) return;
     pushUndo();
     state.model.title = next;
+    const rec = libStorage.getLastSourceRecord();
+    if (rec) {
+      writeStartupModelHint({
+        fileName: rec.fileName || '',
+        kind: rec.kind || 'project',
+        title: next,
+      });
+    }
     renderAll();
+    persistInternalBiwProject(true);
   };
   menuModelNameInputEl.addEventListener('change', commitModelName);
   menuModelNameInputEl.addEventListener('keydown', (e: KeyboardEvent) => {
@@ -9396,6 +9466,7 @@ function start() {
     openCoverImagePicker,
     openOpenModelModal,
     closeOpenModelModal,
+    renderRecentProjects,
     mpState,
     formatPartCount,
     returnToImportWizard,

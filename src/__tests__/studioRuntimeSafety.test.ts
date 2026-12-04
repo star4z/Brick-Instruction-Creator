@@ -1667,6 +1667,27 @@ describe('studioRuntime safety checks', () => {
     const a11yManager = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/a11yManager.ts'), 'utf8');
     expect(a11yManager).toContain("'btnDebugCapture'");
   });
+
+  it('tracks Recent Projects (not raw model files) in Welcome screen and Open dialog', () => {
+    const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
+    const eventWiring = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/eventWiring.ts'), 'utf8');
+    const libraryStorage = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/libraryAndStorage.ts'), 'utf8');
+
+    expect(html).toContain('class="recent-projects hidden" role="group" aria-label="Recent projects"');
+    expect(html).not.toContain('recent-files');
+
+    // handleIncomingModelFile must not add raw .io/.ldr/.mpd model files to recent storage
+    const modelIdx = eventWiring.indexOf('async function handleIncomingModelFile(');
+    const modelEnd = eventWiring.indexOf('\nfunction ', modelIdx + 1);
+    const modelBody = modelEnd > modelIdx ? eventWiring.slice(modelIdx, modelEnd) : eventWiring.slice(modelIdx, modelIdx + 2000);
+    expect(modelBody).not.toContain('addRecentFile');
+    expect(modelBody).not.toContain('saveRecentProject');
+
+    // Projects are saved to Recent Projects on project persistence and opened via loadRecentProject + loadProjectData
+    expect(libraryStorage).toContain('saveRecentProject(');
+    expect(eventWiring).toContain('loadRecentProject(');
+    expect(eventWiring).toContain("title.textContent = 'Recent Projects';");
+  });
 });
 
 

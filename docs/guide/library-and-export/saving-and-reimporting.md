@@ -18,7 +18,7 @@ While you work, Brick Instruction Works automatically saves your active manual t
 
 1. Open the Side Menu and select **Export Project (.biw)** (or press `Ctrl/⌘+S` on desktop).
 2. To reopen a saved project later, select **Import Project** on the Welcome screen, select **Import** in the Side Menu (`Ctrl/⌘+O`), or drag and drop the `.biw` file onto the window.
-   Files you opened recently are listed under **Recent** on the Welcome screen and in the Open dialog (kept in this browser only, up to 6; use × to remove one).
+   Projects you worked on recently are listed under **Recent Projects** on the Welcome screen and in the Open dialog, preserving your steps, layout, and edits in this browser (up to 6; use × to remove one).
 
 ### What Is Stored Inside a `.biw` File?
 

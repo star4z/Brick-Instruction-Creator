@@ -1254,6 +1254,12 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#menuImportBtn')).toBeVisible();
     await page.locator('#menuImportBtn').click();
     await expect(page.locator('#openModelModal')).toBeVisible();
+    const recentProjectsBox = page.locator('#openModelModal .recent-projects');
+    await expect(recentProjectsBox).toBeVisible();
+    await expect(recentProjectsBox).toContainText('Recent Projects');
+    const firstRecentLabel = (await recentProjectsBox.locator('.recent-project-open').first().textContent())?.trim() || '';
+    expect(firstRecentLabel.length).toBeGreaterThan(0);
+    expect(firstRecentLabel.toLowerCase()).not.toMatch(/\.(ldr|io|mpd)$/);
     await auditSurface(page, `${testInfo.project.name}: Open Model Modal`, {
       activeContainerSelector: '#openModelModal',
     });
@@ -2795,7 +2801,79 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     });
     runtime.assertClean(`${testInfo.project.name}: Underside Technic Plate Inline Callout`);
   });
+
+  test('Recent Projects lists saved projects (not raw models) and reopens them directly', async ({
+    page,
+  }, testInfo) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await page.goto('/');
+    await expect(page.locator('#emptyState')).toBeVisible();
+
+    // 1. Selecting a model file and cancelling the Import Wizard must NOT add a raw model to Recent Projects
+    await page.locator('#fileInput').setInputFiles({
+      name: 'cancelled-model.ldr',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(
+        [
+          '0 Cancelled Model',
+          '1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat',
+          '0 STEP',
+          '1 1 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat',
+        ].join('\n'),
+        'utf8',
+      ),
+    });
+    await expect(page.locator('#importWizardModal')).toBeVisible();
+    await page.locator('#impWizBtnCancel').click();
+    await expect(page.locator('#importWizardModal')).toBeHidden();
+    await expect(page.locator('#emptyState .recent-projects')).toBeHidden();
+
+    // 2. Completing an import creates a project, and renaming it updates Recent Projects in place
+    await loadCleanManual(page);
+    await ensureMenuOpen(page);
+    const nameInput = page.locator('#menuModelName');
+    await expect(nameInput).toBeVisible();
+    await nameInput.fill('Tower Project Alpha');
+    await nameInput.press('Enter');
+
+    await page.locator('#menuImportBtn').click();
+    await expect(page.locator('#openModelModal')).toBeVisible();
+    const modalRecent = page.locator('#openModelModal .recent-projects .recent-project-open');
+    await expect(modalRecent).toHaveCount(1);
+    await expect(modalRecent.first()).toHaveText('Tower Project Alpha');
+    await page.locator('#btnCloseOpenModel').click();
+
+    // 3. Closing the project keeps it in Welcome screen Recent Projects; clicking it reopens directly without Import Wizard
+    await ensureMenuOpen(page);
+    await page.locator('#menuCloseModelBtn').click();
+    await expect(page.locator('#confirmActionModal')).toBeVisible();
+    await page.locator('#confirmActionConfirm').click();
+    await expect(page.locator('#emptyState')).toBeVisible();
+
+    const welcomeRecent = page.locator('#emptyState .recent-projects .recent-project-open');
+    await expect(welcomeRecent).toHaveCount(1);
+    await expect(welcomeRecent.first()).toHaveText('Tower Project Alpha');
+    await auditSurface(page, `${testInfo.project.name}: Welcome Recent Projects`, {
+      activeContainerSelector: '#emptyState',
+    });
+
+    await welcomeRecent.first().click();
+    await expect(page.locator('#importWizardModal')).toBeHidden();
+    await expect(page.locator('#emptyState')).toBeHidden();
+    await ensureMenuOpen(page);
+    await expect(page.locator('#menuModelName')).toHaveValue('Tower Project Alpha');
+
+    // 4. Removing via × clears the project from Recent Projects
+    await page.locator('#menuImportBtn').click();
+    await expect(page.locator('#openModelModal')).toBeVisible();
+    await page.locator('#openModelModal .recent-projects button[aria-label*="Remove Tower Project Alpha"]').click();
+    await expect(page.locator('#openModelModal .recent-projects')).toBeHidden();
+    await page.locator('#btnCloseOpenModel').click();
+
+    runtime.assertClean(`${testInfo.project.name}: Recent Projects`);
+  });
 });
+
 
 
 
