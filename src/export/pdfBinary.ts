@@ -10,7 +10,7 @@ export interface PdfLinkRect {
   urx: number;
   /** Top Y in PDF points (origin = bottom-left) */
   ury: number;
-  /** Target URL (e.g. https://star4z.github.io/Brick-Instruction-Creator/) */
+  /** Target URL (e.g. https://cindercube.net/brickworks/) */
   url: string;
 }
 

@@ -6,7 +6,7 @@ Provide a shareable, offline-capable **Interactive 3D Instruction Viewer** expor
 ## Core Design Principles
 1. **Zero Server Uploads / Single File**: Exports a self-contained `.html` file (`<model-slug>-interactive-3d.html`) with no external CDN script dependencies so it can be shared via AirDrop, Messages, email, or local files and opened offline on iOS Safari, Android, and desktop browsers.
 2. **Full Manual Page Fidelity + 3D Everywhere**: Mirrors the PDF manual's page sequence—Cover, Section Dividers, Submodel Pages, Build Steps, Divider Pages, Build Complete, Parts List (with tap-to-check inventory), and Back Cover. Editorial pages (Cover, Build Complete, Section Dividers, Back Cover) also present a freely rotatable 3D model.
-3. **Link Back to the Studio**: Includes a clean top-bar link and Back Cover CTA pointing to the live editor (`https://star4z.github.io/Brick-Instruction-Creator/`).
+3. **Link Back to the Studio**: Includes a clean top-bar link and Back Cover CTA pointing to the live editor (`https://cindercube.net/brickworks/`).
 
 ## Asset Packaging & WebGL Architecture
 Implemented in [`src/export/interactiveHtmlExporter.ts`](../src/export/interactiveHtmlExporter.ts) and wired in [`src/studioRuntime.ts`](../src/studioRuntime.ts):

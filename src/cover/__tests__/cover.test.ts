@@ -26,15 +26,15 @@ import {
 import { buildPdfBinary, canvasRectToPdfLink } from '../../export/pdfBinary';
 
 // Minimal ISO/IEC 18004 verifier: extracts format info, unmasks data modules, verifies GF(256)
-// Reed-Solomon syndromes for Version 4-M, and decodes the Byte-mode UTF-8 payload!
-function decodeVersion4MBytePayload(modules: boolean[][]): {
+// Reed-Solomon syndromes for Version 3-M, and decodes the Byte-mode UTF-8 payload!
+function decodeVersion3MBytePayload(modules: boolean[][]): {
   ecBits: number;
   mask: number;
   text: string;
   syndromeZeros: boolean;
 } {
   const size = modules.length;
-  expect(size).toBe(33); // Version 4
+  expect(size).toBe(29); // Version 3
 
   // Read Copy 1 format bits
   const coords1: Array<[number, number]> = [
@@ -55,7 +55,7 @@ function decodeVersion4MBytePayload(modules: boolean[][]): {
   const ecBits = (data5 >>> 3) & 0b11;
   const mask = data5 & 0b111;
 
-  // Rebuild reserved mask for Version 4
+  // Rebuild reserved mask for Version 3
   const reserved = Array.from({ length: size }, () => new Array<boolean>(size).fill(false));
   const markFinder = (t: number, l: number) => {
     for (let dr = -1; dr <= 7; dr++) {
@@ -73,10 +73,10 @@ function decodeVersion4MBytePayload(modules: boolean[][]): {
     reserved[6][i] = true;
     reserved[i][6] = true;
   }
-  // V4 alignment at (26, 26)
+  // V3 alignment at (22, 22)
   for (let dr = -2; dr <= 2; dr++) {
     for (let dc = -2; dc <= 2; dc++) {
-      reserved[26 + dr][26 + dc] = true;
+      reserved[22 + dr][22 + dc] = true;
     }
   }
   for (let i = 0; i < 9; i++) {
@@ -121,26 +121,15 @@ function decodeVersion4MBytePayload(modules: boolean[][]): {
     upward = !upward;
   }
 
-  // Convert first 800 bits -> 100 interleaved codewords (V4-M: 2 blocks of 32 data + 18 EC)
-  const codewords = new Uint8Array(100);
-  for (let i = 0; i < 100; i++) {
+  // Convert first 560 bits -> 70 codewords (V3-M: 1 block of 44 data + 26 EC)
+  const codewords = new Uint8Array(70);
+  for (let i = 0; i < 70; i++) {
     let b = 0;
     for (let k = 0; k < 8; k++) b = (b << 1) | bits[i * 8 + k];
     codewords[i] = b;
   }
 
-  // De-interleave into 2 blocks of 32 data + 18 EC
-  const blocks = [new Uint8Array(50), new Uint8Array(50)];
-  for (let i = 0; i < 32; i++) {
-    blocks[0][i] = codewords[i * 2];
-    blocks[1][i] = codewords[i * 2 + 1];
-  }
-  for (let i = 0; i < 18; i++) {
-    blocks[0][32 + i] = codewords[64 + i * 2];
-    blocks[1][32 + i] = codewords[64 + i * 2 + 1];
-  }
-
-  // Verify Reed-Solomon syndromes at alpha^0 .. alpha^17 in GF(256) (poly 0x11d)
+  // Verify Reed-Solomon syndromes at alpha^0 .. alpha^25 in GF(256) (poly 0x11d)
   const exp = new Uint8Array(512);
   const log = new Uint8Array(256);
   let x = 1;
@@ -154,21 +143,17 @@ function decodeVersion4MBytePayload(modules: boolean[][]): {
   const mul = (a: number, b: number) => (a === 0 || b === 0 ? 0 : exp[log[a] + log[b]]);
 
   let syndromeZeros = true;
-  for (const blk of blocks) {
-    for (let root = 0; root < 18; root++) {
-      let acc = 0;
-      const alpha = exp[root];
-      for (let i = 0; i < blk.length; i++) {
-        acc = mul(acc, alpha) ^ blk[i];
-      }
-      if (acc !== 0) syndromeZeros = false;
+  for (let root = 0; root < 26; root++) {
+    let acc = 0;
+    const alpha = exp[root];
+    for (let i = 0; i < codewords.length; i++) {
+      acc = mul(acc, alpha) ^ codewords[i];
     }
+    if (acc !== 0) syndromeZeros = false;
   }
 
-  // Reconstruct 64 data bytes -> decode Byte mode payload
-  const dataBytes = new Uint8Array(64);
-  dataBytes.set(blocks[0].subarray(0, 32), 0);
-  dataBytes.set(blocks[1].subarray(0, 32), 32);
+  // Reconstruct 44 data bytes -> decode Byte mode payload
+  const dataBytes = codewords.subarray(0, 44);
 
   const dataBits: number[] = [];
   for (const b of dataBytes) {
@@ -195,10 +180,10 @@ function decodeVersion4MBytePayload(modules: boolean[][]): {
 }
 
 describe('QR Code Generator (ISO/IEC 18004)', () => {
-  it('encodes the Brick Instruction Creator URL into a valid, syndrome-clean Version 4-M QR matrix', () => {
+  it('encodes the Brick Instruction Works URL into a valid, syndrome-clean Version 3-M QR matrix', () => {
     const qr = generateQrMatrix(PROGRAM_URL, 'M');
-    expect(qr.version).toBe(4);
-    expect(qr.size).toBe(33);
+    expect(qr.version).toBe(3);
+    expect(qr.size).toBe(29);
     expect(qr.ecLevel).toBe('M');
 
     // Verify all 3 finder pattern cores & timing pattern & fixed dark module
@@ -208,13 +193,13 @@ describe('QR Code Generator (ISO/IEC 18004)', () => {
     expect(qr.modules[qr.size - 8][8]).toBe(true);
     expect(qr.modules[6][8]).toBe(true);
     expect(qr.modules[6][9]).toBe(false);
-    // Version 4 alignment pattern center at (26, 26)
-    expect(qr.modules[26][26]).toBe(true);
-    expect(qr.modules[25][26]).toBe(false);
-    expect(qr.modules[24][26]).toBe(true);
+    // Version 3 alignment pattern center at (22, 22)
+    expect(qr.modules[22][22]).toBe(true);
+    expect(qr.modules[21][22]).toBe(false);
+    expect(qr.modules[20][22]).toBe(true);
 
     // Full mathematical round-trip decode + Reed-Solomon syndrome verification
-    const decoded = decodeVersion4MBytePayload(qr.modules);
+    const decoded = decodeVersion3MBytePayload(qr.modules);
     expect(decoded.ecBits).toBe(0b00); // EC level M
     expect(decoded.mask).toBe(qr.maskPattern);
     expect(decoded.syndromeZeros).toBe(true);
@@ -223,7 +208,7 @@ describe('QR Code Generator (ISO/IEC 18004)', () => {
 
   it('builds a crisp single-path SVG for the QR code', () => {
     const svg = buildQrSvg(PROGRAM_URL, { quietZone: 1, ariaLabel: `QR code for ${PROGRAM_NAME}` });
-    expect(svg).toContain('viewBox="0 0 35 35"');
+    expect(svg).toContain('viewBox="0 0 31 31"');
     expect(svg).toContain('shape-rendering="crispEdges"');
     expect(svg).toContain('<path d="M');
   });

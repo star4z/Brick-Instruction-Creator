@@ -2029,7 +2029,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await frontCoverLink.click();
     await expect(modal).toBeVisible();
     await expect(title).toContainText('Open Brick Instruction Works in new tab?');
-    await expect(message).toContainText('star4z.github.io/Brick-Instruction-Creator');
+    await expect(message).toContainText('cindercube.net/brickworks');
     await expect(page.locator('#confirmActionConfirm')).toHaveText('Confirm');
     await auditSurface(page, `${testInfo.project.name}: Document Link Confirm Modal`, {
       activeContainerSelector: '#confirmActionModal',
@@ -2052,7 +2052,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       () => (window as unknown as Record<string, unknown>).__openedLinks as Array<{ url: string; target?: string; features?: string }>,
     );
     expect(openedAfterBack).toHaveLength(1);
-    expect(openedAfterBack[0].url).toContain('star4z.github.io/Brick-Instruction-Creator');
+    expect(openedAfterBack[0].url).toContain('cindercube.net/brickworks');
     expect(openedAfterBack[0].target).toBe('_blank');
     expect(openedAfterBack[0].features).toContain('noopener');
 
@@ -2067,8 +2067,9 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       a.rel = 'noopener noreferrer';
       a.textContent = 'Build Notes';
       a.style.position = 'absolute';
-      a.style.top = '12px';
-      a.style.left = '12px';
+      a.style.top = '50%';
+      a.style.left = '50%';
+      a.style.transform = 'translate(-50%, -50%)';
       a.style.zIndex = '30';
       frame.appendChild(a);
     });

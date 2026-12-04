@@ -18,7 +18,7 @@
 import { BRAND_LOGO_SVG_BODY } from '../runtime/catalog';
 import { computeProportionalPliLayout, PLI_NOMINAL_REF_LDU } from '../engine/pliProportional';
 
-export const DEFAULT_EDITOR_URL = 'https://star4z.github.io/Brick-Instruction-Creator/';
+export const DEFAULT_EDITOR_URL = 'https://cindercube.net/brickworks/';
 export const TOOL_DISPLAY_NAME = 'Brick Instruction Creator';
 
 export interface NavigatorLike {

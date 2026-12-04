@@ -663,14 +663,14 @@ describe('destructiveActions engine', () => {
       expect(getDocumentLinkConfirmDialog({ href: 'javascript:void(0)' })).toBeNull();
 
       const coverSpec = getDocumentLinkConfirmDialog({
-        href: 'https://star4z.github.io/Brick-Instruction-Creator/',
+        href: 'https://cindercube.net/brickworks/',
         label: 'Open Brick Instruction Works',
         opensInNewTab: true,
       });
       expect(coverSpec).not.toBeNull();
       expect(coverSpec?.tone).toBe('neutral');
       expect(coverSpec?.title).toBe('Open Brick Instruction Works in new tab?');
-      expect(coverSpec?.message).toBe('https://star4z.github.io/Brick-Instruction-Creator/');
+      expect(coverSpec?.message).toBe('https://cindercube.net/brickworks/');
       expect(coverSpec?.detail).toBeUndefined();
       expect(coverSpec?.confirmLabel).toBe('Confirm');
       expect(coverSpec?.cancelLabel).toBe('Cancel');
