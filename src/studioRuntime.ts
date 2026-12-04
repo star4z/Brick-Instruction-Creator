@@ -37,7 +37,7 @@ import { DEFAULT_ARROW_COLOR, filterAutoPartOffsets } from './engine/placementAr
 import { classifyPartLengthBadge } from './engine/lengthBadges';
 import { computeAbsoluteStepProgressFraction, computeBuildRoadmapPages, resolvePageProgressBar } from './engine/buildRoadmap';
 import { computeManualBags, countStepBagBreaks } from './engine/bags';
-import { detectMirroredSubassemblyPairs, detectVerticalStackColumn } from './engine/calloutCraft';
+import { detectMirroredSubassemblyPairs, detectVerticalStackColumn, resolveUndersideTechnicPlateCallout } from './engine/calloutCraft';
 import {
   buildMinifigExplodedPlan,
   buildMinifigSequentialPlan,
@@ -2634,6 +2634,33 @@ function drawFireworksCanvas(ctx: any, pxW: any, pxH: any) {
   ctx.restore();
 }
 
+function resolveStepInlineCallout(step: any, cam: any, ov: any, isOfficialMfStyle = false) {
+  if (!step || isOfficialMfStyle || ov?.calloutAsPages) return null;
+  if (step.subassembly && Array.isArray(step.subassembly.buildParts) && step.subassembly.buildParts.length > 0) {
+    return step.subassembly;
+  }
+  if (step.attachedSubmodel || step.attachedMinifig || step.minifigPrep || step.isHingePoseStep || step.isMinifigPoseStep) {
+    return null;
+  }
+  const stepParts = Array.isArray(step.parts) ? step.parts : [];
+  if (stepParts.length === 0) return null;
+  const resolvedInputs = stepParts.map((p: any) => {
+    const def = resolvePart(p.p);
+    return {
+      id: p.id,
+      p: p.p,
+      c: p.c,
+      m: p.m,
+      name: def?.name,
+      shape: def?.shape,
+    };
+  });
+  return resolveUndersideTechnicPlateCallout(resolvedInputs, cam, {
+    hasExistingCallout: Boolean(step.subassembly),
+    defaultDirection: ov?.calloutDir === 'vertical' ? 'vertical' : 'horizontal',
+  });
+}
+
 function rebuildPages() {
   invalidateStepPartSignaturesCache();
   if (!state.model) {
@@ -2798,9 +2825,10 @@ function rebuildPages() {
         }
       }
 
+      const effInlineCallout = resolveStepInlineCallout(step, stepCam, ov, isOfficialMfStyle);
       const chromeInfo: any = {
         pliUniqueCount,
-        hasInlineCallout: Boolean(step.subassembly && !ov.calloutAsPages && !isOfficialMfStyle),
+        hasInlineCallout: Boolean(effInlineCallout),
         calloutDir: ov.calloutDir === 'vertical' ? 'vertical' : 'horizontal',
         hasMinifig1to1: Boolean(state.showMinifig1to1 && isMfBuild),
         hasPoseLegend: Boolean(step.isMinifigPoseStep && step.minifigPrep?.indicators?.length > 0),
@@ -3375,6 +3403,7 @@ const pageRenderer = createPageRenderer({
   renderMinifigSequentialStage,
   renderSnapshot,
   resolvePart,
+  resolveStepInlineCallout,
   resolveStepPageProgressBar,
   getShortcutOverrides: () => shortcutOverrides,
   snapshotEngine,
@@ -3902,6 +3931,7 @@ const {
   renderMinifigSequentialStage,
   renderSnapshot,
   resolvePart,
+  resolveStepInlineCallout,
   resolveStepPageProgressBar,
   showToast,
   snapshotEngine,
@@ -4103,6 +4133,7 @@ const {
   renderSnapshot,
   resetZoom,
   resolvePart,
+  resolveStepInlineCallout,
   restoreEmbeddedModelAssets,
   restoreLastSessionOnStart,
   runPdfExport,

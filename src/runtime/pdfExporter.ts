@@ -5,7 +5,7 @@
 import { MINIFIG_BUILD_CAMERA } from '../engine/minifigPose';
 import { collectStep1to1RulerRows, computeRulerCardLayout, detectCoaxialPositionCallout, draw1to1RulerCardCanvas, draw1to1RulerCardPillCanvas, drawLengthBadgeCanvas, shouldShowCoaxialPositionCallout } from '../engine/lengthBadges';
 import { drawProgressBarCanvas } from '../engine/buildRoadmap';
-import { computeAttachmentStarburstPlacement, detectConfusablePliColors, detectNonOrthogonalArticulationAngle, drawAttachmentStarburstCanvas, drawCalmCelebrationCanvas, drawCurvedMotionArrowCanvas, drawOrthogonalLeadersCanvas, routeOrthogonalLeaders } from '../engine/calloutCraft';
+import { computeAttachmentStarburstPlacement, detectConfusablePliColors, detectNonOrthogonalArticulationAngle, drawAttachmentStarburstCanvas, drawCalmCelebrationCanvas, drawCurvedMotionArrowCanvas, drawOrthogonalLeadersCanvas, projectInlineCalloutLeaderTargets, routeOrthogonalLeaders } from '../engine/calloutCraft';
 import { detectRadialSymmetricCompletion } from '../engine/substepStrips';
 import {
   applyPlayFeaturePoseToParts,
@@ -69,6 +69,7 @@ export interface PdfExporterDeps {
   renderMinifigSequentialStage: (...args: any[]) => any;
   renderSnapshot: (...args: any[]) => any;
   resolvePart: (...args: any[]) => any;
+  resolveStepInlineCallout: (...args: any[]) => any;
   resolveStepPageProgressBar: (...args: any[]) => any;
   showToast: (...args: any[]) => any;
   snapshotEngine: any;
@@ -112,6 +113,7 @@ export function createPdfExporter(deps: PdfExporterDeps) {
     renderMinifigSequentialStage,
     renderSnapshot,
     resolvePart,
+    resolveStepInlineCallout,
     resolveStepPageProgressBar,
     showToast,
     snapshotEngine,
@@ -2168,11 +2170,14 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
           drawContain(ctx, stImg, sx + slotPadPx + si * (stCellW + stGap), renderTopY, stCellW, renderAvailH);
         }
       } else {
-        const hasPdfInlineCallout = Boolean(step.subassembly && !ov.calloutAsPages && !isOfficialMfStyle && Array.isArray(step.subassembly.buildParts) && step.subassembly.buildParts.length > 0);
+        const pdfInlineCallout = resolveStepInlineCallout(step, cam, ov, isOfficialMfStyle);
+        const hasPdfInlineCallout = Boolean(pdfInlineCallout && Array.isArray(pdfInlineCallout.buildParts) && pdfInlineCallout.buildParts.length > 0);
         const calloutGapPdf = Math.round(typo.pt(6));
         const calloutPosOffX = Math.round((Number(ov.calloutPos?.x) || 0) * canonicalScale);
         const calloutPosOffY = Math.round((Number(ov.calloutPos?.y) || 0) * canonicalScale);
-        const isVerticalCallout = ov.calloutDir === 'vertical';
+        const isVerticalCallout = (ov.calloutDir === 'vertical' || ov.calloutDir === 'horizontal')
+          ? ov.calloutDir === 'vertical'
+          : (renderAvailH > mainAvailW * 1.15);
         let modelDrawX = sx + slotPadPx;
         let modelDrawY = renderTopY;
         let modelDrawW = mainAvailW;
@@ -2181,7 +2186,7 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
         if (hasPdfInlineCallout) {
           if (isVerticalCallout) {
             const cw = Math.min(mainAvailW, isTightSlot ? st.calloutWTight : st.calloutW);
-            const chH = Math.min(Math.round(renderAvailH * 0.36), Math.max(Math.round(cw * 0.72), Math.round(typo.pt(56))));
+            const chH = Math.min(Math.round(renderAvailH * 0.30), Math.max(Math.round(cw * 0.72), Math.round(typo.pt(56))));
             const cx = sx + slotPadPx + Math.round((mainAvailW - cw) / 2) + calloutPosOffX;
             const cy = renderTopY + calloutPosOffY;
             pdfCallBox = { x: cx, y: cy, w: cw, h: chH };
@@ -2272,14 +2277,49 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
           drawContain(ctx, stepImg, modelDrawX, modelDrawY, modelDrawW, modelDrawH);
         }
         if (hasPdfInlineCallout && pdfCallBox) {
-          const reps = Math.min(4, Math.max(1, step.subassembly.repeatCount || 1));
-          const targets = reps === 1
-            ? [{ x: modelDrawX + modelDrawW * 0.42, y: modelDrawY + modelDrawH * 0.5 }]
-            : Array.from({ length: reps }, (_: any, rIdx: any) => ({
-                x: modelDrawX + modelDrawW * (0.34 + (rIdx / Math.max(1, reps - 1)) * 0.24),
-                y: modelDrawY + modelDrawH * (0.46 + (rIdx % 2) * 0.08),
-              }));
-          drawOrthogonalLeadersCanvas(ctx, routeOrthogonalLeaders(pdfCallBox, targets), { stroke: theme.text, strokeWidth: 1.5, arrowSize: 8 });
+          const targetIdSet = Array.isArray(pdfInlineCallout.targetPartIds) && pdfInlineCallout.targetPartIds.length > 0
+            ? new Set(pdfInlineCallout.targetPartIds)
+            : null;
+          const stepPartsList = Array.isArray(step.parts) ? step.parts : [];
+          const targetParts = targetIdSet
+            ? stepPartsList.filter((p: any) => targetIdSet.has(p.id))
+            : [];
+          let pdfTargetBoxes: Array<{ min: [number, number, number]; max: [number, number, number] }> | null = null;
+          if (targetParts.length > 0) {
+            pdfTargetBoxes = targetParts.map((p: any) => {
+              const b = computeWorldBox(p);
+              const off = effectivePartOffsets?.[p.id];
+              const dx = (Number(off?.x) || 0) + (Number(ov.offX) || 0);
+              const dy = (Number(off?.y) || 0) + (Number(ov.offY) || 0);
+              const dz = (Number(off?.z) || 0) + (Number(ov.offZ) || 0);
+              return {
+                min: [b.min[0] + dx, b.min[1] + dy, b.min[2] + dz] as [number, number, number],
+                max: [b.max[0] + dx, b.max[1] + dy, b.max[2] + dz] as [number, number, number],
+              };
+            });
+          } else if (Array.isArray(renderedStepSnap?.mesh?.newPartBoxes) && renderedStepSnap.mesh.newPartBoxes.length > 0) {
+            const nb = renderedStepSnap.mesh.newPartBoxes;
+            let mnX = Infinity, mnY = Infinity, mnZ = Infinity;
+            let mxX = -Infinity, mxY = -Infinity, mxZ = -Infinity;
+            for (const b of nb) {
+              if (b.min[0] < mnX) mnX = b.min[0]; if (b.max[0] > mxX) mxX = b.max[0];
+              if (b.min[1] < mnY) mnY = b.min[1]; if (b.max[1] > mxY) mxY = b.max[1];
+              if (b.min[2] < mnZ) mnZ = b.min[2]; if (b.max[2] > mxZ) mxZ = b.max[2];
+            }
+            if (Number.isFinite(mnX)) {
+              pdfTargetBoxes = [{ min: [mnX, mnY, mnZ], max: [mxX, mxY, mxZ] }];
+            }
+          }
+          const targets = projectInlineCalloutLeaderTargets({
+            visualRect: { x: modelDrawX, y: modelDrawY, w: modelDrawW, h: modelDrawH },
+            calloutRect: pdfCallBox,
+            snapW: stepImg?.width || renderedStepSnap?.w || modelDrawW,
+            snapH: stepImg?.height || renderedStepSnap?.h || modelDrawH,
+            mvp: renderedStepSnap?.mvp || null,
+            targetBoxes: pdfTargetBoxes,
+            fallbackCount: Math.min(4, Math.max(1, pdfInlineCallout.repeatCount || 1)),
+          });
+          drawOrthogonalLeadersCanvas(ctx, routeOrthogonalLeaders(pdfCallBox, targets), { stroke: theme.text, strokeWidth: 1.6, arrowSize: 9 });
           const cPad = Math.round(typo.pt(5));
           drawRRect(pdfCallBox.x, pdfCallBox.y, pdfCallBox.w, pdfCallBox.h, Math.round(typo.pt(8)));
           ctx.fillStyle = theme.calloutBg;
@@ -2288,16 +2328,16 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
           ctx.lineWidth = 1.5;
           ctx.stroke();
           let imgTopY = pdfCallBox.y + cPad;
-          const hasSubRepPdf = (step.subassembly.repeatCount || 1) > 1;
+          const hasSubRepPdf = (pdfInlineCallout.repeatCount || 1) > 1;
           if (!wordless || hasSubRepPdf) {
             const hdrH = Math.round(st.calloutFont * 1.45);
             ctx.font = themeCanvasFont(theme, 700, st.calloutFont);
-            if (!wordless && step.subassembly.name) {
+            if (!wordless && pdfInlineCallout.name) {
               ctx.fillStyle = theme.text;
-              ctx.fillText(step.subassembly.name, pdfCallBox.x + cPad, imgTopY + Math.round(st.calloutFont * 0.15));
+              ctx.fillText(pdfInlineCallout.name, pdfCallBox.x + cPad, imgTopY + Math.round(st.calloutFont * 0.15));
             }
             if (hasSubRepPdf) {
-              const repLbl = `${step.subassembly.repeatCount}×`;
+              const repLbl = `${pdfInlineCallout.repeatCount}×`;
               const repW = Math.ceil(ctx.measureText(repLbl).width + typo.pt(9));
               const repH = Math.round(st.calloutFont * 1.35);
               const rx = pdfCallBox.x + pdfCallBox.w - cPad - repW;
@@ -2309,13 +2349,13 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
             }
             imgTopY += hdrH + Math.round(typo.pt(2));
           }
-          const subAutoOffsPdf = (state.autoPlacementArrows !== false && step.subassembly.autoPartOffsets && Object.keys(step.subassembly.autoPartOffsets).length > 0)
-            ? step.subassembly.autoPartOffsets
+          const subAutoOffsPdf = (state.autoPlacementArrows !== false && pdfInlineCallout.autoPartOffsets && Object.keys(pdfInlineCallout.autoPartOffsets).length > 0)
+            ? pdfInlineCallout.autoPartOffsets
             : undefined;
           const showSubArrowsPdf = Boolean(state.showArrows && subAutoOffsPdf);
-          const subAzPdf = typeof step.subassembly.az === 'number' ? step.subassembly.az : 38;
-          const subElPdf = typeof step.subassembly.el === 'number' ? step.subassembly.el : 30;
-          const subSnapPdf = renderSnapshot([], step.subassembly.buildParts, subAzPdf, subElPdf, 520, 360, 1.0, {
+          const subAzPdf = typeof pdfInlineCallout.az === 'number' ? pdfInlineCallout.az : 38;
+          const subElPdf = typeof pdfInlineCallout.el === 'number' ? pdfInlineCallout.el : 30;
+          const subSnapPdf = renderSnapshot([], pdfInlineCallout.buildParts, subAzPdf, subElPdf, 520, 360, 1.0, {
             highlightNew: false,
             fadePrev: false,
             showArrows: showSubArrowsPdf,

@@ -873,6 +873,153 @@ describe('Official Manual Craft Pass 2 — Substep Strips, Vertical Stacks, Cele
     const extreme = computePliEqualScaleSizes([200, 100, 10], 60, 12);
     expect(extreme).toEqual([60, 30, 12]);
   });
+
+  it('triggers an inline callout highlighting Technic plates attached underside-up using the inline submodel UI', async () => {
+    const {
+      isPartTopFaceHiddenFromCamera,
+      resolveUndersideTechnicPlateCallout,
+    } = await import('../calloutCraft');
+    const { PLI_TECHNIC_PLATE_THUMB_EL, PLI_THUMB_AZ } = await import('../pliProportional');
+
+    const upright = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    const inverted = [1, 0, 0, 0, -1, 0, 0, 0, -1];
+    const bottomCam = { az: 35, el: -30, side: 'bottom' as const };
+    const topCam = { az: 35, el: 30, side: 'top' as const };
+
+    // Upright plate's top face is hidden from a flipped bottom camera, visible from a top camera
+    expect(isPartTopFaceHiddenFromCamera(upright, bottomCam)).toBe(true);
+    expect(isPartTopFaceHiddenFromCamera(upright, topCam)).toBe(false);
+    // Inverted plate's top face is hidden from a top camera, visible from a bottom camera
+    expect(isPartTopFaceHiddenFromCamera(inverted, topCam)).toBe(true);
+    expect(isPartTopFaceHiddenFromCamera(inverted, bottomCam)).toBe(false);
+
+    // Bottom step placing a red 2x6 Technic plate alongside regular red plates -> highlights ONLY the Technic plate
+    const bottomCallout = resolveUndersideTechnicPlateCallout(
+      [
+        { id: 'p_reg', p: '3795', c: 4, m: upright, name: 'Plate 2×6' },
+        { id: 'p_1x6', p: '3666', c: 4, m: upright, name: 'Plate 1×6' },
+        { id: 'p_tech', p: '32001', c: 4, m: upright, name: 'Technic Plate 2×6', shape: 'technic_plate' },
+      ],
+      bottomCam,
+    );
+    expect(bottomCallout).not.toBeNull();
+    expect(bottomCallout!.kind).toBe('technic_plate_highlight');
+    expect(bottomCallout!.isSynthetic).toBe(true);
+    expect(bottomCallout!.name).toBe('Technic Plate 2×6');
+    expect(bottomCallout!.repeatCount).toBe(1);
+    expect(bottomCallout!.az).toBe(PLI_THUMB_AZ);
+    expect(bottomCallout!.el).toBe(PLI_TECHNIC_PLATE_THUMB_EL);
+    expect(bottomCallout!.side).toBe('top');
+    expect(bottomCallout!.buildParts).toHaveLength(1);
+    expect(bottomCallout!.buildParts[0].p).toBe('32001');
+    expect(bottomCallout!.buildParts[0].c).toBe(4);
+    expect(bottomCallout!.targetPartIds).toEqual(['p_tech']);
+
+    // Two identical Technic plates attached to bottom -> single upright buildPart with 2x repeat + both target IDs
+    const pairCallout = resolveUndersideTechnicPlateCallout(
+      [
+        { id: 'tp1', p: '3709b', c: 0, m: upright, name: 'Technic Plate 2×4' },
+        { id: 'tp2', p: '3709b.dat', c: 0, m: upright, name: 'Technic Plate 2×4' },
+      ],
+      bottomCam,
+    );
+    expect(pairCallout).not.toBeNull();
+    expect(pairCallout!.repeatCount).toBe(2);
+    expect(pairCallout!.buildParts).toHaveLength(1);
+    expect(pairCallout!.targetPartIds).toEqual(['tp1', 'tp2']);
+
+    // Two distinct Technic plate SKUs -> shows both side-by-side and targets both
+    const multiSkuCallout = resolveUndersideTechnicPlateCallout(
+      [
+        { id: 'tp_red', p: '32001', c: 4, m: upright, name: 'Technic Plate 2×6' },
+        { id: 'tp_blk', p: '3709b', c: 0, m: upright, name: 'Technic Plate 2×4' },
+      ],
+      bottomCam,
+    );
+    expect(multiSkuCallout).not.toBeNull();
+    expect(multiSkuCallout!.name).toBe('Technic Plates');
+    expect(multiSkuCallout!.repeatCount).toBe(1);
+    expect(multiSkuCallout!.buildParts).toHaveLength(2);
+    expect(multiSkuCallout!.targetPartIds).toEqual(['tp_red', 'tp_blk']);
+
+    // Top-side step placing upright Technic plates -> top holes already visible -> no callout
+    expect(
+      resolveUndersideTechnicPlateCallout(
+        [{ id: 'tp_top', p: '32001', c: 4, m: upright, name: 'Technic Plate 2×6' }],
+        topCam,
+      ),
+    ).toBeNull();
+
+    // Bottom step with only regular plates -> no callout
+    expect(
+      resolveUndersideTechnicPlateCallout(
+        [{ id: 'reg_bot', p: '3795', c: 4, m: upright, name: 'Plate 2×6' }],
+        bottomCam,
+      ),
+    ).toBeNull();
+
+    // Never overrides a step that already has a real inline subassembly callout
+    expect(
+      resolveUndersideTechnicPlateCallout(
+        [{ id: 'tp_sub', p: '32001', c: 4, m: upright, name: 'Technic Plate 2×6' }],
+        bottomCam,
+        { hasExistingCallout: true },
+      ),
+    ).toBeNull();
+  });
+
+  it('projects 3D target part boxes into exact 2D visual-rect coordinates for orthogonal callout leaders', async () => {
+    const { projectInlineCalloutLeaderTargets } = await import('../calloutCraft');
+
+    // Simple identity orthographic MVP: world [-1..1] maps directly to NDC [-1..1]
+    const identityMvp = [
+      1, 0, 0, 0,
+      0, 1, 0, 0,
+      0, 0, 1, 0,
+      0, 0, 0, 1,
+    ];
+    // Visual rect 200x100 at (120, 10) hosting a 100x100 square snapshot -> object-contain centered with ox=50, drawW=100, drawH=100
+    const targets = projectInlineCalloutLeaderTargets({
+      visualRect: { x: 120, y: 10, w: 200, h: 100 },
+      snapW: 100,
+      snapH: 100,
+      mvp: identityMvp,
+      targetBoxes: [
+        { min: [0.4, -0.6, 0], max: [0.6, -0.4, 0] }, // center (0.5, -0.5) -> ndc (0.5, -0.5)
+      ],
+    });
+    expect(targets).toHaveLength(1);
+    // x = 120 + 50 + (0.5*0.5 + 0.5)*100 = 170 + 75 = 245
+    // y = 10 + 0 + (0.5 - (-0.5)*0.5)*100 = 10 + 75 = 85
+    expect(targets[0].x).toBeCloseTo(245, 3);
+    expect(targets[0].y).toBeCloseTo(85, 3);
+
+    // When calloutRect is above the part, target pulls toward the top rim facing the callout
+    const rimTargets = projectInlineCalloutLeaderTargets({
+      visualRect: { x: 120, y: 10, w: 200, h: 100 },
+      calloutRect: { x: 200, y: 0, w: 80, h: 20 },
+      snapW: 100,
+      snapH: 100,
+      mvp: identityMvp,
+      targetBoxes: [
+        { min: [0.4, -0.6, 0], max: [0.6, -0.4, 0] }, // y spans [80..90] in visualRect
+      ],
+    });
+    expect(rimTargets[0].x).toBeCloseTo(245, 3);
+    expect(rimTargets[0].y).toBeLessThan(85);
+    expect(rimTargets[0].y).toBeGreaterThanOrEqual(80);
+
+    // Graceful fallback when MVP is missing
+    const fallback = projectInlineCalloutLeaderTargets({
+      visualRect: { x: 120, y: 10, w: 200, h: 100 },
+      mvp: null,
+      targetBoxes: null,
+      fallbackCount: 2,
+    });
+    expect(fallback).toHaveLength(2);
+    expect(fallback[0].x).toBeGreaterThan(120);
+    expect(fallback[1].x).toBeLessThan(320);
+  });
 });
 
 

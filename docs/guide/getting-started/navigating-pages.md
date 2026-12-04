@@ -51,7 +51,7 @@ Click or tap directly on any element on the page to interact with it. The top-le
 - **Deselect** — Tap the `×` on the selection pill or tap outside the page to return to whole-page pan and zoom.
 <!-- /platform -->
 
-Each step page includes official-style Parts List (PLI) boxes, bold step numbers, clean divider lines, automatic repeated-subassembly callouts (`×2`, `×4`), and a bottom build progress bar that advances monotonically across the entire manual.
+Each step page includes official-style Parts List (PLI) boxes, bold step numbers, clean divider lines, automatic inline callouts for repeated subassemblies (`×2`, `×4`) and underside-attached Technic plates (highlighting their top-face holes with leader arrows), and a bottom build progress bar that advances monotonically across the entire manual.
 
 ---
 

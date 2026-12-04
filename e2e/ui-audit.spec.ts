@@ -2629,6 +2629,85 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
 
     runtime.assertClean(`${testInfo.project.name}: Play Features Page`);
   });
+
+  test('Underside Technic Plate Inline Callout & Orthogonal Leaders (Desktop + Mobile)', async ({ page }, testInfo) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    const technicUndersideLdr = [
+      '0 Underside Technic Plate Audit',
+      '0 Name: underside-technic-audit.ldr',
+      '1 71 0 0 0 1 0 0 0 1 0 0 0 1 3032.dat',
+      '1 4 -20 8 0 1 0 0 0 1 0 0 0 1 32001.dat',
+      '1 4 20 8 0 1 0 0 0 1 0 0 0 1 32001.dat',
+      '1 4 0 8 40 1 0 0 0 1 0 0 0 1 3795.dat',
+    ].join('\n');
+
+    await page.goto('/');
+    await uploadLdrFile(page, 'underside-technic-audit.ldr', technicUndersideLdr);
+    const wizard = page.locator('#importWizardModal');
+    await expect(wizard).toBeVisible();
+    await page.locator('#impWizBtnGenerate').click();
+    await expect(wizard).toBeHidden();
+    await expect(page.locator('#pageFrame')).toBeVisible();
+
+    // Advance from Cover to Step page containing the 2x red Technic Plate 2x6 (32001)
+    await page.locator('#nextPage').click();
+    const technicSlot = page.locator('#pageFrame .step-slot').filter({ has: page.locator('[title*="Technic"]') }).first();
+    await expect(technicSlot).toBeVisible();
+
+    // Top view must NOT emit an underside Technic plate callout
+    await expect(technicSlot.locator('[data-callout-kind="technic_plate_highlight"]')).toHaveCount(0);
+
+    // Select step camera and orbit below horizon so the Technic plates are viewed from the underside
+    await technicSlot.locator('[data-step-visual]').click({ position: { x: 8, y: 8 } });
+    const liveCanvas = page.locator('#liveRotateCanvas');
+    await expect(liveCanvas).toBeVisible();
+    const box = await liveCanvas.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width * 0.5, box!.y + box!.height * 0.85);
+    await page.mouse.down();
+    await page.mouse.move(box!.x + box!.width * 0.5, box!.y + box!.height * 0.12, { steps: 14 });
+    await page.mouse.up();
+
+    const callout = page.locator('#pageFrame [data-callout-kind="technic_plate_highlight"]').first();
+    await expect(callout).toBeVisible();
+    await expect(callout).toContainText('2×');
+
+    // Deselect to verify static snapshot rendering + leader geometry + stage containment
+    await page.keyboard.press('Escape');
+    await expect(callout).toBeVisible();
+
+    const metrics = await page.evaluate(() => {
+      const el = document.querySelector('#pageFrame [data-callout-kind="technic_plate_highlight"]');
+      const stage = el?.closest('[data-callout-stage]');
+      const svg = stage?.querySelector('[data-callout-leaders] svg');
+      const polylines = svg ? svg.querySelectorAll('polyline').length : 0;
+      const polygons = svg ? svg.querySelectorAll('polygon').length : 0;
+      const cr = el?.getBoundingClientRect();
+      const sr = stage?.getBoundingClientRect();
+      return {
+        polylines,
+        polygons,
+        hasThumb: Boolean(el?.querySelector('canvas, img')),
+        calloutW: cr ? cr.width : 0,
+        calloutH: cr ? cr.height : 0,
+        clipped: Boolean(
+          cr && sr && (cr.left < sr.left - 2 || cr.right > sr.right + 2 || cr.top < sr.top - 2 || cr.bottom > sr.bottom + 2),
+        ),
+      };
+    });
+    expect(metrics.hasThumb).toBe(true);
+    expect(metrics.calloutW).toBeGreaterThan(24);
+    expect(metrics.calloutH).toBeGreaterThan(24);
+    expect(metrics.polylines).toBe(2);
+    expect(metrics.polygons).toBe(2);
+    expect(metrics.clipped).toBe(false);
+
+    await auditSurface(page, `${testInfo.project.name}: Underside Technic Plate Inline Callout`, {
+      checkWorkspaceChrome: true,
+      hasModel: true,
+    });
+    runtime.assertClean(`${testInfo.project.name}: Underside Technic Plate Inline Callout`);
+  });
 });
 
 

@@ -13,7 +13,7 @@ Setiap halaman langkah mengikuti konvensi manual resmi:
 ![Halaman instruksi multi-langkah dengan callout submodel berulang, kotak Daftar Komponen, garis pemisah, dan bilah progres rakitan](../../../../images/guide/desktop/step-page.png)
 
 - **Kotak Daftar Komponen (PLI)** — Menampilkan komponen dan jumlah pasti (`1×`, `2×`) yang diperlukan untuk setiap langkah, diskalakan secara proporsional secara bawaan.
-- **Callout Subrakitan Berulang** — Submodel yang identik secara otomatis diringkas menjadi satu callout dengan lencana pengali (`×2`, `×4`).
+- **Callout Subrakitan & Pelat Technic Bawah** — Submodel yang identik secara otomatis diringkas menjadi satu callout dengan lencana pengali (`×2`, `×4`), dan pelat Technic yang dipasang di bagian bawah otomatis menampilkan callout sisipan tegak dengan panah penunjuk agar lubang bagian atasnya jelas terlihat.
 - **Nomor Langkah & Pemisah** — Garis pemisah bersih memisahkan tata letak multi-langkah tanpa memenuhi rakitan 3D.
 - **Bilah Progres Rakitan** — Membentang di sepanjang tepi bawah dan maju secara monoton di seluruh langkah manual (dapat diatur menjadi per halaman, rentangan 2 halaman, atau disembunyikan).
 

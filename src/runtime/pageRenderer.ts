@@ -7,7 +7,7 @@ import { announceA11y } from './a11yManager';
 import { MINIFIG_BUILD_CAMERA } from '../engine/minifigPose';
 import { build1to1RulerCardSvg, buildLengthBadgeSvg, collectStep1to1RulerRows, detectCoaxialPositionCallout, shouldShowCoaxialPositionCallout } from '../engine/lengthBadges';
 import { buildProgressBarHtml, classifyLooseUnbaggedParts } from '../engine/buildRoadmap';
-import { buildAttachmentStarburstSvg, buildCalmCelebrationSvg, buildCurvedMotionArrowSvg, buildOrthogonalLeadersSvg, computeAttachmentStarburstPlacement, detectConfusablePliColors, detectNonOrthogonalArticulationAngle, routeOrthogonalLeaders, shouldShowGhostSubmodelPreview } from '../engine/calloutCraft';
+import { buildAttachmentStarburstSvg, buildCalmCelebrationSvg, buildCurvedMotionArrowSvg, computeAttachmentStarburstPlacement, detectConfusablePliColors, detectNonOrthogonalArticulationAngle, shouldShowGhostSubmodelPreview } from '../engine/calloutCraft';
 import { detectRadialSymmetricCompletion } from '../engine/substepStrips';
 import {
   applyPlayFeaturePoseToParts,
@@ -89,6 +89,7 @@ export function createPageRenderer(deps: Record<string, any>) {
     renderMinifigSequentialStage,
     renderSnapshot,
     resolvePart,
+    resolveStepInlineCallout,
     resolveStepPageProgressBar,
     snapshotEngine,
     state,
@@ -596,7 +597,8 @@ function collectPrewarmTasksForPage(targetPage: any, dims: any, typo: any, dpr: 
       });
     }
 
-    if (step.subassembly && !ov.calloutAsPages && !isMfExploded && !isMfSeq) {
+    const prewarmCallout = resolveStepInlineCallout(step, cam, ov, isMfExploded || isMfSeq);
+    if (prewarmCallout) {
       const subCalloutDims = clampRenderDimensions(
         Math.round(520 * resScale),
         Math.round(360 * resScale),
@@ -604,15 +606,15 @@ function collectPrewarmTasksForPage(targetPage: any, dims: any, typo: any, dpr: 
         3_800_000,
         300,
       );
-      const subAutoOffs = (state.autoPlacementArrows !== false && step.subassembly.autoPartOffsets && Object.keys(step.subassembly.autoPartOffsets).length > 0)
-        ? step.subassembly.autoPartOffsets
+      const subAutoOffs = (state.autoPlacementArrows !== false && prewarmCallout.autoPartOffsets && Object.keys(prewarmCallout.autoPartOffsets).length > 0)
+        ? prewarmCallout.autoPartOffsets
         : undefined;
       const showSubArrows = Boolean(state.showArrows && subAutoOffs);
-      const subAz = typeof step.subassembly.az === 'number' ? step.subassembly.az : 38;
-      const subEl = typeof step.subassembly.el === 'number' ? step.subassembly.el : 30;
-      const subCacheId = `${step.id}${showSubArrows ? `_a_${state.arrowColor || ''}_${state.arrowFallbackColor || ''}` : ''}${step.subassembly.side === 'bottom' ? '_b' : ''}`;
+      const subAz = typeof prewarmCallout.az === 'number' ? prewarmCallout.az : 38;
+      const subEl = typeof prewarmCallout.el === 'number' ? prewarmCallout.el : 30;
+      const subCacheId = `${step.id}${prewarmCallout.isSynthetic ? '_tp' : ''}${showSubArrows ? `_a_${state.arrowColor || ''}_${state.arrowFallbackColor || ''}` : ''}${prewarmCallout.side === 'bottom' ? '_b' : ''}`;
       tasks.push(() => {
-        getCachedStaticPageSnap('sub_callout', subCacheId, step.subassembly.buildParts, subAz, subEl, subCalloutDims.width, subCalloutDims.height, {
+        getCachedStaticPageSnap('sub_callout', subCacheId, prewarmCallout.buildParts, subAz, subEl, subCalloutDims.width, subCalloutDims.height, {
           highlightNew: false,
           fadePrev: false,
           showArrows: showSubArrows,
@@ -1800,6 +1802,8 @@ function renderAll(renderOpts: any = {}) {
       const effectiveCue = getEffectiveStepCue(ch, step);
       const hasStaticBadges = Boolean(step.stepHint || step.minifigPrep);
 
+      const inlineCallout = resolveStepInlineCallout(step, cam, ov, isOfficialMf);
+
       deps.getCurrentSlotRenderInfo().set(step.id, {
         ch,
         step,
@@ -1807,6 +1811,7 @@ function renderAll(renderOpts: any = {}) {
         cam,
         ov,
         snap,
+        inlineCallout,
         modelScale,
         opts,
         isMfBuild,
@@ -1834,15 +1839,15 @@ function renderAll(renderOpts: any = {}) {
         3_800_000,
         300,
       );
-      const subAutoOffs = (step.subassembly && state.autoPlacementArrows !== false && step.subassembly.autoPartOffsets && Object.keys(step.subassembly.autoPartOffsets).length > 0)
-        ? step.subassembly.autoPartOffsets
+      const subAutoOffs = (inlineCallout && state.autoPlacementArrows !== false && inlineCallout.autoPartOffsets && Object.keys(inlineCallout.autoPartOffsets).length > 0)
+        ? inlineCallout.autoPartOffsets
         : undefined;
       const showSubArrows = Boolean(state.showArrows && subAutoOffs);
-      const subAz = typeof step.subassembly?.az === 'number' ? step.subassembly.az : 38;
-      const subEl = typeof step.subassembly?.el === 'number' ? step.subassembly.el : 30;
-      const subCacheId = `${step.id}${showSubArrows ? `_a_${state.arrowColor || ''}_${state.arrowFallbackColor || ''}` : ''}${step.subassembly?.side === 'bottom' ? '_b' : ''}`;
-      const subSnap = (step.subassembly && !ov.calloutAsPages && !isOfficialMf)
-        ? getCachedStaticPageSnap('sub_callout', subCacheId, step.subassembly.buildParts, subAz, subEl, subCalloutDims.width, subCalloutDims.height, {
+      const subAz = typeof inlineCallout?.az === 'number' ? inlineCallout.az : 38;
+      const subEl = typeof inlineCallout?.el === 'number' ? inlineCallout.el : 30;
+      const subCacheId = `${step.id}${inlineCallout?.isSynthetic ? '_tp' : ''}${showSubArrows ? `_a_${state.arrowColor || ''}_${state.arrowFallbackColor || ''}` : ''}${inlineCallout?.side === 'bottom' ? '_b' : ''}`;
+      const subSnap = inlineCallout
+        ? getCachedStaticPageSnap('sub_callout', subCacheId, inlineCallout.buildParts, subAz, subEl, subCalloutDims.width, subCalloutDims.height, {
             highlightNew: false,
             fadePrev: false,
             showArrows: showSubArrows,
@@ -1889,7 +1894,7 @@ function renderAll(renderOpts: any = {}) {
           item.qty++; item.ids.push(p.id);
         }
       }
-      return { ch, step, slotIdx, minifigSeqSlice, slotRect, estSlotW, estSlotH, prev, cam, ov, snap, isMfBuild, isMfExploded, isMfSeq, mfExploded, mfSeqStages, subSnap, attSubImg, mfPrepImg, attMfImg, mf1to1, useOverlayPli, slotPadPx, estVisualW, estVisualH, pli: Array.from(pliMap.values()) };
+      return { ch, step, slotIdx, minifigSeqSlice, slotRect, estSlotW, estSlotH, prev, cam, ov, snap, inlineCallout, isMfBuild, isMfExploded, isMfSeq, mfExploded, mfSeqStages, subSnap, attSubImg, mfPrepImg, attMfImg, mf1to1, useOverlayPli, slotPadPx, estVisualW, estVisualH, pli: Array.from(pliMap.values()) };
     });
 
     const effectiveBorderStyle = resolveEffectiveStepBorderStyle(
@@ -1931,7 +1936,7 @@ function renderAll(renderOpts: any = {}) {
         })() : ''}
         <div class="relative flex-1 min-h-0">
           ${dividerLinesSvg}
-          ${slotData.map(({ ch, step, slotIdx, minifigSeqSlice, slotRect, estSlotW, estSlotH, prev, ov, snap, isMfExploded, isMfSeq, mfExploded, mfSeqStages, subSnap, attSubImg, mfPrepImg, attMfImg, mf1to1, useOverlayPli, slotPadPx, pli }: any) => {
+          ${slotData.map(({ ch, step, slotIdx, minifigSeqSlice, slotRect, estSlotW, estSlotH, prev, ov, snap, inlineCallout, isMfExploded, isMfSeq, mfExploded, mfSeqStages, subSnap, attSubImg, mfPrepImg, attMfImg, mf1to1, useOverlayPli, slotPadPx, pli }: any) => {
             const isTightSlot = slotRect.isCompact || estSlotH < typo.pt(250) || estSlotW < typo.pt(230);
             const stepNumPx = (slots.length === 1 || slotRect.isFeatured) ? st.stepNum1Up : (isTightSlot ? st.stepNumTight : st.stepNum2Up);
             const pliThumbPx = isTightSlot ? st.pliThumbTight : st.pliThumb;
@@ -2197,33 +2202,26 @@ function renderAll(renderOpts: any = {}) {
                       (step.parts || []).some((p: any) => p.m && detectNonOrthogonalArticulationAngle(p.m) !== null)),
                   );
                   const stepLocator = (!isOfficialMfStyle && snap?.mesh?.locator) ? snap.mesh.locator : null;
-                  const inlineLeaderHtml = (step.subassembly && !ov.calloutAsPages && !isOfficialMfStyle)
-                    ? (() => {
-                        const reps = Math.min(4, Math.max(1, step.subassembly.repeatCount || 1));
-                        const callRect = { x: 10, y: 12, w: 96, h: 64 };
-                        const targets = reps === 1
-                          ? [{ x: 168, y: 78 }]
-                          : Array.from({ length: reps }, (_: any, rIdx: any) => ({
-                              x: 145 + rIdx * Math.round(52 / Math.max(1, reps - 1)),
-                              y: 78 + (rIdx % 2) * 14,
-                            }));
-                        const paths = routeOrthogonalLeaders(callRect, targets);
-                        return `<div class="absolute inset-0 pointer-events-none z-10 opacity-85">${buildOrthogonalLeadersSvg(paths, 240, 140, { stroke: theme.text, strokeWidth: 1.35, arrowSize: 6.5 })}</div>`;
-                      })()
+                  const effCalloutDir = (ov.calloutDir === 'vertical' || ov.calloutDir === 'horizontal')
+                    ? ov.calloutDir
+                    : (estSlotH > estSlotW * 1.15 ? 'vertical' : 'horizontal');
+                  const hasInlineCalloutCard = Boolean(inlineCallout && subSnap);
+                  const inlineLeaderHtml = hasInlineCalloutCard
+                    ? `<div data-callout-leaders="${step.id}" class="absolute inset-0 pointer-events-none z-10 opacity-90"></div>`
                     : '';
                   return `
-                <div class="relative flex-1 min-h-0 flex ${ov.calloutDir === 'vertical' ? 'flex-col' : 'flex-row'} items-center justify-center overflow-hidden" style="gap:${Math.round(typo.pt(6))}px;margin-top:${(isOfficialMfStyle || useOverlayPli) ? 0 : Math.round(typo.pt(4))}px">
+                <div data-callout-stage="${step.id}" class="relative flex-1 min-h-0 flex ${effCalloutDir === 'vertical' ? 'flex-col' : 'flex-row'} items-center justify-center overflow-hidden" style="gap:${Math.round(typo.pt(6))}px;margin-top:${(isOfficialMfStyle || useOverlayPli) ? 0 : Math.round(typo.pt(4))}px">
                   ${inlineLeaderHtml}
-                  ${step.subassembly && !ov.calloutAsPages && !isOfficialMfStyle && subSnap ? (() => {
-                    const hasSubRep = (step.subassembly.repeatCount || 1) > 1;
+                  ${hasInlineCalloutCard ? (() => {
+                    const hasSubRep = (inlineCallout.repeatCount || 1) > 1;
                     const showCalloutHeader = !wordless || showGhostCalloutCue || hasSubRep;
                     return `
-                    <div data-drag="callout" data-step="${step.id}" class="draggable-el relative z-10 shrink-0 ${ov.calloutDir === 'vertical' ? 'max-w-full' : 'max-w-[48%]'} max-h-full flex flex-col overflow-hidden ${isArrangeMode ? 'cursor-move' : ''}" style="width:${isTightSlot ? st.calloutWTight : st.calloutW}px;padding:${Math.round(typo.pt(5))}px;border-radius:${Math.round(typo.pt(8))}px;background:${theme.calloutBg};border:${calloutSel ? `2px solid ${theme.accent}` : `1.5px solid ${theme.calloutBorder}`};transform:translate(${calloutPos.x}px,${calloutPos.y}px)">
+                    <div data-drag="callout" data-step="${step.id}" data-callout-kind="${escHtml(inlineCallout.kind || 'subassembly')}" class="draggable-el relative z-10 shrink-0 ${effCalloutDir === 'vertical' ? 'max-w-full max-h-[30%]' : 'max-w-[44%] max-h-[72%]'} flex flex-col overflow-hidden ${isArrangeMode ? 'cursor-move' : ''}" style="width:${isTightSlot ? st.calloutWTight : st.calloutW}px;padding:${Math.round(typo.pt(5))}px;border-radius:${Math.round(typo.pt(8))}px;background:${theme.calloutBg};border:${calloutSel ? `2px solid ${theme.accent}` : `1.5px solid ${theme.calloutBorder}`};transform:translate(${calloutPos.x}px,${calloutPos.y}px)">
                       ${showCalloutHeader ? `<div class="flex items-center ${wordless ? 'justify-end' : 'justify-between'} font-bold shrink-0 min-w-0" style="gap:${Math.round(typo.pt(4))}px;font-size:${st.calloutFont}px">
-                        ${wordless ? '' : `<span class="min-w-0 truncate">${escHtml(step.subassembly.name)}</span>`}
+                        ${wordless ? '' : `<span class="min-w-0 truncate">${escHtml(inlineCallout.name)}</span>`}
                         ${(showGhostCalloutCue || hasSubRep) ? `<span class="shrink-0 flex items-center" style="gap:${Math.round(typo.pt(3))}px">
                           ${showGhostCalloutCue ? `<span class="rounded-full opacity-75" style="border:1px dashed ${theme.calloutBorder};padding:0 ${Math.round(typo.pt(3.5))}px;font-size:${Math.max(8, Math.round(st.calloutFont * 0.82))}px" title="Completed subassembly preview">↳</span>` : ''}
-                          ${hasSubRep ? `<span class="rounded-full text-white shrink-0" style="background:${theme.accent};padding:${Math.round(typo.pt(1))}px ${Math.round(typo.pt(4.5))}px">${step.subassembly.repeatCount}×</span>` : ''}
+                          ${hasSubRep ? `<span class="rounded-full text-white shrink-0" style="background:${theme.accent};padding:${Math.round(typo.pt(1))}px ${Math.round(typo.pt(4.5))}px">${inlineCallout.repeatCount}×</span>` : ''}
                         </span>` : ''}
                       </div>` : ''}
                       <span data-canvas-mount="sub_${slotIdx}"></span>
@@ -2336,13 +2334,13 @@ function renderAll(renderOpts: any = {}) {
 
     // Mount cached high-resolution canvases directly into the step slots (zero PNG encode/decode!)
     for (const slotItem of slotData) {
-      const { step, slotIdx, snap, isMfExploded, isMfSeq, mfExploded, mfSeqStages, subSnap, mf1to1 } = slotItem;
+      const { step, slotIdx, snap, inlineCallout, isMfExploded, isMfSeq, mfExploded, mfSeqStages, subSnap, mf1to1 } = slotItem;
       const showLive3D = isLiveStepCamera && state.selectedStepId === step.id;
       if (subSnap) {
         mountRenderedCanvas(
           frame.querySelector(`[data-canvas-mount="sub_${slotIdx}"]`),
           subSnap,
-          { className: 'w-full flex-1 min-h-0 object-contain pointer-events-none', alt: step.subassembly?.name || 'Subassembly' },
+          { className: 'w-full flex-1 min-h-0 object-contain pointer-events-none', alt: inlineCallout?.name || step.subassembly?.name || 'Subassembly' },
           mountedCanvases,
         );
       }

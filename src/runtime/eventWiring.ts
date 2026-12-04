@@ -278,6 +278,7 @@ export function createEventWiring(deps: Record<string, any>) {
     renderSnapshot,
     resetZoom,
     resolvePart,
+    resolveStepInlineCallout,
     restoreEmbeddedModelAssets,
     restoreLastSessionOnStart,
     runPdfExport,
@@ -4705,16 +4706,17 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
           const submodelRepeat = (isSubmodelStep && rawSubRep > 1) ? rawSubRep : undefined;
           let inlineCalloutThumbKey: any;
           let inlineCalloutRepeat: any;
-          if (step.subassembly && !ov.calloutAsPages && Array.isArray(step.subassembly.buildParts) && step.subassembly.buildParts.length > 0) {
-            const icKey = `ic_${step.id}`;
+          const htmlInlineCallout = resolveStepInlineCallout(step, cam, ov, false);
+          if (htmlInlineCallout && Array.isArray(htmlInlineCallout.buildParts) && htmlInlineCallout.buildParts.length > 0) {
+            const icKey = `ic_${step.id}${htmlInlineCallout.isSynthetic ? '_tp' : ''}`;
             if (!submodelThumbs[icKey]) {
-              const subAutoOffsHtml = (state.autoPlacementArrows !== false && step.subassembly.autoPartOffsets && Object.keys(step.subassembly.autoPartOffsets).length > 0)
-                ? step.subassembly.autoPartOffsets
+              const subAutoOffsHtml = (state.autoPlacementArrows !== false && htmlInlineCallout.autoPartOffsets && Object.keys(htmlInlineCallout.autoPartOffsets).length > 0)
+                ? htmlInlineCallout.autoPartOffsets
                 : undefined;
               const showSubArrowsHtml = Boolean(state.showArrows && subAutoOffsHtml);
-              const subAzHtml = typeof step.subassembly.az === 'number' ? step.subassembly.az : 38;
-              const subElHtml = typeof step.subassembly.el === 'number' ? step.subassembly.el : 30;
-              const icSnap = renderSnapshot([], step.subassembly.buildParts, subAzHtml, subElHtml, 240, 180, 1.0, {
+              const subAzHtml = typeof htmlInlineCallout.az === 'number' ? htmlInlineCallout.az : 38;
+              const subElHtml = typeof htmlInlineCallout.el === 'number' ? htmlInlineCallout.el : 30;
+              const icSnap = renderSnapshot([], htmlInlineCallout.buildParts, subAzHtml, subElHtml, 240, 180, 1.0, {
                 highlightNew: false,
                 fadePrev: false,
                 showArrows: showSubArrowsHtml,
@@ -4727,14 +4729,14 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
                 outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
               });
               const icUrl = icSnap?.url || getSubmodelThumb(
-                { id: `ih_${icKey}`, name: step.subassembly.name || 'Submodel', canonicalParts: step.subassembly.buildParts },
+                { id: `ih_${icKey}`, name: htmlInlineCallout.name || 'Submodel', canonicalParts: htmlInlineCallout.buildParts },
                 180,
                 135,
               );
               if (icUrl) submodelThumbs[icKey] = icUrl;
             }
             if (submodelThumbs[icKey]) inlineCalloutThumbKey = icKey;
-            const icRep = Number(step.subassembly.repeatCount || 1);
+            const icRep = Number(htmlInlineCallout.repeatCount || 1);
             if (icRep > 1) inlineCalloutRepeat = icRep;
           }
           const effectiveCue = getEffectiveStepCue(ch, step);

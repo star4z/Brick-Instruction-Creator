@@ -3,7 +3,12 @@
 // Compiled & bundled locally by Vite for GitHub Pages and Neocities deployment.
 
 import { textureStore } from '../engine/textureStore';
-import { computeAttachmentStarburstPlacement } from '../engine/calloutCraft';
+import {
+  buildOrthogonalLeadersSvg,
+  computeAttachmentStarburstPlacement,
+  projectInlineCalloutLeaderTargets,
+  routeOrthogonalLeaders,
+} from '../engine/calloutCraft';
 import { clampStepModelScale } from '../engine/stepToolbar';
 import {
   applyOrbitDragDelta,
@@ -170,12 +175,97 @@ function positionStepAttachmentStarburst(sid: any, sInfo: any, frame: any) {
   burstEl.style.height = `${diam}px`;
 }
 
+function positionStepCalloutLeaders(sid: any, sInfo: any, frame: any) {
+  if (!frame || !sInfo || !sInfo.inlineCallout) return;
+  const stageEl: any = frame.querySelector(`[data-callout-stage="${sid}"]`);
+  const leaderHost: any = stageEl?.querySelector(`[data-callout-leaders="${sid}"]`);
+  const calloutEl: any = stageEl?.querySelector(`[data-drag="callout"][data-step="${sid}"]`);
+  const visualEl: any = stageEl?.querySelector(`[data-step-visual="${sid}"]`);
+  if (!stageEl || !leaderHost || !calloutEl || !visualEl) return;
+
+  const stageW = stageEl.clientWidth || 0;
+  const stageH = stageEl.clientHeight || 0;
+  if (stageW < 24 || stageH < 24) return;
+
+  const calloutPos = sInfo.ov?.calloutPos || { x: 0, y: 0 };
+  const callRect = {
+    x: (calloutEl.offsetLeft || 0) + (Number(calloutPos.x) || 0),
+    y: (calloutEl.offsetTop || 0) + (Number(calloutPos.y) || 0),
+    w: calloutEl.offsetWidth || 0,
+    h: calloutEl.offsetHeight || 0,
+  };
+  const visualRect = {
+    x: visualEl.offsetLeft || 0,
+    y: visualEl.offsetTop || 0,
+    w: visualEl.clientWidth || 0,
+    h: visualEl.clientHeight || 0,
+  };
+  if (callRect.w <= 4 || callRect.h <= 4 || visualRect.w <= 4 || visualRect.h <= 4) return;
+
+  const activeMvp = sInfo.liveMvp || sInfo.snap?.mvp || null;
+  const effOffsets = getEffectivePartOffsets(sInfo.step, sInfo.ov || {});
+  const targetIdSet = Array.isArray(sInfo.inlineCallout.targetPartIds) && sInfo.inlineCallout.targetPartIds.length > 0
+    ? new Set(sInfo.inlineCallout.targetPartIds)
+    : null;
+  const stepParts = Array.isArray(sInfo.step?.parts) ? sInfo.step.parts : [];
+  const targetParts = targetIdSet
+    ? stepParts.filter((p: any) => targetIdSet.has(p.id))
+    : [];
+
+  let targetBoxes: Array<{ min: [number, number, number]; max: [number, number, number] }> | null = null;
+  if (targetParts.length > 0) {
+    targetBoxes = targetParts.map((p: any) => {
+      const b = computeWorldBox(p);
+      const off = effOffsets?.[p.id];
+      const dx = (Number(off?.x) || 0) + (Number(sInfo.ov?.offX) || 0);
+      const dy = (Number(off?.y) || 0) + (Number(sInfo.ov?.offY) || 0);
+      const dz = (Number(off?.z) || 0) + (Number(sInfo.ov?.offZ) || 0);
+      return {
+        min: [b.min[0] + dx, b.min[1] + dy, b.min[2] + dz] as [number, number, number],
+        max: [b.max[0] + dx, b.max[1] + dy, b.max[2] + dz] as [number, number, number],
+      };
+    });
+  } else if (Array.isArray(sInfo.snap?.mesh?.newPartBoxes) && sInfo.snap.mesh.newPartBoxes.length > 0) {
+    const nb = sInfo.snap.mesh.newPartBoxes;
+    let mnX = Infinity, mnY = Infinity, mnZ = Infinity;
+    let mxX = -Infinity, mxY = -Infinity, mxZ = -Infinity;
+    for (const b of nb) {
+      if (b.min[0] < mnX) mnX = b.min[0]; if (b.max[0] > mxX) mxX = b.max[0];
+      if (b.min[1] < mnY) mnY = b.min[1]; if (b.max[1] > mxY) mxY = b.max[1];
+      if (b.min[2] < mnZ) mnZ = b.min[2]; if (b.max[2] > mxZ) mxZ = b.max[2];
+    }
+    if (Number.isFinite(mnX)) {
+      targetBoxes = [{ min: [mnX, mnY, mnZ], max: [mxX, mxY, mxZ] }];
+    }
+  }
+
+  const targets = projectInlineCalloutLeaderTargets({
+    visualRect,
+    calloutRect: callRect,
+    snapW: sInfo.liveW || sInfo.snap?.w || visualRect.w,
+    snapH: sInfo.liveH || sInfo.snap?.h || visualRect.h,
+    mvp: activeMvp,
+    targetBoxes,
+    fallbackCount: Math.min(4, Math.max(1, sInfo.inlineCallout.repeatCount || 1)),
+  });
+  const paths = routeOrthogonalLeaders(callRect, targets);
+  const stroke = sInfo.theme?.text || '#111827';
+  const sw = Math.max(1.4, Math.min(2.3, (sInfo.typo?.pt?.(1.5)) || 1.6));
+  const ah = Math.max(8, Math.min(11.5, (sInfo.typo?.pt?.(8.4)) || 9));
+  leaderHost.innerHTML = buildOrthogonalLeadersSvg(paths, Math.round(stageW), Math.round(stageH), {
+    stroke,
+    strokeWidth: sw,
+    arrowSize: ah,
+  });
+}
+
 function positionVisibleStepRotationBadges() {
   const frame: any = document.getElementById('pageFrame');
   if (!frame || getSlotInfo().size === 0) return;
   for (const [sid, sInfo] of getSlotInfo().entries()) {
     positionStepRotationBadge(sid, sInfo, frame);
     positionStepAttachmentStarburst(sid, sInfo, frame);
+    positionStepCalloutLeaders(sid, sInfo, frame);
   }
 }
 
@@ -209,6 +299,7 @@ function syncVisibleStepRotationBadges() {
     }
     if (sInfo.liveMvp) {
       positionStepAttachmentStarburst(sid, sInfo, frame);
+      positionStepCalloutLeaders(sid, sInfo, frame);
     }
   }
 }
@@ -821,7 +912,9 @@ function bindStepPageInteractions(page: any) {
             ctx2d.drawImage(snapCv, 0, 0, snapCv.width, snapCv.height, 0, 0, liveSize.width, liveSize.height);
           }
         }
-        positionStepAttachmentStarburst(info.step.id, info, document.getElementById('pageFrame'));
+        const liveFrame = document.getElementById('pageFrame');
+        positionStepAttachmentStarburst(info.step.id, info, liveFrame);
+        positionStepCalloutLeaders(info.step.id, info, liveFrame);
       };
 
       drawLiveStep(az, el, modelScale, camPanX, camPanY, false);

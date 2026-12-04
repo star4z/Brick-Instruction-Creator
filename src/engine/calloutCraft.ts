@@ -7,6 +7,13 @@
  * PDF / System Print Canvas, and Interactive 3D HTML export.
  */
 
+import { computeCameraBasis } from '../cover/coverLayout';
+import {
+  PLI_TECHNIC_PLATE_THUMB_EL,
+  PLI_THUMB_AZ,
+  isTechnicPlatePart,
+} from './pliProportional';
+
 export interface Rect2D {
   x: number;
   y: number;
@@ -1062,5 +1069,299 @@ export function buildSwapArrowSvg(
     `</svg>`;
 }
 
+export interface UndersideTechnicPlatePartInput {
+  id: string;
+  /** LDraw / catalog part ID (e.g. '32001', '3709b', '3738'). */
+  p: string;
+  /** LDraw color code. */
+  c: number;
+  /** Optional 3x3 row-major rotation matrix in Y-up WebGL world space. */
+  m?: readonly number[];
+  /** Optional resolved catalog/part display name. */
+  name?: string;
+  /** Optional resolved catalog shape tag (e.g. 'technic_plate'). */
+  shape?: string;
+}
 
+export interface UndersideTechnicPlateCalloutPart {
+  id: string;
+  p: string;
+  c: number;
+  x: number;
+  y: number;
+  z: number;
+  m: [number, number, number, number, number, number, number, number, number];
+}
 
+export interface UndersideTechnicPlateCallout {
+  kind: 'technic_plate_highlight';
+  isSynthetic: true;
+  name: string;
+  repeatCount: number;
+  direction: 'horizontal' | 'vertical';
+  asPages: false;
+  buildParts: UndersideTechnicPlateCalloutPart[];
+  az: number;
+  el: number;
+  side: 'top';
+  /** IDs of the underside-facing Technic plate instances in `step.parts` for leader targeting. */
+  targetPartIds: string[];
+}
+
+export interface UndersideTechnicPlateCameraInput {
+  az: number;
+  el: number;
+  side?: 'top' | 'bottom';
+}
+
+const IDENTITY_MAT3_TUPLE: [number, number, number, number, number, number, number, number, number] = [
+  1, 0, 0,
+  0, 1, 0,
+  0, 0, 1,
+];
+
+function computePartWorldUpNormal(m?: readonly number[]): [number, number, number] {
+  if (!m || m.length < 9) return [0, 1, 0];
+  // Inverse-transpose (cofactor) column 1 transforms local +Y normal accurately under rotations & reflections
+  const c00 = m[4] * m[8] - m[5] * m[7];
+  const c01 = -(m[3] * m[8] - m[5] * m[6]);
+  const c02 = m[3] * m[7] - m[4] * m[6];
+  const c11 = m[0] * m[8] - m[2] * m[6];
+  const c21 = -(m[0] * m[5] - m[2] * m[3]);
+  const det = m[0] * c00 + m[1] * c01 + m[2] * c02;
+  const sign = det < 0 ? -1 : 1;
+  const rx = c01 * sign;
+  const ry = c11 * sign;
+  const rz = c21 * sign;
+  const len = Math.hypot(rx, ry, rz);
+  if (len < 1e-6) return [0, 1, 0];
+  return [rx / len, ry / len, rz / len];
+}
+
+/**
+ * Returns true when a flat part's stud/hole top face (`+Y` local normal) is facing away
+ * from the active step camera (e.g. an upright plate placed on a flipped `side: 'bottom'`
+ * step, or an upside-down plate placed on a `side: 'top'` step).
+ */
+export function isPartTopFaceHiddenFromCamera(
+  m: readonly number[] | undefined,
+  camera: UndersideTechnicPlateCameraInput,
+): boolean {
+  const el = Number.isFinite(camera.el) ? camera.el : (camera.side === 'bottom' ? -30 : 30);
+  const az = Number.isFinite(camera.az) ? camera.az : 35;
+  const { forward } = computeCameraBasis(az, el);
+  const up = computePartWorldUpNormal(m);
+  const dot = up[0] * forward[0] + up[1] * forward[1] + up[2] * forward[2];
+  return dot < -0.15;
+}
+
+function normalizeTechnicPartKey(partId: string): string {
+  return String(partId || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^.*[\\/]/, '')
+    .replace(/\.dat$/i, '')
+    .replace(/^bl_/, '');
+}
+
+/**
+ * Automatically builds an inline callout descriptor (using the exact same UI container
+ * and orthogonal leader system as an inline submodel) whenever a step attaches one or more
+ * flat Technic plates whose top-face through-holes are facing away from the step camera
+ * (making them visually indistinguishable from regular plates from the underside).
+ *
+ * Returns `null` when no underside-facing Technic plates are present in `parts` or when
+ * the step already has a real submodel callout.
+ */
+export function resolveUndersideTechnicPlateCallout(
+  parts: ReadonlyArray<UndersideTechnicPlatePartInput> | null | undefined,
+  camera: UndersideTechnicPlateCameraInput | null | undefined,
+  opts?: { hasExistingCallout?: boolean; defaultDirection?: 'horizontal' | 'vertical' },
+): UndersideTechnicPlateCallout | null {
+  if (opts?.hasExistingCallout || !parts || parts.length === 0 || !camera) return null;
+
+  const hiddenTechnicParts: UndersideTechnicPlatePartInput[] = [];
+  for (const part of parts) {
+    if (!part) continue;
+    if (!isTechnicPlatePart({ id: part.p, name: part.name, shape: part.shape })) continue;
+    if (!isPartTopFaceHiddenFromCamera(part.m, camera)) continue;
+    hiddenTechnicParts.push(part);
+  }
+  if (hiddenTechnicParts.length === 0) return null;
+
+  const groups = new Map<string, UndersideTechnicPlatePartInput[]>();
+  for (const part of hiddenTechnicParts) {
+    const key = `${normalizeTechnicPartKey(part.p)}:${part.c}`;
+    const list = groups.get(key);
+    if (list) list.push(part);
+    else groups.set(key, [part]);
+  }
+
+  const groupEntries = Array.from(groups.values());
+  const isSingleSku = groupEntries.length === 1;
+  const buildParts: UndersideTechnicPlateCalloutPart[] = groupEntries.map((grp, idx) => {
+    const sample = grp[0];
+    const zOff = isSingleSku ? 0 : (idx - (groupEntries.length - 1) / 2) * 56;
+    return {
+      id: `tp_callout_${idx}`,
+      p: sample.p,
+      c: sample.c,
+      x: 0,
+      y: 0,
+      z: zOff,
+      m: [...IDENTITY_MAT3_TUPLE],
+    };
+  });
+
+  const cleanName = isSingleSku
+    ? (String(groupEntries[0][0].name || '').trim() || 'Technic Plate')
+    : 'Technic Plates';
+
+  return {
+    kind: 'technic_plate_highlight',
+    isSynthetic: true,
+    name: cleanName,
+    repeatCount: isSingleSku ? hiddenTechnicParts.length : 1,
+    direction: opts?.defaultDirection === 'vertical' ? 'vertical' : 'horizontal',
+    asPages: false,
+    buildParts,
+    az: PLI_THUMB_AZ,
+    el: PLI_TECHNIC_PLATE_THUMB_EL,
+    side: 'top',
+    targetPartIds: hiddenTechnicParts.map((p) => p.id),
+  };
+}
+
+export interface InlineCalloutLeaderTargetInput {
+  /** Rectangle of the step visual canvas container in the shared callout+visual coordinate frame. */
+  visualRect: Rect2D;
+  /** Optional callout box rectangle in the same coordinate frame to stop arrowheads at each part's facing rim. */
+  calloutRect?: Rect2D | null;
+  /** Rendered snapshot width in pixels. */
+  snapW?: number;
+  /** Rendered snapshot height in pixels. */
+  snapH?: number;
+  /** Column-major 4x4 MVP matrix from the step snapshot or live WebGL camera. */
+  mvp?: ArrayLike<number> | null;
+  /** World-space 3D boxes of the target parts (with any active step/part offsets already applied). */
+  targetBoxes?: ReadonlyArray<AttachmentStarburstBox3D> | null;
+  /** Number of fallback targets when 3D projection is unavailable. */
+  fallbackCount?: number;
+}
+
+/**
+ * Projects 3D target part boxes through the step camera's MVP matrix into exact 2D pixel
+ * coordinates inside `visualRect` (accounting for `object-contain` letterboxing), so
+ * orthogonal callout leader arrows point directly to the highlighted part(s) on the model.
+ */
+export function projectInlineCalloutLeaderTargets(
+  input: InlineCalloutLeaderTargetInput,
+): Point2D[] {
+  const { visualRect, calloutRect, mvp, targetBoxes } = input;
+  const vw = Math.max(1, visualRect.w || 1);
+  const vh = Math.max(1, visualRect.h || 1);
+  const fallbackCount = Math.min(4, Math.max(1, input.fallbackCount || 1));
+
+  const buildFallback = (): Point2D[] =>
+    fallbackCount === 1
+      ? [{ x: visualRect.x + vw * 0.48, y: visualRect.y + vh * 0.5 }]
+      : Array.from({ length: fallbackCount }, (_, idx) => ({
+          x: visualRect.x + vw * (0.36 + (idx / Math.max(1, fallbackCount - 1)) * 0.28),
+          y: visualRect.y + vh * (0.46 + (idx % 2) * 0.08),
+        }));
+
+  if (!mvp || mvp.length < 16 || !targetBoxes || targetBoxes.length === 0) {
+    return buildFallback();
+  }
+
+  const snapW = Math.max(1, input.snapW || vw);
+  const snapH = Math.max(1, input.snapH || vh);
+  const imgAspect = snapW / snapH;
+  const boxAspect = vw / vh;
+  let drawW = vw;
+  let drawH = vh;
+  let ox = 0;
+  let oy = 0;
+  if (boxAspect > imgAspect) {
+    drawW = vh * imgAspect;
+    ox = (vw - drawW) / 2;
+  } else {
+    drawH = vw / imgAspect;
+    oy = (vh - drawH) / 2;
+  }
+
+  const pad = Math.min(8, vw * 0.08, vh * 0.08);
+  const minX = visualRect.x + pad;
+  const maxX = visualRect.x + vw - pad;
+  const minY = visualRect.y + pad;
+  const maxY = visualRect.y + vh - pad;
+  const callCx = calloutRect ? calloutRect.x + calloutRect.w * 0.5 : null;
+  const callCy = calloutRect ? calloutRect.y + calloutRect.h * 0.5 : null;
+
+  const projectPoint = (x: number, y: number, z: number): Point2D | null => {
+    const clipX = mvp[0] * x + mvp[4] * y + mvp[8] * z + mvp[12];
+    const clipY = mvp[1] * x + mvp[5] * y + mvp[9] * z + mvp[13];
+    const clipW = mvp[3] * x + mvp[7] * y + mvp[11] * z + mvp[15];
+    if (!Number.isFinite(clipW) || Math.abs(clipW) < 1e-6) return null;
+    const ndcX = clipX / clipW;
+    const ndcY = clipY / clipW;
+    if (!Number.isFinite(ndcX) || !Number.isFinite(ndcY)) return null;
+    return {
+      x: visualRect.x + ox + (ndcX * 0.5 + 0.5) * drawW,
+      y: visualRect.y + oy + (0.5 - ndcY * 0.5) * drawH,
+    };
+  };
+
+  const projected: Point2D[] = [];
+  for (const box of targetBoxes) {
+    if (!box?.min || !box?.max) continue;
+    const cx = (box.min[0] + box.max[0]) * 0.5;
+    const cy = (box.min[1] + box.max[1]) * 0.5;
+    const cz = (box.min[2] + box.max[2]) * 0.5;
+    const centerPt = projectPoint(cx, cy, cz);
+    if (!centerPt) continue;
+
+    let tx = centerPt.x;
+    let ty = centerPt.y;
+    if (callCx !== null && callCy !== null) {
+      let bMinX = Infinity, bMaxX = -Infinity, bMinY = Infinity, bMaxY = -Infinity;
+      const xs = [box.min[0], box.max[0]];
+      const ys = [box.min[1], box.max[1]];
+      const zs = [box.min[2], box.max[2]];
+      for (let ix = 0; ix < 2; ix++) {
+        for (let iy = 0; iy < 2; iy++) {
+          for (let iz = 0; iz < 2; iz++) {
+            const pt = projectPoint(xs[ix], ys[iy], zs[iz]);
+            if (!pt) continue;
+            if (pt.x < bMinX) bMinX = pt.x;
+            if (pt.x > bMaxX) bMaxX = pt.x;
+            if (pt.y < bMinY) bMinY = pt.y;
+            if (pt.y > bMaxY) bMaxY = pt.y;
+          }
+        }
+      }
+      if (Number.isFinite(bMinX) && Number.isFinite(bMinY)) {
+        const dx = centerPt.x - callCx;
+        const dy = centerPt.y - callCy;
+        const verticalDominant = Math.abs(dy) >= Math.abs(dx) * 0.65;
+        // Pull arrowhead tip toward the silhouette rim facing the callout so it points cleanly at the part edge
+        if (verticalDominant) {
+          ty = dy >= 0
+            ? centerPt.y - (centerPt.y - bMinY) * 0.62
+            : centerPt.y + (bMaxY - centerPt.y) * 0.62;
+        } else {
+          tx = dx >= 0
+            ? centerPt.x - (centerPt.x - bMinX) * 0.62
+            : centerPt.x + (bMaxX - centerPt.x) * 0.62;
+        }
+      }
+    }
+
+    projected.push({
+      x: Math.max(minX, Math.min(maxX, tx)),
+      y: Math.max(minY, Math.min(maxY, ty)),
+    });
+  }
+
+  return projected.length > 0 ? projected : buildFallback();
+}
