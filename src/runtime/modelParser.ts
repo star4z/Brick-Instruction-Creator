@@ -5412,9 +5412,52 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       return false;
     };
 
+    // Detect compact self-contained inline micro-subassemblies (books, hinged containers/chests,
+    // suitcases, laptops) within this section so each is built in ONE step with an inline callout.
+    const secIdxToLocal = new Map<any, any>();
+    indices.forEach((gi: any, li: any) => secIdxToLocal.set(gi, li));
+    const secInlineInputs = indices.map((gi: any, li: any) => ({
+      index: li,
+      partId: normId(secParts[gi].p),
+      partName: resolvePart(secParts[gi].p).name || '',
+      role: roles[gi],
+      box: secBoxes[gi],
+    }));
+    const secInlineAdj = indices.map((gi: any) =>
+      (secAdj[gi] || []).map((nb: any) => secIdxToLocal.get(nb)).filter((v: any) => v !== undefined)
+    );
+    const secInlineBelow = indices.map((gi: any) =>
+      (belowMap[gi] || []).map((u: any) => secIdxToLocal.get(u)).filter((v: any) => v !== undefined)
+    );
+    const secInlineExcluded = new Set<any>();
+    indices.forEach((gi: any, li: any) => {
+      if (partToDup.has(gi) || mfClaimed[gi]) secInlineExcluded.add(li);
+    });
+    const secInlineClusters = detectInlineSubassemblies(
+      secInlineInputs,
+      secInlineAdj,
+      secInlineBelow,
+      { excludedIndices: secInlineExcluded },
+    );
+    const secPartToInlineSub = new Map<any, any>();
+    const secInlineMemberSets = new Map<any, any>();
+    for (const cl of secInlineClusters) {
+      const globalMembers = cl.partIndices.map((li: any) => indices[li]);
+      const globalCluster = { ...cl, baseIndex: indices[cl.baseIndex], partIndices: globalMembers };
+      secInlineMemberSets.set(cl.id, new Set<any>(globalMembers));
+      for (const gi of globalMembers) secPartToInlineSub.set(gi, globalCluster);
+    }
+
     const isPartBlockedFromBelow = (i: any, isPrereqGrounded: ((idx: number) => boolean) | null = null) => {
       const di = partToDup.get(i);
       if (di) return isInstBlockedFromBelow(di.group.instances[di.instIdx], isPrereqGrounded);
+      const inl = secPartToInlineSub.get(i);
+      if (inl) {
+        const mSet = secInlineMemberSets.get(inl.id);
+        return inl.partIndices.some((pi: any) =>
+          (belowMap[pi] || []).some((u: any) => !mSet.has(u) && remaining.has(u) && (!isPrereqGrounded || (isPrereqGrounded as any)(u)))
+        );
+      }
       if (placed.size > 0 && verticalSandwichGuards.hasPlacedAbove(i, placed, remaining)) return false;
       return belowMap[i].some((u: any) => remaining.has(u) && (!isPrereqGrounded || (isPrereqGrounded as any)(u)));
     };
@@ -5422,6 +5465,8 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
     const isPartBlockedBySandwich = (i: any, emptyStepSet: ReadonlySet<number>) => {
       const di = partToDup.get(i);
       if (di) return verticalSandwichGuards.isGroupBlocked(di.group.instances[di.instIdx], placed, remaining);
+      const inl = secPartToInlineSub.get(i);
+      if (inl) return verticalSandwichGuards.isGroupBlocked(inl.partIndices, placed, remaining);
       return verticalSandwichGuards.isBlocked(i, placed, emptyStepSet, remaining);
     };
 
@@ -5496,8 +5541,10 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         : null;
       let frontier: any;
       if (placed.size === 0) {
-        const nonWheels = Array.from<any>(remaining).filter((i: any) => roles[i] !== 'wheel' && roles[i] !== 'pin' && !claddingFlags[i] && !secSnotAppendages.deferredLayerY.has(i) && !isPartBlockedFromBelow(i, null));
-        const pool = nonWheels.length > 0 ? nonWheels : Array.from<any>(remaining);
+        const coreNonInline = Array.from<any>(remaining).filter((i: any) => !secPartToInlineSub.has(i));
+        const basePool = coreNonInline.length > 0 ? coreNonInline : Array.from<any>(remaining);
+        const nonWheels = basePool.filter((i: any) => roles[i] !== 'wheel' && roles[i] !== 'pin' && !claddingFlags[i] && !secSnotAppendages.deferredLayerY.has(i) && !isPartBlockedFromBelow(i, null));
+        const pool = nonWheels.length > 0 ? nonWheels : basePool;
         pool.sort((a: any, b: any) => secLayerY[a] - secLayerY[b]);
         const minY = secLayerY[pool[0]];
         const lowBand = pool.filter((i: any) => secLayerY[i] <= minY + 32);
@@ -5518,6 +5565,8 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         const isPartBlockedByRod = (i: any): boolean => {
           const dup = partToDup.get(i);
           if (dup) return verticalRodGuards.isGroupBlocked(dup.group.instances[dup.instIdx], placed, remaining);
+          const inl = secPartToInlineSub.get(i);
+          if (inl) return verticalRodGuards.isGroupBlocked(inl.partIndices, placed, remaining);
           return verticalRodGuards.isBlocked(i, placed, remaining);
         };
         const physicalUnblocked = baseUnblocked.filter((i: any) =>
@@ -5557,7 +5606,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         }
         const skuCountsInBand = new Map<any, any>();
         const avoidableOverhangSet = new Set<any>();
-        const isSecExcluded = (idx: number) => partToDup.has(idx);
+        const isSecExcluded = (idx: number) => partToDup.has(idx) || secPartToInlineSub.has(idx);
         for (const idx of frontier) {
           const sku = secDescriptors[idx].sku;
           skuCountsInBand.set(sku, (skuCountsInBand.get(sku) || 0) + 1);
@@ -5577,6 +5626,46 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       }
 
       const anchor = frontier[0];
+      const secInlineCluster = secPartToInlineSub.get(anchor);
+      if (secInlineCluster) {
+        const inlineIndices = secInlineCluster.partIndices.filter((pi: any) => remaining.has(pi));
+        flushReadyEnclosedMinifigs(inlineIndices);
+        for (const pi of inlineIndices) {
+          remaining.delete(pi);
+          placed.add(pi);
+        }
+        const inlineParts = inlineIndices.map((i: any) => secParts[i]);
+        const inlineBoxes = inlineIndices.map((i: any) => secBoxes[i]);
+        const camChoice = chooseStickyStepCamera(inlineBoxes, builtBoxes, builtBounds, activeCam);
+        activeCam = { side: camChoice.side, corner: camChoice.corner, az: camChoice.az, el: camChoice.el };
+        for (const b of inlineBoxes) {
+          builtBounds = expandBoundsWithBox(builtBounds, b);
+          builtBoxes.push(b);
+        }
+        emittedInSection++;
+        globalStep++;
+        const buildParts = normalizeCanonicalSubParts(inlineParts, `ac${secIdx + 1}_${secInlineCluster.id}`);
+        curSteps.push({
+          id: `ac${secIdx + 1}_s${globalStep}`,
+          num: globalStep,
+          side: camChoice.side,
+          corner: camChoice.corner,
+          az: camChoice.az,
+          el: camChoice.el,
+          cue: emittedInSection === 1 ? 'none' : camChoice.cue,
+          parts: inlineParts,
+          subassembly: {
+            name: secInlineCluster.name,
+            repeatCount: 1,
+            direction: 'horizontal',
+            asPages: false,
+            buildParts,
+          },
+        });
+        flushReadyHingePoses(false);
+        continue;
+      }
+
       const dupInfo = partToDup.get(anchor);
 
       // DUPLICATE SUBMODEL HANDLING: Build 1 canonical copy with ×N, then attach copies cleanly!
@@ -5772,6 +5861,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           return Array.from<any>(remaining).filter((i: any) => {
             if (placedInStep.has(i)) return false;
             if (partToDup.has(i)) return false;
+            if (secPartToInlineSub.has(i)) return false;
             if (
               placedBeforeStep.size > 0 &&
               ((isHangingFromPlaced(i, secBoxes, secAdj, placedBeforeStep, roles, claddingFlags) &&

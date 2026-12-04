@@ -147,4 +147,26 @@ describe('inlineSubassemblies', () => {
     });
     expect(clusters).toHaveLength(0);
   });
+
+  it('never absorbs a supporting floor/baseplate underneath a treasure chest even when belowMap is empty on the ground plate', () => {
+    const parts: InlineSubassemblyPartInput[] = [
+      { index: 0, partId: '3031', partName: 'Plate 4 x 4', role: 'structural', box: makeBox(-40, -8, -40, 40, 0, 40) },
+      { index: 1, partId: '4738a', partName: 'Container Treasure Chest with Slots', role: 'structural', box: makeBox(-40, 0, -10, 40, 24, 30) },
+      { index: 2, partId: '3069b', partName: 'Tile 1 x 2 with Groove', role: 'structural', box: makeBox(-20, 8, 0, 20, 16, 20) },
+      { index: 3, partId: '4739a', partName: 'Container Treasure Chest with Slots Lid', role: 'detail', box: makeBox(-40, 24, -10, 40, 40, 30) },
+    ];
+    const adj: number[][] = [
+      [1],
+      [0, 2, 3],
+      [1],
+      [1],
+    ];
+    const belowMap: number[][] = [[], [], [1], [1]];
+
+    const clusters = detectInlineSubassemblies(parts, adj, belowMap);
+    expect(clusters).toHaveLength(1);
+    expect(clusters[0].family).toBe('chest');
+    expect(clusters[0].partIndices).toEqual([1, 3, 2]);
+    expect(clusters[0].partIndices).not.toContain(0);
+  });
 });

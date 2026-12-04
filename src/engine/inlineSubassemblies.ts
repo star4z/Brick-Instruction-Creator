@@ -293,19 +293,23 @@ export function detectInlineSubassemblies(
       const p = parts[i];
       if (p.role === 'figure' || p.role === 'wheel' || p.role === 'wheel_holder') continue;
 
-      // 1. Center must lie inside the mated enclosure AABB (with small tolerance)
+      // 1. Center must lie inside the mated enclosure AABB and strictly above its bottom floor
+      //    (never absorb a supporting floor/baseplate sitting underneath the container).
       const c = p.box.center;
       if (
         c[0] < encBox.min[0] - pad || c[0] > encBox.max[0] + pad ||
-        c[1] < encBox.min[1] - pad || c[1] > encBox.max[1] + pad ||
+        c[1] < encBox.min[1] + 0.5 || c[1] > encBox.max[1] + pad ||
         c[2] < encBox.min[2] - pad || c[2] > encBox.max[2] + pad
       ) {
         continue;
       }
+      if (p.box.min[1] < encBox.min[1] - 2.0) continue;
 
-      // 2. Must be compact enough to fit inside the enclosure
+      // 2. Must be compact enough to fit inside the enclosure's per-axis footprint
       const [dx, dy, dz] = boxSpan(p.box);
+      const [encDx, , encDz] = boxSpan(encBox);
       if (Math.max(dx, dy, dz) > encMaxSpan + 4) continue;
+      if (dx > encDx + 4 || dz > encDz + 4) continue;
 
       // 3. Must touch a shell piece (or be within tight proximity of the base)
       const nbs = adj[i] || [];
