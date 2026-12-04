@@ -15,7 +15,7 @@ Current regression fixtures (12):
 4. `umbrella-cap-vertical-occlusion.ldr` — Wider 4×4 upper plate overhanging a narrower 2×2 lower plate. Guards against same-step vertical occlusion.
 5. `enclosed-cavity-sandwich.ldr` — Interior 2×2 brick recessed inside 3 tall walls capped by a roof plate. Guards against vertical sandwich entrapment and verifies high-angle cavity visibility.
 6. `hinged-flap-assembly.ldr` — Hinge base (`3937`) + hinge top (`3938`) carrying a flap plate (`3020`). Guards hinge base-before-top ordering and hinged framing.
-7. `concave-arch-cutout.ldr` — Brick arch (`3659`) spanning above small plates inside its open air cutout. Guards against false AABB contacts inside concave cutouts.
+7. `concave-arch-cutout.ldr` — Tall brick arch (`6182`, 1×4×2) spanning cleanly above small 1×1 plates inside its open air cutout. Guards against false AABB contacts inside concave cutouts.
 8. `detachable-tiled-roof.ldr` — Walls topped with smooth studless tiles (`2431`, `3069b`) supporting a removable roof plate. Guards against merging detachable roofs into wall steps.
 9. `dark-bricks-and-red-arrow-contrast.ldr` — Stacked black bricks/plates + red bricks receiving placement arrows. Guards light edge lines on dark bricks and contrast-adaptive green arrows on red bricks.
 10. `minifig-exploded-callout.ldr` — Standing minifigure (`970c00`, `973c01`, `3626c`, `3842a`) with companion stand. Guards upright pose normalization, exploded stack callout layout, and stacking arrows.

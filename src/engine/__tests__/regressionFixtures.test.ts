@@ -151,7 +151,7 @@ describe('Regression Fixture Engine Invariants (e2e/fixtures/regression/)', () =
     expect(graph.floatingWarnings).toHaveLength(0);
     expect(stepOrderByPartId.size).toBe(model.parts.length);
 
-    const arch = model.parts.find((p) => p.partId.toLowerCase() === '3659')!;
+    const arch = model.parts.find((p) => p.partId.toLowerCase() === '6182')!;
     const capBrick = model.parts.find((p) => p.partId.toLowerCase() === '3010')!;
     expect(stepOrderByPartId.get(arch.id)!).toBeLessThanOrEqual(stepOrderByPartId.get(capBrick.id)!);
   });
