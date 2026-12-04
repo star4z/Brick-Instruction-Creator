@@ -23,6 +23,7 @@ export type ImportDefaultsMode = 'builtin' | 'custom' | 'last_used';
 export type ImportWizardPromptMode = 'always' | 'when_needed' | 'never';
 export type DesktopSideMenuStartup = 'expanded' | 'collapsed' | 'remember';
 export type MissingPartsFetchPolicy = 'ask' | 'auto' | 'never';
+export type DebugCaptureMode = 'off' | 'copy' | 'github';
 export type MeasurementUnit = 'in' | 'cm';
 export type AppAppearanceMode = 'system' | 'light' | 'dark';
 export type PageDensityMode = 'compact' | 'balanced' | 'spacious';
@@ -65,12 +66,14 @@ export interface AppSettings {
   desktopTwoFingerDragModifier: DesktopGestureModifier;
   desktopPinchDragModifier: DesktopGestureModifier;
   missingPartsPolicy: MissingPartsFetchPolicy;
+  debugCaptureMode: DebugCaptureMode;
 }
 
 const VALID_DEFAULTS_MODES = new Set<ImportDefaultsMode>(['builtin', 'custom', 'last_used']);
 const VALID_WIZARD_MODES = new Set<ImportWizardPromptMode>(['always', 'when_needed', 'never']);
 const VALID_MENU_STARTUP = new Set<DesktopSideMenuStartup>(['expanded', 'collapsed', 'remember']);
 const VALID_MISSING_PARTS_POLICY = new Set<MissingPartsFetchPolicy>(['ask', 'auto', 'never']);
+const VALID_DEBUG_CAPTURE_MODES = new Set<DebugCaptureMode>(['off', 'copy', 'github']);
 const VALID_APPEARANCE_MODES = new Set<AppAppearanceMode>(['system', 'light', 'dark']);
 const VALID_UNITS = new Set<MeasurementUnit>(['in', 'cm']);
 const VALID_DENSITIES = new Set<PageDensityMode>(['compact', 'balanced', 'spacious']);
@@ -132,6 +135,7 @@ export function createDefaultAppSettings(env?: LocaleDetectionEnv): AppSettings 
     desktopTwoFingerDragModifier: 'shift',
     desktopPinchDragModifier: 'alt',
     missingPartsPolicy: 'ask',
+    debugCaptureMode: 'off',
   };
 }
 
@@ -197,6 +201,11 @@ export function normalizeAppSettings(
   )
     ? (raw.missingPartsPolicy as MissingPartsFetchPolicy)
     : def.missingPartsPolicy;
+  const debugCaptureMode = VALID_DEBUG_CAPTURE_MODES.has(
+    raw.debugCaptureMode as DebugCaptureMode,
+  )
+    ? (raw.debugCaptureMode as DebugCaptureMode)
+    : def.debugCaptureMode;
   const language = isSupportedLanguage(raw.language)
     ? raw.language
     : def.language;
@@ -249,6 +258,7 @@ export function normalizeAppSettings(
     desktopTwoFingerDragModifier,
     desktopPinchDragModifier,
     missingPartsPolicy,
+    debugCaptureMode,
   };
 }
 
@@ -428,7 +438,8 @@ export function summarizeAppSettings(
     settings.desktopSideMenuStartup !== def.desktopSideMenuStartup ||
     settings.desktopTwoFingerDragModifier !== def.desktopTwoFingerDragModifier ||
     settings.desktopPinchDragModifier !== def.desktopPinchDragModifier ||
-    settings.missingPartsPolicy !== def.missingPartsPolicy;
+    settings.missingPartsPolicy !== def.missingPartsPolicy ||
+    settings.debugCaptureMode !== def.debugCaptureMode;
 
   if (!isModified) return 'Defaults';
   if (settings.defaultsMode === 'custom') return 'Custom Defaults';

@@ -457,7 +457,7 @@
       </div>
 
       <!-- Toast Banner -->
-      <div id="toast" role="status" aria-live="polite" class="no-print hidden absolute top-[108px] lg:top-16 left-1/2 -translate-x-1/2 z-[65] px-4 py-2 rounded-2xl text-xs font-semibold bg-[var(--ink-bar)] text-[var(--ink-bar-foreground)] shadow-[var(--shadow-sheet)] border border-white/20 max-w-[calc(100%-24px)] text-center pointer-events-none"></div>
+      <div id="toast" role="status" aria-live="polite" class="no-print hidden absolute top-[108px] lg:top-16 left-1/2 -translate-x-1/2 z-[69] px-4 py-2 rounded-2xl text-xs font-semibold bg-[var(--ink-bar)] text-[var(--ink-bar-foreground)] shadow-[var(--shadow-sheet)] border border-white/20 max-w-[calc(100%-24px)] text-center pointer-events-none"></div>
     </div>
 
     <!-- ================================================================ -->
@@ -3300,6 +3300,17 @@
           <!-- 5. Debug Report -->
           <div class="space-y-2.5 pt-4 border-t border-[var(--border)]">
             <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Debug Report</div>
+            <div class="space-y-1.5">
+              <div>
+                <div class="text-xs font-medium text-[var(--foreground)]">Quick Bug Capture</div>
+                <p class="text-xs text-[var(--muted-foreground)] mt-0.5 leading-snug">Show a floating bug button to save a screenshot and copy the debug report or open GitHub.</p>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" data-settings-debug-capture="off" aria-pressed="true" class="settings-debug-capture-btn py-2 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Off</button>
+                <button type="button" data-settings-debug-capture="copy" aria-pressed="false" class="settings-debug-capture-btn py-2 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">Copy Report</button>
+                <button type="button" data-settings-debug-capture="github" aria-pressed="false" class="settings-debug-capture-btn py-2 px-2 rounded-lg border font-semibold text-xs transition cursor-pointer">GitHub</button>
+              </div>
+            </div>
             <button id="btnSettingsDebugReport" type="button" class="w-full py-2.5 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface-hover)] font-semibold text-left flex items-center justify-between gap-2 transition-colors cursor-pointer">
               <span class="flex items-center gap-2 min-w-0">
                 <svg class="w-4 h-4 text-[var(--primary-ink)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -3556,6 +3567,29 @@
         </div>
       </div>
     </div>
+
+    <!-- Floating Quick Bug Capture Button (shown when enabled in Settings -> Debug Report) -->
+    <button
+      id="btnDebugCapture"
+      type="button"
+      title="Capture Screenshot &amp; Copy Debug Report"
+      aria-label="Capture Screenshot &amp; Copy Debug Report"
+      class="no-print hidden fixed z-[68] studio-pill h-10 w-10 rounded-full hover:bg-[var(--surface-hover)] flex items-center justify-center text-[var(--foreground)] transition-colors cursor-pointer"
+    >
+      <svg class="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m8 2 1.88 1.88"/>
+        <path d="M14.12 3.88 16 2"/>
+        <path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/>
+        <path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/>
+        <path d="M12 20v-9"/>
+        <path d="M6.53 9C4.6 8.8 3 7.1 3 5"/>
+        <path d="M6 13H2"/>
+        <path d="M3 21c0-2.1 1.7-3.9 3.8-4"/>
+        <path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/>
+        <path d="M22 13h-4"/>
+        <path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/>
+      </svg>
+    </button>
 
     <!-- Global Floating Page Break Help Tooltip -->
     <div id="pageBreakHelpTooltip" role="tooltip" aria-hidden="true" class="no-print hidden fixed top-0 left-0 z-[70] w-[min(272px,calc(100vw-24px))] rounded-lg bg-[var(--ink-bar)] text-[var(--ink-bar-foreground)] border border-white/15 shadow-[var(--shadow-sheet)] px-3 py-2.5 text-xs leading-relaxed">

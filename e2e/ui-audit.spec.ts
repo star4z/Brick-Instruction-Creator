@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import {
   attachRuntimeIssueCollector,
@@ -2395,6 +2396,144 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#settingsModal')).toBeHidden();
 
     runtime.assertClean(`${testInfo.project.name}: Partial Step Regeneration`);
+  });
+
+  test('Quick Bug Capture Setting and Floating Bug Button (Copy Report & GitHub Modes)', async ({ page }, testInfo) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await page.goto('/');
+
+    // Hidden by default when setting is Off
+    const bugBtn = page.locator('#btnDebugCapture');
+    await expect(bugBtn).toBeHidden();
+
+    // Load a manual so bottom navigation dock is visible
+    await loadCleanManual(page);
+    await expect(bugBtn).toBeHidden();
+
+    // Open Settings -> Debug Report -> enable Copy Report mode
+    await ensureMenuOpen(page);
+    await page.locator('#menuSettingsBtn').click();
+    await expect(page.locator('#settingsModal')).toBeVisible();
+    const copyModeBtn = page.locator('[data-settings-debug-capture="copy"]');
+    await copyModeBtn.scrollIntoViewIfNeeded();
+    await expect(page.locator('[data-settings-debug-capture="off"]')).toHaveAttribute('aria-pressed', 'true');
+    await copyModeBtn.click();
+    await expect(copyModeBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // Floating bug button is immediately visible even while Settings modal is open
+    await expect(bugBtn).toBeVisible();
+    await expect(bugBtn).toHaveAttribute('data-mode', 'copy');
+
+    // Close Settings and verify placement on the live workspace (clear of bottomDock and docked menu)
+    await page.locator('#btnCloseSettings').click();
+    await expect(page.locator('#settingsModal')).toBeHidden();
+    await expect(bugBtn).toBeVisible();
+
+    const btnBox = await bugBtn.boundingBox();
+    const dockBox = await page.locator('#bottomDock').boundingBox();
+    expect(btnBox).not.toBeNull();
+    expect(dockBox).not.toBeNull();
+    // Clearly above the bottom navigation dock (no overlap)
+    expect(btnBox!.y + btnBox!.height).toBeLessThanOrEqual(dockBox!.y - 8);
+    // On desktop when side menu is docked, clear of the docked side menu panel
+    const isDocked = await page.locator('#workspaceArea').getAttribute('data-menu-docked');
+    if (isDocked === 'true') {
+      const drawerBox = await page.locator('#menuDrawer').boundingBox();
+      expect(drawerBox).not.toBeNull();
+      expect(btnBox!.x).toBeGreaterThanOrEqual(drawerBox!.x + drawerBox!.width);
+    }
+
+    await auditSurface(page, `${testInfo.project.name}: Manual Workspace with Quick Bug Capture Enabled`);
+
+    // Spy on clipboard.writeText and window.open inside the page
+    await page.evaluate(() => {
+      (window as any).__capturedClipboard = [];
+      (window as any).__capturedOpenedUrls = [];
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async (text: string) => {
+            (window as any).__capturedClipboard.push(text);
+          },
+        },
+      });
+      (window as any).open = (url: string) => {
+        (window as any).__capturedOpenedUrls.push(String(url || ''));
+        return null;
+      };
+    });
+
+    // Click bug button in Copy Report mode -> downloads valid PNG and copies debug report
+    const [copyDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      bugBtn.click(),
+    ]);
+    expect(copyDownload.suggestedFilename()).toMatch(/-debug-screenshot-\d{8}-\d{6}\.png$/);
+    const copyPngPath = await copyDownload.path();
+    expect(copyPngPath).toBeTruthy();
+    const copyPngBuf = fs.readFileSync(copyPngPath!);
+    expect(copyPngBuf.length).toBeGreaterThan(500);
+    // PNG magic bytes: 89 50 4E 47 0D 0A 1A 0A
+    expect(Array.from(copyPngBuf.subarray(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
+
+    await expect(page.locator('#toast')).toBeVisible();
+    await expect(page.locator('#toast')).toContainText('Screenshot saved');
+    const copiedTexts: string[] = await page.evaluate(() => (window as any).__capturedClipboard);
+    expect(copiedTexts.length).toBeGreaterThanOrEqual(1);
+    expect(copiedTexts[copiedTexts.length - 1]).toContain('BRICK INSTRUCTION WORKS — DEBUG REPORT');
+    expect(copiedTexts[copiedTexts.length - 1]).toContain('test-tower.ldr');
+
+    // Open Page Setup modal -> floating bug button remains available above the modal
+    await ensureMenuOpen(page);
+    await page.locator('#menuPageSetupBtn').click();
+    await expect(page.locator('#pageSetupModal')).toBeVisible();
+    await expect(bugBtn).toBeVisible();
+    const [modalDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      bugBtn.click(),
+    ]);
+    expect(modalDownload.suggestedFilename()).toMatch(/\.png$/);
+    // Clicking bug button does not dismiss the open modal
+    await expect(page.locator('#pageSetupModal')).toBeVisible();
+    await page.locator('#btnClosePageSetup').click();
+    await expect(page.locator('#pageSetupModal')).toBeHidden();
+
+    // Switch to GitHub mode -> downloads PNG, copies report, AND opens pre-filled GitHub Bug Report
+    await ensureMenuOpen(page);
+    await page.locator('#menuSettingsBtn').click();
+    await expect(page.locator('#settingsModal')).toBeVisible();
+    const ghModeBtn = page.locator('[data-settings-debug-capture="github"]');
+    await ghModeBtn.scrollIntoViewIfNeeded();
+    await ghModeBtn.click();
+    await expect(ghModeBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(bugBtn).toHaveAttribute('data-mode', 'github');
+    await page.locator('#btnCloseSettings').click();
+    await expect(page.locator('#settingsModal')).toBeHidden();
+
+    const [ghDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      bugBtn.click(),
+    ]);
+    expect(ghDownload.suggestedFilename()).toMatch(/-debug-screenshot-\d{8}-\d{6}\.png$/);
+    const openedUrls: string[] = await page.evaluate(() => (window as any).__capturedOpenedUrls);
+    expect(openedUrls.length).toBe(1);
+    const parsedGh = new URL(openedUrls[0]);
+    expect(parsedGh.origin + parsedGh.pathname).toBe('https://github.com/star4z/Brick-Instruction-Creator/issues/new');
+    expect(parsedGh.searchParams.get('template')).toBe('bug_report.yml');
+    expect(parsedGh.searchParams.get('debug_report') || '').toContain('test-tower.ldr');
+
+    // Switch back to Off -> floating bug button disappears
+    await ensureMenuOpen(page);
+    await page.locator('#menuSettingsBtn').click();
+    await expect(page.locator('#settingsModal')).toBeVisible();
+    const offModeBtn = page.locator('[data-settings-debug-capture="off"]');
+    await offModeBtn.scrollIntoViewIfNeeded();
+    await offModeBtn.click();
+    await expect(offModeBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(bugBtn).toBeHidden();
+    await page.locator('#btnCloseSettings').click();
+
+    runtime.assertClean(`${testInfo.project.name}: Quick Bug Capture`);
   });
 });
 

@@ -215,7 +215,7 @@ function drawBrandLogoCanvas(ctx: any, x: any, y: any, size: any) {
   ctx.restore();
 }
 
-async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 792, pageHpt = 612) {
+async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 792, pageHpt = 612, format: 'jpeg' | 'png' = 'jpeg') {
   const canvas = document.createElement('canvas');
   canvas.width = pxW; canvas.height = pxH;
   const ctx = canvas.getContext('2d')!;
@@ -2417,7 +2417,7 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
   const jpegQuality = page.kind === 'cover' ? 0.94 : 0.92;
   let dataUrl = '';
   try {
-    dataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
+    dataUrl = format === 'png' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', jpegQuality);
   } finally {
     canvas.width = 0;
     canvas.height = 0;

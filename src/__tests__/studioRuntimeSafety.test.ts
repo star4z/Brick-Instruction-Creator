@@ -1636,6 +1636,35 @@ describe('studioRuntime safety checks', () => {
     expect(libraryStorage).toContain('RestoreCancelledError');
     expect(fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8')).toContain('id="startupLoadingCancelBtn"');
   });
+
+  it('wires Quick Bug Capture setting (Off / Copy Report / GitHub) and non-overlapping floating bug button', () => {
+    const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+    const eventWiring = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/eventWiring.ts'), 'utf8');
+
+    // Settings unified single-choice button group with Off first on the left
+    const offIdx = html.indexOf('data-settings-debug-capture="off"');
+    const copyIdx = html.indexOf('data-settings-debug-capture="copy"');
+    const githubIdx = html.indexOf('data-settings-debug-capture="github"');
+    expect(offIdx).toBeGreaterThan(-1);
+    expect(copyIdx).toBeGreaterThan(offIdx);
+    expect(githubIdx).toBeGreaterThan(copyIdx);
+
+    // Floating bug button is non-printing, hidden by default, sits above modals, and clears bottom navigation
+    expect(html).toContain('id="btnDebugCapture"');
+    expect(html).toContain('no-print hidden fixed z-[68]');
+    expect(css).toContain('#btnDebugCapture {\n  left: calc(0.75rem + var(--safe-left));\n  bottom: calc(76px + max(0.75rem, var(--safe-bottom)));');
+    expect(css).toContain('#appShell:has(#workspaceArea[data-menu-docked="true"]):not(:has([aria-modal="true"]:not(.hidden))) #btnDebugCapture');
+
+    // Clicking the floating bug button preserves open popovers/tooltips and runs capture + clipboard copy
+    expect(eventWiring).toContain('captureDebugScreenshotBlob');
+    expect(eventWiring).toContain("target.closest('#btnDebugCapture')");
+    expect(eventWiring).toContain('syncDebugCaptureButtonUI();');
+
+    // Modal inert isolation keeps #btnDebugCapture clickable over any open modal
+    const a11yManager = fs.readFileSync(path.resolve(process.cwd(), 'src/runtime/a11yManager.ts'), 'utf8');
+    expect(a11yManager).toContain("'btnDebugCapture'");
+  });
 });
 
 

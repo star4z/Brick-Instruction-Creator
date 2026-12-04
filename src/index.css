@@ -720,6 +720,29 @@ body {
   bottom: calc(114px + max(0.75rem, var(--safe-bottom)));
 }
 
+/* Floating Quick Bug Capture button (bottom-left, clear of navigation dock,
+   docked desktop side menu, mobile modal footers, and contextual toolbar) */
+#btnDebugCapture {
+  left: calc(0.75rem + var(--safe-left));
+  bottom: calc(76px + max(0.75rem, var(--safe-bottom)));
+  transition: left 180ms var(--ease-press), bottom 180ms var(--ease-press), background-color 150ms ease, opacity 150ms ease;
+}
+
+#btnDebugCapture[aria-busy="true"] {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+#appShell:has(#workspaceArea[data-menu-docked="true"]):not(:has([aria-modal="true"]:not(.hidden))) #btnDebugCapture {
+  left: calc(352px + var(--safe-left));
+}
+
+@media (max-width: 767px) {
+  #appShell:has(#contextOverlay:not(.hidden)):not(:has([aria-modal="true"]:not(.hidden))) #btnDebugCapture {
+    bottom: calc(144px + max(0.75rem, var(--safe-bottom)));
+  }
+}
+
 /* Main stage & welcome/loading proofing surfaces */
 #stageViewport {
   padding-top: calc(4rem + var(--safe-top));

@@ -120,7 +120,7 @@ function getTopActiveModal(): DialogStackEntry | null {
   return null;
 }
 
-const LIVE_REGION_IDS = new Set(['a11yLivePolite', 'a11yLiveAssertive', 'toast']);
+const LIVE_REGION_IDS = new Set(['a11yLivePolite', 'a11yLiveAssertive', 'toast', 'btnDebugCapture']);
 
 function syncBackgroundInert(): void {
   const appShell = document.getElementById('appShell');

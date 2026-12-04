@@ -1310,6 +1310,20 @@ export function buildDebugReportFilename(
   return `${safeBase}-debug-report-${stamp}.${ext}`;
 }
 
+export function buildDebugScreenshotFilename(
+  modelTitle: string | undefined,
+  now: Date = new Date(),
+): string {
+  const safeBase = (modelTitle || 'brick-instruction-works')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48) || 'brick-instruction-works';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  return `${safeBase}-debug-screenshot-${stamp}.png`;
+}
+
 /**
  * Parses device model, OS version, browser name & version, and screen orientation
  * from standard browser globals and optional UA Client Hints (`userAgentData`).

@@ -331,4 +331,24 @@ describe('App Settings Engine', () => {
     expect(formatDesktopGestureModifierLabel('mod', true)).toBe('⌘ Cmd');
     expect(formatDesktopGestureModifierLabel('space', false)).toBe('Space');
   });
+
+  it('defaults, normalizes, persists, and summarizes Quick Bug Capture mode (Off / Copy / GitHub)', () => {
+    const store = createMemoryStorage();
+    const def = createDefaultAppSettings({ intlLocale: 'en-US' });
+    expect(def.debugCaptureMode).toBe('off');
+    expect(summarizeAppSettings(def, { intlLocale: 'en-US' })).toBe('Defaults');
+
+    const copyMode = normalizeAppSettings({ debugCaptureMode: 'copy' }, { intlLocale: 'en-US' });
+    expect(copyMode.debugCaptureMode).toBe('copy');
+    expect(summarizeAppSettings(copyMode, { intlLocale: 'en-US' })).toBe('Customized');
+
+    const githubMode = normalizeAppSettings({ debugCaptureMode: 'github' }, { intlLocale: 'en-US' });
+    expect(githubMode.debugCaptureMode).toBe('github');
+    expect(summarizeAppSettings(githubMode, { intlLocale: 'en-US' })).toBe('Customized');
+    expect(saveAppSettings(githubMode, store)).toBe(true);
+    expect(loadAppSettings(store, { intlLocale: 'en-US' }).debugCaptureMode).toBe('github');
+
+    const invalid = normalizeAppSettings({ debugCaptureMode: 'invalid' as never }, { intlLocale: 'en-US' });
+    expect(invalid.debugCaptureMode).toBe('off');
+  });
 });

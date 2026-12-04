@@ -6,6 +6,7 @@ import { buildFireworksSvg } from '../engine/fireworksSvg';
 import { buildCalmCelebrationSvg } from '../engine/calloutCraft';
 import { analyzeModelSubdivisions, SECTION_PREVIEW_PALETTE } from '../engine/subdivisionAnalyzer';
 import { initPwaSupport } from './pwa';
+import { captureDebugScreenshotBlob, downloadBlobAsFile } from './debugScreenshot';
 import {
   buildImportWizardSummaryItems,
   getFreshImportWizardDefaults,
@@ -2780,7 +2781,10 @@ document.addEventListener('focusout', (e: any) => {
 const dismissPageBreakHelpOnOutside = (e: any) => {
   if (!isPageBreakHelpTooltipOpen()) return;
   const target = e.target;
-  if (target instanceof Element && (target.closest('#pageBreakHelpTooltip') || target.closest('.pb-help-btn'))) {
+  if (
+    target instanceof Element &&
+    (target.closest('#pageBreakHelpTooltip') || target.closest('.pb-help-btn') || target.closest('#btnDebugCapture'))
+  ) {
     return;
   }
   if (e.type === 'pointerdown' && pageBreakHelpState.pinned) {
@@ -8135,10 +8139,12 @@ function persistAndSyncAppSettings(next: any) {
   saveAppSettings(cur);
   syncMenuControls();
   renderSettingsModalUI();
+  syncDebugCaptureButtonUI();
   if (cur.language !== prevLang) {
     void applyAppLanguage(cur.language).then(() => {
       syncMenuControls();
       renderSettingsModalUI();
+      syncDebugCaptureButtonUI();
       if (state.model) renderAll();
     });
   }
@@ -8295,6 +8301,13 @@ function renderSettingsModalUI() {
 
   document.querySelectorAll('.settings-missing-parts-btn').forEach((b: any) => {
     const act = b.getAttribute('data-settings-missing-parts') === deps.getAppSettings().missingPartsPolicy;
+    stylePillBtn(b, act);
+  });
+
+  const curDebugCaptureMode = deps.getAppSettings().debugCaptureMode || 'off';
+  document.querySelectorAll('.settings-debug-capture-btn').forEach((b: any) => {
+    const act = b.getAttribute('data-settings-debug-capture') === curDebugCaptureMode;
+    b.setAttribute('aria-pressed', act ? 'true' : 'false');
     stylePillBtn(b, act);
   });
 }
@@ -8511,6 +8524,15 @@ document.querySelectorAll('.settings-missing-parts-btn').forEach((b: any) => {
   };
 });
 
+document.querySelectorAll('.settings-debug-capture-btn').forEach((b: any) => {
+  b.onclick = () => {
+    persistAndSyncAppSettings({
+      ...deps.getAppSettings(),
+      debugCaptureMode: b.getAttribute('data-settings-debug-capture'),
+    });
+  };
+});
+
 const btnSettingsResetEl: any = document.getElementById('btnSettingsReset');
 if (btnSettingsResetEl) {
   btnSettingsResetEl.onclick = async () => {
@@ -8531,27 +8553,135 @@ if (btnSettingsResetEl) {
 }
 
 let debugReportReturnToSettings = false;
+let debugCaptureInFlight = false;
 
-async function copyDebugReportToClipboard() {
-  const payload = buildDebugReportPayload();
+async function writeTextToClipboard(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      await navigator.clipboard.writeText(payload.text);
-    } else {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return Boolean(ok);
+  } catch (_: any) {
+    try {
       const ta = document.createElement('textarea');
-      ta.value = payload.text;
+      ta.value = text;
       ta.style.position = 'fixed';
       ta.style.opacity = '0';
       document.body.appendChild(ta);
       ta.select();
-      document.execCommand('copy');
+      const ok = document.execCommand('copy');
       ta.remove();
+      return Boolean(ok);
+    } catch (__: any) {
+      return false;
     }
-    showToast(t('Debug report copied to clipboard.'));
-  } catch (_: any) {
-    showToast(t('Could not copy debug report to clipboard.'));
   }
 }
+
+async function copyDebugReportToClipboard() {
+  const payload = buildDebugReportPayload();
+  const ok = await writeTextToClipboard(payload.text);
+  showToast(ok ? t('Debug report copied to clipboard.') : t('Could not copy debug report to clipboard.'));
+}
+
+function syncDebugCaptureButtonUI() {
+  const btn: any = document.getElementById('btnDebugCapture');
+  if (!btn) return;
+  const mode = deps.getAppSettings().debugCaptureMode || 'off';
+  const enabled = mode === 'copy' || mode === 'github';
+  btn.classList.toggle('hidden', !enabled);
+  btn.dataset.mode = mode;
+  const label = mode === 'github'
+    ? t('Capture Screenshot & Report Bug on GitHub')
+    : t('Capture Screenshot & Copy Debug Report');
+  btn.title = label;
+  btn.setAttribute('aria-label', label);
+}
+
+async function runQuickDebugCapture() {
+  if (debugCaptureInFlight) return;
+  const mode = deps.getAppSettings().debugCaptureMode || 'off';
+  if (mode === 'off') return;
+  debugCaptureInFlight = true;
+  const btn: any = document.getElementById('btnDebugCapture');
+  if (btn) {
+    btn.setAttribute('aria-busy', 'true');
+    btn.disabled = true;
+  }
+  try {
+    const payload = buildDebugReportPayload();
+    // Kick off clipboard copy immediately inside the user click gesture so
+    // Safari/iOS and Chrome never reject clipboard access after async capture.
+    const copyPromise = writeTextToClipboard(payload.text);
+
+    const capture = await captureDebugScreenshotBlob({
+      renderActivePageFallback: async () => {
+        const activePage = state.model && Array.isArray(state.pages) ? state.pages[state.pageIdx] : null;
+        if (!activePage) return null;
+        const [pageWpt, pageHpt] = getPdfPaperPts();
+        const pgDims = computePdfPagePixelDimensions(pageWpt, pageHpt, activePage.kind);
+        const rendered = await renderPageToJpegBytes(activePage, pgDims.width, pgDims.height, pageWpt, pageHpt, 'png');
+        return rendered?.bytes?.length ? new Blob([rendered.bytes], { type: 'image/png' }) : null;
+      },
+    });
+
+    const savedScreenshot = Boolean(capture.blob && capture.blob.size > 0);
+    if (savedScreenshot && capture.blob) {
+      downloadBlobAsFile(capture.blob, payload.fileNameScreenshot);
+    }
+
+    const copied = await copyPromise;
+
+    if (mode === 'github') {
+      window.open(payload.githubIssue.url, '_blank', 'noopener,noreferrer');
+      if (savedScreenshot && copied) {
+        showToast(t('Screenshot saved, report copied, and GitHub Bug Report opened.'));
+      } else if (savedScreenshot) {
+        showToast(t('Screenshot saved and GitHub Bug Report opened.'));
+      } else if (copied) {
+        showToast(t('Debug report copied and GitHub Bug Report opened.'));
+      } else {
+        showToast(t('Opened GitHub Bug Report.'));
+      }
+    } else if (savedScreenshot && copied) {
+      showToast(t('Screenshot saved and debug report copied to clipboard.'));
+    } else if (savedScreenshot) {
+      showToast(t('Screenshot saved (could not copy debug report).'));
+    } else if (copied) {
+      showToast(t('Debug report copied to clipboard.'));
+    } else {
+      showToast(t('Could not capture screenshot or copy debug report.'));
+    }
+  } finally {
+    debugCaptureInFlight = false;
+    if (btn) {
+      btn.removeAttribute('aria-busy');
+      btn.disabled = false;
+    }
+  }
+}
+
+const btnDebugCaptureEl: any = document.getElementById('btnDebugCapture');
+if (btnDebugCaptureEl) {
+  // Keep open popovers, menus, and tooltips visible when clicking the bug capture button.
+  btnDebugCaptureEl.addEventListener('pointerdown', (e: any) => {
+    e.stopPropagation();
+  });
+  btnDebugCaptureEl.onclick = (e: any) => {
+    e.stopPropagation();
+    void runQuickDebugCapture();
+  };
+}
+syncDebugCaptureButtonUI();
 
 function downloadDebugReportFile(format: 'txt' | 'json') {
   const payload = buildDebugReportPayload();

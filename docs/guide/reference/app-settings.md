@@ -62,6 +62,7 @@ Open **Settings** from the Side Menu (available both on the Welcome screen and w
 
 At the bottom of Settings, **Debug Report** outputs a sequential log of every transformation applied to the active manual, along with your device model, OS version, browser name & version, and screen orientation:
 
+- **Quick Bug Capture** — Choose **Off** *(default)*, **Copy Report**, or **GitHub** to show a floating bug button in the bottom-left (above navigation controls and available over modals and popovers). Clicking it downloads a `.png` screenshot of the current screen and copies the full debug report to your clipboard — and when set to **GitHub**, also opens a pre-filled GitHub Bug Report in a new tab.
 - **View Debug Report** — Opens a scrollable monospace report listing environment info, the imported file name, all settings used on import, every subsequent manual modification (with timestamps and affected pages), full and partial step regenerations (method, pacing, subdivision, conflict policy, and before/after pages), Undo/Redo actions, and session restores.
 - **Copy Report** / **Download (.txt)** / **JSON** — Copy the formatted report to your clipboard or download it as plain text or JSON.
 - **Report Bug on GitHub** — Generates the latest debug report and opens a new GitHub Bug Report with the file type, browser/device info, and debug report already filled in.

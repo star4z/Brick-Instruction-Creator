@@ -37,8 +37,9 @@ The **App Settings** modal (`#settingsModal`), accessible from the Side Menu (`#
   - **Never Fetch**: Skip the Missing Parts prompt and disable background online part fetching on import.
 
 ### 2.5 Debug Report
+- **Quick Bug Capture**: Unified single-choice button group (`Off` *(default)* · `Copy Report` · `GitHub`) persisted on `debugCaptureMode`. When enabled, displays a floating bug button (`#btnDebugCapture`) in the bottom-left (positioned above bottom navigation and clear of the docked side menu and modal footers) across the entire app to download a PNG screenshot and copy the debug report to the clipboard — and in `GitHub` mode, also open a pre-filled GitHub Bug Report.
 - **View Debug Report** (`#btnSettingsDebugReport`): Opens `#debugReportModal` with Back-to-Settings navigation (`#btnBackDebugReportSettings`) showing a chronological, sequential log of all transformations (imported file name & full import settings snapshot, manual modifications with timestamps & affected pages, full/partial step regenerations, Undo/Redo, and session restores), plus **Copy**, **Download (.txt)**, and **Download (.json)** actions.
-- **Copy Report** (`#btnSettingsCopyDebugReport`) & **Download (.txt)** (`#btnSettingsDownloadDebugReport`): One-click actions to copy or download the formatted sequential debug report directly from Settings.
+- **Copy Report** (`#btnSettingsCopyDebugReport`), **Download (.txt)** (`#btnSettingsDownloadDebugReport`), & **Report Bug on GitHub** (`#btnSettingsReportBugGitHub`): One-click actions to copy, download, or report directly from Settings.
 
 ### 2.6 Reset
 - **Reset Settings** (`#btnSettingsReset`): Opens `#confirmActionModal` and resets all app settings back to built-in defaults without affecting saved Bricks Library shapes, custom themes, or keyboard shortcuts.

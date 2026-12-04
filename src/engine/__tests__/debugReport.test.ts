@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   appendDebugReportEntry,
   buildDebugReportFilename,
+  buildDebugScreenshotFilename,
   buildGitHubBugReportUrl,
   buildImportSettingsSnapshot,
   captureDebugStateSnapshot,
@@ -288,8 +289,15 @@ describe('debugReport engine', () => {
   });
 
   it('builds safe download filenames', () => {
-    const fn = buildDebugReportFilename('Muni Metro LRV4 5!', 'txt', new Date(2026, 11, 2, 11, 5, 9));
+    const dt = new Date(2026, 11, 2, 11, 5, 9);
+    const fn = buildDebugReportFilename('Muni Metro LRV4 5!', 'txt', dt);
     expect(fn).toBe('muni-metro-lrv4-5-debug-report-20261202-110509.txt');
+    expect(buildDebugScreenshotFilename('Muni Metro LRV4 5!', dt)).toBe(
+      'muni-metro-lrv4-5-debug-screenshot-20261202-110509.png',
+    );
+    expect(buildDebugScreenshotFilename(undefined, dt)).toBe(
+      'brick-instruction-works-debug-screenshot-20261202-110509.png',
+    );
   });
 
   it('parses device model, OS version, browser name/version, and screen orientation across platforms', () => {

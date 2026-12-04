@@ -53,5 +53,9 @@ Each log entry carries a 1-based sequential number (`seq`), UTC ISO 8601 + local
 ## 5. UI & Export
 
 - Located in the **Debug Report** section at the bottom of **Settings** (`#settingsModal`):
+  - **Quick Bug Capture** (`Off` · `Copy Report` · `GitHub`, persisted in `appSettings.debugCaptureMode`, default `Off`):
+    - When set to **Copy Report** or **GitHub**, shows a floating circular bug button (`#btnDebugCapture`, `fixed z-[68]`, `no-print`) in the bottom-left above the bottom navigation dock (`bottom: calc(76px + max(0.75rem, var(--safe-bottom)))`), shifting right of the docked desktop side menu when no full-screen modal is open and shifting above `#contextOverlay` on narrow viewports so it stays available everywhere (welcome screen, manual workspace, popovers, modals, Interactive 3D Preview) without overlapping navigation or modal footers.
+    - Clicking `#btnDebugCapture` keeps open popovers/tooltips intact, captures a PNG screenshot of the live viewport (via [`src/runtime/debugScreenshot.ts`](../src/runtime/debugScreenshot.ts), with an automatic high-DPI active manual page PNG fallback on strict WebKit builds), downloads it (`<model>-debug-screenshot-YYYYMMDD-HHMMSS.png`), and copies the full debug report to the clipboard.
+    - In **GitHub** mode, also opens the pre-filled GitHub Bug Report issue form in a new tab.
   - **View Debug Report** (`#btnSettingsDebugReport`): opens `#debugReportModal` with Back-to-Settings navigation (`#btnBackDebugReportSettings`), scrollable monospace report output (`#debugReportOutput`), **TXT**, **JSON**, **Report Bug** (`#btnDebugReportGitHub`), and **Copy** actions.
   - Quick **Copy Report** (`#btnSettingsCopyDebugReport`), **Download (.txt)** (`#btnSettingsDownloadDebugReport`), and **Report Bug on GitHub** (`#btnSettingsReportBugGitHub`) buttons directly below for one-click sharing.

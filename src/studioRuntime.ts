@@ -6,6 +6,7 @@ import { loadAppSettings, resolveInitialDesktopSideMenuExpanded } from './engine
 import {
   appendDebugReportEntry,
   buildDebugReportFilename,
+  buildDebugScreenshotFilename,
   buildGitHubBugReportUrl,
   captureDebugStateSnapshot,
   createEmptyDebugReportLog,
@@ -2227,6 +2228,7 @@ function buildDebugReportPayload() {
     json: formatDebugReportJson(state.debugLog, context),
     fileNameTxt: buildDebugReportFilename(state.model?.title, 'txt', now),
     fileNameJson: buildDebugReportFilename(state.model?.title, 'json', now),
+    fileNameScreenshot: buildDebugScreenshotFilename(state.model?.title, now),
     githubIssue: buildGitHubBugReportUrl(state.debugLog, context),
   };
 }
