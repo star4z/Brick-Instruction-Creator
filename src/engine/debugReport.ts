@@ -10,7 +10,7 @@
  *   affected steps, and affected pages before & after
  * - All manual modifications (step structure edits, part moves, camera/zoom/pan
  *   adjustments, placement arrows/offsets, page & bag breaks, notes/images,
- *   dividers, cover/complete/back/designer note edits, theme/style/layout/BOM
+ *   dividers, cover/complete/back edits, theme/style/layout/BOM
  *   settings) with exact affected pages & timestamps
  * - Undo, Redo, Session Restore, Missing Parts fetch, and Model Close events
  */
@@ -175,7 +175,6 @@ export interface DebugStateSnapshot {
   coverMeta: Record<string, unknown>;
   completeMeta: Record<string, unknown>;
   backMeta: Record<string, unknown>;
-  designerNoteMeta: Record<string, unknown>;
   settings: Record<string, unknown>;
 }
 
@@ -346,12 +345,8 @@ export function describePageObject(page: any): string {
       return `${prefix} (Back Cover)`;
     case 'bom':
       return `${prefix} (Parts List)`;
-    case 'designer_note':
-      return `${prefix} (Designer's Note)`;
     case 'roadmap':
       return `${prefix} (Build Roadmap)`;
-    case 'play_features':
-      return `${prefix} (Play Features)`;
     case 'brick_separator':
       return `${prefix} (Brick Separator Guide)`;
     case 'divider':
@@ -406,10 +401,8 @@ export function buildImportSettingsSnapshot(args: {
 
   const includedPages: string[] = [];
   if (state?.showCover !== false) includedPages.push('Front Cover');
-  if (state?.showDesignerNote) includedPages.push("Designer's Note");
   if (state?.showBrickSeparatorGuide) includedPages.push('Brick Separator Guide');
   if (state?.showBuildRoadmap) includedPages.push('Build Roadmap');
-  if (state?.showPlayFeatures) includedPages.push('Play Features');
   if (state?.showBuildComplete !== false) includedPages.push('Build Complete');
   if (state?.showPartsList !== false) includedPages.push('Parts List');
   if (state?.showBackCover !== false) includedPages.push('Back Cover');
@@ -635,15 +628,6 @@ export function captureDebugStateSnapshot(args: {
     bg: sanitizeImageMeta(bm.bgSrc),
   };
 
-  const dn = state?.designerNoteMeta || {};
-  const designerNoteMeta = {
-    heading: dn.heading ?? '',
-    author: dn.author ?? '',
-    body: typeof dn.body === 'string' ? dn.body.slice(0, 120) : '',
-    showSpecs: dn.showSpecs !== false,
-    image: sanitizeImageMeta(dn.imageSrc),
-  };
-
   const lc = state?.layoutConfig || {};
   const gridStr = (lc.cols === 'auto' || lc.cols === undefined) && (lc.rows === 'auto' || lc.rows === undefined)
     ? 'Auto'
@@ -669,8 +653,6 @@ export function captureDebugStateSnapshot(args: {
     showBuildComplete: state?.showBuildComplete !== false,
     showPartsList: state?.showPartsList !== false,
     showBackCover: state?.showBackCover !== false,
-    showDesignerNote: Boolean(state?.showDesignerNote),
-    showPlayFeatures: Boolean(state?.showPlayFeatures),
     showBuildRoadmap: Boolean(state?.showBuildRoadmap),
     showBrickSeparatorGuide: Boolean(state?.showBrickSeparatorGuide),
     stepLighting: state?.stepLighting ?? 'none',
@@ -716,7 +698,6 @@ export function captureDebugStateSnapshot(args: {
     coverMeta,
     completeMeta,
     backMeta,
-    designerNoteMeta,
     settings,
   };
 }
@@ -740,8 +721,6 @@ const SETTING_LABELS: Record<string, string> = {
   showBuildComplete: 'Build Complete Page',
   showPartsList: 'Parts List',
   showBackCover: 'Back Cover',
-  showDesignerNote: "Designer's Note Page",
-  showPlayFeatures: 'Play Features Spread',
   showBuildRoadmap: 'Build Roadmap',
   showBrickSeparatorGuide: 'Brick Separator Guide',
   stepLighting: 'Step Lighting',
@@ -1015,16 +994,15 @@ export function diffDebugStateSnapshots(
     });
   }
 
-  // 5. Special pages metadata (Front Cover, Build Complete, Back Cover, Designer's Note)
+  // 5. Special pages metadata (Front Cover, Build Complete, Back Cover)
   const specialMetaChecks: Array<{
-    key: 'coverMeta' | 'completeMeta' | 'backMeta' | 'designerNoteMeta';
+    key: 'coverMeta' | 'completeMeta' | 'backMeta';
     label: string;
     pageKind: string;
   }> = [
     { key: 'coverMeta', label: 'Front Cover', pageKind: 'cover' },
     { key: 'completeMeta', label: 'Build Complete', pageKind: 'complete' },
     { key: 'backMeta', label: 'Back Cover', pageKind: 'back' },
-    { key: 'designerNoteMeta', label: "Designer's Note", pageKind: 'designer_note' },
   ];
 
   for (const check of specialMetaChecks) {

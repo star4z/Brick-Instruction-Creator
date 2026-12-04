@@ -374,7 +374,7 @@ export function getVisibleModeTabs(pageKind: string | null | undefined): StudioM
   if (pageKind === 'cover' || pageKind === 'complete') {
     return ['pan', 'camera', 'page'];
   }
-  if (pageKind === 'back' || pageKind === 'divider' || pageKind === 'bom' || pageKind === 'spec_sheet') {
+  if (pageKind === 'back' || pageKind === 'divider' || pageKind === 'bom') {
     return ['pan', 'page'];
   }
   return [];

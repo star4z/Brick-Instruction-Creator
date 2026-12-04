@@ -7,15 +7,6 @@ import { collectStep1to1RulerRows, computeRulerCardLayout, detectCoaxialPosition
 import { drawProgressBarCanvas } from '../engine/buildRoadmap';
 import { computeAttachmentStarburstPlacement, detectConfusablePliColors, detectNonOrthogonalArticulationAngle, drawAttachmentStarburstCanvas, drawCalmCelebrationCanvas, drawCurvedMotionArrowCanvas, drawOrthogonalLeadersCanvas, routeOrthogonalLeaders } from '../engine/calloutCraft';
 import { detectRadialSymmetricCompletion } from '../engine/substepStrips';
-import {
-  applyPlayFeaturePoseToParts,
-  collectPlayFeatureModelInputs,
-  computePlayFeatureGridLayout,
-  detectPlayFeaturePanels,
-  drawPlayFeatureArrowCanvas,
-  drawProjectedPlayFeatureArrowCanvas,
-  projectPlayFeatureArrow2D,
-} from '../engine/playFeatures';
 import { BRICK_SEPARATOR_PANELS, drawBrickSeparatorActionArrows } from '../engine/brickSeparatorGuide';
 import { detectMosaicGridStep, drawMosaicChartCanvas } from '../engine/mosaicChart';
 import { computePageDividerLines, computePageSlotRects, resolveEffectiveStepBorderStyle, resolvePageNumberSide } from '../engine/pageLayout';
@@ -23,7 +14,7 @@ import { computeBomCellTypography, computeBomTableColumns, computeBomTableTypogr
 import { computeProportionalPliLayout } from '../engine/pliProportional';
 import { computeCoverHeroRenderSize, computeMinifigDiagramRenderSize, computePdfPagePixelDimensions, computeStepSlotRenderSize } from '../engine/stepRenderResolution';
 import { THEME_FONTS, ensureThemeFontsLoaded, fillThemeBackgroundCanvas, getStepDividerLineColor, isDarkHexColor, sanitizePliScale, sanitizeStepBorderStyle, themeCanvasFont, toHexColor } from '../themes/customThemes';
-import { BACK_COVER_CREDIT, COVER_MADE_WITH_LABEL, COVER_QR_HINT_TEXT, PROGRAM_NAME, PROGRAM_URL, computeCoverLayout, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
+import { BACK_COVER_CREDIT, COVER_MADE_WITH_LABEL, COVER_QR_HINT_TEXT, PROGRAM_NAME, PROGRAM_URL, computeCoverLayout, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta } from '../cover/coverLayout';
 import { drawQrCanvas } from '../cover/qrCode';
 import { buildPdfBinaryChunks, canvasRectToPdfLink } from '../export/pdfBinary';
 import { computeCanonicalPxPerInch, computePageTypography, isPageLandscape } from '../engine/pageTypography';
@@ -606,153 +597,6 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
       // Register clickable PDF hyperlink over the program attribution + QR code
       links.push(canvasRectToPdfLink(actualGroupRect, pxW, pxH, pageWpt, pageHpt, PROGRAM_URL));
     }
-  } else if (page.kind === 'spec_sheet') {
-    const dn = normalizeDesignerNoteMeta(state.designerNoteMeta);
-    const spParts = getAllParts(state.model);
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
-    for (const p of spParts) {
-      const b = computeWorldBox(p);
-      if (b.min[0] < minX) minX = b.min[0]; if (b.max[0] > maxX) maxX = b.max[0];
-      if (b.min[1] < minY) minY = b.min[1]; if (b.max[1] > maxY) maxY = b.max[1];
-      if (b.min[2] < minZ) minZ = b.min[2]; if (b.max[2] > maxZ) maxZ = b.max[2];
-    }
-    const wLdu = Number.isFinite(maxX - minX) ? Math.max(20, maxX - minX) : 20;
-    const hLdu = Number.isFinite(maxY - minY) ? Math.max(24, maxY - minY) : 24;
-    const dLdu = Number.isFinite(maxZ - minZ) ? Math.max(20, maxZ - minZ) : 20;
-    const wStuds = Math.max(1, Math.round(wLdu / 20));
-    const dStuds = Math.max(1, Math.round(dLdu / 20));
-    const wCm = (wLdu * 0.04).toFixed(1), hCm = (hLdu * 0.04).toFixed(1), dCm = (dLdu * 0.04).toFixed(1);
-    const isLandscape = pxW >= pxH;
-    const bodyW = pxW - pad * 2;
-    const bodyH = pxH - pad * 2 - footerH;
-    const gapPx = Math.round(typo.pt(16));
-    const heading = (dn.heading || '').trim() || state.model?.title || 'About This Model';
-    const authorTxt = (dn.author || '').trim();
-    const bodyParas = (dn.body || '').trim().split(/\n+/).map((s: string) => s.trim()).filter(Boolean);
-    const showSpecs = dn.showSpecs !== false;
-
-    const textX = pad;
-    const textW = isLandscape ? Math.round((bodyW - gapPx) * 0.48) : bodyW;
-    const visualX = isLandscape ? pad + textW + gapPx : pad;
-    const visualW = isLandscape ? bodyW - textW - gapPx : bodyW;
-    const visualH = isLandscape ? bodyH : Math.round((bodyH - gapPx) * 0.44);
-    const visualY = pad;
-    const textY0 = isLandscape ? pad : pad + visualH + gapPx;
-    const textH = isLandscape ? bodyH : bodyH - visualH - gapPx;
-
-    // Framed visual (uploaded custom photo or 3D studio render)
-    const frameRadius = Math.round(typo.pt(10));
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(visualX, visualY, visualW, visualH, frameRadius);
-    ctx.fillStyle = theme.calloutBg;
-    ctx.fill();
-    ctx.clip();
-    if (dn.imageSrc) {
-      try {
-        const customImg = await loadImgPromise(dn.imageSrc);
-        drawCoverImage(ctx, customImg, visualX, visualY, visualW, visualH);
-      } catch (_e) {
-        // Fallback silently if image fails to decode
-      }
-    } else {
-      const snap = renderSnapshot([], spParts, 35, 22, 1100, 900, 1.0, {
-        highlightNew: false, fadePrev: false, showArrows: false,
-        stepLighting: state.stepLighting, highQualityStepRender: state.highQualityStepRender,
-        starkBlackOutlines: state.starkBlackOutlines, outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
-        darkBackground: isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff')), accent: theme.accent,
-      });
-      const img = await resolveRenderDrawable(snap);
-      drawContain(ctx, img, visualX + 12, visualY + 12, visualW - 24, visualH - 24);
-    }
-    ctx.restore();
-    ctx.beginPath();
-    ctx.roundRect(visualX, visualY, visualW, visualH, frameRadius);
-    ctx.strokeStyle = theme.calloutBorder;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // Editorial text column
-    const wrapCanvasLines = (text: string, maxW: number): string[] => {
-      const words = text.split(/\s+/).filter(Boolean);
-      const out: string[] = [];
-      let line = '';
-      for (const word of words) {
-        const test = line ? `${line} ${word}` : word;
-        if (ctx.measureText(test).width <= maxW || !line) {
-          line = test;
-        } else {
-          out.push(line);
-          line = word;
-        }
-      }
-      if (line) out.push(line);
-      return out;
-    };
-
-    const specsFooterReserve = showSpecs ? Math.round(typo.pt(26)) : 0;
-    const maxTextBottom = textY0 + textH - specsFooterReserve;
-    let cursorY = textY0 + (isLandscape ? Math.round(typo.pt(8)) : 0);
-
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    if (!wordless) {
-      ctx.fillStyle = theme.accent;
-      ctx.font = themeCanvasFont(theme, 800, Math.round(typo.pt(7.5)));
-      ctx.fillText('ABOUT THIS MODEL', textX, cursorY);
-      cursorY += Math.round(typo.pt(14));
-    }
-
-    const headingPx = Math.round(typo.pt(18));
-    ctx.fillStyle = theme.text;
-    ctx.font = themeCanvasFont(theme, 800, headingPx);
-    const headingLines = wrapCanvasLines(heading, textW).slice(0, 3);
-    for (const hl of headingLines) {
-      ctx.fillText(hl, textX, cursorY);
-      cursorY += Math.round(headingPx * 1.18);
-    }
-    cursorY += Math.round(typo.pt(5));
-
-    // Accent rule
-    ctx.fillStyle = theme.accent;
-    ctx.beginPath();
-    ctx.roundRect(textX, cursorY, Math.round(typo.pt(32)), Math.max(2, Math.round(typo.pt(2.2))), 2);
-    ctx.fill();
-    cursorY += Math.round(typo.pt(12));
-
-    // Multi-paragraph body
-    const bodyPx = Math.round(typo.pt(9.8));
-    const bodyLineH = Math.round(bodyPx * 1.55);
-    ctx.fillStyle = theme.text;
-    ctx.font = themeCanvasFont(theme, 400, bodyPx);
-    for (let pi = 0; pi < bodyParas.length; pi++) {
-      const lines = wrapCanvasLines(bodyParas[pi], textW);
-      for (const ln of lines) {
-        if (cursorY + bodyLineH > maxTextBottom - (authorTxt ? Math.round(typo.pt(18)) : 0)) break;
-        ctx.fillText(ln, textX, cursorY);
-        cursorY += bodyLineH;
-      }
-      cursorY += Math.round(typo.pt(6));
-    }
-
-    if (authorTxt && cursorY + Math.round(typo.pt(14)) <= maxTextBottom) {
-      ctx.fillStyle = theme.muted;
-      ctx.font = `italic 600 ${Math.round(typo.pt(9.5))}px ${themeCanvasFont(theme, 600, Math.round(typo.pt(9.5))).replace(/^\d+\s+\d+px\s+/, '')}`;
-      ctx.fillText(`— ${authorTxt}`, textX, cursorY + Math.round(typo.pt(2)));
-    }
-
-    if (showSpecs) {
-      const specY = textY0 + textH - Math.round(typo.pt(18));
-      ctx.strokeStyle = theme.calloutBorder;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(textX, specY - Math.round(typo.pt(8)));
-      ctx.lineTo(textX + textW, specY - Math.round(typo.pt(8)));
-      ctx.stroke();
-      ctx.fillStyle = theme.muted;
-      ctx.font = themeCanvasFont(theme, 600, Math.round(typo.pt(8.2)));
-      ctx.fillText(`${spParts.length} pcs  ·  ${wStuds} × ${dStuds} studs  ·  ${wCm} × ${dCm} × ${hCm} cm`, textX, specY);
-    }
   } else if (page.kind === 'brick_separator') {
     if (typeof ensureBrickSeparatorPartsLoaded === 'function') {
       await ensureBrickSeparatorPartsLoaded(false);
@@ -912,76 +756,6 @@ async function renderPageToJpegBytes(page: any, pxW: any, pxH: any, pageWpt = 79
       drawContain(ctx, img, cx + bagPad, imgTop, cardW - bagPad * 2, Math.max(40, cy + cardH - bagPad - imgTop));
     }
     drawFooter(state.model.title);
-  } else if (page.kind === 'play_features') {
-    const pfParts = getAllParts(state.model);
-    const pfInputs = collectPlayFeatureModelInputs(state.model, pfParts, resolvePart, computeWorldBox);
-    const panels = detectPlayFeaturePanels(pfInputs.parts, pfInputs.chapters, {
-      hingePoses: pfInputs.hingePoses,
-    });
-    const isLand = isPageLandscape(pxW, pxH);
-    const grid = computePlayFeatureGridLayout(panels.length, isLand);
-    const headerH = wordless ? 0 : Math.round(typo.pt(26));
-    if (!wordless) {
-      ctx.fillStyle = theme.text;
-      ctx.font = themeCanvasFont(theme, 800, Math.round(typo.pt(15)));
-      ctx.fillText('Play & Display Features', pad, pad);
-    }
-    const gapPx = Math.round(typo.pt(10));
-    const gridTop = pad + headerH;
-    const gridW = pxW - pad * 2;
-    const gridH = pxH - gridTop - pad - footerH;
-    const darkBg = isDarkHexColor(toHexColor(theme.bgColor || '#ffffff', '#ffffff'));
-    const subtleTint = darkBg ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.025)';
-    const subtleBorder = darkBg ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.10)';
-    for (let idx = 0; idx < panels.length; idx++) {
-      const pn = panels[idx];
-      const slot = grid.slots[idx] || grid.slots[0];
-      const halfGapX = grid.cols > 1 ? gapPx * 0.5 : 0;
-      const halfGapY = grid.rows > 1 ? gapPx * 0.5 : 0;
-      const cx = pad + slot.x * gridW + (slot.x > 0 ? halfGapX : 0);
-      const cy = gridTop + slot.y * gridH + (slot.y > 0 ? halfGapY : 0);
-      const cardW = slot.w * gridW - (slot.x > 0 ? halfGapX : 0) - (slot.x + slot.w < 0.99 ? halfGapX : 0);
-      const cardH = slot.h * gridH - (slot.y > 0 ? halfGapY : 0) - (slot.y + slot.h < 0.99 ? halfGapY : 0);
-
-      ctx.beginPath();
-      ctx.roundRect(cx, cy, cardW, cardH, Math.round(typo.pt(8)));
-      ctx.fillStyle = subtleTint;
-      ctx.fill();
-      ctx.strokeStyle = subtleBorder;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      const posedParts = applyPlayFeaturePoseToParts(pfParts, pn);
-      const snap = renderSnapshot([], posedParts, pn.az, pn.el, Math.min(1100, Math.round(cardW * 1.6)), Math.min(1100, Math.round(cardH * 1.6)), pn.zoom ?? 1.0, {
-        highlightNew: false,
-        fadePrev: false,
-        showArrows: false,
-        stepLighting: state.stepLighting,
-        highQualityStepRender: state.highQualityStepRender,
-        starkBlackOutlines: state.starkBlackOutlines,
-        outlineLineWeight: state.starkBlackOutlines ? state.outlineLineWeight : 'light',
-        darkBackground: darkBg,
-        accent: theme.accent,
-      });
-      const img = await resolveRenderDrawable(snap);
-      const labelSpace = wordless ? 0 : Math.round(typo.pt(18));
-      const drawn = drawContain(ctx, img, cx + 8, cy + 8, cardW - 16, cardH - 16 - labelSpace);
-      const projected = (pn.arrow3d && snap?.mvp && drawn)
-        ? projectPlayFeatureArrow2D(pn.arrow3d, snap.mvp, drawn.x, drawn.y, drawn.w, drawn.h)
-        : null;
-      if (projected) {
-        drawProjectedPlayFeatureArrowCanvas(ctx, projected);
-      } else {
-        drawPlayFeatureArrowCanvas(ctx, pn.kind, cx + cardW - Math.round(typo.pt(22)), cy + Math.round(typo.pt(22)), Math.round(typo.pt(32)));
-      }
-      if (!wordless) {
-        ctx.fillStyle = theme.text;
-        ctx.font = themeCanvasFont(theme, 700, Math.round(typo.pt(9.5)));
-        ctx.textAlign = 'center';
-        ctx.fillText(pn.label, cx + cardW / 2, cy + cardH - labelSpace + 2);
-        ctx.textAlign = 'left';
-      }
-    }
   } else if (page.kind === 'complete') {
     const cm = normalizeCompleteMeta(state.completeMeta);
     if (cm.bgSrc) {
@@ -2683,7 +2457,6 @@ async function runPdfExport(pagesToExport: any) {
       await new Promise((r: any) => setTimeout(r, 8));
       const pg = pagesToExport[i];
       if (pg.kind === 'cover') bookmarks.push({ title: 'Cover', pageIndex: i });
-      else if (pg.kind === 'spec_sheet') bookmarks.push({ title: "Designer's Note", pageIndex: i });
       else if (pg.kind === 'bom' && !seenChapters.has('__bom__')) { seenChapters.add('__bom__'); bookmarks.push({ title: 'Parts List', pageIndex: i }); }
       else if (pg.kind === 'complete') bookmarks.push({ title: 'Complete Model', pageIndex: i });
       else if (pg.kind === 'steps' && pg.chapterName && !seenChapters.has(pg.chapterName)) {

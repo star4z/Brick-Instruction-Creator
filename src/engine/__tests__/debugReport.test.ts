@@ -239,7 +239,6 @@ describe('debugReport engine', () => {
       coverMeta: { title: 'My Model', subtitle: '', showText: false, az: 35, el: 22, zoom: 1 },
       completeMeta: { title: '', subtitle: '', showText: false, showFireworks: true },
       backMeta: { note: '' },
-      designerNoteMeta: { heading: '', author: '', body: '', showSpecs: true },
       overrides: {},
       stepInserts: {},
       dividerAfter: {},

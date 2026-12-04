@@ -1038,13 +1038,9 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     expect(menuLayout.stepGenTop).toBeLessThan(menuLayout.pageSetupTop);
     await page.locator('#menuPageSetupBtn').click();
     await expect(page.locator('#pageSetupModal')).toBeVisible();
-    for (const sel of ['#toggleShowSpecSheet', '#toggleShowBrickSeparator', '#toggleShowBuildRoadmap', '#toggleShowPlayFeatures']) {
+    for (const sel of ['#toggleShowBrickSeparator', '#toggleShowBuildRoadmap']) {
       await expect(page.locator(sel)).toBeVisible();
     }
-    await page.locator('#toggleShowPlayFeatures').click();
-    await expect(page.locator('#toggleShowPlayFeatures')).toBeChecked();
-    await page.locator('#toggleShowPlayFeatures').click();
-    await expect(page.locator('#toggleShowPlayFeatures')).not.toBeChecked();
     await expect(page.locator('#pageSetupModal .step-border-style-setup-btn').first()).toHaveAttribute('data-step-border-style', 'none');
     await expect(page.locator('#pageSetupModal .step-border-style-setup-btn').first()).toHaveText('Off');
     await expect(page.locator('#pageSetupModal .step-border-style-setup-btn[data-step-border-style="lines"]')).toHaveAttribute('aria-pressed', 'true');
@@ -1082,43 +1078,19 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await page.locator('[data-pgnum-pos="outside"]').click();
     await expect(page.locator('[data-pgnum-pos="outside"]')).toHaveAttribute('aria-pressed', 'true');
 
-    // Page Setup header omits summary subtitle; disabled pages hide their Settings link
+    // Page Setup header omits summary subtitle; removed toggles are absent; disabled pages hide their Settings link
     await expect(page.locator('#pageSetupSubtitle')).toHaveCount(0);
-    await expect(page.locator('#btnOpenDesignerNoteSettings')).toBeHidden();
-
-    // Enable Designer's Note, jump into Page Mode via Settings, edit content, and audit both desktop & mobile
-    await page.locator('#toggleShowSpecSheet').click();
-    await expect(page.locator('#toggleShowSpecSheet')).toBeChecked();
-    await expect(page.locator('#btnOpenDesignerNoteSettings')).toBeVisible();
-    await page.locator('#btnOpenDesignerNoteSettings').click();
-    await expect(page.locator('#pageSetupModal')).toBeHidden();
-    await expect(page.locator('#dnHeadingIn')).toBeVisible();
-    await page.locator('#dnHeadingIn').fill('Behind the Build');
-    await page.locator('#dnHeadingIn').dispatchEvent('change');
-    await page.locator('#dnAuthorIn').fill('Test Designer');
-    await page.locator('#dnAuthorIn').dispatchEvent('change');
-    await page.locator('#dnBodyIn').fill('Built to showcase clean editorial storytelling right after the cover.');
-    await page.locator('#dnBodyIn').dispatchEvent('change');
-    await expect(page.locator('#pageFrame')).toContainText('Behind the Build');
-    await expect(page.locator('#pageFrame')).toContainText('Test Designer');
-    await expect(page.locator('#pageFrame')).toContainText('clean editorial storytelling');
-    await auditSurface(page, `${testInfo.project.name}: Designer's Note (Edit Dialog)`, {
-      activeContainerSelector: '#pageEditDialogModal',
-    });
-    await page.locator('#pageEditDialogDone').click();
-    await expect(page.locator('#pageEditDialogModal')).toBeHidden();
-
-    // Turn Designer's Note back off and return to Cover for the booklet page-number check below
-    await ensureMenuOpen(page);
-    await page.locator('#menuPageSetupBtn').click();
-    await expect(page.locator('#pageSetupModal')).toBeVisible();
-    await page.locator('#toggleShowSpecSheet').click();
-    await expect(page.locator('#toggleShowSpecSheet')).not.toBeChecked();
-    await expect(page.locator('#btnOpenDesignerNoteSettings')).toBeHidden();
+    await expect(page.locator('#toggleShowSpecSheet')).toHaveCount(0);
+    await expect(page.locator('#btnOpenDesignerNoteSettings')).toHaveCount(0);
+    await expect(page.locator('#toggleShowPlayFeatures')).toHaveCount(0);
+    await expect(page.locator('#btnOpenBackCoverSettings')).toBeVisible();
+    await page.locator('#toggleShowBackCover').click();
+    await expect(page.locator('#btnOpenBackCoverSettings')).toBeHidden();
+    await page.locator('#toggleShowBackCover').click();
+    await expect(page.locator('#btnOpenBackCoverSettings')).toBeVisible();
     await page.locator('#btnClosePageSetup').click();
     await expect(page.locator('#pageSetupModal')).toBeHidden();
     await closeMenuOnMobile(page);
-    await page.locator('#prevPage').click(); // Return to Cover (Page 1)
     await page.locator('#nextPage').click(); // Page 2 (even / verso -> left edge)
     const p2Num = page.locator('#pageFrame [data-page-number="true"]');
     await expect(p2Num).toHaveAttribute('data-page-number-side', 'left');

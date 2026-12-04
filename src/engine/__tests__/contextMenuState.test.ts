@@ -138,21 +138,19 @@ describe('contextMenuState', () => {
     expect(getDirectPageAction({ kind: 'cover' })).toEqual({ id: 'edit_page', label: 'Edit Cover Page', icon: 'edit' });
     expect(getDirectPageAction({ kind: 'complete' })).toEqual({ id: 'edit_page', label: 'Edit Build Complete Page', icon: 'edit' });
     expect(getDirectPageAction({ kind: 'back' })).toEqual({ id: 'edit_page', label: 'Edit Back Cover', icon: 'edit' });
-    expect(getDirectPageAction({ kind: 'spec_sheet' })).toEqual({ id: 'edit_page', label: "Edit Designer's Note", icon: 'edit' });
     expect(getDirectPageAction({ kind: 'divider' })).toEqual({ id: 'edit_page', label: 'Edit Divider Page', icon: 'edit' });
     expect(getDirectPageAction({ kind: 'bom' })).toEqual({ id: 'customize_bom', label: 'Customize Parts List', icon: 'sliders' });
 
     expect(getDirectPageAction({ kind: 'steps' })).toBeNull();
     expect(getDirectPageAction({ kind: 'brick_separator' })).toBeNull();
     expect(getDirectPageAction({ kind: 'roadmap' })).toBeNull();
-    expect(getDirectPageAction({ kind: 'play_features' })).toBeNull();
     expect(getDirectPageAction({ kind: 'section_divider' })).toBeNull();
     expect(getDirectPageAction({ kind: 'submodel_page' })).toBeNull();
     expect(getDirectPageAction(null)).toBeNull();
   });
 
   it('hides the three-dot overflow menu on included pages and empty step pages', () => {
-    for (const kind of ['cover', 'complete', 'back', 'spec_sheet', 'divider', 'bom', 'brick_separator', 'roadmap', 'play_features', 'section_divider', 'submodel_page']) {
+    for (const kind of ['cover', 'complete', 'back', 'divider', 'bom', 'brick_separator', 'roadmap', 'section_divider', 'submodel_page']) {
       expect(hasContextOverflowMenuOptions({ page: { kind } })).toBe(false);
     }
 

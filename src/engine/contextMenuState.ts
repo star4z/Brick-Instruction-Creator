@@ -43,8 +43,6 @@ export function getDirectPageAction(page: { kind?: string } | null | undefined):
       return { id: 'edit_page', label: 'Edit Build Complete Page', icon: 'edit' };
     case 'back':
       return { id: 'edit_page', label: 'Edit Back Cover', icon: 'edit' };
-    case 'spec_sheet':
-      return { id: 'edit_page', label: "Edit Designer's Note", icon: 'edit' };
     case 'divider':
       return { id: 'edit_page', label: 'Edit Divider Page', icon: 'edit' };
     case 'bom':

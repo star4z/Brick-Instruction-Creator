@@ -55,7 +55,7 @@ import { clampRenderDimensions } from '../engine/stepRenderResolution';
 import { BUILT_IN_THEME_IDS, MAX_PLI_SCALE, MIN_PLI_SCALE, collectReferencedCustomFonts, getCustomUploadedFonts, hydrateCustomUploadedFonts, normalizeCustomTheme, resolveThemeById, saveCustomThemesToStorage, sanitizeLineWeight, sanitizePliScale, sanitizeStepLightingMode } from '../themes/customThemes';
 import { PROJECT_FILE_FORMAT, PROJECT_FILE_STUDIO_VERSION } from '../storage/fileFormats';
 import { createEmptyDebugReportLog, normalizeDebugReportLog } from '../engine/debugReport';
-import { normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
+import { normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta } from '../cover/coverLayout';
 import { ONLINE_STARTER_PACKS, buildLibraryColorPalette, buildLibraryIndex, classifyDatEntryKind, computeStarterPackProgress, computeViewportPopoverPlacement, extractFetchablePartIdFromQuery, filterLibraryItems, getAllStarterPackPartIds, getModelFetchCopy, isOnlineOnlyItem, sortLDrawColorIdsPerceptually } from '../engine/bricksLibrary';
 import { loadPartsCatalog } from '../engine/partsCatalog';
 import { loadPartColorsCatalog } from '../engine/partColors';
@@ -3411,7 +3411,7 @@ function scheduleSaveSessionPrefs() {
       ...pickExtraPagesConfig(state),
       bomConfig: state.bomConfig,
       overrides: state.overrides, stepInserts: state.stepInserts, pageInserts: state.pageInserts, dividerAfter: state.dividerAfter,
-      coverMeta: state.coverMeta, completeMeta: state.completeMeta, backMeta: state.backMeta, designerNoteMeta: state.designerNoteMeta, pageIdx: state.pageIdx,
+      coverMeta: state.coverMeta, completeMeta: state.completeMeta, backMeta: state.backMeta, pageIdx: state.pageIdx,
       seenDiagnosticKeys: serializeSeenDiagnosticKeys(state.seenDiagnosticKeys),
     });
   }, 450);
@@ -3506,7 +3506,6 @@ function buildBiwProjectPayload({ includeSessionMeta = false }: any = {}) {
     coverMeta: state.coverMeta,
     completeMeta: state.completeMeta,
     backMeta: state.backMeta,
-    designerNoteMeta: state.designerNoteMeta,
     bomConfig: state.bomConfig,
     wordlessMode: state.wordlessMode,
     bomShowTextFields: state.bomShowTextFields,
@@ -4169,20 +4168,15 @@ async function restoreLastSessionOnStart() {
     state.coverMeta = normalizeCoverMeta(prefs.coverMeta ? { ...state.coverMeta, ...prefs.coverMeta } : state.coverMeta, !state.wordlessMode);
     state.completeMeta = normalizeCompleteMeta(prefs.completeMeta ? { ...state.completeMeta, ...prefs.completeMeta } : { ...state.completeMeta, showText: !state.wordlessMode });
     if (prefs.backMeta) state.backMeta = normalizeBackMeta({ ...state.backMeta, ...prefs.backMeta });
-    if (prefs.designerNoteMeta) state.designerNoteMeta = normalizeDesignerNoteMeta({ ...state.designerNoteMeta, ...prefs.designerNoteMeta });
     state.pageIdx = Math.max(0, prefs.pageIdx || 0);
     state.seenDiagnosticKeys = deserializeSeenDiagnosticKeys(prefs.seenDiagnosticKeys);
     // Sync checkboxes in DOM
     const covChk: any = document.getElementById('toggleShowCover');
     if (covChk) covChk.checked = state.showCover;
-    const specChk: any = document.getElementById('toggleShowSpecSheet');
-    if (specChk) specChk.checked = Boolean(state.showSpecSheet);
     const sepChk: any = document.getElementById('toggleShowBrickSeparator');
     if (sepChk) sepChk.checked = Boolean(state.showBrickSeparator);
     const roadChk: any = document.getElementById('toggleShowBuildRoadmap');
     if (roadChk) roadChk.checked = Boolean(state.showBuildRoadmap);
-    const playChk: any = document.getElementById('toggleShowPlayFeatures');
-    if (playChk) playChk.checked = Boolean(state.showPlayFeatures);
     const compChk: any = document.getElementById('toggleShowComplete');
     if (compChk) compChk.checked = state.showBuildComplete;
     const bomChk: any = document.getElementById('toggleShowPartsList');

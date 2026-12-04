@@ -19,7 +19,7 @@ Each log entry carries a 1-based sequential number (`seq`), UTC ISO 8601 + local
      - Page format, orientation, custom dimensions, density/margins, grid layout, page number format & position
      - Wordless mode & Parts List text field visibility
      - Rendering & step visual options (lighting, high-quality render, outlines & weight, fade previous & opacity, highlight new, auto placement arrows & style, step dividers, page title, progress bar, rotation cues, 1:1 guides, proportional PLI & scale)
-     - Included extra pages (Front Cover, Designer's Note, Brick Separator Guide, Build Roadmap, Play Features, Build Complete, Parts List, Back Cover)
+     - Included extra pages (Front Cover, Brick Separator Guide, Build Roadmap, Build Complete, Parts List, Back Cover)
      - App-level import settings (`defaultsMode`, `importWizardMode`, `missingPartsPolicy`, `measurementUnit`, `language`)
 2. **Project Load (`project_load`) & Session Restore (`session_restore`)**:
    - Loading an exported `.biw` project file starts a fresh local log with a `project_load` entry (`#1`).
@@ -34,7 +34,7 @@ Each log entry carries a 1-based sequential number (`seq`), UTC ISO 8601 + local
      - Per-step overrides (camera angle `az`/`el`/`corner`/`side`, model zoom, pan/framing, page breaks, bag markers, part offsets / placement arrows, Parts Box position, submodel callout settings, step-level minifigure style)
      - Step notes & image callouts
      - Section dividers
-     - Front Cover, Build Complete, Back Cover, and Designer's Note metadata
+     - Front Cover, Build Complete, and Back Cover metadata
      - Manual-level settings (theme, paper format, orientation, margins, grid, Step Range Groups, wordless mode, rendering options, included pages, Parts List config)
 6. **Undo & Redo (`undo` / `redo`)**:
    - Flushes pending modification diffs first, then records the undo/redo action with active page and step/page counts.

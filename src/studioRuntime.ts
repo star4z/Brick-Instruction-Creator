@@ -57,7 +57,7 @@ import { buildMinifigOneToOneCacheKey, computeSubrenderSupersampleFactor } from 
 import { BUILT_IN_THEME_IDS, THEME_STYLE_OPTION_KEYS, createThemeDraftFromBase, getAllThemes, getThemeStyleOptions, loadThemeRecentsFromStorage, makeUniqueThemeName, loadCustomThemesFromStorage, normalizeCustomTheme, normalizeThemeStyleOptions, resolveThemeById, saveCustomThemesToStorage, saveThemeRecentsToStorage, isDarkHexColor, resolveInlineCalloutBoxStyle, sanitizeLineWeight, sanitizePlacementArrowStyle, sanitizeProgressBarSpan, sanitizeStepLightingMode, themeStyleOptionsEqual, toHexColor, touchThemeRecent } from './themes/customThemes';
 import { createInitialThemeEditorSession, type ThemeEditorSession } from './themes/themeEditorState';
 import { CUSTOM_FILE_MIME_TYPE } from './storage/fileFormats';
-import { clampCoverZoom, createDefaultBackMeta, createDefaultCompleteMeta, createDefaultCoverMeta, createDefaultDesignerNoteMeta, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from './cover/coverLayout';
+import { clampCoverZoom, createDefaultBackMeta, createDefaultCompleteMeta, createDefaultCoverMeta, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta } from './cover/coverLayout';
 import { StudioPhotoRenderer } from './cover/studioPhotoRenderer';
 import { computePageTypography } from './engine/pageTypography';
 import { assignAbsoluteStepNumbers, getAbsStepNum, migrateLegacyLayoutGroups } from './engine/stepNumbering';
@@ -1878,7 +1878,6 @@ const state: any = {
   coverMeta: createDefaultCoverMeta({ showText: initialWordlessDefaults.coverShowText }),
   completeMeta: { ...createDefaultCompleteMeta(), showText: initialWordlessDefaults.completeShowText },
   backMeta:  createDefaultBackMeta(),
-  designerNoteMeta: createDefaultDesignerNoteMeta(),
   bomConfig: createDefaultBomConfig(),
   pages: [],
   pageIdx: 0,
@@ -2057,7 +2056,6 @@ function captureHistorySnap() {
     coverMeta: state.coverMeta,
     completeMeta: state.completeMeta,
     backMeta: state.backMeta,
-    designerNoteMeta: state.designerNoteMeta,
     wordlessMode: state.wordlessMode,
     bomShowTextFields: state.bomShowTextFields,
     pageNumberFormat: state.pageNumberFormat,
@@ -2095,7 +2093,6 @@ function applyHistorySnap(json: any) {
   state.coverMeta = normalizeCoverMeta(s.coverMeta, !state.wordlessMode);
   if (s.completeMeta) state.completeMeta = normalizeCompleteMeta(s.completeMeta);
   state.backMeta = normalizeBackMeta(s.backMeta);
-  if (s.designerNoteMeta !== undefined) state.designerNoteMeta = normalizeDesignerNoteMeta(s.designerNoteMeta);
   if (s.layoutConfig) state.layoutConfig = normalizePageLayoutSpec(s.layoutConfig);
   if (Array.isArray(s.layoutGroups)) state.layoutGroups = normalizeLayoutGroups(s.layoutGroups);
   state.selectedPartIds.clear();
@@ -2690,7 +2687,6 @@ function rebuildPages() {
   state.manualBags = manualBags;
 
   if (state.showCover) pages.push({ id:'cover', kind:'cover', num:++pNum, label:'Cover' });
-  if (state.showSpecSheet) pages.push({ id:'spec_sheet', kind:'spec_sheet', num:++pNum, label:"Designer's Note" });
   if (state.showBrickSeparator) pages.push({ id:'brick_separator', kind:'brick_separator', num:++pNum, label:'Brick Separator Guide' });
   if (state.showBuildRoadmap && manualBags.bags.length > 0) {
     const bagStages = manualBags.bags.map((bag) => ({
@@ -3153,10 +3149,6 @@ function rebuildPages() {
   });
   syncLayoutDiagnostic();
 
-  // 0. Optional Play Features demonstration spread BEFORE Build Complete
-  if (state.showPlayFeatures) {
-    pages.push({ id:'play_features', kind:'play_features', num:++pNum, label:'Play Features' });
-  }
 
   // 1. Build Complete celebration page BEFORE Parts List
   if (state.showBuildComplete) {

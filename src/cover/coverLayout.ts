@@ -79,14 +79,6 @@ export interface CompleteMeta {
   showFireworks: boolean;
 }
 
-export interface DesignerNoteMeta {
-  heading: string;
-  body: string;
-  author: string;
-  imageSrc: string | null;
-  showSpecs: boolean;
-}
-
 export function createDefaultCoverMeta(opts?: {
   showText?: boolean;
   creatorLogoSrc?: string | null;
@@ -132,16 +124,6 @@ export function createDefaultCompleteMeta(): CompleteMeta {
     bgSrc: null,
     showText: true,
     showFireworks: true,
-  };
-}
-
-export function createDefaultDesignerNoteMeta(): DesignerNoteMeta {
-  return {
-    heading: '',
-    body: '',
-    author: '',
-    imageSrc: null,
-    showSpecs: true,
   };
 }
 
@@ -202,19 +184,6 @@ export function normalizeCompleteMeta(raw: unknown): CompleteMeta {
     bgSrc: typeof r.bgSrc === 'string' && r.bgSrc.length > 0 ? r.bgSrc : null,
     showText: typeof r.showText === 'boolean' ? r.showText : def.showText,
     showFireworks: typeof r.showFireworks === 'boolean' ? r.showFireworks : def.showFireworks,
-  };
-}
-
-export function normalizeDesignerNoteMeta(raw: unknown): DesignerNoteMeta {
-  const def = createDefaultDesignerNoteMeta();
-  if (!raw || typeof raw !== 'object') return def;
-  const r = raw as Record<string, unknown>;
-  return {
-    heading: typeof r.heading === 'string' ? r.heading : def.heading,
-    body: typeof r.body === 'string' ? r.body : def.body,
-    author: typeof r.author === 'string' ? r.author : def.author,
-    imageSrc: typeof r.imageSrc === 'string' && r.imageSrc.length > 0 ? r.imageSrc : null,
-    showSpecs: typeof r.showSpecs === 'boolean' ? r.showSpecs : def.showSpecs,
   };
 }
 

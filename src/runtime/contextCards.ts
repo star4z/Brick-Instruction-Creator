@@ -17,7 +17,7 @@ import {
   shouldShowCameraSnapToggleToast,
 } from '../engine/cameraSnap';
 import { getApplyCameraDestructiveNotice, getPartsMoveStepDestructiveNotice, hasCameraAngleOverride, hasCameraFramingOverride, hasCameraZoomOverride, summarizeManualEdits } from '../engine/destructiveActions';
-import { createDefaultCompleteMeta, createDefaultCoverMeta, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
+import { createDefaultCompleteMeta, createDefaultCoverMeta, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta } from '../cover/coverLayout';
 import { formatAbsRange, formatDualStepLabel, formatStepRangeSpans, getAbsStepNum, getChapterAbsRange, getSectionAbsRange, stepSetToRangeSpans } from '../engine/stepNumbering';
 import { clickStepInSelection, computeDragRangeSelection, createStepRangeSelection, resolveDragRangeAction, setStepRangeSelectionSpan } from '../engine/stepRangeSelection';
 import { formatDesktopGestureModifierLabel } from '../engine/appSettings';
@@ -643,43 +643,6 @@ function openPageEditDialog(page: any) {
     });
     bodyEl.querySelectorAll('[data-preview-clear]').forEach((btn: any) => {
       btn.onclick = clearBg;
-    });
-  } else if (page.kind === 'spec_sheet') {
-    state.designerNoteMeta = normalizeDesignerNoteMeta(state.designerNoteMeta);
-    const meta = state.designerNoteMeta;
-    const defaultHeading = state.model?.title || 'About This Model';
-    const hasImg = Boolean(meta.imageSrc);
-    const showSpecs = meta.showSpecs !== false;
-    if (titleEl) titleEl.textContent = "Edit Designer's Note";
-    bodyEl.innerHTML = `
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <input id="dnHeadingIn" value="${escHtml(meta.heading || '')}" placeholder="${escHtml(defaultHeading)}" class="px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" />
-        <input id="dnAuthorIn" value="${escHtml(meta.author || '')}" placeholder="Designer name (optional)" class="px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)]" />
-      </div>
-      <textarea id="dnBodyIn" rows="3" placeholder="Share the story, inspiration, or building notes behind this model…" class="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-sunken)] outline-none focus:border-[var(--primary)] resize-y leading-relaxed">${escHtml(meta.body || '')}</textarea>
-      <div class="flex items-center gap-1.5 flex-wrap">
-        <button id="dnSpecsToggle" type="button" class="px-2.5 py-1.5 rounded-md font-semibold cursor-pointer ${showSpecs ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">Model Specs</button>
-        <div class="inline-flex items-center rounded-md overflow-hidden ${hasImg ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--surface-sunken)]'}">
-          <button id="dnImgBtn" type="button" class="px-2.5 py-1.5 font-semibold cursor-pointer">Custom Photo</button>
-          ${hasImg ? `<button id="dnImgClr" type="button" aria-label="Remove custom photo" class="pr-2 pl-1 py-1.5 flex items-center justify-center opacity-85 hover:opacity-100 cursor-pointer">${icoClose}</button>` : ''}
-        </div>
-      </div>
-      ${renderImagePreviewsHtml([
-        { label: 'Custom Photo', src: meta.imageSrc, slot: 'designerNote', clearAttr: 'designerNote' },
-      ])}`;
-    bodyEl.querySelector('#dnHeadingIn').onchange = (e: any) => { pushUndo(); state.designerNoteMeta.heading = e.target.value; overviewThumbCache.bumpEpoch(); renderAll(); };
-    bodyEl.querySelector('#dnAuthorIn').onchange = (e: any) => { pushUndo(); state.designerNoteMeta.author = e.target.value; overviewThumbCache.bumpEpoch(); renderAll(); };
-    bodyEl.querySelector('#dnBodyIn').onchange = (e: any) => { pushUndo(); state.designerNoteMeta.body = e.target.value; overviewThumbCache.bumpEpoch(); renderAll(); };
-    bodyEl.querySelector('#dnSpecsToggle').onclick = () => { pushUndo(); state.designerNoteMeta.showSpecs = !(state.designerNoteMeta.showSpecs !== false); overviewThumbCache.bumpEpoch(); renderAll(); openPageEditDialog(page); };
-    bodyEl.querySelector('#dnImgBtn').onclick = () => { openCoverImagePicker('designerNote'); };
-    const clearDnImg = () => { pushUndo(); state.designerNoteMeta.imageSrc = null; overviewThumbCache.bumpEpoch(); renderAll(); openPageEditDialog(page); };
-    const clrImg: any = bodyEl.querySelector('#dnImgClr');
-    if (clrImg) clrImg.onclick = clearDnImg;
-    bodyEl.querySelectorAll('[data-preview-pick]').forEach((btn: any) => {
-      btn.onclick = () => openCoverImagePicker(btn.getAttribute('data-preview-pick') || 'designerNote');
-    });
-    bodyEl.querySelectorAll('[data-preview-clear]').forEach((btn: any) => {
-      btn.onclick = clearDnImg;
     });
   } else if (page.kind === 'divider') {
     const d = state.dividerAfter[page.sourcePgId] || { title: 'Section Divider', note: '' };

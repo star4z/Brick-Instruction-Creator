@@ -33,7 +33,7 @@ Frame the 3D model render and customize title text, subtitles, creator logos, se
 
 ## Customizing Cover Text, Logos & Background
 
-On the Cover, Build Complete, Back Cover, Designer's Note, or Divider page, select the **Edit Cover Page** (or matching page-edit) button in the top-left of the stage to customize the page:
+On the Cover, Build Complete, Back Cover, or Divider page, select the **Edit Cover Page** (or matching page-edit) button in the top-left of the stage to customize the page:
 
 <!-- platform:desktop -->
 #### Desktop

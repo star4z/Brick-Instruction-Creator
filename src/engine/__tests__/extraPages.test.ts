@@ -15,10 +15,8 @@ describe('extraPages', () => {
   it('defaults all four core extra pages to enabled and optional pages to disabled', () => {
     expect(createDefaultExtraPagesConfig()).toEqual({
       showCover: true,
-      showSpecSheet: false,
       showBrickSeparator: false,
       showBuildRoadmap: false,
-      showPlayFeatures: false,
       showBuildComplete: true,
       showPartsList: true,
       showBackCover: true,
@@ -28,10 +26,8 @@ describe('extraPages', () => {
   it('migrates legacy showExtras=false when individual flags are absent', () => {
     expect(normalizeExtraPagesConfig({ showExtras: false })).toEqual({
       showCover: false,
-      showSpecSheet: false,
       showBrickSeparator: false,
       showBuildRoadmap: false,
-      showPlayFeatures: false,
       showBuildComplete: false,
       showPartsList: false,
       showBackCover: false,
@@ -47,10 +43,8 @@ describe('extraPages', () => {
       }),
     ).toEqual({
       showCover: true,
-      showSpecSheet: false,
       showBrickSeparator: false,
       showBuildRoadmap: false,
-      showPlayFeatures: false,
       showBuildComplete: false,
       showPartsList: true,
       showBackCover: false,
@@ -65,10 +59,8 @@ describe('extraPages', () => {
   it('round-trips all Included Pages flags via pickExtraPagesConfig and applyExtraPagesConfig', () => {
     const customState: Record<string, unknown> = {
       showCover: false,
-      showSpecSheet: true,
       showBrickSeparator: true,
       showBuildRoadmap: true,
-      showPlayFeatures: true,
       showBuildComplete: false,
       showPartsList: false,
       showBackCover: false,
@@ -78,10 +70,8 @@ describe('extraPages', () => {
     expect(Object.keys(picked).sort()).toEqual([...EXTRA_PAGE_FLAG_KEYS].sort());
     expect(picked).toEqual({
       showCover: false,
-      showSpecSheet: true,
       showBrickSeparator: true,
       showBuildRoadmap: true,
-      showPlayFeatures: true,
       showBuildComplete: false,
       showPartsList: false,
       showBackCover: false,
@@ -109,19 +99,15 @@ describe('extraPages', () => {
   it('checks individual enabled state by page kind', () => {
     const cfg = {
       showCover: true,
-      showSpecSheet: true,
       showBrickSeparator: true,
       showBuildRoadmap: true,
-      showPlayFeatures: true,
       showBuildComplete: false,
       showPartsList: true,
       showBackCover: false,
     };
     expect(isExtraPageEnabled(cfg, 'cover')).toBe(true);
-    expect(isExtraPageEnabled(cfg, 'spec_sheet')).toBe(true);
     expect(isExtraPageEnabled(cfg, 'brick_separator')).toBe(true);
     expect(isExtraPageEnabled(cfg, 'roadmap')).toBe(true);
-    expect(isExtraPageEnabled(cfg, 'play_features')).toBe(true);
     expect(isExtraPageEnabled(cfg, 'complete')).toBe(false);
     expect(isExtraPageEnabled(cfg, 'bom')).toBe(true);
     expect(isExtraPageEnabled(cfg, 'back')).toBe(false);

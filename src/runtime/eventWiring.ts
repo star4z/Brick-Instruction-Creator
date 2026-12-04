@@ -73,7 +73,7 @@ import { BUILT_IN_THEME_IDS, MAX_PLI_SCALE, MIN_PLI_SCALE, PLI_SCALE_STEP, THEME
 import { createInitialThemeEditorSession, getStylePanelPresentation, type ThemeEditorOrigin } from '../themes/themeEditorState';
 import { addRecentFile, listRecentFiles, loadRecentFile, removeRecentFile } from '../storage/recentFiles';
 import { PROJECT_FILE_EXT, THEME_FILE_EXT, assertProjectFileName, buildProjectFileName, buildThemeFileName, isProjectFileName, parseStudioProjectJson } from '../storage/fileFormats';
-import { BACK_COVER_CREDIT, PROGRAM_URL, clampCoverElevation, createDefaultBackMeta, createDefaultCompleteMeta, createDefaultCoverMeta, createDefaultDesignerNoteMeta, isHeroCameraCustomized, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta, normalizeDesignerNoteMeta } from '../cover/coverLayout';
+import { BACK_COVER_CREDIT, PROGRAM_URL, clampCoverElevation, createDefaultBackMeta, createDefaultCompleteMeta, createDefaultCoverMeta, isHeroCameraCustomized, normalizeBackMeta, normalizeCompleteMeta, normalizeCoverMeta } from '../cover/coverLayout';
 import {
   buildLDrawMpd,
   buildLDrawMpdFilename,
@@ -3605,10 +3605,8 @@ const openExtraPageSettings = (kind: any) => {
 };
 for (const [chkId, key] of [
   ['toggleShowCover', 'showCover'],
-  ['toggleShowSpecSheet', 'showSpecSheet'],
   ['toggleShowBrickSeparator', 'showBrickSeparator'],
   ['toggleShowBuildRoadmap', 'showBuildRoadmap'],
-  ['toggleShowPlayFeatures', 'showPlayFeatures'],
   ['toggleShowComplete', 'showBuildComplete'],
   ['toggleShowPartsList', 'showPartsList'],
   ['toggleShowBackCover', 'showBackCover'],
@@ -3626,7 +3624,6 @@ for (const [chkId, key] of [
 }
 for (const [btnId, kind] of [
   ['btnOpenCoverSettings', 'cover'],
-  ['btnOpenDesignerNoteSettings', 'spec_sheet'],
   ['btnOpenCompleteSettings', 'complete'],
   ['btnOpenPartsListSettings', 'bom'],
   ['btnOpenBackCoverSettings', 'back'],
@@ -4232,36 +4229,10 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
             hero: true,
           },
         });
-      } else if (pg.kind === 'spec_sheet') {
-        const dn = normalizeDesignerNoteMeta(state.designerNoteMeta);
-        const heading = (dn.heading || '').trim() || state.model.title || 'About This Model';
-        const authorTxt = (dn.author || '').trim();
-        const bodyTxt = (dn.body || '').trim();
-        const specsTxt = dn.showSpecs ? `${allParts.length} pcs · ${allSteps.length} steps` : '';
-        const subParts = [authorTxt ? `— ${authorTxt}` : '', specsTxt].filter(Boolean);
-        exportPages.push({
-          id: pg.id,
-          kind: 'divider',
-          num: pg.num,
-          label: pg.label || "Designer's Note",
-          badge: wordless ? '' : 'About This Model',
-          title: heading,
-          subtitle: subParts.join(' · '),
-          note: bodyTxt,
-          previewUrl: renderFallbackPreview([], allParts, 35, 22, 1.0, { highlightNew: false, fadePrev: false }),
-          scene: {
-            prevPartIdx: [],
-            newPartIdx: allPartIndices,
-            az: 35,
-            el: 22,
-            zoom: 1.0,
-            hero: true,
-          },
-        });
-      } else if (pg.kind === 'brick_separator' || pg.kind === 'play_features') {
-        // Intentionally excluded from the interactive 3D viewer (print/PDF-oriented spreads).
+      } else if (pg.kind === 'brick_separator') {
+        // Intentionally excluded from the interactive 3D viewer (print/PDF-oriented spread).
       } else if (pg.kind === 'roadmap') {
-        const az = pg.kind === 'play_features' ? -38 : 38;
+        const az = 38;
         const el = pg.kind === 'roadmap' ? 28 : 24;
         const zoom = 1.0;
         const lastStage = pg.kind === 'roadmap' && pg.roadmapPage?.stages?.length
@@ -4296,7 +4267,7 @@ async function buildInteractiveHtmlArtifact(mode: 'export' | 'preview' = 'export
           num: pg.num,
           label: pg.label || 'Overview',
           title: wordless ? '' : (pg.label || 'Overview'),
-          subtitle: wordless ? '' : (pg.kind === 'play_features' ? 'Interactive 3D Play & Display Showcase' : `${totalBags} Bag${totalBags === 1 ? '' : 's'}`),
+          subtitle: wordless ? '' : `${totalBags} Bag${totalBags === 1 ? '' : 's'}`,
           previewUrl: renderFallbackPreview(pgPrevParts, pgNewParts, az, el, zoom, rmRenderOpts),
           scene: {
             prevPartIdx: pgPrevIdx,
@@ -5093,7 +5064,6 @@ async function handleIncomingProjectFile(f: any) {
     state.coverMeta = normalizeCoverMeta(data.coverMeta, !state.wordlessMode);
     state.completeMeta = normalizeCompleteMeta(data.completeMeta ? data.completeMeta : { showText: !state.wordlessMode });
     state.backMeta = normalizeBackMeta(data.backMeta);
-    state.designerNoteMeta = normalizeDesignerNoteMeta(data.designerNoteMeta);
     if (data.pageNumberFormat) state.pageNumberFormat = data.pageNumberFormat;
     else state.pageNumberFormat = getWordlessSurfaceDefaults(state.wordlessMode).pageNumberFormat;
     state.pageNumberPosition = normalizePageNumberPosition(data.pageNumberPosition);
@@ -5269,9 +5239,6 @@ function openCoverImagePicker(slot = 'bg') {
       state.completeMeta.bgSrc = r.result;
     } else if (pg.kind === 'back') {
       state.backMeta.bgSrc = r.result;
-    } else if (pg.kind === 'spec_sheet') {
-      state.designerNoteMeta = normalizeDesignerNoteMeta(state.designerNoteMeta);
-      state.designerNoteMeta.imageSrc = r.result;
     }
     overviewThumbCache.bumpEpoch();
     renderAll();
@@ -6964,7 +6931,6 @@ function capturePreWizardStateSnapshot() {
     minifigPlacement: normalizeMinifigPlacementMode(state.minifigPlacement),
     coverMeta: JSON.parse(JSON.stringify(state.coverMeta || {})),
     completeMeta: JSON.parse(JSON.stringify(state.completeMeta || {})),
-    designerNoteMeta: JSON.parse(JSON.stringify(state.designerNoteMeta || {})),
   };
 }
 
@@ -6989,7 +6955,6 @@ function restorePreWizardStateSnapshot(snap: any) {
   if (snap.minifigPlacement) state.minifigPlacement = normalizeMinifigPlacementMode(snap.minifigPlacement);
   state.coverMeta = snap.coverMeta;
   state.completeMeta = snap.completeMeta;
-  if (snap.designerNoteMeta) state.designerNoteMeta = normalizeDesignerNoteMeta(snap.designerNoteMeta);
 }
 
 function clearImportWizardState() {
@@ -7399,7 +7364,6 @@ async function finishImport(parsed: any, mode: any, subdivisionPlan: any = null,
       });
       state.completeMeta = { ...createDefaultCompleteMeta(), showText: wlDefs.completeShowText };
       state.backMeta = createDefaultBackMeta();
-      state.designerNoteMeta = createDefaultDesignerNoteMeta();
       state.undoStack = []; state.redoStack = [];
       state.seenDiagnosticKeys = new Set<any>();
     } else {
@@ -8737,7 +8701,6 @@ async function closeCurrentModel() {
   state.coverMeta = createDefaultCoverMeta({ showText: wlDefs.coverShowText });
   state.completeMeta = { ...createDefaultCompleteMeta(), showText: wlDefs.completeShowText };
   state.backMeta = createDefaultBackMeta();
-  state.designerNoteMeta = createDefaultDesignerNoteMeta();
   state.pendingImport = null;
   state.undoStack = [];
   state.redoStack = [];

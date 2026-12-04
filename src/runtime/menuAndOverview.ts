@@ -883,16 +883,13 @@ function syncMenuControls() {
   setChk('togglePageTitleSetup', state.showPageTitle);
   syncProgressBarUI(state);
   setChk('toggleShowCover', state.showCover);
-  setChk('toggleShowSpecSheet', state.showSpecSheet);
   setChk('toggleShowBrickSeparator', state.showBrickSeparator);
   setChk('toggleShowBuildRoadmap', state.showBuildRoadmap);
-  setChk('toggleShowPlayFeatures', state.showPlayFeatures);
   setChk('toggleShowComplete', state.showBuildComplete);
   setChk('toggleShowPartsList', state.showPartsList);
   setChk('toggleShowBackCover', state.showBackCover);
   for (const [btnId, kind] of [
     ['btnOpenCoverSettings', 'cover'],
-    ['btnOpenDesignerNoteSettings', 'spec_sheet'],
     ['btnOpenCompleteSettings', 'complete'],
     ['btnOpenPartsListSettings', 'bom'],
     ['btnOpenBackCoverSettings', 'back'],
