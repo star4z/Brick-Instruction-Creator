@@ -792,9 +792,15 @@ function syncMenuControls() {
   if (!pageSetupWizVis.showPageSizeFitWarning) {
     document.getElementById('pageSizeFitWarning')?.classList.add('hidden');
   }
+  const pageSetupFooterEl: any = document.getElementById('pageSetupFooter');
+  if (pageSetupFooterEl) {
+    pageSetupFooterEl.classList.toggle('justify-between', isPageSetupWizard);
+    pageSetupFooterEl.classList.toggle('justify-end', !isPageSetupWizard);
+  }
+  setVisible('pageSetupCancelBtn', isPageSetupWizard);
   const pageSetupDoneBtnEl: any = document.getElementById('pageSetupDoneBtn');
   if (pageSetupDoneBtnEl) {
-    pageSetupDoneBtnEl.textContent = isPageSetupWizard ? 'Back to Import Wizard' : 'Done';
+    pageSetupDoneBtnEl.textContent = isPageSetupWizard ? 'Apply' : 'Done';
   }
   syncStylePanelChrome();
 

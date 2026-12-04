@@ -1059,14 +1059,16 @@ describe('studioRuntime safety checks', () => {
     expect(wizHtml).not.toContain('<select');
     expect(wizHtml).not.toContain('<textarea');
 
-    // Style modal supports unified header, top-left back arrow, and section targeting
+    // Style modal supports unified header, top-left back arrow, Cancel + Apply footer, and section targeting
     expect(html).toContain('id="stylePopoverHeader"');
     expect(html).toContain('id="btnStyleBack"');
     expect(html).toContain('id="styleWizardFooter"');
+    expect(html).toContain('id="btnCancelStyleWizard"');
     expect(html).toContain('id="styleStepDisplaySection"');
 
-    // Page Setup and Step Generation include top-left back arrows for wizard mode & Text & Labels copy
+    // Page Setup and Step Generation include top-left back arrows and Cancel + Apply footer for wizard mode
     expect(html).toContain('id="btnBackPageSetupWizard"');
+    expect(html).toContain('id="pageSetupCancelBtn"');
     expect(html).toContain('id="btnBackStepGenWizard"');
     expect(html).toContain('Text &amp; Labels');
     expect(html).not.toContain('Instruction Language');

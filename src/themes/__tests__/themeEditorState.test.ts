@@ -44,10 +44,11 @@ describe('themeEditorState', () => {
     expect(pres.showBackButton).toBe(true);
     expect(pres.showModalClose).toBe(true);
     expect(pres.showModalFooter).toBe(true);
+    expect(pres.showModalCancel).toBe(true);
     expect(pres.showBomLink).toBe(false);
     expect(pres.showPopoverTail).toBe(false);
     expect(pres.backAriaLabel).toBe('Back to Settings');
-    expect(pres.footerButtonLabel).toBe('Back to Settings');
+    expect(pres.footerButtonLabel).toBe('Apply');
   });
 
   it('presents centered modal returning to Parts List Setup when opened from bom-setup', () => {
@@ -57,9 +58,10 @@ describe('themeEditorState', () => {
     );
     expect(pres.isModal).toBe(true);
     expect(pres.showEditorView).toBe(true);
+    expect(pres.showModalCancel).toBe(true);
     expect(pres.showBomLink).toBe(false);
     expect(pres.backAriaLabel).toBe('Back to Parts List Setup');
-    expect(pres.footerButtonLabel).toBe('Back to Parts List Setup');
+    expect(pres.footerButtonLabel).toBe('Apply');
   });
 
   it('handles Import Wizard selector and editor subpages', () => {
@@ -71,7 +73,8 @@ describe('themeEditorState', () => {
     expect(selPres.showSelectorView).toBe(true);
     expect(selPres.showBackButton).toBe(true);
     expect(selPres.showCollapseAll).toBe(false);
-    expect(selPres.footerButtonLabel).toBe('Back to Import Wizard');
+    expect(selPres.showModalCancel).toBe(true);
+    expect(selPres.footerButtonLabel).toBe('Apply');
 
     const edFromSel = getStylePanelPresentation(
       { view: 'editor', origin: 'wizard-selector', targetThemeId: null },
@@ -79,17 +82,19 @@ describe('themeEditorState', () => {
     );
     expect(edFromSel.isModal).toBe(true);
     expect(edFromSel.showEditorView).toBe(true);
+    expect(edFromSel.showModalCancel).toBe(true);
     expect(edFromSel.showBomLink).toBe(false);
     expect(edFromSel.backAriaLabel).toBe('Back to Themes');
-    expect(edFromSel.footerButtonLabel).toBe('Back to Import Wizard');
+    expect(edFromSel.footerButtonLabel).toBe('Apply');
 
     const edDirect = getStylePanelPresentation(
       { view: 'editor', origin: 'wizard-direct', targetThemeId: null },
       true,
     );
     expect(edDirect.isModal).toBe(true);
+    expect(edDirect.showModalCancel).toBe(true);
     expect(edDirect.backAriaLabel).toBe('Back to Import Wizard');
-    expect(edDirect.footerButtonLabel).toBe('Back to Import Wizard');
+    expect(edDirect.footerButtonLabel).toBe('Apply');
   });
 
   it('classifies modal origins accurately', () => {

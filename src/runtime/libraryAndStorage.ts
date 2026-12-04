@@ -2929,7 +2929,7 @@ function syncBricksLibSettingsBackChrome() {
   const backBtn: any = document.getElementById('btnBackBricksLibSettings');
   if (backBtn) backBtn.classList.toggle('hidden', !bricksLibReturnToSettings);
   const doneBtn: any = document.getElementById('bricksLibDoneBtn');
-  if (doneBtn) doneBtn.textContent = bricksLibReturnToSettings ? 'Back to Settings' : 'Done';
+  if (doneBtn) doneBtn.textContent = 'Done';
 }
 
 function openBricksLibraryModal(preferredTab: any = null, opts: any = null) {

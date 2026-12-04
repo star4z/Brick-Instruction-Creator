@@ -119,7 +119,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#settingsModal')).toBeHidden();
     await expect(page.locator('#shortcutsModal')).toBeVisible();
     await expect(page.locator('#btnBackShortcutsSettings')).toBeVisible();
-    await expect(page.locator('#shortcutsDoneBtn')).toHaveText('Back to Settings');
+    await expect(page.locator('#shortcutsDoneBtn')).toHaveText('Done');
     await auditSurface(page, `${testInfo.project.name}: Keyboard Shortcuts Modal`, {
       activeContainerSelector: '#shortcutsModal',
     });
@@ -143,7 +143,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#settingsModal')).toBeHidden();
     await expect(page.locator('#bricksLibraryModal')).toBeVisible();
     await expect(page.locator('#btnBackBricksLibSettings')).toBeVisible();
-    await expect(page.locator('#bricksLibDoneBtn')).toHaveText('Back to Settings');
+    await expect(page.locator('#bricksLibDoneBtn')).toHaveText('Done');
     await auditSurface(page, `${testInfo.project.name}: Bricks Library (Browse)`, {
       activeContainerSelector: '#bricksLibraryModal',
     });
@@ -299,50 +299,95 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       activeContainerSelector: '#importWizardModal',
     });
 
-    // Click into Theme from Import Wizard -> Theme Selector -> Theme Editor -> Back
+    // Click into Theme from Import Wizard -> Theme Selector -> Theme Editor -> Cancel reverts, Apply commits
     const wizardThemeBtn = page.locator('#impWizItemsList button[data-wiz-section="theme"]');
     if (await wizardThemeBtn.isVisible()) {
+      const wizardThemeVal = wizardThemeBtn.locator('span.text-sm');
+      const initialThemeName = ((await wizardThemeVal.textContent()) || '').trim();
       await wizardThemeBtn.click();
       await expect(page.locator('#stylePopover')).toBeVisible();
       await expect(page.locator('#styleSelectorView')).toBeVisible();
       await expect(page.locator('#styleEditorView')).toBeHidden();
+      await expect(page.locator('#btnCancelStyleWizard')).toBeVisible();
+      await expect(page.locator('#btnCancelStyleWizard')).toHaveText('Cancel');
+      await expect(page.locator('#btnDoneStyleWizard')).toHaveText('Apply');
       await auditSurface(page, `${testInfo.project.name}: Import Wizard -> Theme Selector`, {
         activeContainerSelector: '#stylePopover',
       });
       await page.locator('#btnEditActiveTheme').click();
       await expect(page.locator('#styleEditorView')).toBeVisible();
       await expect(page.locator('#styleSelectorView')).toBeHidden();
+      await expect(page.locator('#btnCancelStyleWizard')).toBeVisible();
+      await expect(page.locator('#btnDoneStyleWizard')).toHaveText('Apply');
       await page.locator('#btnStyleBack').click();
       await expect(page.locator('#styleSelectorView')).toBeVisible();
-      await page.locator('#btnStyleBack').click();
+      // Select a different theme then click Cancel -> wizard summary should revert
+      const darkCard = page.locator('#styleSelectorView [data-theme-id="dark"]').first();
+      if (await darkCard.isVisible()) {
+        await darkCard.click();
+      }
+      await page.locator('#btnCancelStyleWizard').click();
       await expect(page.locator('#importWizardModal')).toBeVisible();
+      await expect(wizardThemeVal).toHaveText(initialThemeName);
     }
 
-    // Click into Step Generation — Slicing from Import Wizard and verify inline options & back-navigation
+    // Click into Step Generation — Slicing from Import Wizard and verify Cancel + Apply behavior
     const wizardSlicingBtn = page.locator('#impWizItemsList button[data-wiz-section="slicing"]');
     if (await wizardSlicingBtn.isVisible()) {
       await wizardSlicingBtn.click();
       await expect(page.locator('#importModal')).toBeVisible();
       await expect(page.locator('#btnBackStepGenWizard')).toBeVisible();
+      await expect(page.locator('#impBtnCancel')).toBeVisible();
+      await expect(page.locator('#impBtnCancel')).toHaveText('Cancel');
+      await expect(page.locator('#impBtnWizardDone')).toBeVisible();
+      await expect(page.locator('#impBtnWizardDone')).toHaveText('Apply');
       await expect(page.locator('#impProposalList [role="radio"]').first()).toBeVisible();
       await auditSurface(page, `${testInfo.project.name}: Import Wizard -> Step Generation`, {
         activeContainerSelector: '#importModal',
       });
-      await page.locator('#btnBackStepGenWizard').click();
+      // Switch step pacing then click Cancel -> reopening should still show Standard
+      const compactPacing = page.locator('.imp-pacing-btn[data-step-pacing="compact"]');
+      if (await compactPacing.isVisible()) {
+        await compactPacing.click();
+        await expect(compactPacing).toHaveAttribute('aria-checked', 'true');
+      }
+      await page.locator('#impBtnCancel').click();
+      await expect(page.locator('#importWizardModal')).toBeVisible();
+      // Reopen and verify pacing reverted to Standard, then click Apply
+      await wizardSlicingBtn.click();
+      await expect(page.locator('#importModal')).toBeVisible();
+      await expect(page.locator('.imp-pacing-btn[data-step-pacing="standard"]')).toHaveAttribute('aria-checked', 'true');
+      await page.locator('#impBtnWizardDone').click();
       await expect(page.locator('#importWizardModal')).toBeVisible();
     }
 
-    // Click into Page Setup from Import Wizard and verify back-navigation
-    const wizardPageSetupBtn = page.locator('#impWizItemsList button').filter({ hasText: /Page Format|Wordless/i }).first();
+    // Click into Page Setup from Import Wizard and verify Cancel (revert) + Apply (commit)
+    const wizardPageSetupBtn = page.locator('#impWizItemsList button[data-wiz-section="format"]');
     if (await wizardPageSetupBtn.isVisible()) {
+      const wizardFormatVal = wizardPageSetupBtn.locator('span.text-sm');
+      const initialFormatText = ((await wizardFormatVal.textContent()) || '').trim();
       await wizardPageSetupBtn.click();
       await expect(page.locator('#pageSetupModal')).toBeVisible();
       await expect(page.locator('#btnBackPageSetupWizard')).toBeVisible();
+      await expect(page.locator('#pageSetupCancelBtn')).toBeVisible();
+      await expect(page.locator('#pageSetupCancelBtn')).toHaveText('Cancel');
+      await expect(page.locator('#pageSetupDoneBtn')).toHaveText('Apply');
       await auditSurface(page, `${testInfo.project.name}: Import Wizard -> Page Setup`, {
         activeContainerSelector: '#pageSetupModal',
       });
-      await page.locator('#btnBackPageSetupWizard').click();
+      const targetFormat = /A4/i.test(initialFormatText) ? 'letter' : 'a4';
+      const targetRegex = targetFormat === 'a4' ? /A4/i : /Letter/i;
+      await page.locator('#paperFormatSelect').selectOption(targetFormat);
+      await page.locator('#pageSetupCancelBtn').click();
       await expect(page.locator('#importWizardModal')).toBeVisible();
+      await expect(wizardFormatVal).toHaveText(initialFormatText);
+
+      await wizardPageSetupBtn.click();
+      await expect(page.locator('#pageSetupModal')).toBeVisible();
+      await page.locator('#paperFormatSelect').selectOption(targetFormat);
+      await page.locator('#pageSetupDoneBtn').click();
+      await expect(page.locator('#importWizardModal')).toBeVisible();
+      await expect(wizardFormatVal).toContainText(targetRegex);
     }
 
     // Generate manual from wizard

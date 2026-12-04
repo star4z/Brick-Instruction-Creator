@@ -75,7 +75,7 @@ These actions were evaluated during the proposal phase and intentionally left ou
 
 ## Keyboard Shortcuts Screen UX (`#shortcutsModal`)
 
-- **Entry Point**: Accessible inside **Settings** (`#settingsModal` → `#btnSettingsShortcuts`), or by pressing `?` anytime. Clicking **Keyboard Shortcuts** from Settings opens `#shortcutsModal` with a **Back to Settings** header arrow (`#btnBackShortcutsSettings`) and footer button—a full-height, spacious screen modal with pinned search, grouped category cards showing both action labels and descriptions, and a sticky footer.
+- **Entry Point**: Accessible inside **Settings** (`#settingsModal` → `#btnSettingsShortcuts`), or by pressing `?` anytime. Clicking **Keyboard Shortcuts** from Settings opens `#shortcutsModal` with a **Back to Settings** header arrow (`#btnBackShortcutsSettings`) and a `Done` footer button—a full-height, spacious screen modal with pinned search, grouped category cards showing both action labels and descriptions, and a sticky footer.
 - **Status Badge**: Displays a primary-tinted `<N> custom` badge in both the Settings button (`#settingsShortcutsCustomBadge`) and the modal header (`#shortcutsModalCustomBadge`) when overrides exist.
 - **Filtering**: Live search input (`#shortcutsSearchInput`) matches action labels, descriptions, category names, and platform-formatted keycaps (e.g. `undo`, `camera`, `⌘z`, `ctrl`).
 - **Recording**: Clicking any keycap toggles recording mode (`Press keys…`) with an inline action strip offering **Clear** (sets override to `null` / `Unbound`), **Default** (restores default), and **Cancel**.

@@ -2023,10 +2023,13 @@ const importWizardState = {
   assessment: null,
   proposals: [],
   importMode: 'auto', // 'auto' | 'keep'
+  stepGenMethod: 'auto',
+  stepGenPacing: 'standard',
   selectedId: 'none',
   activeProposal: null,
   skipAutoFetch: false,
   snapshot: null,
+  subpageSnapshot: null,
 };
 
 function applyWordlessMode(enabled: any, { pushHistory = true, render = true }: any = {}) {

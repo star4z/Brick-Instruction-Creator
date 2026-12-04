@@ -34,6 +34,7 @@ export interface StylePanelPresentation {
   showCollapseAll: boolean;
   showModalClose: boolean;
   showModalFooter: boolean;
+  showModalCancel: boolean;
   showBomLink: boolean;
   showPopoverTail: boolean;
   headerTitle: string;
@@ -68,35 +69,29 @@ export function getStylePanelPresentation(
 
   let headerTitle = isWizardStyle ? 'Style & Themes' : 'Styles';
   let backAriaLabel = 'Back';
-  let footerButtonLabel = 'Done';
+  const footerButtonLabel = isModal ? 'Apply' : 'Done';
 
   if (showSelectorView) {
     headerTitle = isWizardStyle ? 'Themes' : 'Styles';
     backAriaLabel = isWizardStyle ? 'Back to Import Wizard' : 'Close Styles';
-    footerButtonLabel = isWizardStyle ? 'Back to Import Wizard' : 'Done';
   } else {
     headerTitle = 'Edit Theme';
     switch (session.origin) {
       case 'style-selector':
       case 'wizard-selector':
         backAriaLabel = 'Back to Themes';
-        footerButtonLabel = session.origin === 'wizard-selector' ? 'Back to Import Wizard' : 'Done';
         break;
       case 'wizard-direct':
         backAriaLabel = 'Back to Import Wizard';
-        footerButtonLabel = 'Back to Import Wizard';
         break;
       case 'bom-setup':
         backAriaLabel = 'Back to Parts List Setup';
-        footerButtonLabel = 'Back to Parts List Setup';
         break;
       case 'settings':
         backAriaLabel = 'Back to Settings';
-        footerButtonLabel = 'Back to Settings';
         break;
       default:
         backAriaLabel = 'Back to Themes';
-        footerButtonLabel = 'Done';
         break;
     }
   }
@@ -117,6 +112,7 @@ export function getStylePanelPresentation(
     showCollapseAll: showEditorView,
     showModalClose: isModal,
     showModalFooter: isModal,
+    showModalCancel: isModal,
     showBomLink,
     showPopoverTail: !isModal,
     headerTitle,

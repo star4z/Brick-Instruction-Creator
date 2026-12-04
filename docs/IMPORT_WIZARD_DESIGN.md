@@ -11,7 +11,7 @@
    - Shown on fresh model imports (`.io`, `.ldr`, `.mpd`) after the optional Missing Parts check.
    - Initializes clean, built-in project defaults via `getFreshImportWizardDefaults()` (`Classic Blue` built-in theme with `Flat` lighting, Outline All Parts, and Fade `Off`, `Screen Fit` / `Landscape`, `Auto` grid, `Balanced` margins, `Wordless`, duplicate detection always on, all included pages on) so prior session overrides (such as a custom theme or Portrait print layout) do not bleed into a new import.
    - Displays a **read-only summary** of the project-level defaults selected for the new manual — no inline inputs, toggles, dropdowns, or redundant card descriptions on the main wizard page.
-   - Each summary row links directly to the editable **project-level** setup page that modifies it, with a **top-left back arrow (`←`)** in the header and a `Back to Import Wizard` button in the footer, returning to the main wizard page's single primary `Generate Manual` action.
+   - Each summary row links directly to the editable **project-level** setup page that modifies it, with a **top-left back arrow (`←`)** in the header and transactional **`Cancel`** / **`Apply`** buttons in the footer, returning to the main wizard page's single primary `Generate Manual` action.
 3. **All wizard sub-pages are strictly project-level**:
    - Because steps have not been rendered yet during import, any step-specific or rendered-page-specific UI is hidden while editing inside the wizard.
 
@@ -32,19 +32,19 @@
 `getWizardSubpageVisibility(isWizardMode)` enforces that sub-pages opened from the Import Wizard expose only project-level controls and include a top-left back arrow (`showWizardBackButton`):
 
 - **Page Setup (`#pageSetupModal`)**:
-  - **Shown**: Top-left back arrow (`#btnBackPageSetupWizard`), Page Format & Orientation, Default Page Grid, Page Margins, Text & Labels (Wordless), Page Number Format, Step Dividers, Model Title on Every Page, Build Progress Bar, and Included Pages checkboxes (Cover, Build Complete, Parts List, Back Cover).
+  - **Shown**: Top-left back arrow (`#btnBackPageSetupWizard`), Page Format & Orientation, Default Page Grid, Page Margins, Text & Labels (Wordless), Page Number Format, Step Dividers, Model Title on Every Page, Build Progress Bar, Included Pages checkboxes (Cover, Build Complete, Parts List, Back Cover), and transactional `Cancel` (`#pageSetupCancelBtn`) + `Apply` (`#pageSetupDoneBtn`) footer buttons.
   - **Hidden**: Step Range Groups (`#pageSetupRangeGroupsSection`), step-based Page Size Fit Warning (`#pageSizeFitWarning`), per-page `Settings` navigation links (`Cover` / `Build Complete` / `Parts List` / `Back Cover`), and post-import Wordless destructive notices (`#wordlessToggleNotice`).
 - **Style & Themes (`#stylePopover`)**:
-  - Presented as a centered modal (`.style-popover-wizard-mode`) with `#styleWizardHeader` (including top-left back arrow `#btnBackStyleWizard`) and `#styleWizardFooter` (`Back to Import Wizard`).
+  - Presented as a centered modal (`.style-popover-wizard-mode`) with `#stylePopoverHeader` (including top-left back arrow `#btnStyleBack`) and `#styleWizardFooter` (`Cancel` `#btnCancelStyleWizard` + `Apply` `#btnDoneStyleWizard`).
   - **Shown**: Theme strip, Theme identity/palette/background/typography, and Rendering Style (all theme/project-level rendering options).
   - **Hidden**: Popover anchor tail and Parts List Setup link (`#styleBomSection`).
 - **Step Generation (`#importModal`)**:
-  - **Shown**: Top-left back arrow (`#btnBackStepGenWizard`), 3D Exploded Partition Preview, inline Build Organization option cards (including optional `Keep Existing File Steps` when the file contains STEP markers), and `Back to Import Wizard` button (`#impBtnWizardDone`).
-  - **Hidden**: Post-import destructive notices and direct `Generate Manual` / `Regenerate & Apply Steps` footer buttons.
+  - **Shown**: Top-left back arrow (`#btnBackStepGenWizard`), 3D Exploded Partition Preview, inline Build Organization option cards (including optional `Keep Existing File Steps` when the file contains STEP markers), and `Cancel` (`#impBtnCancel`) + `Apply` (`#impBtnWizardDone`) footer buttons.
+  - **Hidden**: Post-import destructive notices and direct `Generate Manual` / `Regenerate` footer buttons.
 
 ## 4. State Safety & Cancellation
 
-- Before entering the Import Wizard, `capturePreWizardStateSnapshot()` captures project-level `state` preferences.
+- Before entering the Import Wizard, `capturePreWizardStateSnapshot()` captures project-level `state` preferences (including `customThemes` and `themeRecents`).
 - Clicking **Cancel** (or pressing `Escape` / clicking the backdrop on `#importWizardModal`) restores the snapshot so any previously loaded manual remains untouched.
-- Clicking **Done / Back to Import Wizard** (or pressing `Escape` / clicking the backdrop) on any sub-page returns to `#importWizardModal` with the summary list refreshed.
+- Each wizard sub-page is transactional: clicking **Apply** commits its changes and returns to `#importWizardModal` with the summary refreshed; clicking **Cancel**, the top-left `←` back arrow (from top-level), `✕`, backdrop, or pressing `Escape` discards changes made on that sub-page and restores its pre-entry snapshot before returning to `#importWizardModal`.
 - Clicking **Generate Manual** commits the selected slicing plan, `wordlessMode`, `pageNumberFormat`, theme, rendering options, and page format in a single `finishImport()` pass.

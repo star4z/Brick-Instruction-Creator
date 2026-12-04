@@ -556,6 +556,7 @@ function syncStylePanelChrome() {
   }
 
   document.getElementById('styleWizardFooter')?.classList.toggle('hidden', !pres.showModalFooter);
+  document.getElementById('btnCancelStyleWizard')?.classList.toggle('hidden', !pres.showModalCancel);
   const doneBtn: any = document.getElementById('btnDoneStyleWizard');
   if (doneBtn) doneBtn.textContent = pres.footerButtonLabel;
 
@@ -568,12 +569,45 @@ function syncStylePanelChrome() {
   if (styleBomBtn) styleBomBtn.disabled = !canOpenBom;
 }
 
+let styleModalSnapshot: any = null;
+
+function captureStyleModalSnapshot() {
+  return {
+    themeId: state.themeId,
+    customThemes: JSON.parse(JSON.stringify(deps.getCustomThemes() || [])),
+    themeRecents: [...(deps.getThemeRecents() || [])],
+    appSettings: JSON.parse(JSON.stringify(deps.getAppSettings())),
+  };
+}
+
+function restoreStyleModalSnapshot(snap: any, { renderLive = false }: { renderLive?: boolean } = {}) {
+  if (!snap) return;
+  deps.setCustomThemes(snap.customThemes || []);
+  persistCustomThemes();
+  if (Array.isArray(snap.themeRecents)) {
+    deps.setThemeRecents(snap.themeRecents);
+    saveThemeRecentsToStorage(snap.themeRecents);
+  }
+  if (snap.appSettings) {
+    persistAndSyncAppSettings(snap.appSettings);
+  }
+  state.themeId = snap.themeId;
+  applyActiveThemeStyleToState();
+  overviewThumbCache.bumpEpoch();
+  if (renderLive && state.model && !importWizardState.active) {
+    renderAll();
+  } else {
+    syncMenuControls();
+  }
+}
+
 function setStylePopoverOpen(
   open: boolean,
   opts: {
     view?: 'selector' | 'editor';
     origin?: ThemeEditorOrigin | null;
     targetThemeId?: string | null;
+    commit?: boolean;
   } = {},
 ) {
   if (!stylePopEl || !btnStylePopEl) return;
@@ -582,6 +616,9 @@ function setStylePopoverOpen(
   if (!open) {
     const prevOrigin = deps.getThemeEditorSession().origin;
     const wasWizardStyle = isStyleWizardActive();
+    const shouldRevert = Boolean(styleModalSnapshot) && opts.commit !== true;
+    const snapToRestore = shouldRevert ? styleModalSnapshot : null;
+    styleModalSnapshot = null;
     deps.setThemeEditorSession(createInitialThemeEditorSession());
     stylePopEl.classList.remove('style-popover-wizard-mode', 'style-popover-modal-mode');
     stylePopEl.classList.add('hidden');
@@ -590,6 +627,9 @@ function setStylePopoverOpen(
     menuStyleBtnEl?.setAttribute('aria-expanded', 'false');
     closeThemeFontPicker();
     frozenStyleThemeOrderIds = null;
+    if (snapToRestore) {
+      restoreStyleModalSnapshot(snapToRestore, { renderLive: !wasWizardStyle });
+    }
     if (wasWizardStyle) {
       returnToImportWizard();
     } else if (prevOrigin === 'bom-setup') {
@@ -610,6 +650,11 @@ function setStylePopoverOpen(
   }
   const isWizardStyle = isStyleWizardActive();
   const pres = getStylePanelPresentation(deps.getThemeEditorSession(), isWizardStyle);
+  if (pres.isModal && !styleModalSnapshot) {
+    styleModalSnapshot = captureStyleModalSnapshot();
+  } else if (!pres.isModal) {
+    styleModalSnapshot = null;
+  }
   closeExportModal({ syncHash: false });
   stylePopEl.classList.remove('hidden');
   btnStylePopEl.classList.toggle('style-chip-open', !pres.isModal);
@@ -662,7 +707,7 @@ function handleStyleBackAction() {
     if (!isStyleWizardActive()) updateStylePopoverTail();
     return;
   }
-  setStylePopoverOpen(false);
+  setStylePopoverOpen(false, { commit: false });
 }
 
 btnStylePopEl.onclick = () => {
@@ -678,9 +723,11 @@ if (menuStyleBtnEl) {
 const btnStyleBackEl: any = document.getElementById('btnStyleBack');
 if (btnStyleBackEl) btnStyleBackEl.onclick = () => handleStyleBackAction();
 const btnCloseStyleWizardEl: any = document.getElementById('btnCloseStyleWizard');
-if (btnCloseStyleWizardEl) btnCloseStyleWizardEl.onclick = () => setStylePopoverOpen(false);
+if (btnCloseStyleWizardEl) btnCloseStyleWizardEl.onclick = () => setStylePopoverOpen(false, { commit: false });
+const btnCancelStyleWizardEl: any = document.getElementById('btnCancelStyleWizard');
+if (btnCancelStyleWizardEl) btnCancelStyleWizardEl.onclick = () => setStylePopoverOpen(false, { commit: false });
 const btnDoneStyleWizardEl: any = document.getElementById('btnDoneStyleWizard');
-if (btnDoneStyleWizardEl) btnDoneStyleWizardEl.onclick = () => setStylePopoverOpen(false);
+if (btnDoneStyleWizardEl) btnDoneStyleWizardEl.onclick = () => setStylePopoverOpen(false, { commit: true });
 const btnEditActiveThemeEl: any = document.getElementById('btnEditActiveTheme');
 if (btnEditActiveThemeEl) {
   btnEditActiveThemeEl.onclick = () => {
@@ -690,7 +737,7 @@ if (btnEditActiveThemeEl) {
 if (stylePopEl) {
   stylePopEl.addEventListener('click', (e: any) => {
     if (e.target === stylePopEl && getStylePanelPresentation(deps.getThemeEditorSession(), isStyleWizardActive()).isModal) {
-      setStylePopoverOpen(false);
+      setStylePopoverOpen(false, { commit: false });
     }
   });
 }
@@ -2253,7 +2300,7 @@ function syncShortcutsSettingsBackChrome() {
   const backBtn: any = document.getElementById('btnBackShortcutsSettings');
   if (backBtn) backBtn.classList.toggle('hidden', !shortcutsReturnToSettings);
   const doneBtn: any = document.getElementById('shortcutsDoneBtn');
-  if (doneBtn) doneBtn.textContent = shortcutsReturnToSettings ? 'Back to Settings' : 'Done';
+  if (doneBtn) doneBtn.textContent = 'Done';
 }
 
 function openShortcutsModal(opts: any = null) {
@@ -3719,9 +3766,6 @@ document.querySelectorAll('.mf-style-btn').forEach((b: any) => {
   b.onclick = () => {
     const nextStyle = normalizeMinifigStepStyle(b.getAttribute('data-mf-style'));
     impState.minifigStyle = nextStyle;
-    if (impState.isWizardSubpage) {
-      state.minifigStyle = nextStyle;
-    }
     renderImportAssistantUI();
   };
 });
@@ -3730,9 +3774,6 @@ document.querySelectorAll('.mf-placement-btn').forEach((b: any) => {
     const nextPlacement = normalizeMinifigPlacementMode(b.getAttribute('data-mf-placement'));
     const changed = nextPlacement !== impState.minifigPlacement;
     impState.minifigPlacement = nextPlacement;
-    if (impState.isWizardSubpage) {
-      state.minifigPlacement = nextPlacement;
-    }
     renderImportAssistantUI();
     if (changed) rebuildAndDrawImportPreview();
   };
@@ -5121,8 +5162,15 @@ if (btnDownloadInteractiveHtmlPreview) {
 (document.getElementById('menuPageSetupBtn') as any).onclick = openPageSetupModal;
 const btnBackPageSetupWizardEl: any = document.getElementById('btnBackPageSetupWizard');
 if (btnBackPageSetupWizardEl) btnBackPageSetupWizardEl.onclick = closePageSetupModal;
+const pageSetupCancelBtnEl: any = document.getElementById('pageSetupCancelBtn');
+if (pageSetupCancelBtnEl) pageSetupCancelBtnEl.onclick = closePageSetupModal;
 (document.getElementById('btnClosePageSetup') as any).onclick = closePageSetupModal;
-(document.getElementById('pageSetupDoneBtn') as any).onclick = closePageSetupModal;
+(document.getElementById('pageSetupDoneBtn') as any).onclick = () => {
+  if (importWizardState.active && importWizardState.subpage === 'pageSetup') {
+    importWizardState.subpageSnapshot = null;
+  }
+  closePageSetupModal();
+};
 (document.getElementById('pageSetupModal') as any).onclick = (e: any) => { if (e.target.id === 'pageSetupModal') closePageSetupModal(); };
 
 (document.getElementById('btnCloseBomSetup') as any).onclick = closeBomSetupModal;
@@ -6147,7 +6195,7 @@ function waitForImportPaint() {
   });
 }
 
-function closeImportAssistant(keepPendingRaw: any = false) {
+function closeImportAssistant(keepPendingRaw: any = false, opts: { commitWizard?: boolean } = {}) {
   impOpenSeq++;
   setImportAssistantLoading(false);
   if (impExplodeAnimRaf) {
@@ -6155,9 +6203,18 @@ function closeImportAssistant(keepPendingRaw: any = false) {
     impExplodeAnimRaf = 0;
   }
   const wasWizardSubpage = Boolean(impState.isWizardSubpage && importWizardState.active && importWizardState.subpage === 'slicing');
-  if (wasWizardSubpage) {
+  if (wasWizardSubpage && opts?.commitWizard === true) {
+    importWizardState.importMode = impState.stepMethod === 'keep' ? 'keep' : 'auto';
+    importWizardState.stepGenMethod = impState.stepMethod;
+    importWizardState.stepGenPacing = impState.stepPacing;
     importWizardState.selectedId = impState.selectedId;
-    importWizardState.activeProposal = impState.activeProposal;
+    importWizardState.activeProposal = impState.stepMethod === 'keep'
+      ? null
+      : impState.activeProposal
+        ? JSON.parse(JSON.stringify(impState.activeProposal))
+        : null;
+    state.minifigStyle = normalizeMinifigStepStyle(impState.minifigStyle);
+    state.minifigPlacement = normalizeMinifigPlacementMode(impState.minifigPlacement);
   }
   impState.isWizardSubpage = false;
   impState.pickerOpen = false;
@@ -6677,13 +6734,6 @@ function selectImportProposal(pid: any) {
     const found = pool.find((p: any) => p.id === pid);
     impState.activeProposal = found ? JSON.parse(JSON.stringify(found)) : null;
   }
-  if (impState.isWizardSubpage && importWizardState.active) {
-    importWizardState.importMode = impState.stepMethod === 'keep' ? 'keep' : 'auto';
-    importWizardState.stepGenMethod = impState.stepMethod;
-    importWizardState.stepGenPacing = impState.stepPacing;
-    importWizardState.selectedId = impState.selectedId;
-    importWizardState.activeProposal = impState.activeProposal;
-  }
   renderImportAssistantUI();
   rebuildAndDrawImportPreview();
 }
@@ -6811,11 +6861,6 @@ function renderImportStepGenControlsUI() {
           const found = pool.find((p: any) => p.id === impState.selectedId);
           impState.activeProposal = found ? JSON.parse(JSON.stringify(found)) : null;
         }
-        if (impState.isWizardSubpage && importWizardState.active) {
-          importWizardState.importMode = nextMethod === 'keep' ? 'keep' : 'auto';
-          importWizardState.stepGenMethod = impState.stepMethod;
-          importWizardState.activeProposal = impState.activeProposal;
-        }
         renderImportAssistantUI();
         rebuildAndDrawImportPreview();
       });
@@ -6847,9 +6892,6 @@ function renderImportStepGenControlsUI() {
         const nextPacing = normalizeStepGenPacing(btn.getAttribute('data-step-pacing'));
         if (nextPacing === impState.stepPacing) return;
         impState.stepPacing = nextPacing;
-        if (impState.isWizardSubpage && importWizardState.active) {
-          importWizardState.stepGenPacing = impState.stepPacing;
-        }
         renderImportAssistantUI();
       });
     });
@@ -6947,7 +6989,7 @@ function renderImportAssistantUI() {
   const isWizardSub = Boolean(impState.isWizardSubpage);
   const stepGenVis = getWizardSubpageVisibility(isWizardSub);
 
-  if (cancelBtn) cancelBtn.classList.toggle('hidden', isWizardSub);
+  if (cancelBtn) cancelBtn.classList.remove('hidden');
   if (autoBtn) autoBtn.classList.toggle('hidden', isWizardSub);
   if (wizDoneBtn) wizDoneBtn.classList.toggle('hidden', !isWizardSub);
   document.getElementById('btnBackStepGenWizard')?.classList.toggle('hidden', !stepGenVis.showWizardBackButton);
@@ -7198,6 +7240,8 @@ async function openImportAssistant(parsed: any, isPostImport: any = false, opts:
 function capturePreWizardStateSnapshot() {
   return {
     themeId: state.themeId,
+    customThemes: JSON.parse(JSON.stringify(deps.getCustomThemes() || [])),
+    themeRecents: [...(deps.getThemeRecents() || [])],
     wordlessMode: state.wordlessMode,
     bomShowTextFields: state.bomShowTextFields,
     pageNumberFormat: state.pageNumberFormat,
@@ -7220,6 +7264,14 @@ function capturePreWizardStateSnapshot() {
 
 function restorePreWizardStateSnapshot(snap: any) {
   if (!snap) return;
+  if (Array.isArray(snap.customThemes)) {
+    deps.setCustomThemes(snap.customThemes);
+    persistCustomThemes();
+  }
+  if (Array.isArray(snap.themeRecents)) {
+    deps.setThemeRecents(snap.themeRecents);
+    saveThemeRecentsToStorage(snap.themeRecents);
+  }
   state.themeId = snap.themeId;
   applyActiveThemeStyleToState();
   state.wordlessMode = snap.wordlessMode;
@@ -7249,17 +7301,21 @@ function clearImportWizardState() {
   importWizardState.assessment = null;
   importWizardState.proposals = [];
   importWizardState.importMode = 'auto';
+  importWizardState.stepGenMethod = 'auto';
+  importWizardState.stepGenPacing = 'standard';
   importWizardState.selectedId = 'none';
   importWizardState.activeProposal = null;
   importWizardState.skipAutoFetch = false;
   importWizardState.snapshot = null;
+  importWizardState.subpageSnapshot = null;
+  styleModalSnapshot = null;
   document.getElementById('importWizardModal')?.classList.add('hidden');
 }
 
 function cancelImportWizard() {
   const snap = importWizardState.snapshot;
   if (importWizardState.subpage === 'style' && stylePopEl) {
-    stylePopEl.classList.remove('style-popover-wizard-mode');
+    stylePopEl.classList.remove('style-popover-wizard-mode', 'style-popover-modal-mode');
     stylePopEl.classList.add('hidden');
   }
   document.getElementById('pageSetupModal')?.classList.add('hidden');
@@ -7375,6 +7431,11 @@ function renderImportWizardUI() {
 
 function returnToImportWizard() {
   if (!importWizardState.active) return;
+  if (importWizardState.subpageSnapshot) {
+    const snap = importWizardState.subpageSnapshot;
+    importWizardState.subpageSnapshot = null;
+    restorePreWizardStateSnapshot(snap);
+  }
   importWizardState.subpage = null;
   syncMenuControls();
   renderImportWizardUI();
@@ -7411,6 +7472,7 @@ function openStyleFromImportWizard(section = 'theme') {
 function openPageSetupFromImportWizard(section = 'format') {
   if (!importWizardState.active) return;
   importWizardState.subpage = 'pageSetup';
+  importWizardState.subpageSnapshot = capturePreWizardStateSnapshot();
   document.getElementById('importWizardModal')?.classList.add('hidden');
   openPageSetupModal();
   requestAnimationFrame(() => {
@@ -7497,6 +7559,9 @@ function openImportWizard(parsed: any, opts: any = {}) {
   importWizardState.proposals = proposals;
   importWizardState.skipAutoFetch = skipAutoFetch;
   importWizardState.importMode = 'auto';
+  importWizardState.stepGenMethod = 'auto';
+  importWizardState.stepGenPacing = 'standard';
+  importWizardState.subpageSnapshot = null;
 
   const defaultProp = pickDefaultSubdivisionProposal(assessment, proposals);
   if (defaultProp) {
@@ -8000,7 +8065,7 @@ if (impChooseStepsBtn) {
 const btnBackStepGenWizardEl: any = document.getElementById('btnBackStepGenWizard');
 if (btnBackStepGenWizardEl) btnBackStepGenWizardEl.onclick = () => closeImportAssistant(false);
 const impBtnWizardDoneEl: any = document.getElementById('impBtnWizardDone');
-if (impBtnWizardDoneEl) impBtnWizardDoneEl.onclick = () => closeImportAssistant(false);
+if (impBtnWizardDoneEl) impBtnWizardDoneEl.onclick = () => closeImportAssistant(false, { commitWizard: true });
 (document.getElementById('impBtnCancel') as any).onclick = () => closeImportAssistant(false);
 (document.getElementById('impBtnCloseX') as any).onclick = () => closeImportAssistant(false);
 (document.getElementById('importModal') as any).onclick = (e: any) => {

@@ -52,7 +52,7 @@ On fresh model imports, the **Import Wizard** shows a read-only summary of the p
 ![Import Wizard on Mobile showing Slicing, Theme, Text and Labels, Rendering Style, and Page Format](../../images/guide/mobile/import-wizard.png)
 <!-- /platform -->
 
-Select any row to customize it before steps are generated (each setup page includes a top-left `←` back arrow to return to the wizard):
+Select any row to customize it before steps are generated — click **Apply** to keep your changes or **Cancel** (or the top-left `←` arrow) to discard them and return to the wizard:
 
 1. **Slicing** — Opens [Step Generation](./step-generation.md) to pick Build Organization and Minifigure options.
 2. **Theme** — Opens [Theme Selector & Editor](../styling-and-layout/themes-and-styles.md) to pick a visual preset or custom theme.

@@ -27,10 +27,10 @@ The **App Settings** modal (`#settingsModal`), accessible from the Side Menu (`#
 - **Appearance**: `System` *(default)*, `Light`, or `Dark`.
 - **Measurement Units**: `Inches (in)` or `Centimeters (cm)` — automatically defaults from the user's region (`in` for US/LR/MM imperial regions, `cm` for metric regions). Sets the default unit for custom page dimensions and orders physical page size readouts with the preferred unit first.
 - **Desktop Side Menu on Startup**: `Expanded` *(default)*, `Collapsed`, or `Remember` (persists the last desktop expanded/collapsed state).
-- **Keyboard Shortcuts** (`#btnSettingsShortcuts`): Opens `#shortcutsModal` with Back-to-Settings navigation (`#btnBackShortcutsSettings` / `Back to Settings`) and displays `#settingsShortcutsCustomBadge` when custom bindings exist.
+- **Keyboard Shortcuts** (`#btnSettingsShortcuts`): Opens `#shortcutsModal` with top-left Back-to-Settings navigation (`#btnBackShortcutsSettings`) and a `Done` footer button, displaying `#settingsShortcutsCustomBadge` when custom bindings exist.
 
 ### 2.4 Bricks Library
-- **Bricks Library** (`#btnSettingsBricksLib`): Opens `#bricksLibraryModal` with Back-to-Settings navigation (`#btnBackBricksLibSettings` / `Back to Settings`) to browse, search, preview, fetch online, or import LDraw 3D part shapes.
+- **Bricks Library** (`#btnSettingsBricksLib`): Opens `#bricksLibraryModal` with top-left Back-to-Settings navigation (`#btnBackBricksLibSettings`) and a `Done` footer button to browse, search, preview, fetch online, or import LDraw 3D part shapes.
 - **Missing Parts on Import**:
   - **Ask First** *(default)*: Show the Missing Parts prompt before entering the Import Wizard.
   - **Fetch Automatically**: Automatically start fetching missing fetchable parts online during import, then advance to the wizard.
