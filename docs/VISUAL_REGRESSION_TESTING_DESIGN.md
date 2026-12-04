@@ -8,7 +8,7 @@ Prevent recurring edge-case regressions in 3D step generation and manual page re
 ### 1. Shared Minimal 3D Fixtures (`e2e/fixtures/regression/`)
 Each `.ldr` fixture isolates **one geometric or step-generation failure mode** in ~5–15 parts, named after the general physical pattern (never a specific model or theme) and containing **no manual `0 STEP` lines** so the automatic step generator is exercised end-to-end.
 
-Current regression fixtures (11):
+Current regression fixtures (12):
 1. `technic-axle-liftarm-assembly.ldr` — Technic liftarm + axle + bushes mounted through Technic bricks (`3700`, `32316`, `3705`, `3713`). Guards against placing shaft-mounted bushes before their axle, splitting axle assemblies, or dropping 1:1 axle callouts.
 2. `technic-plate-vs-standard-plate.ldr` — Technic plates with holes (`3709b`, `32001`) alongside identical-footprint standard plates (`3020`, `3795`) in the same colors. Guards against merging Technic plates with non-Technic plates in step grouping or PLI entries.
 3. `snot-wall-brick-with-hanging-tiles.ldr` — SNOT brick (`11211`) embedded in a capped structural brick wall (`3005`, `3010`, `3710`) with tiles (`3023`, `2431`) hanging off its side studs. Guards against pulling the SNOT brick out of the wall into the hanging appendage.
@@ -20,6 +20,7 @@ Current regression fixtures (11):
 9. `dark-bricks-and-red-arrow-contrast.ldr` — Stacked black bricks/plates + red bricks receiving placement arrows. Guards light edge lines on dark bricks and contrast-adaptive green arrows on red bricks.
 10. `minifig-exploded-callout.ldr` — Standing minifigure (`970c00`, `973c01`, `3626c`, `3842a`) with companion stand. Guards upright pose normalization, exploded stack callout layout, and stacking arrows.
 11. `inline-micro-subassembly-prop.ldr` — Compact lidded treasure chest (`4738a`, `4739a`, enclosed tile) on a baseplate. Guards inline micro-subassembly callout detection and leader routing.
+12. `hanging-cantilever-subassembly.ldr` — Hanging round corner bricks (`85080`) on an unsupported lower plate (`60474`) anchored off the end of a main structure only by a top bridging plate (`3020`). Guards building hanging cantilevers together as a submodel before locking with top anchors.
 
 ### 2. Two-Layer Verification on Every Fixture
 1. **Fast Engine Invariants (`src/engine/__tests__/regressionFixtures.test.ts`)**:

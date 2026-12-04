@@ -212,4 +212,10 @@ describe('Regression Fixture Engine Invariants (e2e/fixtures/regression/)', () =
       expect(stepOrderByPartId.has(s.id)).toBe(true);
     }
   });
+
+  it('hanging-cantilever-subassembly.ldr: connects all hanging cantilever parts and top anchor with zero floating warnings', () => {
+    const { model, graph, stepOrderByPartId } = loadAndPlan('hanging-cantilever-subassembly.ldr');
+    expect(graph.floatingWarnings).toHaveLength(0);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+  });
 });

@@ -182,4 +182,14 @@ test.describe('3D Visual Regression Fixtures', () => {
 
     runtime.assertClean('Visual: Inverted-slope underside submodel arrow');
   });
+
+  test('Hanging cantilever subassembly renders hanging cluster and top anchor cleanly', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'hanging-cantilever-subassembly.ldr');
+    await expectManualPageScreenshot(page, 'hanging-cantilever-step-page-1.png');
+
+    runtime.assertClean('Visual: Hanging cantilever subassembly');
+  });
 });
