@@ -8,6 +8,7 @@ import {
   buildDebugReportFilename,
   buildDebugScreenshotFilename,
   buildGitHubBugReportUrl,
+  buildGitHubFeedbackChooserUrl,
   captureDebugStateSnapshot,
   createEmptyDebugReportLog,
   describePageObject,
@@ -2187,6 +2188,10 @@ function collectCurrentDebugEnvironment() {
         fullVersionList: cachedHighEntropyUaData?.fullVersionList,
       }
     : null;
+  const isStandalone = Boolean(
+    navAny?.standalone === true ||
+    winAny?.matchMedia?.('(display-mode: standalone)')?.matches,
+  );
   return parseDebugEnvironmentInfo({
     userAgent: navAny?.userAgent || '',
     platform: navAny?.platform || '',
@@ -2199,6 +2204,7 @@ function collectCurrentDebugEnvironment() {
     devicePixelRatio: winAny?.devicePixelRatio,
     orientationType: winAny?.screen?.orientation?.type,
     orientationAngle: winAny?.screen?.orientation?.angle,
+    standalone: isStandalone,
   });
 }
 
@@ -2230,6 +2236,7 @@ function buildDebugReportPayload() {
     fileNameJson: buildDebugReportFilename(state.model?.title, 'json', now),
     fileNameScreenshot: buildDebugScreenshotFilename(state.model?.title, now),
     githubIssue: buildGitHubBugReportUrl(state.debugLog, context),
+    githubFeedbackChooser: buildGitHubFeedbackChooserUrl(state.debugLog, context),
   };
 }
 

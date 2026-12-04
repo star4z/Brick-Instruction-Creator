@@ -8981,6 +8981,21 @@ const btnSettingsReportBugGitHubEl: any = document.getElementById('btnSettingsRe
 if (btnSettingsReportBugGitHubEl) {
   btnSettingsReportBugGitHubEl.onclick = () => openGitHubBugReport();
 }
+const menuProvideFeedbackLinkEl: any = document.getElementById('menuProvideFeedbackLink');
+if (menuProvideFeedbackLinkEl) {
+  const refreshFeedbackHref = () => {
+    try {
+      const payload = buildDebugReportPayload();
+      if (payload?.githubFeedbackChooser?.url) {
+        menuProvideFeedbackLinkEl.href = payload.githubFeedbackChooser.url;
+      }
+    } catch (_: any) {}
+  };
+  menuProvideFeedbackLinkEl.addEventListener('pointerdown', refreshFeedbackHref);
+  menuProvideFeedbackLinkEl.addEventListener('focus', refreshFeedbackHref);
+  menuProvideFeedbackLinkEl.addEventListener('click', refreshFeedbackHref);
+  refreshFeedbackHref();
+}
 const btnBackDebugReportSettingsEl: any = document.getElementById('btnBackDebugReportSettings');
 if (btnBackDebugReportSettingsEl) {
   btnBackDebugReportSettingsEl.onclick = () => closeDebugReportModal();

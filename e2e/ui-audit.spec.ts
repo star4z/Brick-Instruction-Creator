@@ -2551,7 +2551,19 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     const parsedGh = new URL(openedUrls[0]);
     expect(parsedGh.origin + parsedGh.pathname).toBe('https://github.com/star4z/Brick-Instruction-Creator/issues/new');
     expect(parsedGh.searchParams.get('template')).toBe('bug_report.yml');
+    expect(parsedGh.searchParams.get('environment') || '').toMatch(/.+ on .+/);
     expect(parsedGh.searchParams.get('debug_report') || '').toContain('test-tower.ldr');
+
+    // Side Menu -> Provide Feedback link also carries pre-filled Browser & Device + Debug Report
+    await ensureMenuOpen(page);
+    const feedbackHref = await page.locator('#menuProvideFeedbackLink').evaluate((el) => {
+      el.dispatchEvent(new Event('focus'));
+      return (el as HTMLAnchorElement).href;
+    });
+    const parsedFeedback = new URL(feedbackHref);
+    expect(parsedFeedback.origin + parsedFeedback.pathname).toBe('https://github.com/star4z/Brick-Instruction-Creator/issues/new/choose');
+    expect(parsedFeedback.searchParams.get('environment') || '').toMatch(/.+ on .+/);
+    expect(parsedFeedback.searchParams.get('debug_report') || '').toContain('test-tower.ldr');
 
     // Switch back to Off -> floating bug button disappears
     await ensureMenuOpen(page);

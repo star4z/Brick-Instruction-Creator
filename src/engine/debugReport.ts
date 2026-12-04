@@ -125,6 +125,7 @@ export interface DebugEnvironmentInput {
   devicePixelRatio?: number;
   orientationType?: string;
   orientationAngle?: number;
+  standalone?: boolean;
 }
 
 export interface DebugEnvironmentInfo {
@@ -1460,6 +1461,11 @@ export function parseDebugEnvironmentInfo(input: DebugEnvironmentInput = {}): De
       }
     }
   }
+  if (browser === 'Unknown Browser' && (isIphone || isIpad || isIpod) && /AppleWebKit\//i.test(ua)) {
+    browser = input.standalone ? 'Safari (PWA)' : 'Safari (WebKit)';
+  } else if (input.standalone && browser !== 'Unknown Browser' && !/\(PWA\)/i.test(browser)) {
+    browser = `${browser} (PWA)`;
+  }
 
   // 4. Screen orientation
   const w = typeof input.innerWidth === 'number' && input.innerWidth > 0 ? Math.round(input.innerWidth) : 0;
@@ -1497,6 +1503,7 @@ export function parseDebugEnvironmentInfo(input: DebugEnvironmentInput = {}): De
 }
 
 export const GITHUB_BUG_REPORT_BASE_URL = 'https://github.com/star4z/Brick-Instruction-Creator/issues/new';
+export const GITHUB_FEEDBACK_CHOOSER_BASE_URL = 'https://github.com/star4z/Brick-Instruction-Creator/issues/new/choose';
 export const MAX_GITHUB_ISSUE_URL_LENGTH = 7200;
 
 function mapFileKindToGitHubOption(fileKind: string | undefined, hasModel: boolean): string {
@@ -1508,31 +1515,32 @@ function mapFileKindToGitHubOption(fileKind: string | undefined, hasModel: boole
   return 'Other';
 }
 
-/**
- * Builds a pre-filled GitHub Bug Report URL using `.github/ISSUE_TEMPLATE/bug_report.yml`
- * query parameters (`file_type`, `environment`, `debug_report`). Automatically trims
- * middle log entries (preserving entry #1 import settings + latest entries) if needed
- * to stay safely under GitHub's URL length limit.
- */
-export function buildGitHubBugReportUrl(
+export function formatGitHubEnvironmentSummary(env: DebugEnvironmentInfo | undefined): string {
+  if (!env) return '';
+  const shortOrient = (env.screenOrientation || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+  const details = [env.os, shortOrient && shortOrient !== 'Unknown' ? shortOrient : ''].filter(Boolean);
+  return details.length > 0
+    ? `${env.browser} on ${env.deviceModel} (${details.join(', ')})`
+    : `${env.browser} on ${env.deviceModel}`;
+}
+
+function buildPrefilledGitHubUrl(
   log: DebugReportLog,
-  context: DebugReportContext = {},
-  maxUrlLength: number = MAX_GITHUB_ISSUE_URL_LENGTH,
+  context: DebugReportContext,
+  maxUrlLength: number,
+  options: { baseUrl: string; template?: string },
 ): { url: string; truncated: boolean; omittedCount: number } {
   const hasModel = Boolean(context.modelTitle || context.fileName || (typeof context.totalSteps === 'number' && context.totalSteps > 0));
   const fileType = mapFileKindToGitHubOption(context.fileKind, hasModel);
-  const env = context.environment;
-  const envSummary = env
-    ? `${env.browser} on ${env.deviceModel} (${env.os}, ${env.screenOrientation})`
-    : '';
+  const envSummary = formatGitHubEnvironmentSummary(context.environment);
 
   const buildUrlWithReport = (reportText: string): string => {
     const params = new URLSearchParams();
-    params.set('template', 'bug_report.yml');
+    if (options.template) params.set('template', options.template);
     params.set('file_type', fileType);
     if (envSummary) params.set('environment', envSummary);
     params.set('debug_report', reportText);
-    return `${GITHUB_BUG_REPORT_BASE_URL}?${params.toString()}`;
+    return `${options.baseUrl}?${params.toString()}`;
   };
 
   const fullText = formatDebugReportText(log, context);
@@ -1581,4 +1589,36 @@ export function buildGitHubBugReportUrl(
     }
   }
   return { url: bestUrl, truncated: true, omittedCount: entries.length };
+}
+
+/**
+ * Builds a pre-filled GitHub Bug Report URL using `.github/ISSUE_TEMPLATE/bug_report.yml`
+ * query parameters (`file_type`, `environment`, `debug_report`). Automatically trims
+ * middle log entries (preserving entry #1 import settings + latest entries) if needed
+ * to stay safely under GitHub's URL length limit.
+ */
+export function buildGitHubBugReportUrl(
+  log: DebugReportLog,
+  context: DebugReportContext = {},
+  maxUrlLength: number = MAX_GITHUB_ISSUE_URL_LENGTH,
+): { url: string; truncated: boolean; omittedCount: number } {
+  return buildPrefilledGitHubUrl(log, context, maxUrlLength, {
+    baseUrl: GITHUB_BUG_REPORT_BASE_URL,
+    template: 'bug_report.yml',
+  });
+}
+
+/**
+ * Builds a GitHub issue template chooser URL (`/issues/new/choose`) carrying
+ * `file_type`, `environment`, and `debug_report` so choosing Bug Report from
+ * Side Menu -> Provide Feedback also pre-fills Browser & Device and Debug Report.
+ */
+export function buildGitHubFeedbackChooserUrl(
+  log: DebugReportLog,
+  context: DebugReportContext = {},
+  maxUrlLength: number = MAX_GITHUB_ISSUE_URL_LENGTH,
+): { url: string; truncated: boolean; omittedCount: number } {
+  return buildPrefilledGitHubUrl(log, context, maxUrlLength, {
+    baseUrl: GITHUB_FEEDBACK_CHOOSER_BASE_URL,
+  });
 }

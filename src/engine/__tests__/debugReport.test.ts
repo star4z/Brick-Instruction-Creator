@@ -4,6 +4,7 @@ import {
   buildDebugReportFilename,
   buildDebugScreenshotFilename,
   buildGitHubBugReportUrl,
+  buildGitHubFeedbackChooserUrl,
   buildImportSettingsSnapshot,
   captureDebugStateSnapshot,
   collectPagesForStepIds,
@@ -424,5 +425,31 @@ describe('debugReport engine', () => {
     const cappedReport = new URL(capped.url).searchParams.get('debug_report') || '';
     expect(cappedReport).toContain('Imported train.io');
     expect(cappedReport).toContain('Camera adjustment #60');
+
+    // iOS standalone PWA User-Agent omits Safari/Version tokens — should report Safari (PWA), not Unknown Browser
+    const iosPwaEnv = parseDebugEnvironmentInfo({
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
+      innerWidth: 390,
+      innerHeight: 844,
+      orientationType: 'portrait-primary',
+      orientationAngle: 0,
+      standalone: true,
+    });
+    expect(iosPwaEnv.browser).toBe('Safari (PWA)');
+    expect(iosPwaEnv.deviceModel).toBe('iPhone');
+    expect(iosPwaEnv.os).toBe('iOS 18.3');
+
+    const chooser = buildGitHubFeedbackChooserUrl(log, {
+      modelTitle: 'Train',
+      fileName: 'train.io',
+      fileKind: 'io',
+      environment: iosPwaEnv,
+    });
+    const chooserUrl = new URL(chooser.url);
+    expect(chooserUrl.origin + chooserUrl.pathname).toBe('https://github.com/star4z/Brick-Instruction-Creator/issues/new/choose');
+    expect(chooserUrl.searchParams.get('template')).toBeNull();
+    expect(chooserUrl.searchParams.get('environment')).toBe('Safari (PWA) on iPhone (iOS 18.3, Portrait)');
+    expect(chooserUrl.searchParams.get('file_type')).toBe('BrickLink Studio (.io)');
+    expect(chooserUrl.searchParams.get('debug_report') || '').toContain('Safari (PWA)');
   });
 });
