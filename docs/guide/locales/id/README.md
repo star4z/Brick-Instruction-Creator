@@ -2,7 +2,7 @@
 
 **Brick Instruction Works** mengubah model bata BrickLink Studio (`.io`) dan LDraw (`.ldr` / `.mpd`) menjadi manual instruksi yang bersih, mudah dirakit, dan siap cetak langsung di browser Anda. Setiap sudut kamera, pergeseran presentasi, callout, dan pemisah halaman terikat pada ID langkah semantik yang stabil alih-alih indeks halaman—sehingga menyunting langkah awal atau mengimpor ulang model yang diperbarui tidak pernah mengacaukan halaman berikutnya.
 
-> **Aplikasi Web Langsung:** [https://star4z.github.io/Brick-Instruction-Creator/](https://star4z.github.io/Brick-Instruction-Creator/)
+> **Aplikasi Web Langsung:** [https://cindercube.net/brickworks/](https://cindercube.net/brickworks/)
 >
 > **Bahasa:** [English](../../README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Español](../es/README.md) · [Français](../fr/README.md) · [Italiano](../it/README.md) · [Nederlands](../nl/README.md) · [Português](../pt/README.md) · [Svenska](../sv/README.md) · [Norsk bokmål](../nb/README.md) · [Suomi](../fi/README.md) · [Polski](../pl/README.md) · [Čeština](../cs/README.md) · [Slovenčina](../sk/README.md) · [Magyar](../hu/README.md) · [Română](../ro/README.md) · [Ελληνικά](../el/README.md) · [Türkçe](../tr/README.md) · [Русский](../ru/README.md) · [Українська](../uk/README.md) · [Eesti](../et/README.md) · [Latviešu](../lv/README.md) · [Lietuvių](../lt/README.md) · [日本語](../ja/README.md) · [한국어](../ko/README.md) · [简体中文](../zh-CN/README.md) · [繁體中文](../zh-TW/README.md) · **Bahasa Indonesia** · [العربية](../ar/README.md)
 

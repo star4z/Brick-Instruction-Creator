@@ -2,7 +2,7 @@
 
 **Brick Instruction Works** tieši pārlūkprogrammā pārveido BrickLink Studio (`.io`) un LDraw (`.ldr` / `.mpd`) klucīšu modeļus skaidrās, uzbūvējamās, publicēšanai gatavās būvēšanas instrukcijās. Katrs kameras leņķis, prezentācijas nobīde, izsaukums un lapas pārtraukums ir piesaistīts stabilam semantiskajam soļa ID, nevis lapas indeksam — tāpēc agrīna soļa rediģēšana vai atjaunināta modeļa atkārtota importēšana nekad nesajauc turpmākās lapas.
 
-> **Tiešsaistes tīmekļa lietotne:** [https://star4z.github.io/Brick-Instruction-Creator/](https://star4z.github.io/Brick-Instruction-Creator/)
+> **Tiešsaistes tīmekļa lietotne:** [https://cindercube.net/brickworks/](https://cindercube.net/brickworks/)
 >
 > **Valodas:** [English](../../README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Español](../es/README.md) · [Français](../fr/README.md) · [Italiano](../it/README.md) · [Nederlands](../nl/README.md) · [Português](../pt/README.md) · [Svenska](../sv/README.md) · [Norsk bokmål](../nb/README.md) · [Suomi](../fi/README.md) · [Polski](../pl/README.md) · [Čeština](../cs/README.md) · [Slovenčina](../sk/README.md) · [Magyar](../hu/README.md) · [Română](../ro/README.md) · [Ελληνικά](../el/README.md) · [Türkçe](../tr/README.md) · [Русский](../ru/README.md) · [Українська](../uk/README.md) · [Eesti](../et/README.md) · **Latviešu** · [Lietuvių](../lt/README.md) · [日本語](../ja/README.md) · [한국어](../ko/README.md) · [简体中文](../zh-CN/README.md) · [繁體中文](../zh-TW/README.md) · [Bahasa Indonesia](../id/README.md) · [العربية](../ar/README.md)
 

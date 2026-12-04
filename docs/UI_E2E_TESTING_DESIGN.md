@@ -59,5 +59,4 @@ All tests use offline synthetic LDraw fixtures (`e2e/fixtures/sampleModels.ts`) 
 
 - **Local command**: `npm run build && npm run test:e2e` (or `npm run test:e2e:desktop` / `npm run test:e2e:mobile`).
 - **CI enforcement**:
-  - `.github/workflows/deploy-pages.yml` runs `npm run test:e2e` on every push to `main` before uploading and deploying the GitHub Pages artifact.
-  - `.github/workflows/ui-audit.yml` runs the desktop + mobile Playwright UI audit on every pull request and push to `main`, uploading HTML reports and failure screenshots as workflow artifacts when any check fails.
+  - `.github/workflows/ui-audit.yml` runs typecheck, unit tests, production build, and the desktop + mobile Playwright UI audit on every pull request and push to `main`, uploading HTML reports and failure screenshots as workflow artifacts when any check fails.

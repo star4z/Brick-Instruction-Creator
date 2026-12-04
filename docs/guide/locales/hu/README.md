@@ -2,7 +2,7 @@
 
 A **Brick Instruction Works** közvetlenül a böngésződben alakítja át a BrickLink Studio (`.io`) és LDraw (`.ldr` / `.mpd`) modelleket tiszta, megépíthető, nyomtatásra kész építési útmutatókká. Minden kameraszög, megjelenítési eltolás, kiemelés és oldaltörés stabil, szemantikus lépésazonosítóhoz kötődik oldalszám helyett — így egy korai lépés szerkesztése vagy egy frissített modell újraimportálása sosem keveri össze a későbbi oldalakat.
 
-> **Élő webalkalmazás:** [https://star4z.github.io/Brick-Instruction-Creator/](https://star4z.github.io/Brick-Instruction-Creator/)
+> **Élő webalkalmazás:** [https://cindercube.net/brickworks/](https://cindercube.net/brickworks/)
 >
 > **Nyelvek:** [English](../../README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Español](../es/README.md) · [Français](../fr/README.md) · [Italiano](../it/README.md) · [Nederlands](../nl/README.md) · [Português](../pt/README.md) · [Svenska](../sv/README.md) · [Norsk bokmål](../nb/README.md) · [Suomi](../fi/README.md) · [Polski](../pl/README.md) · [Čeština](../cs/README.md) · [Slovenčina](../sk/README.md) · **Magyar** · [Română](../ro/README.md) · [Ελληνικά](../el/README.md) · [Türkçe](../tr/README.md) · [Русский](../ru/README.md) · [Українська](../uk/README.md) · [Eesti](../et/README.md) · [Latviešu](../lv/README.md) · [Lietuvių](../lt/README.md) · [日本語](../ja/README.md) · [한국어](../ko/README.md) · [简体中文](../zh-CN/README.md) · [繁體中文](../zh-TW/README.md) · [Bahasa Indonesia](../id/README.md) · [العربية](../ar/README.md)
 

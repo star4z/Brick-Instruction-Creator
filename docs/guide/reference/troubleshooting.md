@@ -55,7 +55,7 @@ When you switch from `Screen Fit` to a physical paper size (`Letter`, `A4`, etc.
 
 ## Rebuilding the Guide & Refreshing Screenshots (Contributors)
 
-The static HTML guide (built into `dist/guide/` for Neocities and GitHub Pages) compiles automatically during `npm run build` via `scripts/build-guide.mjs`. To refresh all Desktop and Mobile screenshots from real models:
+The static HTML guide (built into `dist/guide/` for Neocities) compiles automatically during `npm run build` via `scripts/build-guide.mjs`. To refresh all Desktop and Mobile screenshots from real models:
 
 ```bash
 npm run build

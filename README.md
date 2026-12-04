@@ -2,7 +2,7 @@
 
 **Turn BrickLink Studio (`.io`) and LDraw (`.ldr` / `.mpd`) models into official-style LEGO instruction manuals automatically—right in your browser.**
 
-[**Try It Live →**](https://star4z.github.io/Brick-Instruction-Creator/) · 100% client-side · No install or account required · Desktop & mobile
+[**Try It Live →**](https://cindercube.net/brickworks/) · 100% client-side · No install or account required · Desktop & mobile
 
 ![Brick Instruction Works showing an automatically generated 245-page instruction manual for the 763-part MUNI Metro LRV4 train](docs/images/hero-train-cover.png)
 
@@ -97,7 +97,7 @@ Change the look of your entire manual instantly—**Classic Blue**, **Clean Whit
 - **Automatic Camera & Rotation Optimization**: Global Viterbi Dynamic Programming selects canonical isometric viewpoints (4 yaw angles × underside flips) to maximize new-part visibility while minimizing unnecessary rotations, automatically adding rotation icons when orientation changes.
 - **Step-Level Presentation Controls**: Non-destructive per-step exploded `X/Y/Z` visual offsets, hinge articulation angles, placement arrows, and live 3D camera locking without modifying canonical model geometry.
 - **3-Tier Cascading Customization**: Built-in themes → global design tokens (page size, `1-up`–`4-up` layouts, typography, backgrounds, new-part highlights, fade/desaturation, cover & BOM) → per-step semantic overrides.
-- **Static Hosting Ready**: Relative asset paths (`base: './'`) compatible with GitHub Pages and Neocities Supporter static hosting (`npm run check:neocities`).
+- **Static Hosting Ready**: Relative asset paths (`base: './'`) compatible with Neocities Supporter and other static hosting (`npm run check:neocities`).
 
 ---
 

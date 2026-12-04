@@ -2,7 +2,7 @@
 
 **Brick Instruction Works**, BrickLink Studio (`.io`) ve LDraw (`.ldr` / `.mpd`) tuğla modellerini doğrudan tarayıcınızda temiz, kolayca yapılabilir ve baskıya hazır yapım kılavuzlarına dönüştürür. Her kamera açısı, sunum kaydırması, açıklama kutusu ve sayfa sonu sayfa sırasına değil kararlı bir anlamsal adım kimliğine bağlanır; böylece erken bir adımı düzenlemek veya güncellenmiş bir modeli yeniden içe aktarmak sonraki sayfaları asla bozmaz.
 
-> **Canlı Web Uygulaması:** [https://star4z.github.io/Brick-Instruction-Creator/](https://star4z.github.io/Brick-Instruction-Creator/)
+> **Canlı Web Uygulaması:** [https://cindercube.net/brickworks/](https://cindercube.net/brickworks/)
 >
 > **Diller:** [English](../../README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Español](../es/README.md) · [Français](../fr/README.md) · [Italiano](../it/README.md) · [Nederlands](../nl/README.md) · [Português](../pt/README.md) · [Svenska](../sv/README.md) · [Norsk bokmål](../nb/README.md) · [Suomi](../fi/README.md) · [Polski](../pl/README.md) · [Čeština](../cs/README.md) · [Slovenčina](../sk/README.md) · [Magyar](../hu/README.md) · [Română](../ro/README.md) · [Ελληνικά](../el/README.md) · **Türkçe** · [Русский](../ru/README.md) · [Українська](../uk/README.md) · [Eesti](../et/README.md) · [Latviešu](../lv/README.md) · [Lietuvių](../lt/README.md) · [日本語](../ja/README.md) · [한국어](../ko/README.md) · [简体中文](../zh-CN/README.md) · [繁體中文](../zh-TW/README.md) · [Bahasa Indonesia](../id/README.md) · [العربية](../ar/README.md)
 

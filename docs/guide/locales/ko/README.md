@@ -2,7 +2,7 @@
 
 **Brick Instruction Works**는 BrickLink Studio(`.io`) 및 LDraw(`.ldr` / `.mpd`) 브릭 모델을 브라우저에서 바로 깔끔하고 조립하기 쉬운 출판 수준의 설명서로 변환합니다. 모든 카메라 각도, 표시 오프셋, 콜아웃, 페이지 나누기가 페이지 인덱스가 아닌 안정적인 의미적 단계 ID에 고정되므로, 앞선 단계를 수정하거나 업데이트된 모델을 다시 가져와도 이후 페이지가 흐트러지지 않습니다.
 
-> **라이브 웹 앱:** [https://star4z.github.io/Brick-Instruction-Creator/](https://star4z.github.io/Brick-Instruction-Creator/)
+> **라이브 웹 앱:** [https://cindercube.net/brickworks/](https://cindercube.net/brickworks/)
 >
 > **언어:** [English](../../README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Español](../es/README.md) · [Français](../fr/README.md) · [Italiano](../it/README.md) · [Nederlands](../nl/README.md) · [Português](../pt/README.md) · [Svenska](../sv/README.md) · [Norsk bokmål](../nb/README.md) · [Suomi](../fi/README.md) · [Polski](../pl/README.md) · [Čeština](../cs/README.md) · [Slovenčina](../sk/README.md) · [Magyar](../hu/README.md) · [Română](../ro/README.md) · [Ελληνικά](../el/README.md) · [Türkçe](../tr/README.md) · [Русский](../ru/README.md) · [Українська](../uk/README.md) · [Eesti](../et/README.md) · [Latviešu](../lv/README.md) · [Lietuvių](../lt/README.md) · [日本語](../ja/README.md) · **한국어** · [简体中文](../zh-CN/README.md) · [繁體中文](../zh-TW/README.md) · [Bahasa Indonesia](../id/README.md) · [العربية](../ar/README.md)
 

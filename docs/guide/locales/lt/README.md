@@ -2,7 +2,7 @@
 
 **Brick Instruction Works** konvertuoja BrickLink Studio (`.io`) ir LDraw (`.ldr` / `.mpd`) kaladėlių modelius į tvarkingas, lengvai surenkamas ir spaudai paruoštas konstravimo instrukcijas tiesiog jūsų naršyklėje. Kiekvienas kameros kampas, pateikimo atitraukimas, išnaša ir puslapio lūžis yra susietas su stabiliu semantiniu žingsnio ID, o ne su puslapio numeriu – todėl redaguojant ankstyvą žingsnį ar iš naujo importuojant atnaujintą modelį vėlesni puslapiai niekada nesusijaukia.
 
-> **Tiesioginė žiniatinklio programa:** [https://star4z.github.io/Brick-Instruction-Creator/](https://star4z.github.io/Brick-Instruction-Creator/)
+> **Tiesioginė žiniatinklio programa:** [https://cindercube.net/brickworks/](https://cindercube.net/brickworks/)
 >
 > **Kalbos:** [English](../../README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Español](../es/README.md) · [Français](../fr/README.md) · [Italiano](../it/README.md) · [Nederlands](../nl/README.md) · [Português](../pt/README.md) · [Svenska](../sv/README.md) · [Norsk bokmål](../nb/README.md) · [Suomi](../fi/README.md) · [Polski](../pl/README.md) · [Čeština](../cs/README.md) · [Slovenčina](../sk/README.md) · [Magyar](../hu/README.md) · [Română](../ro/README.md) · [Ελληνικά](../el/README.md) · [Türkçe](../tr/README.md) · [Русский](../ru/README.md) · [Українська](../uk/README.md) · [Eesti](../et/README.md) · [Latviešu](../lv/README.md) · **Lietuvių** · [日本語](../ja/README.md) · [한국어](../ko/README.md) · [简体中文](../zh-CN/README.md) · [繁體中文](../zh-TW/README.md) · [Bahasa Indonesia](../id/README.md) · [العربية](../ar/README.md)
 

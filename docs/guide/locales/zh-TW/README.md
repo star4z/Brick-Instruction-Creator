@@ -2,7 +2,7 @@
 
 **Brick Instruction Works** 可直接在瀏覽器中將 BrickLink Studio (`.io`) 與 LDraw (`.ldr` / `.mpd`) 積木模型轉換為清晰、易於組裝且達出版水準的組裝說明書。每個鏡頭角度、展示偏移、標註框與分頁符號皆綁定於穩定的語意步驟 ID，而非頁面索引——因此編輯前面步驟或重新匯入更新後的模型時，絕不會打亂後續頁面。
 
-> **線上網頁應用程式：** [https://star4z.github.io/Brick-Instruction-Creator/](https://star4z.github.io/Brick-Instruction-Creator/)
+> **線上網頁應用程式：** [https://cindercube.net/brickworks/](https://cindercube.net/brickworks/)
 >
 > **語言：** [English](../../README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Español](../es/README.md) · [Français](../fr/README.md) · [Italiano](../it/README.md) · [Nederlands](../nl/README.md) · [Português](../pt/README.md) · [Svenska](../sv/README.md) · [Norsk bokmål](../nb/README.md) · [Suomi](../fi/README.md) · [Polski](../pl/README.md) · [Čeština](../cs/README.md) · [Slovenčina](../sk/README.md) · [Magyar](../hu/README.md) · [Română](../ro/README.md) · [Ελληνικά](../el/README.md) · [Türkçe](../tr/README.md) · [Русский](../ru/README.md) · [Українська](../uk/README.md) · [Eesti](../et/README.md) · [Latviešu](../lv/README.md) · [Lietuvių](../lt/README.md) · [日本語](../ja/README.md) · [한국어](../ko/README.md) · [简体中文](../zh-CN/README.md) · **繁體中文** · [Bahasa Indonesia](../id/README.md) · [العربية](../ar/README.md)
 
