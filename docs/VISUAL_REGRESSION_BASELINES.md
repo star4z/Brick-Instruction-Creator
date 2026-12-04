@@ -118,8 +118,8 @@ Each baseline captures **only `#pageFrame`** (with local `thirdparty/parts-chunk
 
 ## 13. Inverted-Slope Underside Submodel Arrow
 - **Fixture**: [`inverted-slope-submodel-arrow.ldr`](../e2e/fixtures/regression/inverted-slope-submodel-arrow.ldr)
-- **What it shows**: A repeated 25-part deck module with a localized dark-gray underside pod built from four `3665` inverted slopes, flipped upside-down to attach the pod cleanly with its placement arrow anchored directly on the outer overhanging stud.
-- **Guards against**: Mis-anchoring underside submodel attachment arrows on non-engaging inner geometry or losing upside-down pod framing.
+- **What it shows**: A repeated 25-part red deck module with a localized dark-gray underside pod built from four `3665` inverted slopes. On Step 5, the deck flips upside-down (`flip_vertical`) and attaches the pod with a green contrast-adaptive placement arrow anchored directly to the outer overhanging stud at the end of the `3665` inverted slope (whose LDraw `stud2a.dat` primitive stretches downward into the slope cavity at `y=+4, sy=2`). On Steps 6–8, the deck flips back upright and the white perimeter wall bricks render with crisp, unblemished faces.
+- **Guards against**: Ignoring overhanging studs on inverted slopes with Y-stretched LDraw stud primitives (falling back to non-engaging inner geometry), losing upside-down pod framing, and SwiftShader/orthographic slope-scale `gl.polygonOffset` depth bleed-through speckling across vertical brick walls.
 
 ![Inverted-slope underside submodel arrow](../e2e/visual-regression.spec.ts-snapshots/inverted-slope-submodel-arrow-attach-desktop-linux.png)
 
