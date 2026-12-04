@@ -2501,7 +2501,7 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await page.locator('#btnClosePageSetup').click();
     await expect(page.locator('#pageSetupModal')).toBeHidden();
 
-    // Switch to GitHub mode -> downloads PNG, copies report, AND opens pre-filled GitHub Bug Report
+    // Switch to GitHub mode -> opens pre-filled GitHub Bug Report directly (no screenshot download popup)
     await ensureMenuOpen(page);
     await page.locator('#menuSettingsBtn').click();
     await expect(page.locator('#settingsModal')).toBeVisible();
@@ -2510,14 +2510,18 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await ghModeBtn.click();
     await expect(ghModeBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(bugBtn).toHaveAttribute('data-mode', 'github');
+    await expect(bugBtn).toHaveAttribute('aria-label', 'Report Bug on GitHub');
     await page.locator('#btnCloseSettings').click();
     await expect(page.locator('#settingsModal')).toBeHidden();
 
-    const [ghDownload] = await Promise.all([
-      page.waitForEvent('download'),
-      bugBtn.click(),
-    ]);
-    expect(ghDownload.suggestedFilename()).toMatch(/-debug-screenshot-\d{8}-\d{6}\.png$/);
+    let unexpectedDownload = false;
+    const onDownload = () => { unexpectedDownload = true; };
+    page.on('download', onDownload);
+    await bugBtn.click();
+    await page.waitForTimeout(250);
+    page.off('download', onDownload);
+    expect(unexpectedDownload).toBe(false);
+
     const openedUrls: string[] = await page.evaluate(() => (window as any).__capturedOpenedUrls);
     expect(openedUrls.length).toBe(1);
     const parsedGh = new URL(openedUrls[0]);

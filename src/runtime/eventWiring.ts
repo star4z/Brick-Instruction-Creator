@@ -8736,7 +8736,7 @@ function syncDebugCaptureButtonUI() {
   btn.classList.toggle('hidden', !enabled);
   btn.dataset.mode = mode;
   const label = mode === 'github'
-    ? t('Capture Screenshot & Report Bug on GitHub')
+    ? t('Report Bug on GitHub')
     : t('Capture Screenshot & Copy Debug Report');
   btn.title = label;
   btn.setAttribute('aria-label', label);
@@ -8746,6 +8746,12 @@ async function runQuickDebugCapture() {
   if (debugCaptureInFlight) return;
   const mode = deps.getAppSettings().debugCaptureMode || 'off';
   if (mode === 'off') return;
+  if (mode === 'github') {
+    // Open GitHub directly and synchronously inside the click gesture so iOS PWA / Safari
+    // never blocks the navigation or hijacks it with an "Open in Preview" download sheet.
+    openGitHubBugReport();
+    return;
+  }
   debugCaptureInFlight = true;
   const btn: any = document.getElementById('btnDebugCapture');
   if (btn) {
@@ -8776,18 +8782,7 @@ async function runQuickDebugCapture() {
 
     const copied = await copyPromise;
 
-    if (mode === 'github') {
-      window.open(payload.githubIssue.url, '_blank', 'noopener,noreferrer');
-      if (savedScreenshot && copied) {
-        showToast(t('Screenshot saved, report copied, and GitHub Bug Report opened.'));
-      } else if (savedScreenshot) {
-        showToast(t('Screenshot saved and GitHub Bug Report opened.'));
-      } else if (copied) {
-        showToast(t('Debug report copied and GitHub Bug Report opened.'));
-      } else {
-        showToast(t('Opened GitHub Bug Report.'));
-      }
-    } else if (savedScreenshot && copied) {
+    if (savedScreenshot && copied) {
       showToast(t('Screenshot saved and debug report copied to clipboard.'));
     } else if (savedScreenshot) {
       showToast(t('Screenshot saved (could not copy debug report).'));
