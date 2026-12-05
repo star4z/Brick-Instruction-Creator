@@ -148,11 +148,33 @@ export async function auditSurface(
         const mode = menuDrawer.getAttribute('data-mode');
         if (isDesktop && expanded && mode === 'docked') {
           const mRect = menuDrawer.getBoundingClientRect();
-          const wRect = workspaceArea.getBoundingClientRect();
-          if (wRect.left < mRect.right - eps) {
-            issues.push(
-              `Desktop docked menu overlaps workspaceArea: menu.right=${Math.round(mRect.right)} > workspace.left=${Math.round(wRect.left)}`
-            );
+          const emptyState = document.getElementById('emptyState');
+          const welcomeCard = emptyState && isVisible(emptyState) ? emptyState.firstElementChild : null;
+          if (welcomeCard && isVisible(welcomeCard)) {
+            const cRect = welcomeCard.getBoundingClientRect();
+            if (cRect.left < mRect.right - eps) {
+              issues.push(
+                `Desktop docked menu overlaps welcome sheet: menu.right=${Math.round(mRect.right)} > welcome.left=${Math.round(cRect.left)}`
+              );
+            }
+          }
+          const selControls = document.getElementById('selectionControls');
+          if (selControls && isVisible(selControls)) {
+            const sRect = selControls.getBoundingClientRect();
+            if (sRect.left < mRect.right - eps) {
+              issues.push(
+                `Desktop docked menu overlaps selectionControls: menu.right=${Math.round(mRect.right)} > selection.left=${Math.round(sRect.left)}`
+              );
+            }
+          }
+          const pageFrame = document.getElementById('pageFrame');
+          if (hasModel && pageFrame && isVisible(pageFrame)) {
+            const pRect = pageFrame.getBoundingClientRect();
+            if (pRect.left < mRect.right - eps) {
+              issues.push(
+                `Desktop docked menu overlaps pageFrame: menu.right=${Math.round(mRect.right)} > page.left=${Math.round(pRect.left)}`
+              );
+            }
           }
         }
         if (!isDesktop && expanded) {

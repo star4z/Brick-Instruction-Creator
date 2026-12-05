@@ -2004,9 +2004,13 @@ function getContextMenuLayout(pageOverride: any = null) {
   });
 }
 function getWorkspaceViewportSize() {
+  const symInset = Math.max(
+    getSideMenuLayout().workspaceLeftInsetPx,
+    getContextMenuLayout().workspaceRightInsetPx,
+  );
   return computeWorkspaceViewportSize(window.innerWidth, window.innerHeight, {
-    workspaceLeftInsetPx: getSideMenuLayout().workspaceLeftInsetPx,
-    workspaceRightInsetPx: getContextMenuLayout().workspaceRightInsetPx,
+    workspaceLeftInsetPx: symInset,
+    workspaceRightInsetPx: symInset,
   });
 }
 
@@ -3612,6 +3616,7 @@ const {
   getPreviousPartsForStep,
   getRenderNewPartsForStep,
   getStepCamera,
+  getWorkspaceViewportSize,
   isMacPlatform: isMacShortcutsPlatform,
   setContextMenuState: (v: any) => { contextMenuState = v; },
   setLastPageNavDirection: (v: any) => { lastPageNavDirection = v; },
@@ -4123,6 +4128,7 @@ const {
   getSortedBomEntries,
   getStepCamera,
   getSubmodelThumb,
+  getWorkspaceViewportSize,
   hasKnownShape,
   hideOperationLoadingOverlay,
   hidePageBreakHelpTooltip,

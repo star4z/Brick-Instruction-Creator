@@ -412,6 +412,7 @@ function syncSideMenuLayout({ animate = false }: any = {}) {
 
 function applySideMenuTransition(nextState: any, { animate = true }: any = {}) {
   const prevInset = getSideMenuLayout().workspaceLeftInsetPx;
+  const prevWsWidth = deps.getWorkspaceViewportSize ? deps.getWorkspaceViewportSize().width : prevInset;
   deps.setSideMenuState(nextState);
   const nextLayout = syncSideMenuLayout({ animate });
   if (!nextLayout.isExpanded) {
@@ -425,10 +426,11 @@ function applySideMenuTransition(nextState: any, { animate = true }: any = {}) {
     syncMenuControls();
     void ensureOnlinePartsCatalog();
   }
+  const nextWsWidth = deps.getWorkspaceViewportSize ? deps.getWorkspaceViewportSize().width : nextLayout.workspaceLeftInsetPx;
+  if (prevWsWidth !== nextWsWidth && state.model) {
+    renderAll();
+  }
   if (prevInset !== nextLayout.workspaceLeftInsetPx) {
-    if (state.model) {
-      renderAll();
-    }
     updateStylePopoverTail();
     updateExportPopoverTail();
     updateContextOverflowPopoverTail();

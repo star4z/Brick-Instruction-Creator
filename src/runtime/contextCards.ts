@@ -288,9 +288,11 @@ function syncContextMenuLayout(page: any = null) {
 
 function applyContextMenuTransition(nextState: any, page: any = null) {
   const prevInset = deps.getContextMenuLayout?.().workspaceRightInsetPx ?? 0;
+  const prevWsWidth = deps.getWorkspaceViewportSize ? deps.getWorkspaceViewportSize().width : prevInset;
   deps.setContextMenuState?.(nextState);
   const nextLayout = syncContextMenuLayout(page);
-  if (prevInset !== nextLayout.workspaceRightInsetPx && state.model) {
+  const nextWsWidth = deps.getWorkspaceViewportSize ? deps.getWorkspaceViewportSize().width : nextLayout.workspaceRightInsetPx;
+  if (prevWsWidth !== nextWsWidth && state.model) {
     renderAll();
   }
   return nextLayout;

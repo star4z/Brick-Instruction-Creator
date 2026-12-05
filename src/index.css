@@ -619,11 +619,35 @@ body {
   z-index: 47;
 }
 
-.workspace-area[data-menu-docked="true"] {
-  margin-left: calc(340px + var(--safe-left));
+/* Keep #workspaceArea full-width so the manual page, navigation bar, and
+   floating overlays remain viewport-centered regardless of which side tabs
+   (main menu, 3-dot menu) are open. Shift only the left-aligned selection bar
+   and welcome/loading surfaces away from the docked left menu, and apply
+   symmetric horizontal padding on #stageViewport so the page stays centered
+   while clearing any open docked side panel. */
+.workspace-area[data-menu-docked="true"] #selectionBar {
+  left: calc(352px + var(--safe-left));
 }
 
-#stageViewport[data-context-menu-docked="true"] {
+.workspace-area[data-menu-docked="true"] #emptyState,
+.workspace-area[data-menu-docked="true"] #startupLoadingScreen {
+  padding-left: calc(340px + 1rem + var(--safe-left));
+}
+
+@media (min-width: 640px) {
+  .workspace-area[data-menu-docked="true"] #emptyState,
+  .workspace-area[data-menu-docked="true"] #startupLoadingScreen {
+    padding-left: calc(340px + 2rem + var(--safe-left));
+  }
+}
+
+.workspace-area[data-menu-docked="true"] #stageViewport {
+  padding-left: calc(340px + 0.75rem + var(--safe-left));
+  padding-right: calc(340px + 0.75rem + var(--safe-right));
+}
+
+.workspace-area[data-menu-docked="false"] #stageViewport[data-context-menu-docked="true"] {
+  padding-left: calc(312px + var(--safe-left));
   padding-right: calc(312px + var(--safe-right));
 }
 
