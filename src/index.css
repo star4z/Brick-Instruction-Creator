@@ -855,7 +855,6 @@ body {
 }
 
 /* Centered dialogs & landscape modals: respect all four safe-area edges */
-#importFetchOverlay,
 #operationLoadingOverlay,
 #navHelpModal,
 #stepNoteDialogModal,
@@ -963,7 +962,6 @@ body {
 }
 
 #overviewModal:not(.hidden) .studio-sheet,
-#importFetchOverlay:not(.hidden) .studio-sheet,
 #operationLoadingOverlay:not(.hidden) .studio-sheet,
 #missingPartsModal:not(.hidden) .studio-sheet,
 #importWizardModal:not(.hidden) .studio-sheet,

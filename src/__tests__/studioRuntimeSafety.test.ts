@@ -1299,14 +1299,18 @@ describe('studioRuntime safety checks', () => {
     expect(runtime).toContain('hideStartupLoadingScreen(');
     expect(runtime).toContain('isRestorableModelRecord(');
 
-    // Shared operation loading overlay for model import, manual generation, .biw project import, and side-menu HTML export
+    // Shared operation loading overlay for model import, manual generation, .biw project import, part fetching, and HTML export
+    expect(html).not.toContain('id="importFetchOverlay"');
     expect(html).toContain('id="operationLoadingOverlay"');
     expect(html).toContain('id="opLoadTitle"');
     expect(html).toContain('id="opLoadStatus"');
     expect(html).toContain('id="opLoadPct"');
     expect(html).toContain('id="opLoadBar"');
+    expect(html).toContain('id="opLoadActions"');
+    expect(html).toContain('id="opLoadSkipBtn"');
     expect(runtime).toContain('showOperationLoadingOverlay(');
     expect(runtime).toContain('hideOperationLoadingOverlay(');
+    expect(runtime).toContain('setOperationLoadingSkipHandler(');
   });
 
   it('gives the Styles popover a Styles header with Expand/Collapse All, collapsible sections, and widgets moved off section headers', () => {

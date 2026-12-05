@@ -31,7 +31,7 @@ flowchart LR
 ### 2.1 Automatic Pre-Analysis Fetching & Session Healing
 - Immediately after `parseImportedModel(...)` in `fileInput.onchange` (and when reopening a saved `.ldr` / `.io` model in `restoreLastSessionOnStart()`), `autoFetchMissingPartsForParsed(parsed, displayName)` runs **before** `prepareSubdivisionData`, `analyzeModelSubdivisions`, `openImportAssistant`, and `buildManualFromParsed`.
 - If all parts are already cached in IndexedDB (`partsLib`), the check finishes synchronously in milliseconds with zero UI flicker.
-- If network downloads are needed, `#importFetchOverlay` displays live download progress (`Loaded N shapes (processed/total)`) plus a **Skip & Continue** button wired to an `AbortController`.
+- If network downloads are needed during project opening, `#operationLoadingOverlay` displays live download progress (`Loaded N shapes (processed/total)`) plus an inline **Skip & Continue** button (`#opLoadSkipBtn`) wired to an `AbortController` — and during startup session restore, progress updates `#startupLoadingScreen` in place so two loading dialogs never overlap.
 - Downloaded `.dat` files and `!TEXMAP` PNG textures (stored under `__tex__:<filename>`) are batch-persisted to IndexedDB so future imports are instant.
 - If a restored model or manual **Fetch Online** / **Import .zip** adds missing shapes to a model with an active subdivision plan, `refreshSubdivisionPlanForParsed` re-evaluates the matching subdivision strategy against the real 3D bounding boxes.
 

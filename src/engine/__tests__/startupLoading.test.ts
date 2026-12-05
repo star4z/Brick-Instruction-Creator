@@ -143,7 +143,7 @@ describe('startupLoading', () => {
       { label: 'castle.io' },
     );
     checkMonotonic(['generate_building', 'generate_diagnostics', 'generate_rendering'], { label: 'Castle' });
-    checkMonotonic(['project_reading', 'project_fonts', 'project_rendering'], { label: 'castle.biw' });
+    checkMonotonic(['project_reading', 'project_fonts', 'project_parts', 'project_rendering'], { label: 'castle.biw' });
     checkMonotonic(['export_html_meshes', 'export_html_pages', 'export_html_packaging'], {});
     checkMonotonic(['preview_html_meshes', 'preview_html_pages', 'preview_html_packaging'], {});
 
@@ -151,6 +151,11 @@ describe('startupLoading', () => {
     expect(getOperationLoadingViewModel('generate_building', { label: 'Castle', isUpdate: false }).title).toBe('Building Castle');
     expect(getOperationLoadingViewModel('generate_building', { label: 'Castle', isUpdate: true }).title).toBe('Updating Castle');
     expect(getOperationLoadingViewModel('project_reading', { label: 'my-set.biw' }).title).toBe('Opening my-set');
+    expect(getOperationLoadingViewModel('project_parts', { label: 'my-set.biw', status: 'Loaded 12 shapes (24/48)…', progressPct: 73 })).toEqual({
+      title: 'Opening my-set',
+      status: 'Loaded 12 shapes (24/48)…',
+      progressPct: 73,
+    });
     expect(getOperationLoadingViewModel('export_html_pages', { progressPct: 72 })).toEqual({
       title: 'Exporting 3D Viewer',
       status: 'Rendering step previews…',

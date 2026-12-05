@@ -5402,8 +5402,16 @@ async function loadProjectData(
 
     // Load cached standard LDraw parts for this project + auto-fetch any missing parts for full portability!
     const leafIds = collectLeafPartIdsFromChapters(state.model.chapters);
-    const libTexKeys = await loadPartsFromLibraryForIds(leafIds);
-    await autoFetchMissingPartsForIds(leafIds, projLabel);
+    showOperationLoadingOverlay('project_parts', { label: projLabel, progressPct: 48 });
+    const libTexKeys = await loadPartsFromLibraryForIds(leafIds, ({ loaded, total }: { loaded: number; total: number }) => {
+      const ratio = total > 0 ? loaded / total : 1;
+      showOperationLoadingOverlay('project_parts', {
+        label: projLabel,
+        status: `Loading 3D part shapes (${loaded}/${total})…`,
+        progressPct: 48 + Math.round(ratio * 14),
+      });
+    });
+    await autoFetchMissingPartsForIds(leafIds, projLabel, { progressRange: [62, 84] });
     const pendingTexKeys = textureStore.getPendingKeys([...embeddedTexKeys, ...libTexKeys]);
     if (pendingTexKeys.length > 0) {
       await Promise.all([embeddedDecodePromise, textureStore.predecodeKeys(pendingTexKeys)]);

@@ -76,7 +76,6 @@ export function createLibraryAndStorage(deps: Record<string, any>) {
     buildManualFromParsed,
     buildMeshBuffers,
     bytesToBase64,
-    cleanSubName,
     clearMinifigDiagramCaches,
     closeInteractiveHtmlPreview,
     closeLayoutGroupEditor,
@@ -940,39 +939,57 @@ async function persistLibraryBatchToDb(db: any, datBatch: any, texBatch: any) {
 
 /**
  * Automatically downloads missing official LDraw 3D shapes, nested subparts/primitives, and
- * `!TEXMAP` PNG textures for a parsed model (used on session restore).
+ * `!TEXMAP` PNG textures for a model (used on project open and session restore).
+ * Reports progress into the active loading surface (`#startupLoadingScreen` via `onProgress`
+ * or `#operationLoadingOverlay` with an inline Skip & Continue button) so two loading
+ * dialogs never overlap.
  */
-async function autoFetchMissingPartsForIds(rootPartIds: any, displayName = '') {
+async function autoFetchMissingPartsForIds(
+  rootPartIds: any,
+  displayName = '',
+  opts: {
+    onProgress?: (info: { fetched: number; processed: number; total: number }) => void;
+    progressRange?: [number, number];
+  } = {},
+) {
   if (!Array.isArray(rootPartIds) || rootPartIds.length === 0) {
     return { fetched: 0, texturesFetched: 0, networkBlocked: false, aborted: false, alreadyComplete: true };
   }
 
-  const overlay: any = document.getElementById('importFetchOverlay');
-  const titleEl: any = document.getElementById('impFetchTitle');
-  const subEl: any = document.getElementById('impFetchSub');
-  const labelEl: any = document.getElementById('impFetchLabel');
-  const pctEl: any = document.getElementById('impFetchPct');
-  const barEl: any = document.getElementById('impFetchBar');
-  const skipBtn: any = document.getElementById('impFetchSkipBtn');
-
-  let overlayShown = false;
-  const showOverlay = () => {
-    if (overlayShown || !overlay) return;
-    overlayShown = true;
-    if (titleEl) titleEl.textContent = displayName ? `Loading 3D shapes for ${cleanSubName(displayName)}…` : 'Downloading 3D part shapes…';
-    if (subEl) subEl.textContent = 'Fetching official LDraw parts & caching locally for instant reuse.';
-    if (labelEl) labelEl.textContent = 'Downloading parts…';
-    if (pctEl) pctEl.textContent = '0%';
-    if (barEl) barEl.style.width = '4%';
-    overlay.classList.remove('hidden');
-  };
+  const useCustomProgress = typeof opts.onProgress === 'function';
+  const opOverlayEl: any = document.getElementById('operationLoadingOverlay');
+  const wasOpOverlayOpen = Boolean(opOverlayEl && !opOverlayEl.classList.contains('hidden'));
+  const [rangeStart, rangeEnd] = Array.isArray(opts.progressRange) && opts.progressRange.length === 2
+    ? opts.progressRange
+    : (wasOpOverlayOpen ? [62, 84] : [4, 99]);
 
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const onSkip = () => { if (ctrl) ctrl.abort(); };
-  if (skipBtn) skipBtn.addEventListener('click', onSkip, { once: true });
+  if (useCustomProgress && restoreCancelPromise) {
+    restoreCancelPromise.catch(() => { if (ctrl) ctrl.abort(); });
+  }
 
-  // Only reveal overlay if network fetch actually starts (avoids flicker when all parts are already cached!)
-  const overlayTimer = setTimeout(showOverlay, 120);
+  let overlayShown = false;
+  const updateOpOverlay = (status: string, pct: number) => {
+    if (useCustomProgress) return;
+    overlayShown = true;
+    showOperationLoadingOverlay('project_parts', {
+      label: displayName,
+      status,
+      progressPct: pct,
+      onSkip,
+    });
+  };
+
+  // Only reveal Skip & Continue / downloading status if network fetch actually takes >120ms
+  // (avoids flicker when all parts are already cached locally).
+  const overlayTimer = useCustomProgress
+    ? null
+    : setTimeout(() => {
+        if (!overlayShown) {
+          updateOpOverlay('Downloading 3D part shapes…', rangeStart);
+        }
+      }, 120);
   const mirrors = getSelectedMirrorConfigs();
   const db = await openSessionDB().catch(() => null);
   const newlyFetchedTexKeys: any[] = [];
@@ -996,11 +1013,13 @@ async function autoFetchMissingPartsForIds(rootPartIds: any, displayName = '') {
       },
       onBatchComplete: (datBatch: any, texBatch: any) => persistLibraryBatchToDb(db, datBatch, texBatch),
       onProgress: ({ fetched, processed, total }: any) => {
-        showOverlay();
-        const pct = Math.min(99, Math.max(4, Math.round((processed / Math.max(1, total)) * 100)));
-        if (labelEl) labelEl.textContent = `Loaded ${fetched} shape${fetched === 1 ? '' : 's'} (${processed}/${total})…`;
-        if (pctEl) pctEl.textContent = pct + '%';
-        if (barEl) barEl.style.width = pct + '%';
+        if (useCustomProgress) {
+          opts.onProgress!({ fetched, processed, total });
+          return;
+        }
+        const ratio = Math.min(1, Math.max(0, processed / Math.max(1, total)));
+        const pct = Math.min(rangeEnd, Math.max(rangeStart, Math.round(rangeStart + ratio * (rangeEnd - rangeStart))));
+        updateOpOverlay(`Loaded ${fetched} shape${fetched === 1 ? '' : 's'} (${processed}/${total})…`, pct);
       },
       concurrency: 16,
       maxQueue: 2500,
@@ -1017,9 +1036,14 @@ async function autoFetchMissingPartsForIds(rootPartIds: any, displayName = '') {
     }
     return res;
   } finally {
-    clearTimeout(overlayTimer);
-    if (skipBtn) skipBtn.removeEventListener('click', onSkip);
-    if (overlay) overlay.classList.add('hidden');
+    if (overlayTimer !== null) clearTimeout(overlayTimer);
+    if (!useCustomProgress) {
+      if (wasOpOverlayOpen) {
+        setOperationLoadingSkipHandler(null);
+      } else if (overlayShown) {
+        hideOperationLoadingOverlay();
+      }
+    }
   }
 }
 
@@ -3897,6 +3921,19 @@ function hideStartupLoadingScreen() {
   if (screenEl) screenEl.classList.add('hidden');
 }
 
+let opLoadSkipHandler: (() => void) | null = null;
+
+function setOperationLoadingSkipHandler(handler: (() => void) | null) {
+  opLoadSkipHandler = typeof handler === 'function' ? handler : null;
+  const actionsEl: any = document.getElementById('opLoadActions');
+  if (actionsEl) actionsEl.classList.toggle('hidden', !opLoadSkipHandler);
+}
+
+document.getElementById('opLoadSkipBtn')?.addEventListener('click', () => {
+  const fn = opLoadSkipHandler;
+  if (fn) fn();
+});
+
 function showOperationLoadingOverlay(phase: any, options: any = {}) {
   const vm = getOperationLoadingViewModel(phase, options);
   const overlayEl: any = document.getElementById('operationLoadingOverlay');
@@ -3911,10 +3948,12 @@ function showOperationLoadingOverlay(phase: any, options: any = {}) {
     barEl.style.width = `${vm.progressPct}%`;
     barEl.setAttribute('aria-valuenow', String(vm.progressPct));
   }
+  setOperationLoadingSkipHandler(typeof options?.onSkip === 'function' ? options.onSkip : null);
   if (overlayEl) overlayEl.classList.remove('hidden');
 }
 
 function hideOperationLoadingOverlay() {
+  setOperationLoadingSkipHandler(null);
   const overlayEl: any = document.getElementById('operationLoadingOverlay');
   if (overlayEl) overlayEl.classList.add('hidden');
 }
@@ -4132,7 +4171,20 @@ async function restoreLastSessionOnStart() {
         }), RESTORE_STEP_TIMEOUT_MS, 'loading parts from the library'),
         fontHydrationPromise,
       ]);
-      const fetchRes = await withDeadline(autoFetchMissingPartsForIds(leafIds, rec.fileName), 45000, 'downloading missing parts');
+      const fetchRes = await withDeadline(
+        autoFetchMissingPartsForIds(leafIds, rec.fileName, {
+          onProgress: ({ processed, total }) => {
+            const ratio = total > 0 ? processed / total : 1;
+            showStartupLoadingScreen('fetching_parts', loadingHint, {
+              loadedParts: processed,
+              totalParts: total,
+              progressPct: 74 + Math.round(ratio * 6),
+            });
+          },
+        }),
+        45000,
+        'downloading missing parts',
+      );
       const pendingTexKeys = textureStore.getPendingKeys([...textureStore.getEmbeddedKeys(), ...libTexKeys]);
       if (pendingTexKeys.length > 0) {
         showStartupLoadingScreen('textures', loadingHint);
@@ -4168,7 +4220,20 @@ async function restoreLastSessionOnStart() {
         }), RESTORE_STEP_TIMEOUT_MS, 'loading parts from the library'),
         fontHydrationPromise,
       ]);
-      const fetchRes = await withDeadline(autoFetchMissingPartsForIds(leafIds, rec.fileName), 45000, 'downloading missing parts');
+      const fetchRes = await withDeadline(
+        autoFetchMissingPartsForIds(leafIds, rec.fileName, {
+          onProgress: ({ processed, total }) => {
+            const ratio = total > 0 ? processed / total : 1;
+            showStartupLoadingScreen('fetching_parts', loadingHint, {
+              loadedParts: processed,
+              totalParts: total,
+              progressPct: 74 + Math.round(ratio * 6),
+            });
+          },
+        }),
+        45000,
+        'downloading missing parts',
+      );
       const pendingTexKeys = textureStore.getPendingKeys([...textureStore.getEmbeddedKeys(), ...libTexKeys]);
       if (pendingTexKeys.length > 0) {
         showStartupLoadingScreen('textures', loadingHint);

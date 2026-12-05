@@ -160,6 +160,7 @@ export type OperationLoadingPhase =
   | 'generate_rendering'
   | 'project_reading'
   | 'project_fonts'
+  | 'project_parts'
   | 'project_rendering'
   | 'export_html_meshes'
   | 'export_html_pages'
@@ -172,6 +173,7 @@ export interface OperationLoadingOptions {
   label?: string;
   isUpdate?: boolean;
   progressPct?: number;
+  status?: string;
 }
 
 const OPERATION_PHASE_COPY: Record<
@@ -187,7 +189,8 @@ const OPERATION_PHASE_COPY: Record<
   generate_diagnostics: { verb: 'Building', fallbackTitle: 'Building Manual', status: 'Checking model connections…', progressPct: 74 },
   generate_rendering: { verb: 'Building', fallbackTitle: 'Building Manual', status: 'Rendering manual pages…', progressPct: 92 },
   project_reading: { verb: 'Opening', fallbackTitle: 'Opening Project', status: 'Reading project file…', progressPct: 24 },
-  project_fonts: { verb: 'Opening', fallbackTitle: 'Opening Project', status: 'Loading custom fonts…', progressPct: 58 },
+  project_fonts: { verb: 'Opening', fallbackTitle: 'Opening Project', status: 'Loading custom fonts…', progressPct: 46 },
+  project_parts: { verb: 'Opening', fallbackTitle: 'Opening Project', status: 'Loading 3D part shapes…', progressPct: 64 },
   project_rendering: { verb: 'Opening', fallbackTitle: 'Opening Project', status: 'Rendering manual pages…', progressPct: 88 },
   export_html_meshes: { verb: 'Exporting', fallbackTitle: 'Exporting 3D Viewer', status: 'Building 3D part meshes…', progressPct: 15 },
   export_html_pages: { verb: 'Exporting', fallbackTitle: 'Exporting 3D Viewer', status: 'Rendering step previews…', progressPct: 55 },
@@ -219,9 +222,10 @@ export function getOperationLoadingViewModel(
   const pct = typeof options.progressPct === 'number' && Number.isFinite(options.progressPct)
     ? Math.max(0, Math.min(100, Math.round(options.progressPct)))
     : spec.progressPct;
+  const customStatus = typeof options.status === 'string' && options.status.trim() ? options.status.trim() : spec.status;
   return {
     title,
-    status: spec.status,
+    status: customStatus,
     progressPct: pct,
   };
 }

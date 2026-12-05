@@ -1863,27 +1863,32 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#operationLoadingOverlay')).toHaveAttribute('role', 'status');
     await expect(page.locator('#operationLoadingOverlay')).toHaveAttribute('aria-live', 'polite');
 
-    // Audit the shared operation loading overlay layout on both Desktop and Mobile
+    // Audit the unified operation loading overlay (including inline Skip & Continue action) on Desktop and Mobile
+    await expect(page.locator('#importFetchOverlay')).toHaveCount(0);
     await page.evaluate(() => {
       const ov = document.getElementById('operationLoadingOverlay');
       const title = document.getElementById('opLoadTitle');
       const status = document.getElementById('opLoadStatus');
       const pct = document.getElementById('opLoadPct');
       const bar = document.getElementById('opLoadBar');
-      if (title) title.textContent = 'Building test-tower';
-      if (status) status.textContent = 'Generating build steps…';
-      if (pct) pct.textContent = '42%';
+      const actions = document.getElementById('opLoadActions');
+      if (title) title.textContent = 'Opening test-tower';
+      if (status) status.textContent = 'Loaded 12 shapes (24/48)…';
+      if (pct) pct.textContent = '73%';
       if (bar) {
-        bar.style.width = '42%';
-        bar.setAttribute('aria-valuenow', '42');
+        bar.style.width = '73%';
+        bar.setAttribute('aria-valuenow', '73');
       }
+      if (actions) actions.classList.remove('hidden');
       if (ov) ov.classList.remove('hidden');
     });
     await expect(page.locator('#operationLoadingOverlay')).toBeVisible();
+    await expect(page.locator('#opLoadSkipBtn')).toBeVisible();
     await auditSurface(page, `${testInfo.project.name}: Operation Loading Overlay`, {
       activeContainerSelector: '#operationLoadingOverlay',
     });
     await page.evaluate(() => {
+      document.getElementById('opLoadActions')?.classList.add('hidden');
       document.getElementById('operationLoadingOverlay')?.classList.add('hidden');
     });
     await expect(page.locator('#operationLoadingOverlay')).toBeHidden();
