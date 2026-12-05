@@ -91,7 +91,7 @@ Each baseline captures **only `#pageFrame`** (with local `thirdparty/parts-chunk
 
 ## 10. Minifigure Exploded Stack Callout
 - **Fixture**: [`minifig-exploded-callout.ldr`](../e2e/fixtures/regression/minifig-exploded-callout.ldr)
-- **What it shows**: A standing minifigure with legs (`970c00`), printed torso (`973p01`), printed face head (`3626bp01`), modern helmet (`2446`), and transparent blue visor (`2447b`) rendered upright in an official exploded-stack callout with neck-stud-aligned stacking arrows alongside a simple companion stand.
+- **What it shows**: A standing minifigure with legs (`970c00`), modern printed Futuron torso with arms and hands (`76382p0010`), printed face head (`3626bp01`), modern helmet (`2446`), and transparent blue visor (`2447b`) rendered upright in an official exploded-stack callout with neck-stud-aligned stacking arrows alongside a simple companion stand.
 - **Guards against**: Tilted/upside-down minifigure poses, missing printed decals, misaligned helmet/visor/head stacking, or broken exploded-callout layout.
 
 ![Minifigure exploded stack callout](../e2e/visual-regression.spec.ts-snapshots/minifig-callout-step-page-1-desktop-linux.png)
@@ -208,8 +208,8 @@ Each baseline captures **only `#pageFrame`** (with local `thirdparty/parts-chunk
 
 ## 23. Hinged Piece Rotated After Placing
 - **Fixture**: [`hinged-piece-rotate-after-placing.ldr`](../e2e/fixtures/regression/hinged-piece-rotate-after-placing.ldr)
-- **What it shows**: Step 1 places a `4×4` baseplate with a hinge brick base (`3937`) and `1×1` brick; Step 2 attaches the mating hinge top (`3938`) and `2×4` flap plate (`3020`) tilted `45°` open, triggering the curved yellow hinge-articulation cue in the corner of the step panel.
-- **Guards against**: Failing to detect post-placement hinge articulation or dropping the curved rotation cue on angled hinged assemblies.
+- **What it shows**: Step 1 places the `4×4` baseplate (`3031`) and hinge brick base (`3937`); Step 2 snaps the red hinge top (`3938`) in flat at `0°`; Step 3 attaches the yellow `2×4` flap plate (`3020`) flat on top of the hinge; Step 4 emits a dedicated zero-part hinge articulation step (`isHingePoseStep`) rotating the flap `45°` open with a curved 3D motion arrow.
+- **Guards against**: Placing parts onto a hinge in the same step it rotates, failing to build hinged assemblies flat before articulating them, or dropping the dedicated post-placement rotation step and curved motion arrow.
 
 ![Hinged piece rotated after placing](../e2e/visual-regression.spec.ts-snapshots/hinged-piece-rotate-after-placing-step-page-1-desktop-linux.png)
 

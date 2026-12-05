@@ -2,11 +2,11 @@
 0 Name: minifig-exploded-callout.ldr
 0 Author: Regression Test Suite
 0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
-0 // Regression fixture: Standing minifigure with printed torso (973p01), printed face head (3626bp01),
-0 // helmet (2446), and modern visor (2447b) paired with a simple companion stand.
+0 // Regression fixture: Standing minifigure with modern printed torso+arms+hands (76382p0010), printed face head (3626bp01),
+0 // modern helmet (2446), and visor (2447b) paired with a simple companion stand.
 0 // Guards minifigure upright pose normalization, printed decal rendering, visor stacking, and exploded callout layout.
 1 1 0 -28 0 1 0 0 0 1 0 0 0 1 970c00.dat
-1 4 0 -60 0 1 0 0 0 1 0 0 0 1 973p01.dat
+1 15 0 -60 0 1 0 0 0 1 0 0 0 1 76382p0010.dat
 1 14 0 -84 0 1 0 0 0 1 0 0 0 1 3626bp01.dat
 1 0 0 -84 0 1 0 0 0 1 0 0 0 1 2446.dat
 1 41 0 -84 0 1 0 0 0 1 0 0 0 1 2447b.dat
