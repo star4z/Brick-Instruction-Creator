@@ -5582,6 +5582,55 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       }
     };
 
+    // Gravity-stable two-sided headed-shaft mechanism builder (parity with buildLocalSubmodelSteps):
+    // When a compact standalone Technic section (3..16 parts) contains an upward-headed vertical
+    // shaft (e.g. towball-axle or stop-axle resting on top of a host beam by gravity) AND underside
+    // retaining collars/bushes below that host beam, assemble the host beam + gravity-stable headed
+    // shafts first, and install unretained headless vertical through-axles together with their
+    // retaining collars in the next step so the host beam never floats on an unretained axle.
+    if (!isFigSec && placed.size === 0 && remaining.size >= 3 && remaining.size <= 16) {
+      const remArr = Array.from<number>(remaining);
+      const globalToLocal = new Map<number, number>();
+      remArr.forEach((gi, li) => globalToLocal.set(gi, li));
+      const localBoxes = remArr.map((gi) => secBoxes[gi]);
+      const localRoles = remArr.map((gi) => roles[gi]);
+      const localAdj = remArr.map((gi) =>
+        (secAdj[gi] || [])
+          .map((nb: number) => globalToLocal.get(nb))
+          .filter((li: number | undefined): li is number => li !== undefined),
+      );
+      const localHeadedDirs = remArr.map((gi) => {
+        const hd = getPartWorldHeadedShaftDir(secParts[gi]);
+        return hd ? ([hd[0], hd[1], hd[2]] as const) : null;
+      });
+      const mechBatches = planTwoSidedMechanismSteps(localBoxes, localAdj, localRoles, localHeadedDirs);
+      if (mechBatches) {
+        for (const localIdxs of mechBatches) {
+          if (localIdxs.length === 0) continue;
+          const globalIdxs = localIdxs.map((li) => remArr[li]);
+          for (const gi of globalIdxs) { remaining.delete(gi); placed.add(gi); }
+          const stepBoxes = globalIdxs.map((gi) => secBoxes[gi]);
+          for (const b of stepBoxes) {
+            builtBounds = expandBoundsWithBox(builtBounds, b);
+            builtBoxes.push(b);
+          }
+          emittedInSection++;
+          globalStep++;
+          curSteps.push({
+            id: `ac${secIdx + 1}_s${globalStep}`,
+            num: globalStep,
+            side: 'top',
+            corner: activeCam.corner,
+            az: activeCam.az,
+            el: 30,
+            cue: 'none',
+            keepUpright: true,
+            parts: globalIdxs.map((gi) => secParts[gi]),
+          });
+        }
+      }
+    }
+
     while (remaining.size > 0) {
       const isPrereqGrounded = placed.size > 0
         ? createGroundedPrereqChecker(secAdj, belowMap, placed, remaining)
