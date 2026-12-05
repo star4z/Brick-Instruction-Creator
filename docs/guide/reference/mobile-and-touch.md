@@ -24,7 +24,7 @@ On narrow screens, the Side Menu collapses into a slide-over drawer behind the t
 
 - **1-Finger Drag** — Pans the whole manual page when zoomed in.
 - **2-Finger Pinch** — Smoothly zooms and pans the whole page.
-- **Quick Pinch to Fit** — Perform a quick inward pinch (similar to Procreate) or double-tap to snap the page cleanly back to `100%` fit-to-screen.
+- **Quick Pinch & Double-Tap to Recenter** — Perform a quick inward pinch (similar to Procreate) or **double-tap outside the manual page** to recenter and snap the page cleanly back to `100%` fit-to-screen.
 - **Swipe the Page Pill** — Swipe left or right directly on the bottom Page Pill to turn to the next or previous page without opening the overview modal.
 
 ### 3D Step & Cover Camera (Tap a Step or Cover Model)

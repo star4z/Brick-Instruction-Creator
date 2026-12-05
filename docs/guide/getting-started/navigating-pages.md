@@ -17,14 +17,14 @@ Whole-page pan and zoom are always active by default—no mode switcher required
 
 - Use `<` / `>` or press `←` / `→` to turn pages, and `Home` / `End` to jump to the Cover or Back Cover.
 - Swipe left or right on the center **Page Pill** (even with a mouse) to turn pages without opening the overview.
-- Drag to pan around zoomed pages, hold **`Alt` + drag** (`⌥ Option` + drag on macOS, configurable in [App Settings](../reference/app-settings.md)) or use the mouse wheel / zoom bar (`−`, `100%`, `+`) to zoom, and **double-click** blank page space (or press `0`) to snap back to `100%` fit.
+- Drag to pan around zoomed pages, hold **`Alt` + drag** (`⌥ Option` + drag on macOS, configurable in [App Settings](../reference/app-settings.md)) or use the mouse wheel / zoom bar (`−`, `100%`, `+`) to zoom, and **double-click outside the manual page** (or press `0`) to recenter it and snap back to `100%` fit.
 <!-- platform:mobile -->
 #### Mobile
 
 ![Multi-step instruction page for Noe Valley Toilet 4 on Mobile](../../images/guide/mobile/step-page.png)
 
 - Tap `<` / `>` or **swipe left/right directly on the bottom Page Pill** to flip pages smoothly with one thumb.
-- **Pinch to zoom** into any step, drag to pan, and use a **Quick Pinch-In** gesture or **double-tap** to snap cleanly back to `100%` fit-to-screen.
+- **Pinch to zoom** into any step, drag to pan, and **double-tap outside the manual page** or use a **Quick Pinch-In** gesture to recenter and snap cleanly back to `100%` fit-to-screen.
 <!-- /platform -->
 
 ---

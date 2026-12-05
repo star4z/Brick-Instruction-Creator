@@ -58,7 +58,7 @@ Once a model is generated, your instruction manual page fills the center of the 
 4. **Bottom Page Bar** — Tap arrows or swipe left/right directly on the center **Page Pill** to flip pages, or tap the pill to open **Pages & Steps Overview**.
 <!-- /platform -->
 
-> **Tip:** Click or tap any blank space outside the manual page (or press `Esc` on desktop) to clear your selection and return to whole-page pan and zoom.
+> **Tip:** Click or tap any blank space outside the manual page (or press `Esc` on desktop) to clear your selection and return to whole-page pan and zoom. **Double-click** (or **double-tap** on touchscreens) outside the manual page anytime to recenter it and snap zoom back to `100%`.
 
 ---
 

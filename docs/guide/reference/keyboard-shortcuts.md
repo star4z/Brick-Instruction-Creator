@@ -13,7 +13,7 @@ Every multi-touch mobile gesture has a matching **mouse + modifier key** control
 | Action | Mobile Touch | Desktop Mouse + Key (Default) | Alternative |
 | :--- | :--- | :--- | :--- |
 | **Zoom Page** | 2-finger pinch | **`Alt` + drag** up/down (`⌥ Option` + drag) | Scroll wheel / `+` `−` |
-| **Fit Page to 100%** | Quick pinch-in / double-tap | **Double-click** blank page space | `0` |
+| **Recenter & Fit Page to 100%** | Quick pinch-in / double-tap outside page | **Double-click** outside manual page | `0` |
 | **Orbit 3D Step / Cover** | 1-finger drag | **Left-drag** | `Q` / `E` / `F` |
 | **Zoom 3D Step / Cover** | 2-finger pinch | **`Alt` + drag** up/down (`⌥ Option` + drag) | Scroll wheel |
 | **Pan 3D Step Camera** | 2-finger drag | **`Shift` + drag** | Right-drag / middle-drag |

@@ -502,6 +502,8 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     // Open Navigation Help (?) dialog and audit on desktop & mobile
     await page.locator('#btnNavHelp').click();
     await expect(page.locator('#navHelpModal')).toBeVisible();
+    await expect(page.locator('#navHelpModal')).toContainText(/Double-click.*outside page/i);
+    await expect(page.locator('#navHelpModal')).toContainText(/Recenter/i);
     await auditSurface(page, `${testInfo.project.name}: Navigation Help Modal`, {
       activeContainerSelector: '#navHelpModal',
     });
