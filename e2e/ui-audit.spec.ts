@@ -399,6 +399,48 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
       hasModel: true,
     });
 
+    // Opening the Import Wizard over an already-open manual and editing theme/page setup must NOT alter the open manual underneath
+    const readBgStyle = (el: Element) => {
+      const cs = getComputedStyle(el);
+      return `${cs.backgroundColor} | ${cs.backgroundImage}`;
+    };
+    const openPageBgBefore = await page.locator('#pageFrame').evaluate(readBgStyle);
+    const openPageWidthBefore = await page.locator('#pageFrame').evaluate((el) => (el as HTMLElement).style.width);
+    await uploadLdrFile(page, 'second-model.ldr', CLEAN_MULTI_STEP_LDR);
+    await expect(page.locator('#importWizardModal')).toBeVisible();
+
+    await page.locator('#impWizItemsList button[data-wiz-section="theme"]').click();
+    await expect(page.locator('#stylePopover')).toBeVisible();
+    await page.locator('#styleSelectorView [data-theme-id="dark"]').first().click();
+    await page.locator('#btnEditActiveTheme').click();
+    await expect(page.locator('#styleEditorView')).toBeVisible();
+    await page.locator('#themeColorBg').evaluate((el: HTMLInputElement) => {
+      el.value = '#ff3366';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    // Wait a couple of animation frames so any scheduled theme render would have fired
+    await page.waitForTimeout(120);
+    await expect.poll(async () => page.locator('#themeEditorPreview').evaluate(readBgStyle)).toContain('rgb(255, 51, 102)');
+    expect(await page.locator('#pageFrame').evaluate(readBgStyle)).toBe(openPageBgBefore);
+
+    await page.locator('#btnDoneStyleWizard').click();
+    await expect(page.locator('#importWizardModal')).toBeVisible();
+    expect(await page.locator('#pageFrame').evaluate(readBgStyle)).toBe(openPageBgBefore);
+
+    // Also verify changing orientation in wizard Page Setup leaves the open manual untouched
+    await page.locator('#impWizItemsList button[data-wiz-section="format"]').click();
+    await expect(page.locator('#pageSetupModal')).toBeVisible();
+    await page.locator('.orient-btn[data-orient="portrait"]').click();
+    await page.waitForTimeout(80);
+    expect(await page.locator('#pageFrame').evaluate((el) => (el as HTMLElement).style.width)).toBe(openPageWidthBefore);
+    await page.locator('#pageSetupCancelBtn').click();
+    await expect(page.locator('#importWizardModal')).toBeVisible();
+
+    // Cancelling the Import Wizard leaves the already-open manual intact
+    await page.locator('#impWizBtnCancel').click();
+    await expect(page.locator('#importWizardModal')).toBeHidden();
+    expect(await page.locator('#pageFrame').evaluate(readBgStyle)).toBe(openPageBgBefore);
+
     runtime.assertClean(`${testInfo.project.name}: Import Flow`);
   });
 

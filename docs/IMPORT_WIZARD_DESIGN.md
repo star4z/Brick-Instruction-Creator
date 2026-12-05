@@ -45,6 +45,7 @@
 ## 4. State Safety & Cancellation
 
 - Before entering the Import Wizard, `capturePreWizardStateSnapshot()` captures project-level `state` preferences (including `customThemes` and `themeRecents`).
+- While `importWizardState.active` is `true`, `renderAll()` refreshes only the wizard/sub-page UI (`syncMenuControls()`) without re-rendering `#pageFrame`, clearing background thumbnail caches, resetting stage zoom/pan, or pushing undo snapshots — so any already-open manual underneath the wizard stays visually and structurally untouched until **Generate Manual** is clicked.
 - Clicking **Cancel** (or pressing `Escape` / clicking the backdrop on `#importWizardModal`) restores the snapshot so any previously loaded manual remains untouched.
 - Each wizard sub-page is transactional: clicking **Apply** commits its changes and returns to `#importWizardModal` with the summary refreshed; clicking **Cancel**, the top-left `←` back arrow (from top-level), `✕`, backdrop, or pressing `Escape` discards changes made on that sub-page and restores its pre-entry snapshot before returning to `#importWizardModal`.
 - Clicking **Generate Manual** commits the selected slicing plan, `wordlessMode`, `pageNumberFormat`, theme, rendering options, and page format in a single `finishImport()` pass.

@@ -1082,6 +1082,8 @@ describe('studioRuntime safety checks', () => {
     expect(runtime).toContain('function openSlicingFromImportWizard(');
     expect(runtime).toContain('function openStyleFromImportWizard(');
     expect(runtime).toContain('function openPageSetupFromImportWizard(');
+    expect(runtime).toContain('if (importWizardState.active) {\n    syncMenuControls();\n    return;\n  }');
+    expect(runtime).toContain('if (!state.model || importWizardState.active) return;');
     expect(runtime).not.toContain('imp-wordless-btn');
   });
 

@@ -3209,7 +3209,7 @@ const paperFormatSelectEl: any = document.getElementById('paperFormatSelect');
 if (paperFormatSelectEl) {
   paperFormatSelectEl.onchange = (e: any) => {
     state.paperFormat = e.target.value;
-    resetZoom();
+    if (!importWizardState.active) resetZoom();
     renderAll();
   };
 }
@@ -3228,12 +3228,12 @@ const onCustomDimChange = () => {
   const h = parseFloat((document.getElementById('customHeightIn') as any).value);
   if (isFinite(w) && w >= 2) state.customWidth = w;
   if (isFinite(h) && h >= 2) state.customHeight = h;
-  resetZoom();
+  if (!importWizardState.active) resetZoom();
   renderAll();
 };
 (document.getElementById('customWidthIn') as any).onchange = onCustomDimChange;
 (document.getElementById('customHeightIn') as any).onchange = onCustomDimChange;
-document.querySelectorAll('.orient-btn').forEach((b: any) => { b.onclick = () => { state.orientation = b.getAttribute('data-orient'); resetZoom(); renderAll(); }; });
+document.querySelectorAll('.orient-btn').forEach((b: any) => { b.onclick = () => { state.orientation = b.getAttribute('data-orient'); if (!importWizardState.active) resetZoom(); renderAll(); }; });
 
 // Customizable Step Grid, Order Direction, Mixed Layouts & Step Range Groups
 // (steps per page is derived from the grid / mixed layout and page breaks — not edited directly)
@@ -7682,6 +7682,7 @@ async function finishImport(parsed: any, mode: any, subdivisionPlan: any = null,
       ? importOpts.wordlessMode
       : (isPostImport ? Boolean(state.wordlessMode) : DEFAULT_WORDLESS_MODE);
     const preservePageNumberFormat = Boolean(importOpts && importOpts.preservePageNumberFormat);
+    if (!isPostImport) pliThumbCache.clear();
     submodelThumbCache.clear();
     coverHeroCache.clear();
     clearMinifigDiagramCaches();

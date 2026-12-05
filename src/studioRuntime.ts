@@ -148,20 +148,22 @@ function selectTheme(id: any) {
   applyActiveThemeStyleToState();
   const nextLighting = sanitizeStepLightingMode(state.stepLighting, state.highQualityStepRender ? 'studio' : 'none');
   const nextArrowSig = `${state.autoPlacementArrows !== false}|${state.arrowColor}|${state.arrowFallbackColor}|${state.arrowStyle}|${Boolean(state.arrowOutlines)}|${Boolean(state.arrowLighting)}|${shouldSkipColorCamoOffsets(state)}`;
-  if (prevStark !== Boolean(state.starkBlackOutlines) || prevOutW !== state.outlineLineWeight || prevLighting !== nextLighting) {
-    pliThumbCache.clear();
-    submodelThumbCache.clear();
-    clearMinifigDiagramCaches();
-    libThumbCache.clear();
-    libStorage.setLibPreviewMeshCache({ key: '', mesh: null });
-  } else if (prevArrowSig !== nextArrowSig) {
-    clearMinifigDiagramCaches();
-  }
-  if (prevStark !== Boolean(state.starkBlackOutlines) || prevLighting !== nextLighting || prevOutW !== state.outlineLineWeight || prevHlW !== state.highlightLineWeight || prevArrowSig !== nextArrowSig) {
-    overviewThumbCache.bumpEpoch();
+  if (!importWizardState.active) {
+    if (prevStark !== Boolean(state.starkBlackOutlines) || prevOutW !== state.outlineLineWeight || prevLighting !== nextLighting) {
+      pliThumbCache.clear();
+      submodelThumbCache.clear();
+      clearMinifigDiagramCaches();
+      libThumbCache.clear();
+      libStorage.setLibPreviewMeshCache({ key: '', mesh: null });
+    } else if (prevArrowSig !== nextArrowSig) {
+      clearMinifigDiagramCaches();
+    }
+    if (prevStark !== Boolean(state.starkBlackOutlines) || prevLighting !== nextLighting || prevOutW !== state.outlineLineWeight || prevHlW !== state.highlightLineWeight || prevArrowSig !== nextArrowSig) {
+      overviewThumbCache.bumpEpoch();
+    }
   }
   renderAll();
-  if (isBricksLibraryModalOpen()) renderBricksLibraryModal(false);
+  if (!importWizardState.active && isBricksLibraryModalOpen()) renderBricksLibraryModal(false);
 }
 
 let themeEditorSession: ThemeEditorSession = createInitialThemeEditorSession();
@@ -2073,7 +2075,7 @@ function captureHistorySnap() {
 }
 
 function pushUndo() {
-  if (!state.model) return;
+  if (!state.model || importWizardState.active) return;
   const snap = captureHistorySnap();
   state.undoStack.push(snap);
   if (state.undoStack.length > 35) state.undoStack.shift();
@@ -3485,6 +3487,10 @@ const {
   getThemeForPage,
 } = pageRenderer;
 let renderAll: any = (renderOpts: any = {}) => {
+  if (importWizardState.active) {
+    syncMenuControls();
+    return;
+  }
   const res = pageRenderer.renderAll(renderOpts);
   if (!renderOpts?.pageNavigationOnly && state.model && !importWizardState.active) {
     scheduleDebugModificationCheck();
