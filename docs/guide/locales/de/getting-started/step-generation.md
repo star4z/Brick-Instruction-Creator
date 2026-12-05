@@ -51,8 +51,8 @@ Enthält dein Modell Minifiguren, erscheinen unterhalb der Bauorganisation zwei 
 
 ### Minifiguren-Platzierung
 
-- **Am Anfang** *(Standard)* — Platziert Minifiguren-Bauschritte am Beginn der Anleitung, wie in modernen offiziellen Heften.
-- **Tüte / Abschnitt** — Gruppiert jede Minifigur mit ihrem zugehörigen Bauabschnitt oder ihrer Grundplatte.
+- **Am Anfang** — Platziert Minifiguren-Bauschritte am Beginn der Anleitung, wie in modernen offiziellen Heften.
+- **Tüte / Abschnitt** *(Standard)* — Gruppiert jede Minifigur mit ihrem zugehörigen Bauabschnitt oder ihrer Grundplatte.
 - **Vor dem Einbau** — Fügt den Bau jeder Minifigur direkt vor dem Schritt ein, in dem sie eingesetzt wird.
 
 ---

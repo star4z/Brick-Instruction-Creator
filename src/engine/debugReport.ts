@@ -431,7 +431,7 @@ export function buildImportSettingsSnapshot(args: {
     subdivisionTitle: subTitle,
     subdivisionSectionCount: subSections,
     minifigStyle: String(state?.minifigStyle || 'exploded'),
-    minifigPlacement: String(state?.minifigPlacement || 'beginning'),
+    minifigPlacement: String(state?.minifigPlacement || 'section_start'),
     showMinifig1to1: Boolean(state?.showMinifig1to1),
     themeId: String(state?.themeId || 'blue'),
     themeName: String(theme?.name || state?.themeId || 'blue'),
@@ -685,7 +685,7 @@ export function captureDebugStateSnapshot(args: {
     pliScale: roundNum(state?.pliScale, 2) ?? 1,
     showAttachmentStarburst: Boolean(state?.showAttachmentStarburst),
     minifigStyle: state?.minifigStyle ?? 'exploded',
-    minifigPlacement: state?.minifigPlacement ?? 'beginning',
+    minifigPlacement: state?.minifigPlacement ?? 'section_start',
     showMinifig1to1: Boolean(state?.showMinifig1to1),
     bomConfigSig: JSON.stringify(state?.bomConfig || {}),
   };
@@ -1121,7 +1121,7 @@ function formatImportSettingsLines(s: DebugImportSettingsSnapshot): string[] {
   lines.push(`      - Subdivision: ${subDesc}`);
 
   if (s.minifigStyle || s.minifigPlacement) {
-    lines.push(`      - Minifigures: style: ${s.minifigStyle || 'exploded'} · placement: ${s.minifigPlacement || 'beginning'} · 1:1 box: ${s.showMinifig1to1 ? 'on' : 'off'}`);
+    lines.push(`      - Minifigures: style: ${s.minifigStyle || 'exploded'} · placement: ${s.minifigPlacement || 'section_start'} · 1:1 box: ${s.showMinifig1to1 ? 'on' : 'off'}`);
   }
 
   if (s.themeId || s.themeName) {

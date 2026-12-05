@@ -51,8 +51,8 @@ Cuando el modelo incluye minifiguras, aparecen dos controles específicos debajo
 
 ### Colocación de minifiguras
 
-- **Al principio** *(predeterminado)* — Coloca el montaje de minifiguras al inicio del manual, como en los folletos oficiales modernos.
-- **Bolsa / Sección** — Agrupa cada minifigura con su sección de montaje o placa base correspondiente.
+- **Al principio** — Coloca el montaje de minifiguras al inicio del manual, como en los folletos oficiales modernos.
+- **Bolsa / Sección** *(predeterminado)* — Agrupa cada minifigura con su sección de montaje o placa base correspondiente.
 - **Antes de colocar** — Inserta el montaje de cada minifigura justo antes de colocarla en la escena.
 
 ---

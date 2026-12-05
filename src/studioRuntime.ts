@@ -1862,7 +1862,7 @@ const state: any = {
   pliScale: 1.0,
   showAttachmentStarburst: false,
   minifigStyle: 'exploded', // 'exploded' (IMG_0316) | 'sequential' (IMG_0315) | 'classic'
-  minifigPlacement: 'beginning', // 'beginning' | 'section_start' | 'before_placement'
+  minifigPlacement: 'section_start', // 'beginning' | 'section_start' | 'before_placement'
   showMinifig1to1: false,
   stepBorderStyle: 'lines', // 'lines' (LEGO-style dividers) | 'boxes' | 'none'
   showStepBorders: false,

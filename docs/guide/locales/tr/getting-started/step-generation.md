@@ -51,8 +51,8 @@ Modeliniz minifigürler içerdiğinde, Yapım Düzeni'nin altında iki özel kon
 
 ### Minifigür Yerleşimi
 
-- **Başlangıçta** *(varsayılan)* — Modern resmi kitapçıklara uygun olarak minifigür yapımlarını kılavuzun başına yerleştirir.
-- **Poşet / Bölüm** — Her minifigürü ilgili yapım bölümü veya taban plakasıyla gruplar.
+- **Başlangıçta** — Modern resmi kitapçıklara uygun olarak minifigür yapımlarını kılavuzun başına yerleştirir.
+- **Poşet / Bölüm** *(varsayılan)* — Her minifigürü ilgili yapım bölümü veya taban plakasıyla gruplar.
 - **Yerleştirmeden Önce** — Her minifigür yapımını sahneye yerleştirildiği adımdan hemen önce ekler.
 
 ---

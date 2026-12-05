@@ -51,8 +51,8 @@ Saat model Anda menyertakan minifigur, dua kontrol khusus akan muncul di bawah P
 
 ### Penempatan Minifigur
 
-- **Di Awal** *(bawaan)* — Menempatkan rakitan minifigur di awal manual, sesuai dengan buklet resmi modern.
-- **Kantong / Bagian** — Mengelompokkan setiap minifigur bersama bagian rakitan atau pelat dasar yang sesuai.
+- **Di Awal** — Menempatkan rakitan minifigur di awal manual, sesuai dengan buklet resmi modern.
+- **Kantong / Bagian** *(bawaan)* — Mengelompokkan setiap minifigur bersama bagian rakitan atau pelat dasar yang sesuai.
 - **Sebelum Dipasang** — Menyisipkan setiap rakitan minifigur tepat sebelum dipasang ke dalam adegan.
 
 ---

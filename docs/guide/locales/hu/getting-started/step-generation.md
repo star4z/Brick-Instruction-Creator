@@ -51,8 +51,8 @@ Ha a modell minifigurákat is tartalmaz, két külön vezérlő jelenik meg az �
 
 ### Minifigurák elhelyezése
 
-- **Az elején** *(alapértelmezett)* — A minifigurák építését az útmutató elejére helyezi a modern hivatalos füzetekhez hasonlóan.
-- **Zacskó / Szakasz** — Minden minifigurát a hozzá tartozó építési szakaszhoz vagy alaplaphoz csoportosít.
+- **Az elején** — A minifigurák építését az útmutató elejére helyezi a modern hivatalos füzetekhez hasonlóan.
+- **Zacskó / Szakasz** *(alapértelmezett)* — Minden minifigurát a hozzá tartozó építési szakaszhoz vagy alaplaphoz csoportosít.
 - **Elhelyezés előtt** — Közvetlenül azelőtt szúrja be a minifigura építését, mielőtt az a jelenetbe kerül.
 
 ---

@@ -51,8 +51,8 @@ Kui mudel sisaldab minifiguure, ilmuvad ehituse ülesehituse alla kaks spetsiaal
 
 ### Minifiguuride paigutus
 
-- **Alguses** *(vaikimisi)* — Paigutab minifiguuride ehituse juhendi algusse, nagu tänapäevastes ametlikes brošüürides.
-- **Kott / Jaotis** — Rühmitab iga minifiguuri vastava ehitusjaotise või alusplaadiga.
+- **Alguses** — Paigutab minifiguuride ehituse juhendi algusse, nagu tänapäevastes ametlikes brošüürides.
+- **Kott / Jaotis** *(vaikimisi)* — Rühmitab iga minifiguuri vastava ehitusjaotise või alusplaadiga.
 - **Enne paigutamist** — Lisab iga minifiguuri ehituse vahetult enne sammu, kus see mudelisse paigutatakse.
 
 ---

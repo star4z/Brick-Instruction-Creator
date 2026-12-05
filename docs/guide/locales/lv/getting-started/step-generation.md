@@ -51,8 +51,8 @@ Ja modelī ir minifigūriņas, zem būves organizācijas parādās divas atsevi�
 
 ### Minifigūriņu izvietojums
 
-- **Sākumā** *(noklusējums)* — Novieto minifigūriņu salikšanu instrukcijas sākumā, atbilstoši mūsdienu oficiālajiem bukletiem.
-- **Maisiņš / sadaļa** — Sagrupē katru minifigūriņu ar tai atbilstošo būves sadaļu vai pamatplāksni.
+- **Sākumā** — Novieto minifigūriņu salikšanu instrukcijas sākumā, atbilstoši mūsdienu oficiālajiem bukletiem.
+- **Maisiņš / sadaļa** *(noklusējums)* — Sagrupē katru minifigūriņu ar tai atbilstošo būves sadaļu vai pamatplāksni.
 - **Pirms ievietošanas** — Ievieto katras minifigūriņas salikšanu tieši pirms soļa, kurā tā tiek pievienota ainai.
 
 ---

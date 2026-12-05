@@ -51,8 +51,8 @@ Quando il modello include minifigure, compaiono due controlli dedicati sotto Org
 
 ### Posizionamento minifigure
 
-- **All'inizio** *(predefinito)* — Posiziona la costruzione delle minifigure all'inizio del manuale, come nei libretti ufficiali moderni.
-- **Busta / Sezione** — Raggruppa ogni minifigura con la relativa sezione o piastra base.
+- **All'inizio** — Posiziona la costruzione delle minifigure all'inizio del manuale, come nei libretti ufficiali moderni.
+- **Busta / Sezione** *(predefinito)* — Raggruppa ogni minifigura con la relativa sezione o piastra base.
 - **Prima del posizionamento** — Inserisce la costruzione di ogni minifigura subito prima del passaggio che la colloca nella scena.
 
 ---

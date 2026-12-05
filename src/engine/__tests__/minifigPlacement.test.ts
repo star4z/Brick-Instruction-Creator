@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_MINIFIG_PLACEMENT,
   MINIFIG_PREVIEW_COLOR,
   applyMinifigPlacementToChapters,
   assignMinifigsToHostSections,
+  findDirectVerticalSupportIndices,
   normalizeMinifigPlacementMode,
   resolveMinifigPreviewAssignments,
   type PlacementChapterLike,
@@ -38,13 +40,14 @@ function makePlaceStep(id: string, mfId: string): PlacementStepLike {
 }
 
 describe('normalizeMinifigPlacementMode', () => {
-  it('accepts valid modes and falls back to beginning', () => {
+  it('accepts valid modes and defaults to section_start (Bag / Section)', () => {
+    expect(DEFAULT_MINIFIG_PLACEMENT).toBe('section_start');
     expect(normalizeMinifigPlacementMode('beginning')).toBe('beginning');
     expect(normalizeMinifigPlacementMode('section_start')).toBe('section_start');
     expect(normalizeMinifigPlacementMode('before_placement')).toBe('before_placement');
-    expect(normalizeMinifigPlacementMode('invalid')).toBe('beginning');
-    expect(normalizeMinifigPlacementMode(undefined)).toBe('beginning');
-    expect(normalizeMinifigPlacementMode(null)).toBe('beginning');
+    expect(normalizeMinifigPlacementMode('invalid')).toBe('section_start');
+    expect(normalizeMinifigPlacementMode(undefined)).toBe('section_start');
+    expect(normalizeMinifigPlacementMode(null)).toBe('section_start');
   });
 });
 
@@ -78,16 +81,19 @@ describe('assignMinifigsToHostSections', () => {
     expect(map.get('mf_2')).toBe('bag_2');
   });
 
-  it('deprioritizes detachable roofs/caps so interior minifigures assign to their body section', () => {
+  it('deprioritizes detachable roofs/caps for interior figures but assigns figures standing on top of a cap to that cap', () => {
     const boxes: WorldBox[] = [
       // 0: Floor/seat in Body section
       makeBox(0, 0, 0, 120, 24, 120),
-      // 1: Removable roof cap right above the minifig's head
+      // 1: Removable roof cap right above the interior minifig's head
       makeBox(0, 104, 0, 120, 120, 120),
     ];
 
     const minifigs = [
+      // Interior driver standing on floor beneath the removable roof
       { id: 'mf_driver', worldBox: makeBox(40, 24, 40, 70, 104, 70) },
+      // Rooftop worker standing directly on top of the removable roof cap
+      { id: 'mf_rooftop', worldBox: makeBox(40, 120, 40, 70, 200, 70) },
     ];
 
     const sections = [
@@ -95,8 +101,12 @@ describe('assignMinifigsToHostSections', () => {
       { id: 'sec_body', partIndices: [0], isCap: false },
     ];
 
+    expect(findDirectVerticalSupportIndices(minifigs[0].worldBox, [0, 1], boxes)).toEqual([0]);
+    expect(findDirectVerticalSupportIndices(minifigs[1].worldBox, [0, 1], boxes)).toEqual([1]);
+
     const map = assignMinifigsToHostSections(minifigs, sections, boxes);
     expect(map.get('mf_driver')).toBe('sec_body');
+    expect(map.get('mf_rooftop')).toBe('sec_roof');
   });
 });
 
@@ -424,5 +434,149 @@ describe('resolveMinifigPreviewAssignments', () => {
     const out = resolveMinifigPreviewAssignments([{ indices: [3] }], groups, sceneBoxes, 'section_start');
     expect(out[0].hostGroupId).toBe('rear_0');
     expect(out[0].color).toBe('#10b981');
+  });
+});
+
+describe('applyMinifigPlacementToChapters with ownerSectionId', () => {
+  it('places minifigures before nested sub-assemblies emitted at the start of their host section', () => {
+    const chapters: PlacementChapterLike[] = [
+      {
+        id: 'ach_1',
+        name: 'Minifigures',
+        kind: 'minifigure',
+        sectionId: 'sec_minifigs',
+        steps: [makeMfStep('mf_s1', 'mf_1', 0, 'subsec_mod_1')],
+      },
+      {
+        id: 'subch_nested',
+        name: 'Sub-Assembly',
+        kind: 'submodel',
+        sectionId: 'subsec_nested_1',
+        ownerSectionId: 'subsec_mod_1',
+        steps: [makeBrickStep('n_s1')],
+      },
+      {
+        id: 'subch_mod1',
+        name: 'Section 1',
+        kind: 'submodel',
+        isSectionModule: true,
+        sectionId: 'subsec_mod_1',
+        steps: [makeBrickStep('m1_s1')],
+      },
+    ];
+
+    const out = applyMinifigPlacementToChapters(chapters, 'section_start');
+    expect(out.map((c) => c.id)).toEqual(['ach_minifigs_sec1', 'subch_nested', 'subch_mod1']);
+  });
+});
+
+describe('modular_chapters per-section minifigure placement (modelParser integration)', () => {
+  it('adds each section minifigure to the model immediately after its own section rather than deferring to later sections', async () => {
+    const { createModelParser } = await import('../../runtime/modelParser');
+    const { PARTS_CATALOG, normId, getPartIdFallbacks } = await import('../../runtime/catalog');
+
+    const resolvePart = (pid: string) => {
+      const k = normId(pid);
+      if (PARTS_CATALOG[k]) return PARTS_CATALOG[k];
+      for (const fb of getPartIdFallbacks(k)) {
+        if (PARTS_CATALOG[fb]) return PARTS_CATALOG[fb];
+      }
+      return { name: k, sx: 1, sz: 1, h: 24, studs: true, shape: 'brick', cat: 'Brick' };
+    };
+
+    const state: { minifigPlacement?: string } = {};
+    const mp = createModelParser({
+      clearMinifigDiagramCaches: () => {},
+      compileEmbeddedDat: () => null,
+      compositePartDefs: new Map(),
+      computePageFrameDimensions: () => ({ wIn: 11, hIn: 8.5 }),
+      embeddedDatCompiled: new Map(),
+      embeddedDatRaw: new Map(),
+      embeddedDatTitles: new Map(),
+      movedToAliases: new Map(),
+      overviewThumbCache: { bumpEpoch: () => {}, clear: () => {} },
+      pliThumbCache: new Map(),
+      resolvePart,
+      state,
+      submodelThumbCache: new Map(),
+      userLibRaw: new Map(),
+    });
+
+    // Two adjacent connected modular rooms (Left Room x=-80..0, Right Room x=0..80),
+    // each with its own standing minifigure inside, plus a detachable tiled roof cap over Left Room.
+    const ldr = [
+      '0 Title: Two Modular Rooms',
+      '0 Name: two-rooms.ldr',
+      // Left Room (parts 0..3): floor plate + wall bricks
+      '1 72 -40 0 0 1 0 0 0 1 0 0 0 1 3031.dat',
+      '1 4 -60 -24 0 1 0 0 0 1 0 0 0 1 3001.dat',
+      '1 4 -60 -48 0 1 0 0 0 1 0 0 0 1 3001.dat',
+      '1 4 -60 -72 0 1 0 0 0 1 0 0 0 1 3001.dat',
+      // Right Room (parts 4..7): floor plate touching Left Room at x=0 + wall bricks
+      '1 72 40 0 0 1 0 0 0 1 0 0 0 1 3031.dat',
+      '1 1 60 -24 0 1 0 0 0 1 0 0 0 1 3001.dat',
+      '1 1 60 -48 0 1 0 0 0 1 0 0 0 1 3001.dat',
+      '1 1 60 -72 0 1 0 0 0 1 0 0 0 1 3001.dat',
+      // Left Room Roof Cap (parts 8..9): removable roof above Left Room
+      '1 71 -40 -96 0 1 0 0 0 1 0 0 0 1 3031.dat',
+      '1 71 -40 -104 0 1 0 0 0 1 0 0 0 1 3068b.dat',
+      // Minifigure 1 inside Left Room (x = -30)
+      '1 1 -30 -36 0 1 0 0 0 1 0 0 0 1 970c00.dat',
+      '1 4 -30 -68 0 1 0 0 0 1 0 0 0 1 973c01.dat',
+      '1 14 -30 -92 0 1 0 0 0 1 0 0 0 1 3626c.dat',
+      // Minifigure 2 inside Right Room (x = 30)
+      '1 2 30 -36 0 1 0 0 0 1 0 0 0 1 970c00.dat',
+      '1 14 30 -68 0 1 0 0 0 1 0 0 0 1 973c01.dat',
+      '1 14 30 -92 0 1 0 0 0 1 0 0 0 1 3626c.dat',
+    ].join('\n');
+
+    const parsed = mp.parseImportedModel(ldr, null, 'two-rooms.ldr');
+    const subdivisionPlan = {
+      id: 'prop_test_mod',
+      strategy: 'structural_modules',
+      outputMode: 'modular_chapters',
+      title: 'Two Rooms',
+      sections: [
+        { id: 'sec_left', name: 'Left Room', role: 'module', partIndices: [0, 1, 2, 3] },
+        { id: 'sec_right', name: 'Right Room', role: 'module', partIndices: [4, 5, 6, 7] },
+        { id: 'sec_left_roof', name: 'Left Roof', role: 'module', isDetachableCap: true, partIndices: [8, 9] },
+      ],
+    };
+
+    // Default (undefined -> section_start) must build & place mf_1 in Left Room BEFORE Right Room starts!
+    const manual = mp.buildManualFromParsed(parsed, 'auto', subdivisionPlan);
+    const events: string[] = [];
+    for (const ch of manual.chapters || []) {
+      if (ch.isSectionModule && !ch.isSectionContinuation) {
+        events.push(`BUILD_SEC:${ch.name}`);
+      }
+      for (const st of ch.steps || []) {
+        if (st.isMinifigBuildStep) events.push(`BUILD_MF:${st.minifigId}`);
+        if (st.attachedSubmodel?.isSectionAttach) events.push(`ATTACH_SEC:${st.attachedSubmodel.name}`);
+        if (st.attachedMinifig) events.push(`PLACE_MF:${st.attachedMinifig.id}`);
+      }
+    }
+
+    const idxBuildMf1 = events.indexOf('BUILD_MF:mf_1');
+    const idxBuildLeft = events.indexOf('BUILD_SEC:Left Room');
+    const idxAttachLeft = events.indexOf('ATTACH_SEC:Left Room');
+    const idxPlaceMf1 = events.indexOf('PLACE_MF:mf_1');
+    const idxBuildMf2 = events.indexOf('BUILD_MF:mf_2');
+    const idxBuildRight = events.indexOf('BUILD_SEC:Right Room');
+    const idxAttachRight = events.indexOf('ATTACH_SEC:Right Room');
+    const idxPlaceMf2 = events.indexOf('PLACE_MF:mf_2');
+    const idxAttachRoof = events.indexOf('ATTACH_SEC:Left Roof');
+
+    expect(idxBuildMf1).toBeGreaterThanOrEqual(0);
+    expect(idxBuildMf1).toBeLessThan(idxBuildLeft);
+    expect(idxBuildLeft).toBeLessThan(idxAttachLeft);
+    // Crucial invariant: mf_1 is placed right after Left Room is attached, BEFORE Right Room or mf_2!
+    expect(idxAttachLeft).toBeLessThan(idxPlaceMf1);
+    expect(idxPlaceMf1).toBeLessThan(idxBuildMf2);
+    expect(idxBuildMf2).toBeLessThan(idxBuildRight);
+    expect(idxBuildRight).toBeLessThan(idxAttachRight);
+    // Crucial invariant: mf_2 is placed right after Right Room is attached, BEFORE Left Roof snaps on!
+    expect(idxAttachRight).toBeLessThan(idxPlaceMf2);
+    expect(idxPlaceMf2).toBeLessThan(idxAttachRoof);
   });
 });

@@ -64,7 +64,7 @@ After a manual is generated, you can regenerate **only a subsection of steps** w
 When your model includes minifigures, two dedicated controls appear below Build Organization:
 
 - **Minifigure Steps:** Choose **Exploded** (official stacked callout with alignment arrows, default), **Step-by-Step**, or **Classic**.
-- **Minifigure Placement:** Place minifigure builds **At Beginning** (default), per **Bag / Section**, or **Before Placing** them into the scene. In the 3D preview's **Section Colors** mode, minifigures automatically color-code to match where they are built—using their own color when built **At Beginning**, or matching their host section when built per **Bag / Section** or **Before Placing**.
+- **Minifigure Placement:** Place minifigure builds per **Bag / Section** (default), **At Beginning**, or **Before Placing** them into the scene. Each minifigure built for a bag or section is also added into the model as that section is completed. In the 3D preview's **Section Colors** mode, minifigures automatically color-code to match where they are built—matching their host section when built per **Bag / Section** or **Before Placing**, or using their own color when built **At Beginning**.
 
 ---
 

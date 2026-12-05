@@ -51,8 +51,8 @@ Pokud váš model obsahuje minifigurky, pod sekcí Organizace stavby se objeví 
 
 ### Umístění minifigurek
 
-- **Na začátku** *(výchozí)* — Umístí stavbu minifigurek na začátek návodu podle moderních oficiálních brožur.
-- **Sáček / sekce** — Seskupí každou minifigurku s odpovídající stavební sekcí nebo podložkou.
+- **Na začátku** — Umístí stavbu minifigurek na začátek návodu podle moderních oficiálních brožur.
+- **Sáček / sekce** *(výchozí)* — Seskupí každou minifigurku s odpovídající stavební sekcí nebo podložkou.
 - **Před umístěním** — Vloží sestavení každé minifigurky bezprostředně před krok, který ji umístí do scény.
 
 ---

@@ -51,8 +51,8 @@ Gdy model zawiera minifigurki, poniżej sekcji Organizacja budowy pojawiają si�
 
 ### Rozmieszczenie minifigurek
 
-- **Na początku** *(domyślne)* — Umieszcza budowę minifigurek na początku instrukcji, zgodnie ze współczesnymi oficjalnymi broszurami.
-- **Woreczek / sekcja** — Grupuje każdą minifigurkę z odpowiadającą jej sekcją budowy lub płytką bazową.
+- **Na początku** — Umieszcza budowę minifigurek na początku instrukcji, zgodnie ze współczesnymi oficjalnymi broszurami.
+- **Woreczek / sekcja** *(domyślne)* — Grupuje każdą minifigurkę z odpowiadającą jej sekcją budowy lub płytką bazową.
 - **Przed umieszczeniem** — Wstawia budowę każdej minifigurki bezpośrednio przed krokiem, w którym trafia na scenę.
 
 ---

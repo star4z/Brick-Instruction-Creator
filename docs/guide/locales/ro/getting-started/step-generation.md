@@ -51,8 +51,8 @@ Când modelul include minifigurine, sub Organizare construcție apar două comen
 
 ### Plasare minifigurine
 
-- **La început** *(implicit)* — Plasează construcția minifigurinelor la începutul manualului, conform broșurilor oficiale moderne.
-- **Pungă / Secțiune** — Grupează fiecare minifigurină cu secțiunea sau placa de bază corespunzătoare.
+- **La început** — Plasează construcția minifigurinelor la începutul manualului, conform broșurilor oficiale moderne.
+- **Pungă / Secțiune** *(implicit)* — Grupează fiecare minifigurină cu secțiunea sau placa de bază corespunzătoare.
 - **Înainte de plasare** — Inserează construcția fiecărei minifigurine imediat înainte de pasul în care este așezată în scenă.
 
 ---

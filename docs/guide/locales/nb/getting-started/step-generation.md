@@ -51,8 +51,8 @@ Når modellen din inneholder minifigurer, vises to egne kontroller under Byggeor
 
 ### Minifigurplassering
 
-- **Ved starten** *(standard)* — Plasserer minifigurbyggingen i starten av veiledningen, i tråd med moderne offisielle hefter.
-- **Pose / seksjon** — Grupperer hver minifigur med tilhørende byggeseksjon eller bunnplate.
+- **Ved starten** — Plasserer minifigurbyggingen i starten av veiledningen, i tråd med moderne offisielle hefter.
+- **Pose / seksjon** *(standard)* — Grupperer hver minifigur med tilhørende byggeseksjon eller bunnplate.
 - **Før plassering** — Setter inn byggingen av hver minifigur rett før den plasseres i scenen.
 
 ---

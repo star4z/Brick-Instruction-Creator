@@ -21,7 +21,11 @@ import {
   computeGroundPlaneY,
 } from '../engine/floatingCheck';
 import { MINIFIG_BUILD_CAMERA, classifyMinifigGroupKind, classifyMinifigLeafRole, extractMinifigureGroups, normalizeMinifigureForBuild } from '../engine/minifigPose';
-import { applyMinifigPlacementToChapters, assignMinifigsToHostSections } from '../engine/minifigPlacement';
+import {
+  applyMinifigPlacementToChapters,
+  assignMinifigsToHostSections,
+  findDirectVerticalSupportIndices,
+} from '../engine/minifigPlacement';
 import {
   DEFAULT_STUDIO_CAMERA,
   chooseMinifigPlacementCamera,
@@ -3498,7 +3502,8 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
   let globalStep = 0, chSeq = 0;
 
   const emitSubmodelWithNested = (subCh: any, extraProps: any = {}) => {
-    const subSecId = `subsec_${++chSeq}_${subCh.id}`;
+    const subSecId = extraProps.sectionId || `subsec_${++chSeq}_${subCh.id}`;
+    const nestedOwnerSecId = extraProps.ownerSectionId || subSecId;
     const nested = Array.isArray(subCh.nestedSubChapters) ? subCh.nestedSubChapters : [];
     const subSteps = Array.isArray(subCh.steps) ? subCh.steps : [];
     if (nested.length === 0) {
@@ -3549,7 +3554,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       const nch = key ? nestedById.get(key) : null;
       if (nch && !emittedNested.has(nch.id)) {
         flushSubChunk();
-        emitSubmodelWithNested(nch);
+        emitSubmodelWithNested(nch, { ownerSectionId: nestedOwnerSecId });
         emittedNested.add(nch.id);
       }
       curChunk.push(st);
@@ -3557,7 +3562,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
     flushSubChunk();
     for (const nch of nested) {
       if (!emittedNested.has(nch.id)) {
-        emitSubmodelWithNested(nch);
+        emitSubmodelWithNested(nch, { ownerSectionId: nestedOwnerSecId });
         emittedNested.add(nch.id);
       }
     }
@@ -4333,7 +4338,11 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
       if (normalizedMinifigs.length > 0 && bagSections.length > 0) {
         const bagHostMap = assignMinifigsToHostSections(
           normalizedMinifigs.map((nm: any) => ({ id: nm.id, worldBox: nm.worldBox })),
-          bagSections.map((sec: any, bIdx: number) => ({ id: String(bIdx), partIndices: sec.cleanRepeatGroups.flat() })),
+          bagSections.map((sec: any, bIdx: number) => ({
+            id: String(bIdx),
+            partIndices: sec.cleanRepeatGroups.flat(),
+            isCap: Boolean(sec.isDetachableCap),
+          })),
           boxes,
         );
         for (const nm of normalizedMinifigs) {
@@ -4532,6 +4541,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           const itemId = `${subId}_c${copyIdx}`;
           attachQueue.push({
             id: itemId,
+            sectionId: `subsec_${subId}`,
             name: repeatCount > 1 ? `${sec.name} #${copyIdx + 1}` : sec.name,
             baseName: sec.name,
             indices: grpIndices,
@@ -4655,6 +4665,136 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
         }
       };
 
+      const mainAttachIdSet = new Set<any>(mainAttachList.map((item: any) => item.id));
+      const emittedFreestanding = new Set<any>();
+      const emittedMinifigs = new Set<string>();
+      const minifigById = new Map<any, any>(normalizedMinifigs.map((nm: any) => [nm.id, nm]));
+
+      // Unified physical host assignment: map each minifigure to its exact host module copy
+      // (structural copy, multi-part unpaired freestanding module, or cap it stands on top of)
+      // so both `section_start` build timing and scene placement happen in the SAME section.
+      const pairedPropIdSet = new Set<string>();
+      for (const propList of Object.values(scenePlan.propsAfterMinifig)) {
+        for (const pid of propList) pairedPropIdSet.add(pid);
+      }
+      const copyHostCandidates: any[] = [
+        ...mainAttachList,
+        ...Array.from(freestandingById.values()).filter(
+          (item: any) => !item.isSinglePartProp && !pairedPropIdSet.has(item.id),
+        ),
+        ...deferredCaps,
+      ];
+      const copyById = new Map<string, any>(copyHostCandidates.map((item: any) => [item.id, item]));
+      const interiorMinifigSet = new Set<string>(scenePlan.interiorMinifigIds);
+      const minifigsByHostCopyId = new Map<string, string[]>();
+      const joinSupportedMinifigs: Array<{ mfId: string; supportIndices: number[] }> = [];
+
+      if (normalizedMinifigs.length > 0 && copyHostCandidates.length > 0) {
+        const mfHostCopyMap = assignMinifigsToHostSections(
+          normalizedMinifigs.map((nm: any) => ({ id: nm.id, worldBox: nm.worldBox })),
+          copyHostCandidates.map((item: any) => ({
+            id: item.id,
+            partIndices: item.indices,
+            isCap: Boolean(item.isDetachableCap),
+          })),
+          boxes,
+        );
+        for (const nm of normalizedMinifigs) {
+          const hostCopyId = mfHostCopyMap.get(nm.id);
+          const hostCopy = hostCopyId ? copyById.get(hostCopyId) : null;
+          if (!hostCopy) continue;
+          const mfBuild = mfBuildStepById.get(nm.id);
+          if (mfBuild && hostCopy.sectionId) {
+            mfBuild.minifigHostSectionId = hostCopy.sectionId;
+          }
+          const joinSups = joinIndices.length > 0
+            ? findDirectVerticalSupportIndices(nm.worldBox, joinIndices, boxes)
+            : [];
+          const hostSups = findDirectVerticalSupportIndices(nm.worldBox, hostCopy.indices, boxes);
+          if (joinSups.length > 0 && hostSups.length === 0) {
+            joinSupportedMinifigs.push({ mfId: nm.id, supportIndices: joinSups });
+          } else {
+            const list = minifigsByHostCopyId.get(hostCopy.id) || [];
+            list.push(nm.id);
+            minifigsByHostCopyId.set(hostCopy.id, list);
+          }
+        }
+        // Within each host copy, seat interior figures first (preserving canonical order),
+        // then exterior figures alongside any paired freestanding props.
+        for (const [cid, list] of minifigsByHostCopyId.entries()) {
+          if (list.length <= 1) continue;
+          const interior = list.filter((id) => interiorMinifigSet.has(id));
+          const exterior = list.filter((id) => !interiorMinifigSet.has(id));
+          minifigsByHostCopyId.set(cid, [...interior, ...exterior]);
+        }
+      }
+
+      const emitFreestandingItem = (item: any) => {
+        if (!item || mainAttachIdSet.has(item.id) || emittedFreestanding.has(item.id)) return;
+        emittedFreestanding.add(item.id);
+        for (const pi of item.indices) joinedPlaced.add(pi);
+        globalStep++;
+        if (item.isSinglePartProp) {
+          joinSteps.push({
+            id: `join_prop_s${globalStep}`,
+            num: globalStep,
+            side: 'top',
+            corner: 'front_right',
+            cue: 'none',
+            parts: item.indices.map((i: any) => joinBuildPart(i)),
+          });
+        } else {
+          joinSteps.push({
+            id: `join_prop_s${globalStep}`,
+            num: globalStep,
+            side: 'top',
+            corner: 'front_right',
+            cue: 'none',
+            parts: item.indices.map((i: any) => joinBuildPart(i)),
+            attachedSubmodel: {
+              id: item.id,
+              name: item.name,
+              repeatCount: 1,
+              totalRepeatCount: 1,
+              isSectionAttach: true,
+              attachVerb: 'Place',
+              canonicalParts: item.canonicalParts,
+            },
+          });
+        }
+        flushReadyJoinHingePoses();
+        flushHostedMinifigsForCopy(item.id);
+      };
+
+      const emitMinifigWithPairedProps = (mfId: any) => {
+        if (!mfId || emittedMinifigs.has(mfId)) return;
+        const nm = minifigById.get(mfId);
+        if (!nm) return;
+        emittedMinifigs.add(mfId);
+        appendMinifigPlacementSteps(joinSteps, nm, 'join');
+        for (const propId of (scenePlan.propsAfterMinifig[mfId] || [])) {
+          emitFreestandingItem(freestandingById.get(propId));
+        }
+      };
+
+      const flushHostedMinifigsForCopy = (copyId: string | null | undefined) => {
+        if (!copyId) return;
+        const mfIds = minifigsByHostCopyId.get(copyId);
+        if (!mfIds || mfIds.length === 0) return;
+        for (const mfId of mfIds) {
+          emitMinifigWithPairedProps(mfId);
+        }
+      };
+
+      const flushReadyJoinSupportedMinifigs = (forceAll = false) => {
+        for (const entry of joinSupportedMinifigs) {
+          if (emittedMinifigs.has(entry.mfId)) continue;
+          if (forceAll || entry.supportIndices.every((pi) => joinedPlaced.has(pi))) {
+            emitMinifigWithPairedProps(entry.mfId);
+          }
+        }
+      };
+
       if (useArticulatedSequence) {
         const countTouchEdges = (indices: any, targetSet: any) => {
           let edges = 0;
@@ -4692,6 +4832,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             },
           });
           flushReadyJoinHingePoses();
+          flushHostedMinifigsForCopy(item.id);
         };
         const emitArticulatedJointSteps = (joint: any, nextMod: any) => {
           const aj = joint.artJoin;
@@ -4877,6 +5018,8 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             }
             joinSteps.push(bogieStep);
           }
+          if (nextMod) flushHostedMinifigsForCopy(nextMod.id);
+          flushReadyJoinSupportedMinifigs();
         };
 
         const pendingAttach = [...mainAttachList];
@@ -4950,6 +5093,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           for (const pi of afterFinish) joinedPlaced.add(pi);
           joinSteps.push(...connectorSteps);
           flushReadyJoinHingePoses();
+          flushReadyJoinSupportedMinifigs();
         }
       } else {
         const pendingAttach = [...mainAttachList];
@@ -4984,6 +5128,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             },
           });
           flushReadyJoinHingePoses();
+          flushHostedMinifigsForCopy(item.id);
         };
 
         if (pendingAttach.length > 0) {
@@ -5009,6 +5154,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             for (const pi of afterBridge) joinedPlaced.add(pi);
             joinSteps.push(...bridgeSteps);
             flushReadyJoinHingePoses();
+            flushReadyJoinSupportedMinifigs();
             pendingJoin = [];
             continue;
           }
@@ -5025,58 +5171,13 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           for (const pi of afterConn) joinedPlaced.add(pi);
           joinSteps.push(...connectorSteps);
           flushReadyJoinHingePoses();
+          flushReadyJoinSupportedMinifigs();
         }
       }
 
-      const mainAttachIdSet = new Set<any>(mainAttachList.map((item: any) => item.id));
-      const emittedFreestanding = new Set<any>();
-      const emitFreestandingItem = (item: any) => {
-        if (!item || mainAttachIdSet.has(item.id) || emittedFreestanding.has(item.id)) return;
-        emittedFreestanding.add(item.id);
-        for (const pi of item.indices) joinedPlaced.add(pi);
-        globalStep++;
-        if (item.isSinglePartProp) {
-          joinSteps.push({
-            id: `join_prop_s${globalStep}`,
-            num: globalStep,
-            side: 'top',
-            corner: 'front_right',
-            cue: 'none',
-            parts: item.indices.map((i: any) => joinBuildPart(i)),
-          });
-        } else {
-          joinSteps.push({
-            id: `join_prop_s${globalStep}`,
-            num: globalStep,
-            side: 'top',
-            corner: 'front_right',
-            cue: 'none',
-            parts: item.indices.map((i: any) => joinBuildPart(i)),
-            attachedSubmodel: {
-              id: item.id,
-              name: item.name,
-              repeatCount: 1,
-              totalRepeatCount: 1,
-              isSectionAttach: true,
-              attachVerb: 'Place',
-              canonicalParts: item.canonicalParts,
-            },
-          });
-        }
-        flushReadyJoinHingePoses();
-      };
-
-      const minifigById = new Map<any, any>(normalizedMinifigs.map((nm: any) => [nm.id, nm]));
-      const emitMinifigWithPairedProps = (mfId: any) => {
-        const nm = minifigById.get(mfId);
-        if (!nm) return;
-        appendMinifigPlacementSteps(joinSteps, nm, 'join');
-        for (const propId of (scenePlan.propsAfterMinifig[mfId] || [])) {
-          emitFreestandingItem(freestandingById.get(propId));
-        }
-      };
-
-      // Place interior/mounted minifigures BEFORE snapping on removable roofs/caps so interior figures can be seated easily!
+      // Safety net: ensure any join-supported or remaining interior/mounted minifigures are seated
+      // BEFORE snapping on removable roofs/caps!
+      flushReadyJoinSupportedMinifigs(true);
       for (const mfId of scenePlan.interiorMinifigIds) {
         emitMinifigWithPairedProps(mfId);
       }
@@ -5125,17 +5226,21 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           },
         });
         flushReadyJoinHingePoses();
+        flushHostedMinifigsForCopy(cap.id);
       }
       flushReadyJoinHingePoses(true);
 
-      // Place exterior/freestanding minifigures (alongside any adjacent freestanding props) after closing removable caps!
+      // Place any remaining unpaired freestanding scene assemblies (and any minifigures hosted on them)!
+      for (const propId of scenePlan.unpairedFreestandingIds) {
+        emitFreestandingItem(freestandingById.get(propId));
+      }
+
+      // Final safety net: emit any exterior or unassigned minifigures not already placed with a section!
       for (const mfId of scenePlan.exteriorMinifigIds) {
         emitMinifigWithPairedProps(mfId);
       }
-
-      // Place any remaining unpaired freestanding scene assemblies cleanly at the end!
-      for (const propId of scenePlan.unpairedFreestandingIds) {
-        emitFreestandingItem(freestandingById.get(propId));
+      for (const nm of normalizedMinifigs) {
+        emitMinifigWithPairedProps(nm.id);
       }
 
       const allDeferredChapters = [...deferredModuleChapters, ...deferredJointChapters];
@@ -5201,31 +5306,6 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
           const extra: any = { isSectionModule: true };
           if (spec.sectionId) extra.sectionId = spec.sectionId;
           emitSubmodelWithNested(spec, extra);
-        }
-      }
-
-      if (normalizedMinifigs.length > 0 && moduleSecs.length > 0) {
-        const hostCandidates: any[] = [];
-        moduleSecs.forEach((sec: any, mIdx: number) => {
-          const repeatCount = sec.cleanRepeatGroups.length;
-          const subId = `mod_${mIdx + 1}_${sec.id}`;
-          const firstCopyId = `${subId}_c0`;
-          if (repeatCount === 1 && scenePlan.singlePartPropIds.has(firstCopyId)) return;
-          hostCandidates.push({
-            id: `subsec_${subId}`,
-            partIndices: sec.cleanRepeatGroups.flat(),
-            isCap: Boolean(sec.isDetachableCap),
-          });
-        });
-        const modHostMap = assignMinifigsToHostSections(
-          normalizedMinifigs.map((nm: any) => ({ id: nm.id, worldBox: nm.worldBox })),
-          hostCandidates,
-          boxes,
-        );
-        for (const nm of normalizedMinifigs) {
-          const mfBuild = mfBuildStepById.get(nm.id);
-          const hostSecId = modHostMap.get(nm.id);
-          if (mfBuild && hostSecId) mfBuild.minifigHostSectionId = hostSecId;
         }
       }
 
@@ -5819,7 +5899,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
               canonicalParts: g.canonicalParts,
               steps: subSteps,
               nestedSubChapters: subNested,
-            });
+            }, { ownerSectionId: sectionId });
           }
           emittedSubChapters.add(g.id);
         }
@@ -5903,7 +5983,7 @@ function buildManualFromParsed(parsed: any, mode: any, subdivisionPlan: any = nu
             canonicalParts: hangCanonical,
             steps: hangSteps,
             nestedSubChapters: hangNested,
-          });
+          }, { ownerSectionId: sectionId });
         }
         for (const pi of hangingIndices) { remaining.delete(pi); placed.add(pi); }
         const camChoice = chooseStickyStepCamera(hangBoxes, builtBoxes, builtBounds, activeCam);

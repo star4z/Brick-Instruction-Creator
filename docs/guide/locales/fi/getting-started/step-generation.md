@@ -51,8 +51,8 @@ Kun mallisi sisältää minihahmoja, Rakentamisen jäsentelyn alle ilmestyy kaks
 
 ### Minihahmojen sijoittelu
 
-- **Alussa** *(oletus)* — Sijoittaa minihahmojen rakentamisen ohjeen alkuun nykyaikaisten virallisten vihkojen tapaan.
-- **Pussi / osio** — Ryhmittelee kunkin minihahmon vastaavaan rakennusosioon tai pohjalevyyn.
+- **Alussa** — Sijoittaa minihahmojen rakentamisen ohjeen alkuun nykyaikaisten virallisten vihkojen tapaan.
+- **Pussi / osio** *(oletus)* — Ryhmittelee kunkin minihahmon vastaavaan rakennusosioon tai pohjalevyyn.
 - **Ennen sijoitusta** — Lisää kunkin minihahmon rakennusvaiheen välittömästi ennen sen asettamista malliin.
 
 ---

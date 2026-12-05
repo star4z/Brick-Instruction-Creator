@@ -2,6 +2,8 @@ import type { WorldBox } from './minifigPose';
 
 export type MinifigPlacementMode = 'beginning' | 'section_start' | 'before_placement';
 
+export const DEFAULT_MINIFIG_PLACEMENT: MinifigPlacementMode = 'section_start';
+
 /**
  * Distinct preview color used for standalone Minifigures chapters in Step Generation's
  * 3D Section Colors view (when built together at the beginning of the manual).
@@ -13,7 +15,7 @@ export function normalizeMinifigPlacementMode(raw: unknown): MinifigPlacementMod
   if (raw === 'beginning' || raw === 'section_start' || raw === 'before_placement') {
     return raw;
   }
-  return 'beginning';
+  return DEFAULT_MINIFIG_PLACEMENT;
 }
 
 export interface MinifigPlacementOption {
@@ -66,10 +68,41 @@ function isSpanningBaseplateBox(b: WorldBox): boolean {
   return spanX >= 240 && spanZ >= 240 && spanY <= 16;
 }
 
+export interface MinMaxBoxLike {
+  min: ReadonlyArray<number>;
+  max: ReadonlyArray<number>;
+}
+
+/**
+ * Returns the subset of `candidatePartIndices` whose top surface directly supports
+ * `mfBox` from below (XZ footprint overlap + top face near the figure's feet `mfBox.min[1]`).
+ * Uses `+Y = up` world bounding boxes matching `modelParser.ts`.
+ */
+export function findDirectVerticalSupportIndices(
+  mfBox: MinMaxBoxLike,
+  candidatePartIndices: ReadonlyArray<number>,
+  boxes: ReadonlyArray<MinMaxBoxLike>,
+): number[] {
+  const out: number[] = [];
+  for (const pi of candidatePartIndices) {
+    const b = boxes[pi];
+    if (!b) continue;
+    const ovX = Math.min(mfBox.max[0] + 4, b.max[0]) - Math.max(mfBox.min[0] - 4, b.min[0]);
+    const ovZ = Math.min(mfBox.max[2] + 4, b.max[2]) - Math.max(mfBox.min[2] - 4, b.min[2]);
+    if (ovX > 2 && ovZ > 2 && b.max[1] <= mfBox.min[1] + 16 && b.max[1] >= mfBox.min[1] - 24) {
+      out.push(pi);
+    }
+  }
+  return out;
+}
+
 /**
  * Geometrically assigns each minifigure to the host section / bag / major submodel it
  * physically belongs to. Uses a baseplate-aware proximity + local brick density score so
  * shared ground baseplates do not pull every standing minifigure into Bag 1 / Section 1.
+ *
+ * Detachable roofs/caps are deprioritized for interior/nearby figures, EXCEPT when a
+ * minifigure physically stands directly on top of a cap with no non-cap support underneath.
  */
 export function assignMinifigsToHostSections(
   minifigs: ReadonlyArray<MinifigPlacementTarget>,
@@ -80,12 +113,44 @@ export function assignMinifigsToHostSections(
   if (minifigs.length === 0 || sections.length === 0) return result;
 
   const nonCapSections = sections.filter((s) => !s.isCap && s.partIndices.length > 0);
+  const capSections = sections.filter((s) => s.isCap && s.partIndices.length > 0);
   const candidates = nonCapSections.length > 0
     ? nonCapSections
     : sections.filter((s) => s.partIndices.length > 0);
   if (candidates.length === 0) return result;
 
   for (const mf of minifigs) {
+    // Physical cap-top check: if a minifigure stands directly on top of a detachable cap
+    // and is NOT directly supported from below by any non-cap section, assign it to that cap.
+    if (capSections.length > 0 && nonCapSections.length > 0) {
+      const hasNonCapSupport = nonCapSections.some(
+        (sec) => findDirectVerticalSupportIndices(mf.worldBox, sec.partIndices, boxes).length > 0,
+      );
+      if (!hasNonCapSupport) {
+        let bestCapId: string | null = null;
+        let bestCapDist = Infinity;
+        for (const capSec of capSections) {
+          const sup = findDirectVerticalSupportIndices(mf.worldBox, capSec.partIndices, boxes);
+          if (sup.length === 0) continue;
+          let minD = Infinity;
+          for (const pi of sup) {
+            const b = boxes[pi];
+            if (!b) continue;
+            const d = boxGapDistance(mf.worldBox, b);
+            if (d < minD) minD = d;
+          }
+          if (minD < bestCapDist) {
+            bestCapDist = minD;
+            bestCapId = capSec.id;
+          }
+        }
+        if (bestCapId !== null) {
+          result.set(mf.id, bestCapId);
+          continue;
+        }
+      }
+    }
+
     let bestId = candidates[0].id;
     let bestMinNonBase = Infinity;
     let bestNearbyScore = -1;
@@ -161,6 +226,8 @@ export interface PlacementChapterLike<S extends PlacementStepLike = PlacementSte
   name: string;
   kind: string;
   sectionId?: string;
+  /** Enclosing section ID when a nested/repeated submodel chapter is emitted before its parent section's first chunk. */
+  ownerSectionId?: string;
   isSectionModule?: boolean;
   isSectionContinuation?: boolean;
   steps: S[];
@@ -337,6 +404,9 @@ export function applyMinifigPlacementToChapters<
     const secId = ch.sectionId || ch.id;
     if (!firstChapterBySectionId.has(secId) && !ch.isSectionContinuation) {
       firstChapterBySectionId.set(secId, idx);
+    }
+    if (ch.ownerSectionId && !firstChapterBySectionId.has(ch.ownerSectionId)) {
+      firstChapterBySectionId.set(ch.ownerSectionId, idx);
     }
   });
   // Also map each attachedMinifig id to the first chapter of the section containing its placement step

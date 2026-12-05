@@ -51,8 +51,8 @@ Quando o modelo inclui minifiguras, aparecem dois controlos dedicados abaixo de 
 
 ### Colocação das minifiguras
 
-- **No início** *(predefinido)* — Coloca a construção das minifiguras no início do manual, seguindo os folhetos oficiais modernos.
-- **Saco / Secção** — Agrupa cada minifigura com a respetiva secção ou placa de base.
+- **No início** — Coloca a construção das minifiguras no início do manual, seguindo os folhetos oficiais modernos.
+- **Saco / Secção** *(predefinido)* — Agrupa cada minifigura com a respetiva secção ou placa de base.
 - **Antes de colocar** — Insere a construção de cada minifigura imediatamente antes do passo em que é colocada na cena.
 
 ---

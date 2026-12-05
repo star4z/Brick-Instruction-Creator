@@ -51,8 +51,8 @@ Når din model indeholder minifigurer, vises to dedikerede indstillinger under B
 
 ### Placering af minifigurer
 
-- **I begyndelsen** *(standard)* — Placerer minifigurbyggeri i starten af manualen som i moderne officielle hæfter.
-- **Pose / Sektion** — Grupperer hver minifigur med dens tilhørende byggesektion eller byggeplade.
+- **I begyndelsen** — Placerer minifigurbyggeri i starten af manualen som i moderne officielle hæfter.
+- **Pose / Sektion** *(standard)* — Grupperer hver minifigur med dens tilhørende byggesektion eller byggeplade.
 - **Før placering** — Indsætter hvert minifigurbyggeri umiddelbart før det placeres i modellen.
 
 ---

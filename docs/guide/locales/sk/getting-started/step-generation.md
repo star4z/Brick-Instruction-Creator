@@ -51,8 +51,8 @@ Keď váš model obsahuje minifigúrky, pod sekciou Organizácia stavby sa zobra
 
 ### Umiestnenie minifigúrok
 
-- **Na začiatku** *(predvolené)* — Umiestni stavbu minifigúrok na začiatok návodu podľa moderných oficiálnych brožúr.
-- **Vrecko / Sekcia** — Priradí každú minifigúrku k jej príslušnej sekcii stavby alebo podložke.
+- **Na začiatku** — Umiestni stavbu minifigúrok na začiatok návodu podľa moderných oficiálnych brožúr.
+- **Vrecko / Sekcia** *(predvolené)* — Priradí každú minifigúrku k jej príslušnej sekcii stavby alebo podložke.
 - **Pred umiestnením** — Vloží stavbu každej minifigúrky tesne pred krok, v ktorom sa umiestni do scény.
 
 ---

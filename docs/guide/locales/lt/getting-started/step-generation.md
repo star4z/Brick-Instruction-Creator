@@ -51,8 +51,8 @@ Kai modelyje yra minifigūrėlių, po konstravimo organizavimo pasirodo du speci
 
 ### Minifigūrėlių išdėstymas
 
-- **Pradžioje** *(numatytasis)* — Sudeda minifigūrėlių surinkimą instrukcijos pradžioje, kaip šiuolaikinėse oficialiose brošiūrose.
-- **Maišelis / skyrius** — Sugrupuoja kiekvieną minifigūrėlę su jai priklausančiu konstravimo skyriumi ar pagrindo plokšte.
+- **Pradžioje** — Sudeda minifigūrėlių surinkimą instrukcijos pradžioje, kaip šiuolaikinėse oficialiose brošiūrose.
+- **Maišelis / skyrius** *(numatytasis)* — Sugrupuoja kiekvieną minifigūrėlę su jai priklausančiu konstravimo skyriumi ar pagrindo plokšte.
 - **Prieš dedant** — Įterpia kiekvienos minifigūrėlės surinkimą prieš pat žingsnį, kuriame ji įdedama į sceną.
 
 ---

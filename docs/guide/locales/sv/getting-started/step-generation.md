@@ -51,8 +51,8 @@ När modellen innehåller minifigurer visas två särskilda inställningar under
 
 ### Minifigurplacering
 
-- **I början** *(standard)* — Placerar minifigurbyggen i början av manualen, precis som i moderna officiella häften.
-- **Påse / Sektion** — Grupperar varje minifigur med tillhörande sektion eller byggplatta.
+- **I början** — Placerar minifigurbyggen i början av manualen, precis som i moderna officiella häften.
+- **Påse / Sektion** *(standard)* — Grupperar varje minifigur med tillhörande sektion eller byggplatta.
 - **Före placering** — Lägger in varje minifigurbygge precis före steget där figuren placeras i modellen.
 
 ---

@@ -51,8 +51,8 @@ Lorsque votre modèle inclut des minifigurines, deux réglages dédiés apparais
 
 ### Placement des minifigurines
 
-- **Au début** *(par défaut)* — Place le montage des minifigurines au début du manuel, comme dans les livrets officiels modernes.
-- **Sachet / Section** — Regroupe chaque minifigurine avec sa section de montage ou sa plaque de base.
+- **Au début** — Place le montage des minifigurines au début du manuel, comme dans les livrets officiels modernes.
+- **Sachet / Section** *(par défaut)* — Regroupe chaque minifigurine avec sa section de montage ou sa plaque de base.
 - **Avant la pose** — Insère le montage de chaque minifigurine juste avant l'étape où elle est placée dans la scène.
 
 ---

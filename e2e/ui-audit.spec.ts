@@ -1650,17 +1650,22 @@ test.describe('Full UI & Feature Audit (Desktop + Mobile)', () => {
     await expect(page.locator('#pageLabelText')).toContainText(/Minifigure/i);
     await expect(page.locator('#pageFrame canvas').first()).toBeVisible();
 
-    // Switch Minifigure Placement to Before Placing non-destructively via Step Generation modal
+    // Verify default "Bag / Section" placement and non-destructive switching via Step Generation modal
     await ensureMenuOpen(page);
     await page.locator('#menuStepGenBtn').click();
     await expect(page.locator('#importModal')).toBeVisible();
-    // In default "At Beginning" placement, the selected option shows a standalone Minifigure color chip
-    await expect(page.locator('#impProposalList [role="radio"][aria-checked="true"]')).toContainText(/Minifigure/i);
+    const atBeginningBtn = page.locator('#importModal .mf-placement-btn[data-mf-placement="beginning"]');
+    const bagSectionBtn = page.locator('#importModal .mf-placement-btn[data-mf-placement="section_start"]');
     const beforePlaceBtn = page.locator('#importModal .mf-placement-btn[data-mf-placement="before_placement"]');
-    await expect(beforePlaceBtn).toBeVisible();
     await expect(page.locator('#importModal .mf-placement-btn')).toHaveCount(3);
+    await expect(bagSectionBtn).toHaveAttribute('aria-pressed', 'true');
+    // Default "Bag / Section" folds minifigures into their host section color (no standalone Minifigure chip)
+    await expect(page.locator('#impProposalList [role="radio"][aria-checked="true"]')).not.toContainText(/Minifigure/i);
+    // Switching to "At Beginning" shows a standalone Minifigure color chip
+    await atBeginningBtn.click();
+    await expect(page.locator('#impProposalList [role="radio"][aria-checked="true"]')).toContainText(/Minifigure/i);
+    // Switching to "Before Placing" folds minifigures back into their host section color
     await beforePlaceBtn.click();
-    // Switching to "Before Placing" folds minifigures into their host section color (no standalone Minifigure chip)
     await expect(page.locator('#impProposalList [role="radio"][aria-checked="true"]')).not.toContainText(/Minifigure/i);
     await expect(page.locator('#impBtnAuto')).toHaveText(/Apply Minifigure Steps/i);
     await page.locator('#impBtnAuto').click();

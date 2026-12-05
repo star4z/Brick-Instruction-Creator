@@ -5385,7 +5385,7 @@ async function loadProjectData(
     // Pre-theme projects stored step display & parts list options at the top level.
     if (!data.customTheme) adoptLegacyStyleOptions(data);
     state.minifigStyle = normalizeMinifigStepStyle(data.minifigStyle ?? data.customTheme?.minifigStyle ?? 'exploded');
-    state.minifigPlacement = normalizeMinifigPlacementMode(data.minifigPlacement ?? 'beginning');
+    state.minifigPlacement = normalizeMinifigPlacementMode(data.minifigPlacement ?? 'section_start');
     if (data.paperFormat) state.paperFormat = data.paperFormat;
     if (typeof data.customWidth === 'number' && Number.isFinite(data.customWidth)) state.customWidth = data.customWidth;
     if (typeof data.customHeight === 'number' && Number.isFinite(data.customHeight)) state.customHeight = data.customHeight;
@@ -5978,7 +5978,7 @@ let impState: any = {
   initialSelectedId: 'none',
   activeProposal: null,
   minifigStyle: 'exploded',
-  minifigPlacement: 'beginning',
+  minifigPlacement: 'section_start',
   explodePct: 50,
   isExploded: true,
   colorMode: 'sections', // 'sections' | 'bricks'

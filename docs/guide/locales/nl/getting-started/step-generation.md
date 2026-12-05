@@ -51,8 +51,8 @@ Wanneer je model minifiguren bevat, verschijnen er twee speciale instellingen on
 
 ### Minifiguurplaatsing
 
-- **Aan het begin** *(standaard)* — Plaatst minifiguur-stappen aan het begin van de handleiding, net als in moderne officiële boekjes.
-- **Zakje / Sectie** — Groepeert elke minifiguur bij de bijbehorende bouwsectie of bouwplaat.
+- **Aan het begin** — Plaatst minifiguur-stappen aan het begin van de handleiding, net als in moderne officiële boekjes.
+- **Zakje / Sectie** *(standaard)* — Groepeert elke minifiguur bij de bijbehorende bouwsectie of bouwplaat.
 - **Vóór plaatsing** — Voegt de bouw van elke minifiguur direct in vóór de stap waarin deze in het model wordt geplaatst.
 
 ---
