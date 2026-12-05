@@ -1,0 +1,11 @@
+0 Title: Rod with 1:1 Callout
+0 Name: rod-with-1to1-callout.ldr
+0 Author: Regression Test Suite
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+0 // Regression fixture: Clip-compatible 4L bar/rod (30374) held horizontally by two 1x1 tiles with
+0 // thick C-clips (15712) on a 4x4 baseplate.
+0 // Guards 1:1 bar length callout rendering and clean bar-in-clip placement.
+1 72 0 0 0 1 0 0 0 1 0 0 0 1 3031.dat
+1 71 0 -8 -10 1 0 0 0 1 0 0 0 1 15712.dat
+1 71 0 -8 10 1 0 0 0 1 0 0 0 1 15712.dat
+1 4 0 -14 -40 1 0 0 0 0 -1 0 1 0 30374.dat

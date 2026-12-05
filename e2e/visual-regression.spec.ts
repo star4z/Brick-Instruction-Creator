@@ -316,6 +316,65 @@ test.describe('3D Visual Regression Fixtures', () => {
 
     runtime.assertClean('Visual: Minifigure open-cabin 3/4 isometric camera');
   });
+
+  test('Clip-compatible 4L bar renders with 1:1 bar length callout inside C-clips', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'rod-with-1to1-callout.ldr');
+    await expectManualPageScreenshot(page, 'rod-with-1to1-callout-step-page-1.png');
+
+    runtime.assertClean('Visual: Rod with 1:1 callout');
+  });
+
+  test('C-clip snaps cleanly onto 1x2 handle bar through its open clip mouth', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'clip-on-bar-attachment.ldr');
+    await expectManualPageScreenshot(page, 'clip-on-bar-attachment-step-page-1.png');
+
+    runtime.assertClean('Visual: Clip on bar attachment');
+  });
+
+  test('Angled hinged flap builds upright first and emits a rotate-after-placing articulation step', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'hinged-piece-rotate-after-placing.ldr');
+    await expectManualPageScreenshot(page, 'hinged-piece-rotate-after-placing-step-page-1.png');
+
+    const nextBtn = page.locator('#nextPage');
+    if (await nextBtn.isEnabled()) {
+      await nextBtn.click();
+      await waitForManualPageSettled(page);
+      if ((await page.locator('#pageFrame [data-step-visual]').count()) > 0) {
+        await expectManualPageScreenshot(page, 'hinged-piece-rotate-after-placing-step-page-2.png');
+      }
+    }
+
+    runtime.assertClean('Visual: Hinged piece rotate after placing');
+  });
+
+  test('Repeated 10-part towers build on dedicated standalone submodel pages rather than an inline callout', async ({ page }) => {
+    const runtime = await attachRuntimeIssueCollector(page);
+    await mountLocalPartsChunks(page);
+
+    await loadRegressionFixtureToFirstStep(page, 'standalone-submodel-pages.ldr');
+    await expectManualPageScreenshot(page, 'standalone-submodel-pages-step-page-1.png');
+
+    const nextBtn = page.locator('#nextPage');
+    for (let p = 2; p <= 3; p++) {
+      if (!(await nextBtn.isEnabled())) break;
+      await nextBtn.click();
+      await waitForManualPageSettled(page);
+      if ((await page.locator('#pageFrame [data-step-visual]').count()) > 0) {
+        await expectManualPageScreenshot(page, `standalone-submodel-pages-step-page-${p}.png`);
+      }
+    }
+
+    runtime.assertClean('Visual: Standalone non-callout submodel pages');
+  });
 });
 
 

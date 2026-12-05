@@ -73,7 +73,7 @@ Each baseline captures **only `#pageFrame`** (with local `thirdparty/parts-chunk
 
 ## 8. Detachable Tiled Roof
 - **Fixture**: [`detachable-tiled-roof.ldr`](../e2e/fixtures/regression/detachable-tiled-roof.ldr)
-- **What it shows**: Brick walls topped with smooth studless tiles (`2431`, `3069b`) supporting a removable roof plate above them.
+- **What it shows**: Brick walls topped with smooth studless `1×4` tiles (`2431`) bridging across the underlying `1×2` side wall bricks (`3004`) for a sturdier structure, supporting a removable roof plate (`3031`) above them.
 - **Guards against**: Merging a detachable roof seated on smooth studless tiles into the underlying wall steps.
 
 ![Detachable tiled roof](../e2e/visual-regression.spec.ts-snapshots/detachable-tiled-roof-step-page-1-desktop-linux.png)
@@ -91,8 +91,8 @@ Each baseline captures **only `#pageFrame`** (with local `thirdparty/parts-chunk
 
 ## 10. Minifigure Exploded Stack Callout
 - **Fixture**: [`minifig-exploded-callout.ldr`](../e2e/fixtures/regression/minifig-exploded-callout.ldr)
-- **What it shows**: A standing minifigure (legs, torso, head, and helmet `3842a`) rendered upright in an official exploded-stack callout with neck-stud-aligned stacking arrows alongside a simple companion stand.
-- **Guards against**: Tilted/upside-down minifigure poses, misaligned helmet/head stacking, or broken exploded-callout layout.
+- **What it shows**: A standing minifigure with legs (`970c00`), printed torso (`973p01`), printed face head (`3626bp01`), modern helmet (`2446`), and transparent blue visor (`2447b`) rendered upright in an official exploded-stack callout with neck-stud-aligned stacking arrows alongside a simple companion stand.
+- **Guards against**: Tilted/upside-down minifigure poses, missing printed decals, misaligned helmet/visor/head stacking, or broken exploded-callout layout.
 
 ![Minifigure exploded stack callout](../e2e/visual-regression.spec.ts-snapshots/minifig-callout-step-page-1-desktop-linux.png)
 
@@ -185,3 +185,44 @@ Each baseline captures **only `#pageFrame`** (with local `thirdparty/parts-chunk
 - **Guards against**: Minifigure placement cameras collapsing elongated open-top vehicles into steep `66°` top-down cardinal vertical views and emitting confusing numeric `180°`/`90°` rotation cue labels.
 
 ![Open-cabin minifigure 3/4 isometric camera](../e2e/visual-regression.spec.ts-snapshots/minifig-open-cabin-camera-placement-desktop-linux.png)
+
+---
+
+## 21. Rod with 1:1 Callout
+- **Fixture**: [`rod-with-1to1-callout.ldr`](../e2e/fixtures/regression/rod-with-1to1-callout.ldr)
+- **What it shows**: A clip-compatible 4L bar/rod (`30374`) snapped horizontally into two `1×1` tiles with thick C-clips (`15712`) on a `4×4` baseplate, paired with a `1:1` bar length callout badge.
+- **Guards against**: Dropping `1:1` length callouts for clip-compatible bars/rods or losing clip-bar placement clarity.
+
+![Rod with 1:1 callout](../e2e/visual-regression.spec.ts-snapshots/rod-with-1to1-callout-step-page-1-desktop-linux.png)
+
+---
+
+## 22. Clip-on-Bar Attachment
+- **Fixture**: [`clip-on-bar-attachment.ldr`](../e2e/fixtures/regression/clip-on-bar-attachment.ldr)
+- **What it shows**: A `1×1` tile with thick C-clip (`15712`) snapping onto the horizontal handle bar of a `1×2` plate with handle (`2540`) along the clip's open mouth axis with a contrast-adaptive green placement arrow.
+- **Guards against**: Placing a C-clip before its host bar, clipping through the closed back of the clip instead of approaching along its open mouth, or dropping the lateral placement arrow.
+
+![Clip-on-bar attachment](../e2e/visual-regression.spec.ts-snapshots/clip-on-bar-attachment-step-page-1-desktop-linux.png)
+
+---
+
+## 23. Hinged Piece Rotated After Placing
+- **Fixture**: [`hinged-piece-rotate-after-placing.ldr`](../e2e/fixtures/regression/hinged-piece-rotate-after-placing.ldr)
+- **What it shows**: Step 1 places a `4×4` baseplate with a hinge brick base (`3937`) and `1×1` brick; Step 2 attaches the mating hinge top (`3938`) and `2×4` flap plate (`3020`) tilted `45°` open, triggering the curved yellow hinge-articulation cue in the corner of the step panel.
+- **Guards against**: Failing to detect post-placement hinge articulation or dropping the curved rotation cue on angled hinged assemblies.
+
+![Hinged piece rotated after placing](../e2e/visual-regression.spec.ts-snapshots/hinged-piece-rotate-after-placing-step-page-1-desktop-linux.png)
+
+---
+
+## 24. Standalone Submodel Pages
+- **Fixture**: [`standalone-submodel-pages.ldr`](../e2e/fixtures/regression/standalone-submodel-pages.ldr)
+- **What it shows**: Two identical 10-part layered towers (`tower.ldr`, exceeding the compact inline-callout part cap) mounted on a shared `4×8` baseplate. Page 1 builds the main base; Page 2 builds the tower as a full standalone submodel chapter (`2×` header pill across 6 steps, rather than squeezed into an inline callout); Page 3 attaches both completed towers (`2×` badge) onto the main build.
+- **Guards against**: Cramming large multi-step repeated submodels into cramped inline callout boxes instead of dedicated standalone submodel pages, or losing the `2×` repeat multiplier when attaching them to the parent model.
+
+![Standalone submodel pages — main base](../e2e/visual-regression.spec.ts-snapshots/standalone-submodel-pages-step-page-1-desktop-linux.png)
+
+![Standalone submodel pages — tower chapter](../e2e/visual-regression.spec.ts-snapshots/standalone-submodel-pages-step-page-2-desktop-linux.png)
+
+![Standalone submodel pages — final attachment](../e2e/visual-regression.spec.ts-snapshots/standalone-submodel-pages-step-page-3-desktop-linux.png)
+

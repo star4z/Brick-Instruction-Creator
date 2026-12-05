@@ -1,0 +1,11 @@
+0 Title: Clip on Bar Attachment
+0 Name: clip-on-bar-attachment.ldr
+0 Author: Regression Test Suite
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+0 // Regression fixture: 1x2 plate with bar handle (2540) mounted on a brick wall, with a 1x1 tile
+0 // with thick C-clip (15712) snapping horizontally onto the bar through its open clip mouth.
+0 // Guards clip-gap insertion arrow direction (inserting through the open mouth, never sliding sideways).
+1 72 0 0 0 1 0 0 0 1 0 0 0 1 3031.dat
+1 71 0 -24 0 1 0 0 0 1 0 0 0 1 3004.dat
+1 14 0 -32 0 1 0 0 0 1 0 0 0 1 2540.dat
+1 4 0 -30 -26 0 0 1 1 0 0 0 -1 0 15712.dat

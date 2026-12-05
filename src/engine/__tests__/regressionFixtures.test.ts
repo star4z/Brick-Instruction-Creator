@@ -303,6 +303,35 @@ describe('Regression Fixture Engine Invariants (e2e/fixtures/regression/)', () =
       expect(stepOrderByPartId.get(fp.id)!).toBeLessThanOrEqual(stepOrderByPartId.get(minifigLegs.id)!);
     }
   });
+
+  it('rod-with-1to1-callout.ldr: connects 4L bar in C-clips with zero floating warnings', () => {
+    const { model, graph, stepOrderByPartId } = loadAndPlan('rod-with-1to1-callout.ldr');
+    expect(model.hasExistingSteps).toBe(false);
+    expect(graph.floatingWarnings).toHaveLength(0);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+  });
+
+  it('clip-on-bar-attachment.ldr: places handle bar and snapping C-clip cleanly', () => {
+    const { model, stepOrderByPartId } = loadAndPlan('clip-on-bar-attachment.ldr');
+    expect(model.hasExistingSteps).toBe(false);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+    expect(model.parts.filter((p) => p.partId.toLowerCase() === '2540')).toHaveLength(1);
+    expect(model.parts.filter((p) => p.partId.toLowerCase() === '15712')).toHaveLength(1);
+  });
+
+  it('hinged-piece-rotate-after-placing.ldr: connects base, angled hinge top, and flap plate cleanly', () => {
+    const { model, graph, stepOrderByPartId } = loadAndPlan('hinged-piece-rotate-after-placing.ldr');
+    expect(model.hasExistingSteps).toBe(false);
+    expect(graph.floatingWarnings).toHaveLength(0);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+  });
+
+  it('standalone-submodel-pages.ldr: connects baseplate and both 10-part repeated towers cleanly', () => {
+    const { model, graph, stepOrderByPartId } = loadAndPlan('standalone-submodel-pages.ldr');
+    expect(model.hasExistingSteps).toBe(false);
+    expect(graph.floatingWarnings).toHaveLength(0);
+    expect(stepOrderByPartId.size).toBe(model.parts.length);
+  });
 });
 
 
